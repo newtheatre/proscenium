@@ -420,6 +420,12 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
 
+## As built: changing an issued invoice (I-15; 2 December 2026)
+
+- **Route.** `PATCH /api/invoicing/invoices/[id]` (`invoicing.invoice.issue`) takes the email the invoice goes to, the note for us and whether reminders go, with the invoice's version; a draft is refused (`invoicing.invoice.draft`) because it changes in its editor. The audit names what changed (`email: corrected` or `removed`, `note: changed`, `remindersOn`) with no address or note in it.
+- **S2.** "Change email or reminders" in the menu of an issued invoice or credit note opens a dialog with those three fields; reminders show only on an invoice. An open invoice whose reminders are off says so in its facts. "Send by email" or "Send a reminder" then goes to the corrected address.
+- **Drafts.** A draft takes its reminders from its party when made, and again when it is moved to another party; saving it with the same party keeps what it had.
+
 ## As built: a person party on merge (part 2, Merge; 2 December 2026)
 
 - **Handler `invoicing.parties`** (`core.merge-handler`). A person party and its invoices are found by `party_id`, which holds the account id but is not an account column, so the handler carries it. With one party row, it moves to the survivor. With two, the older row takes the survivor's id, the newer one's terms fill only what the older left empty (days, reference, VAT rate, expense account, address, note), and the newer row is set aside until the undo window closes. Invoices and bills move with it, except a person's bill whose number the survivor already has from them, which keeps its `party_id` (its `party_account_id` still moves).

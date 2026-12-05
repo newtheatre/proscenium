@@ -33,6 +33,7 @@ interface InvoiceView {
     allocatedMinor: number
     notes: string
     internalNote: string
+    remindersOn: boolean
   }
   lines: (SavedLine & { id: string, netMinor: number, taxMinor: number, taxRateBp: number })[]
   allocations: { id: string, kind: 'payment' | 'credit' | 'write_off' | 'reversal', amountMinor: number, onDate: string, createdAt: number }[]
@@ -42,6 +43,7 @@ interface InvoiceView {
   sends: { id: string, step: 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual', at: number }[]
   canSend: boolean
   canEdit: boolean
+  canAmend: boolean
   canDelete: boolean
   canIssue: boolean
   canRecordPayment: boolean
@@ -83,6 +85,7 @@ const issuing = ref(false)
 const paying = ref(false)
 const crediting = ref(false)
 const writingOff = ref(false)
+const amending = ref(false)
 const givingBack = ref(false)
 const back = computed(() => data.value?.giveBack?.leftMinor ? data.value.giveBack : null)
 const card = computed(() => back.value?.cards[0] ?? null)
@@ -146,6 +149,7 @@ const actions = computed(() => [
 const everSent = computed(() => !!data.value?.sends.some(s => s.step === 'sent'))
 const menu = computed(() => [
   ...(data.value?.canDelete ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : []),
+  ...(data.value?.canAmend ? [{ label: t('invoicing.screens.amend.title'), icon: 'i-lucide-pencil', onSelect: () => { amending.value = true } }] : []),
   ...(data.value?.canWriteOff ? [{ label: t('invoicing.screens.write-off.title'), icon: 'i-lucide-circle-slash', onSelect: () => { writingOff.value = true } }] : []),
   ...(data.value?.pdfUrl ? [{ label: t('invoicing.screens.invoices.pdf'), icon: 'i-lucide-file-down', to: data.value.pdfUrl, external: true, target: '_blank' }] : []),
   ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
@@ -159,6 +163,7 @@ const facts = computed(() => {
     ...(i.state === 'open' ? [{ label: t(i.kind === 'credit_note' ? 'invoicing.screens.credit.to-give-back' : 'invoicing.screens.invoices.owed-label'), value: money(owed.value) }] : []),
     ...(i.issueOn ? [{ label: t('invoicing.screens.invoices.issued-on'), value: day(i.issueOn) }] : []),
     ...(i.dueOn ? [{ label: t('invoicing.screens.invoices.due-on'), value: day(i.dueOn) }] : []),
+    ...(i.kind === 'invoice' && i.state === 'open' && !i.remindersOn ? [{ label: t('invoicing.screens.invoices.reminders'), value: t('invoicing.screens.invoices.reminders-off') }] : []),
   ]
 })
 const lineDescription = (l: InvoiceView['lines'][number]) => [
@@ -314,6 +319,17 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
       :methods="back.methods"
       :payee="back.payee"
       @recorded="done(t('invoicing.screens.give-back.done'))"
+    />
+    <InvoicingAmendDialog
+      v-if="invoice && data?.canAmend"
+      v-model:open="amending"
+      :invoice-id="invoice.id"
+      :version="invoice.version"
+      :kind="invoice.kind"
+      :bill-to-email="invoice.billToEmail"
+      :internal-note="invoice.internalNote"
+      :reminders-on="invoice.remindersOn"
+      @saved="done(t('invoicing.screens.amend.done'))"
     />
     <InvoicingWriteOffDialog
       v-if="invoice && data?.canWriteOff"

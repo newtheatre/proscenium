@@ -71,6 +71,8 @@
   "payments.receipt.method.other": "Other",
   "payments.refund-sent.how.card": "to the card you paid with",
   "payments.refund-sent.how.cash": "in cash",
+  "payments.refund-sent.how.bank-transfer": "by bank transfer",
+  "payments.refund-sent.how.cheque": "by cheque",
   "payments.refund-sent.how.other": "the way you paid",
   "payments.refund-sent.what": "your payment for {reference}",
   "payments.refund-sent.what-unnamed": "your payment",

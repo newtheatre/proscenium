@@ -2,6 +2,8 @@
 // attempts move to the one anonymous account with their notes gone, so counts hold; evidence goes once its training ends.
 import { all, nowMs, useSetting, type UnitView } from '#kit'
 import { ANONYMOUS_ACCOUNT, ERASED } from '#kit/db'
+import { discardFiles } from '#modules/core'
+import { EVIDENCE_OWNER, EVIDENCE_SLOT } from './evidence'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
 const BATCH = 200 // not-policy: one run's share; the next run takes the rest
@@ -49,14 +51,6 @@ const DUE_DELETE = `SELECT e.id FROM training_evidence e WHERE e.state IN ('reje
 const CLEARED = ['reference', 'expires_on', 'qualification', 'organisation', 'done_from', 'done_to', 'link_url', 'referee', 'file_id']
 const MARKED = ['issuer', 'statement', 'reject_reason']
 
-function dropFiles(unit: UnitView, at: number, ids: string[]): void {
-  unit.add({
-    sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE state IN ('pending', 'ready', 'rejected')
-      AND id IN (SELECT file_id FROM training_evidence WHERE file_id IS NOT NULL AND id IN ${IN_SHARE('?2')})`,
-    params: [at, share(ids)],
-  })
-}
-
 /** Anonymises signed-off evidence and deletes evidence that earned nothing, once each is past its date. */
 export async function sweepEvidence(unit: UnitView, at: number): Promise<number> {
   const cut = at - (await useSetting('training.retention.evidence') as number) * SECOND
@@ -64,7 +58,7 @@ export async function sweepEvidence(unit: UnitView, at: number): Promise<number>
   const remove = (await all<{ id: string }>(DUE_DELETE, cut)).map(r => r.id)
   if (!anonymise.length && !remove.length) return 0
   const both = [...anonymise, ...remove]
-  dropFiles(unit, at, both)
+  discardFiles(unit, { ownerType: EVIDENCE_OWNER, slot: EVIDENCE_SLOT, owners: { sql: 'SELECT value FROM json_each(?1)', params: [share(both)] } })
   unit.add({
     sql: `UPDATE training_evidence SET account_id = ${ANON}, ${CLEARED.map(c => `${c} = NULL`).join(', ')}, ${MARKED.map(redacted).join(', ')}, anonymised_at = ?1, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`,
     params: [at, share(anonymise)],

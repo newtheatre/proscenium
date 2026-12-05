@@ -9,6 +9,8 @@ export interface CheckoutContext {
   amountMinor: number
   currency: string
   accountId: string | null
+  /** The address a signed-out buyer typed: an extra treats them as a guest by it, not as the account it matches. */
+  guestEmail?: string | null
 }
 
 /** What the checkout shows for an extra: a heading, a component and its place. */

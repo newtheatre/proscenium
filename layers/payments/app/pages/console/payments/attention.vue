@@ -9,7 +9,7 @@ interface Owner { module: string, record: string, reference?: string, buyer?: st
 interface Unknown { id: string, intentId: string, method: string, amountMinor: number, currency: string, providerRef: string | null, provider: string, waitingMs: number, abandoned: boolean, owners: Owner[], mayKeep: boolean }
 interface Unfulfilled { id: string, amountMinor: number, currency: string, sinceMs: number, owners: Owner[], keepRefundId: string | null }
 interface Awaiting { id: string, place: string | null, pointLabel: string, openedByName: string, openedAt: number, expectedCashMinor: number, currency: string }
-interface FailedRefund { id: string, amountMinor: number, currency: string, method: string, sinceMs: number }
+interface FailedRefund { id: string, amountMinor: number, currency: string, method: string, sinceMs: number, mayAct?: boolean }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -247,13 +247,12 @@ async function keep(i: Unfulfilled) {
             :description="t('payments.screens.attention.failed-refunds-help')"
           >
             <RecordList :label="t('payments.screens.attention.failed-refunds-title')">
-              <RecordListItem
+              <PaymentsFailedRefund
                 v-for="r in loaded.failedRefunds"
                 :key="r.id"
-                :name="`${money(r.amountMinor, r.currency)} · ${methodLabel(r.method)}`"
-              >
-                <span class="text-sm text-muted">{{ t('payments.screens.attention.since', { time: waited(r.sinceMs) }) }}</span>
-              </RecordListItem>
+                :refund="r"
+                @changed="refresh()"
+              />
             </RecordList>
           </PageSection>
         </div>
