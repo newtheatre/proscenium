@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5572af30-7e16-4336-b9d7-ece82c11d599",
+  "id": "f7905075-6ba6-439e-a3e7-b398ffc88901",
   "prevIds": [
-    "8baecb88-75b4-434b-8f08-6ccd97469ca7"
+    "7e469a65-98e4-49e6-bd60-4852efa44d0d"
   ],
   "ddl": [
     {
@@ -396,6 +396,10 @@
     },
     {
       "name": "companies_calls",
+      "entityType": "tables"
+    },
+    {
+      "name": "companies_comp_arrangements",
       "entityType": "tables"
     },
     {
@@ -6884,6 +6888,36 @@
     },
     {
       "table": "box_office_comp_requests",
+      "name": "company_ref",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
+      "name": "company_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
+      "name": "company_allowance",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -12704,6 +12738,116 @@
     },
     {
       "table": "companies_calls",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "company_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "reason_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "places_per_production",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "needs_approval",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "ends_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "ended_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -47149,6 +47293,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "box_office_comp_requests",
+      "name": "box_office_comp_requests_company",
+      "columns": [
+        {
+          "value": "company_ref",
+          "isExpression": false
+        },
+        {
+          "value": "performance_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "box_office_exchanges",
       "name": "box_office_exchanges_order",
       "columns": [
@@ -48782,6 +48944,20 @@
         }
       ],
       "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_company",
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -58969,6 +59145,21 @@
       "entityType": "fks"
     },
     {
+      "table": "companies_comp_arrangements",
+      "name": "fk_companies_comp_arrangements_company_id_companies_companies_id_fk",
+      "columns": [
+        "company_id"
+      ],
+      "tableTo": "companies_companies",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "companies_contacts",
       "name": "fk_companies_contacts_company_id_companies_companies_id_fk",
       "columns": [
@@ -66302,6 +66493,15 @@
       "entityType": "pks"
     },
     {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "companies_companies",
       "name": "companies_companies_pk",
       "columns": [
@@ -70070,6 +70270,24 @@
       "table": "companies_calls",
       "name": "companies_calls_notes",
       "value": "\"notes\" IS NULL OR length(\"notes\") <= 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_places",
+      "value": "\"places_per_production\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_ends_on",
+      "value": "\"ends_on\" IS NULL OR \"ends_on\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 600",
       "entityType": "checks"
     },
     {
