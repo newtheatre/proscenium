@@ -305,7 +305,7 @@ the parts above:
   record was withdrawn) the issue is refused with a remedy to delete the draft, rather than the draft
   being deleted in the same refused unit.
 - Issue and credit post the owner's entries for each owned line, on the owner's behalf
-  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry. An
+  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry signed like the net (a settlement's lines can run both ways). An
   owner switched off refuses the issue or credit, naming the module (I-38).
 - `invoicing.invoice.issued` and `.credited` gain the source record, as `.paid` already had (I-39).
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
