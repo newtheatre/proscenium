@@ -20,11 +20,12 @@ export interface Media { poster: MediaFile | null, photos: MediaFile[], waiting:
 export const POSTER = 'core.production-poster'
 export const PHOTOS = 'core.production-photos'
 export const IMAGE_TYPES = 'image/png,image/jpeg,image/webp'
+/** Why an image was refused, as catalogue keys by the file's rejectedReason. */
 export const REFUSED_IMAGE: Record<string, string> = {
-  'type-not-accepted': 'This is not a PNG, JPEG or WebP image.',
-  'too-large': 'This image is larger than the theatre allows.',
-  'damaged': 'This image could not be read.',
-  'upload-timeout': 'This upload did not finish in time.',
+  'type-not-accepted': 'core.production-media.refused.type',
+  'too-large': 'core.production-media.refused.too-large',
+  'damaged': 'core.production-media.refused.damaged',
+  'upload-timeout': 'core.production-media.refused.timeout',
 }
 
 export async function useProductionMedia(productionId: string) {
@@ -84,27 +85,27 @@ export async function useProductionMedia(productionId: string) {
     await run(`use:${file.id}`, async () => {
       if (description !== (file.altText ?? '')) await $api(`/api/core/files/${file.id}`, { method: 'PATCH', body: { altText: description } })
       await $api(base, { method: 'POST', body: { fileId: file.id } })
-    }, file.slot === POSTER ? 'Poster changed' : 'Photo added')
+    }, translate(file.slot === POSTER ? 'core.production-media.poster-changed' : 'core.production-media.photo-added'))
   }
 
   async function describe(file: MediaFile) {
     const description = (descriptions[file.id] ?? '').trim()
     if (!description || description === file.altText) return
-    await run(`describe:${file.id}`, () => $api(`/api/core/files/${file.id}`, { method: 'PATCH', body: { altText: description } }), 'Description saved')
+    await run(`describe:${file.id}`, () => $api(`/api/core/files/${file.id}`, { method: 'PATCH', body: { altText: description } }), translate('core.production-media.description-saved'))
   }
 
   async function remove(file: MediaFile) {
     const inUse = file.state === 'ready' && (file.id === data.value?.poster?.id || data.value?.photos.some(p => p.id === file.id))
     if (inUse && !await confirm({
-      verb: 'Remove',
-      thing: file.slot === POSTER ? 'the poster' : 'this photo',
-      consequence: 'It comes off the production at once. You can put it back from "Recently removed" on the Media tab for a while.',
-      button: 'Remove',
+      verb: translate('core.production-media.remove'),
+      thing: translate(file.slot === POSTER ? 'core.production-media.the-poster' : 'core.production-media.this-photo'),
+      consequence: translate('core.production-media.remove.consequence'),
+      button: translate('core.production-media.remove'),
     })) return
-    await run(`remove:${file.id}`, () => $api(`${base}/${file.id}`, { method: 'DELETE' }), inUse ? 'Removed' : undefined)
+    await run(`remove:${file.id}`, () => $api(`${base}/${file.id}`, { method: 'DELETE' }), inUse ? translate('core.production-media.removed-toast') : undefined)
   }
 
-  const restore = (file: MediaFile) => run(`restore:${file.id}`, () => $api(`${base}/${file.id}/restore`, { method: 'POST' }), file.slot === POSTER ? 'Poster put back' : 'Photo put back')
+  const restore = (file: MediaFile) => run(`restore:${file.id}`, () => $api(`${base}/${file.id}/restore`, { method: 'POST' }), translate(file.slot === POSTER ? 'core.production-media.poster-put-back' : 'core.production-media.photo-put-back'))
 
   async function move(index: number, by: -1 | 1) {
     const ids = (data.value?.photos ?? []).map(p => p.id)

@@ -137,6 +137,7 @@ async function keep(i: Unfulfilled) {
                         :label="t('payments.screens.attention.keep-button')"
                         icon="i-lucide-check"
                         size="sm"
+                        loading-auto
                         @click="settle(a, 'keep')"
                       />
                       <UButton
@@ -145,6 +146,7 @@ async function keep(i: Unfulfilled) {
                         color="neutral"
                         variant="outline"
                         size="sm"
+                        loading-auto
                         @click="settle(a, 'refund')"
                       />
                     </template>
@@ -153,6 +155,7 @@ async function keep(i: Unfulfilled) {
                       :label="t('payments.screens.attention.succeeded-button')"
                       icon="i-lucide-check"
                       size="sm"
+                      loading-auto
                       @click="settle(a, 'succeeded')"
                     />
                     <UButton
@@ -161,6 +164,7 @@ async function keep(i: Unfulfilled) {
                       color="neutral"
                       variant="outline"
                       size="sm"
+                      loading-auto
                       @click="settle(a, 'failed')"
                     />
                   </div>
@@ -187,6 +191,7 @@ async function keep(i: Unfulfilled) {
                   color="neutral"
                   variant="outline"
                   size="sm"
+                  loading-auto
                   @click="keep(i)"
                 />
               </RecordListItem>
@@ -235,9 +240,8 @@ async function keep(i: Unfulfilled) {
                 v-for="r in loaded.waitingRefunds"
                 :key="r.id"
                 :name="`${money(r.amountMinor, r.currency)} · ${methodLabel(r.method)}`"
-              >
-                <span class="text-sm text-muted">{{ t('payments.screens.attention.since', { time: waited(r.sinceMs) }) }}</span>
-              </RecordListItem>
+                :description="t('payments.screens.attention.since', { time: waited(r.sinceMs) })"
+              />
             </RecordList>
           </PageSection>
 

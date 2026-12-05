@@ -22,6 +22,9 @@ const { confirm } = useConfirm()
 const { offer } = useUndo()
 const dates = useDates()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const detailsForm = useFormRef('detailsForm')
+const accessForm = useFormRef('accessForm')
+const spaceForm = useFormRef('spaceForm')
 
 const venue = computed(() => data.value?.venue)
 const liveKinds = computed(() => (data.value?.kinds ?? []).filter(k => !k.retired).map(k => ({ value: k.id, label: k.label })))
@@ -170,6 +173,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
         <PageSection :title="t('core.venue.details')">
           <UForm
             id="venue-details"
+            ref="detailsForm"
             :schema="venuePatch"
             :state="details"
             class="space-y-4"
@@ -285,6 +289,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
             <UButton
               type="submit"
               form="venue-details"
+              :loading="detailsForm?.loading"
               :label="t('core.venue.save-venue')"
             />
           </template>
@@ -301,7 +306,10 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
               @click="openSpace()"
             />
           </template>
-          <RecordList :label="t('core.venue.spaces')">
+          <RecordList
+            :label="t('core.venue.spaces')"
+            flush
+          >
             <RecordListItem
               v-for="s in venue.spaces"
               :key="s.id"
@@ -333,6 +341,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
         >
           <UForm
             id="venue-access"
+            ref="accessForm"
             :state="chosen"
             class="space-y-3"
             novalidate
@@ -373,6 +382,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
             <UButton
               type="submit"
               form="venue-access"
+              :loading="accessForm?.loading"
               :label="t('core.venue.save-access-features')"
             />
           </template>
@@ -413,6 +423,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
       <template #body>
         <UForm
           id="space-form"
+          ref="spaceForm"
           :schema="spaceInput"
           :state="space"
           class="space-y-4"
@@ -530,6 +541,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
         <UButton
           type="submit"
           form="space-form"
+          :loading="spaceForm?.loading"
           :label="spaceId ? t('core.venue.save-space') : t('core.venue.add-space')"
         />
       </template>

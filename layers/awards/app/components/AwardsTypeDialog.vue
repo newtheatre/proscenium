@@ -114,16 +114,16 @@ const actions = computed(() => !data.value?.canManage
             :key-fixed="!data.deletable"
           />
         </UForm>
-        <template v-if="data.nominations && data.canManage && type.state === 'active'">
-          <USeparator :label="t('awards.screens.type.nominations')" />
-          <p class="text-sm text-muted">
-            {{ t('awards.screens.type.nominations-help') }}
-          </p>
+        <FieldGroup
+          v-if="data.nominations && data.canManage && type.state === 'active'"
+          :title="t('awards.screens.type.nominations')"
+          :description="t('awards.screens.type.nominations-help')"
+        >
           <FormsSlotForms
             slot-id="awards.nomination"
             :subject="type.id"
           />
-        </template>
+        </FieldGroup>
       </div>
     </template>
     <template
