@@ -31,7 +31,7 @@ looks and behaves like the rest of the site, is accessible, and is checked by th
    `PageLive`, inside `PageFrame`.
 2. A kit part: `PageSection`, `RecordList` and `RecordListItem`, `TableOrList`, `FactStrip`,
    `FieldGroup`, `FilterPanel`, `TabStrip`, `EmptyState`, `DataBoundary`, `IconButton`,
-   `RowActions`, `PageActions`, `SidePanel`, `SortableList`, `StatusBadge`, `QrCode`, `ChartFigure`.
+   `RowActions`, `PageActions`, `SidePanel`, `SortableList`, `StatusBadge`, `QrCode`, `ChartFigure`, `CopyField`.
 3. A kit field: `FieldDate`, `FieldDateRange`, `FieldDateTime`, `FieldMoney`, `FieldNumber`,
    `DurationInput`, `DefaultedNumber`, `FieldRecord`, `FieldColour`, `FieldCountry`, `PersonPicker`.
 4. A Nuxt UI component (`UForm`, `UFormField`, `UTable`, `USelectMenu`, `UModal`, `USlideover`...).
