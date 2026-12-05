@@ -175,6 +175,7 @@ const dialogForm = useFormRef('dialogForm')
             <RecordList
               v-else
               :label="t('front-of-house.report.people')"
+              flush
             >
               <RecordListItem
                 v-for="duty in d.report.duties"
@@ -189,7 +190,10 @@ const dialogForm = useFormRef('dialogForm')
             v-if="d.report.checklists.length"
             :title="t('front-of-house.report.checklists')"
           >
-            <RecordList :label="t('front-of-house.report.checklists')">
+            <RecordList
+              :label="t('front-of-house.report.checklists')"
+              flush
+            >
               <RecordListItem
                 v-for="c in d.report.checklists"
                 :key="c.checklistId"
@@ -208,7 +212,10 @@ const dialogForm = useFormRef('dialogForm')
             v-if="d.report.incidents.length"
             :title="t('front-of-house.report.incidents')"
           >
-            <RecordList :label="t('front-of-house.report.incidents')">
+            <RecordList
+              :label="t('front-of-house.report.incidents')"
+              flush
+            >
               <RecordListItem
                 v-for="i in d.report.incidents"
                 :key="i.id"
@@ -229,6 +236,7 @@ const dialogForm = useFormRef('dialogForm')
             <RecordList
               v-else
               :label="t('front-of-house.report.notes')"
+              flush
             >
               <RecordListItem
                 v-for="n in d.notes"
