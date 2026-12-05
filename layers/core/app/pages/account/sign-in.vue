@@ -4,14 +4,13 @@
      place. The server keeps the only way in: the last passkey stays unless a confirmed address or a
      linked provider can still sign the person in. New codes are shown once, to be saved. -->
 <script setup lang="ts">
-import { z } from 'zod'
 import type { RefusalView } from '../../utils/refusal'
 
 interface Passkey { id: string, label: string, synced: boolean, addedAt: number, lastUsedAt: number | null }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
+const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ passkeys: Passkey[], recoveryCodesLeft: number, authenticator: { addedAt: number } | null, authenticatorOffered: boolean }>('/api/core/me/passkeys', { key: 'core:my-passkeys' })
@@ -52,55 +51,6 @@ async function newCodes() {
   try {
     const answer = await $api<{ recoveryCodes: string[] }>('/api/core/me/recovery-codes', { method: 'POST', body: {} })
     codes.value = answer.recoveryCodes
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
-
-// Adding an authenticator app: the secret to scan or type, then the first code it shows.
-const setup = ref<{ secret: string, uri: string } | null>(null)
-const appDigits = ref<number[]>([])
-const APP_CODE_LENGTH = 6 // not-policy: an authenticator app shows six digits
-const appCode = computed(() => appDigits.value.join(''))
-const appSchema = z.object({ code: z.string().regex(/^\d{6}$/, t('core.form.invalid.code', { count: APP_CODE_LENGTH })) }) // not-policy: six digits
-const appForm = useTemplateRef('appForm')
-// The secret in groups of four, easier to type by hand.
-const groupedSecret = computed(() => setup.value?.secret.match(/.{1,4}/g)?.join(' ') ?? '')
-
-async function startApp() {
-  refusal.value = null
-  try {
-    setup.value = await $api<{ secret: string, uri: string }>('/api/core/me/authenticator/start', { method: 'POST', body: {} })
-    appDigits.value = []
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
-
-async function confirmApp() {
-  refusal.value = null
-  try {
-    await $api('/api/core/me/authenticator/confirm', { method: 'POST', body: { code: appCode.value } })
-    setup.value = null
-    toast.add({ title: t('core.me.sign-in.app-added'), color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    appDigits.value = []
-    refusal.value = toRefusal(e)
-    appForm.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
-
-async function removeApp() {
-  if (!await confirm({ verb: t('core.me.sign-in.remove-verb'), thing: t('core.me.sign-in.app-thing'), consequence: t('core.me.sign-in.app-remove-consequence') })) return
-  refusal.value = null
-  try {
-    await $api('/api/core/me/authenticator', { method: 'DELETE', body: {} })
-    toast.add({ title: t('core.me.sign-in.app-removed'), color: 'success' })
     await refresh()
   }
   catch (e) {
@@ -191,6 +141,7 @@ async function showCodes() {
                   size="sm"
                   color="error"
                   variant="ghost"
+                  loading-auto
                   :label="t('core.me.sign-in.remove')"
                   :aria-label="`${t('core.me.sign-in.remove')} ${p.label}`"
                   @click="remove(p)"
@@ -213,86 +164,11 @@ async function showCodes() {
             </template>
           </PageSection>
 
-          <PageSection
+          <MyAuthenticatorApp
             v-if="data.authenticator || data.authenticatorOffered"
-            :title="t('core.me.sign-in.app')"
-            :description="t('core.me.sign-in.app-help')"
-          >
-            <p
-              v-if="data.authenticator"
-              class="text-sm"
-            >
-              {{ t('core.me.sign-in.app-on', { date: day(data.authenticator.addedAt) }) }}
-            </p>
-            <div
-              v-else-if="setup"
-              class="flex flex-wrap items-start gap-6"
-            >
-              <div class="w-44 shrink-0">
-                <QrCode
-                  :value="setup.uri"
-                  :label="t('core.me.sign-in.app-qr')"
-                />
-              </div>
-              <UForm
-                ref="appForm"
-                :schema="appSchema"
-                :state="{ code: appCode }"
-                class="flex flex-col gap-4"
-                novalidate
-                @submit="confirmApp"
-              >
-                <p class="text-sm text-muted">
-                  {{ t('core.me.sign-in.app-cant-scan') }} <code class="font-mono text-default">{{ groupedSecret }}</code>
-                </p>
-                <UFormField
-                  :label="t('core.me.sign-in.app-code')"
-                  name="code"
-                >
-                  <UPinInput
-                    v-model="appDigits"
-                    otp
-                    type="number"
-                    :length="APP_CODE_LENGTH"
-                  />
-                </UFormField>
-                <div class="flex gap-2">
-                  <UButton
-                    type="submit"
-                    loading-auto
-                    :label="t('core.me.sign-in.app-turn-on')"
-                  />
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    :label="t('core.me.sign-in.app-cancel')"
-                    @click="setup = null"
-                  />
-                </div>
-              </UForm>
-            </div>
-            <template
-              v-if="!setup"
-              #footer
-            >
-              <UButton
-                v-if="data.authenticator"
-                color="error"
-                variant="ghost"
-                :label="t('core.me.sign-in.remove')"
-                @click="removeApp()"
-              />
-              <UButton
-                v-else
-                icon="i-lucide-smartphone"
-                color="neutral"
-                variant="outline"
-                loading-auto
-                :label="t('core.me.sign-in.app-add')"
-                @click="startApp()"
-              />
-            </template>
-          </PageSection>
+            :authenticator="data.authenticator"
+            @changed="refresh()"
+          />
 
           <PageSection
             :title="t('core.me.sign-in.codes')"
@@ -318,6 +194,7 @@ async function showCodes() {
                 color="neutral"
                 variant="outline"
                 icon="i-lucide-refresh-cw"
+                loading-auto
                 :label="t('core.me.sign-in.new-codes')"
                 @click="newCodes()"
               />
