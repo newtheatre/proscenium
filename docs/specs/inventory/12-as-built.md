@@ -177,3 +177,20 @@ These first-release stories were built under a range of ids ("Gate (INV-01 to IN
 | INV-02 | Overlapping windows refused, overdue loans open-ended | `gate.test.ts` (P-2, touching windows) |
 | INV-03 | A counted item never lent beyond its quantity | `gate.test.ts` (P-4) |
 | INV-35 | `inventory.hired-in.remind-before` and the notification `inventory.hired-in-due` | `reminders.test.ts` ("…tells the department when hired-in kit is due back to its owner") |
+
+## On the floor, fewer steps (UI/UX pass, 5 December 2026)
+
+A pass over every screen on a phone and a desktop, as a store manager, a technician at the desk and a member borrowing. The changes take steps out of the journeys done on the floor; no rule changed.
+
+- **Item page (S2) says who has it.** `GET /api/inventory/items/<id>` adds `loan` (the loan the item is out on: id, borrower, due back), given only to a reader who holds `inventory.loan.view` on that loan and audited as a read of it, and `issuing` and `lending` (whether the reader works the desk for the department, and lends its kit). The summary reads "With Albany Players" linking to the loan and "Due back 2 Dec 2026, overdue" in place of a store the item is not in. The primary action follows the likeliest next step after scanning a label with a phone's camera: "Take back" (to the desk with the tag) when it is out and the reader works the desk, otherwise Edit, otherwise "Report a fault". "Lend" opens the lending form with the item chosen.
+- **Kit desk (S6).** A camera button reads labels one after another, saying under the picture what each did. Opening a loan by one of its items ticks that item and picks the mode its line is in, so a return is one scan and one press; a loan number with nothing left to go out opens in Return. `?loan=<id>` and `?code=<tag>` open a loan on arrival, from the loan page ("Check out at the desk", "Take back at the desk", for a holder of `inventory.loan.issue` on an approved or out loan: `can.issue` on the loan) and the item page. The button is hidden while nothing is waiting. "Kit desk" is a quick action for holders of `inventory.loan.issue`.
+- **Loan page (S5).** An out loan past its due date shows "Overdue". An outside borrower's email shows as Contact. A line of more than one shows how many. When some listed items cannot be lent over the window, one notice names how many, says approval is all or none, and takes them off in one press.
+- **Lending form.** A camera button adds items by their labels; `?item=<id>` arrives with that item and its department chosen.
+- **Report a fault (S8).** A camera button finds the item; a tag typed and not looked up is looked up on sending.
+- **Inspections (S7).** "Start a session" is a menu of the kinds, so a session starts in two presses (the choosing dialog is gone). The session has a camera button.
+- **Loans (S4).** Search by borrower or department beside "Lend kit"; without `?tab=`, the first tab with anything in it opens.
+- **Borrow kit (S12, S13).** Alike items (one name in one category) share a row with how many are free and a number box once added, in place of a row per tag. `GET /api/inventory/catalogue` adds `departments` (id, guidance, contact for departments lending to members), shown under each department's name, as the data model meant (`guidance`: "shown to borrowers"). The request page shows alike items as one line with their tags. "My loans" is a button beside the request; the request button shows only once something is chosen.
+- **My loan (S14).** The department's guidance and contact show under "Collecting and returning" while the loan is requested, agreed or out (`guidance` and `contact` on the loan). "Ask for more time" hides while an ask is waiting.
+- **Disposals (S9).** On a phone, Approve and Decline sit under the row rather than squeezing it.
+
+Tests: `tests/unit/desk-and-catalogue.test.ts` (opening a loan at the desk, the catalogue's rows); `desk.test.ts` ("names who has it and when it is due back…"), `lending.test.ts` (`can.issue`), `borrowing.test.ts` ("carries what each lending department says to borrowers…").

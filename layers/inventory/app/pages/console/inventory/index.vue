@@ -107,6 +107,8 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
       <UCheckbox
         v-model="filters.due"
         :label="t('inventory.items.filter-due')"
+        class="shrink-0"
+        :ui="{ label: 'whitespace-nowrap' }"
       />
     </template>
     <RefusalNotice :refusal="refusal" />

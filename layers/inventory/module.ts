@@ -135,7 +135,11 @@ export default defineModule({
     ],
     // Five figures for Reports (INV-43): aggregates only.
     'core.measure': ['items', 'inspections-due', 'inspections-overdue', 'inspections-done', 'loans-out'].map(file => ({ id: `inventory.${file}`, file })),
-    'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
+    'core.quick-action': [
+      { id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 },
+      // The desk is where kit goes out and comes back, so whoever works it starts there from home (S6).
+      { id: 'inventory.desk', to: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', keywords: 'inventory.quick-actions.desk.keywords', order: 61 },
+    ],
     // Photos of the damage go with the fault's words (R5), seen only by its department.
     // A certificate, where the kind asks for one (N5, INV-33): seen by whoever sees the item's department.
     'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
