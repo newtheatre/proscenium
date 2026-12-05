@@ -3,7 +3,7 @@
 // finds products, stock items and sales for those who may open them; each health check fails when planted.
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { changeSetting, createUnit, newId, setClock, type Actor, type UnitView } from '#kit'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { attest, openSession } from '../../../payments/server/services'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
@@ -25,6 +25,8 @@ import unpriced from '../../server/contributions/core.health-check/unpriced'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 import { addLocation, addStockItem, writeMovements } from '../../server/stock'
 import { recordRefusal } from '../../server/age-checks'
+import { openAndCharge } from '../../server/tabs'
+import { writeOff } from '../../server/tab-records'
 
 const NOW = Date.UTC(2026, 10, 17, 19) // not-policy: a test's moment, during the evening show
 const DAY = '2026-11-17'
@@ -39,9 +41,10 @@ const handle = server({
   'GET /api/bar/search/stock-items': searchStock,
   'GET /api/bar/search/sales': searchSales,
 })
-const seller = person(['payments.session.open', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage'], { reassertedAt: NOW })
+const seller = person(['payments.session.open', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage', 'bar.tab.open'], { reassertedAt: NOW })
 const reader = person(['bar.report.view', 'bar.sale.view', 'bar.stock.view', 'bar.product.manage'])
 const nobody = person(['core.production.view'])
+const manager = person(['bar.tab.write-off'], { reassertedAt: NOW })
 const cash = newId('ppa')
 const show = { matinee: '', evening: '', outlet: '', pint: '', crisps: '', stockItem: '', location: '', reference: '' }
 
@@ -52,6 +55,14 @@ async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>
     await unit.commit()
     return out
   })
+}
+async function committed<T>(fn: (unit: UnitView) => Promise<T>, actor: Actor): Promise<T> {
+  return inContext(async () => {
+    const unit = createUnit()
+    const out = await fn(unit.view())
+    await unit.commit()
+    return out
+  }, actor)
 }
 async function ask(method: string, path: string, actor = reader, body?: unknown) {
   const response = await call(handle, method, path, { actor, body })
@@ -146,6 +157,16 @@ describe('the bar where people look (BAR-45)', () => {
       { label: 'Look bar', value: 570, unit: 'GBP' },
       { label: 'bar.report.refusals', value: 1 },
     ])
+  })
+
+  it('adds the performance\'s floating tabs written off to the night report, and leaves the matinee\'s alone', async () => {
+    await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
+    const basket = { outletId: show.outlet, clientKey: newId('key'), lines: [{ variantId: show.crisps, quantity: 1 }], expectedTotalMinor: 120 }
+    const tab = (await committed(unit => openAndCharge(unit, { outletId: show.outlet, name: 'Look tab', basket }), seller)).id
+    const reason = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'bar.write-off-reason' LIMIT 1"))[0]!.id
+    await committed(unit => writeOff(unit, manager, tab, { reasonTermId: reason, expectedTotalMinor: 120 }), manager)
+    expect(await inContext(() => reportSection.compile(show.evening))).toContainEqual({ label: 'bar.report.written-off', value: 120, unit: 'GBP' })
+    expect((await inContext(() => reportSection.compile(show.matinee))).map(l => l.label)).not.toContain('bar.report.written-off')
   })
 
   it('finds products and stock items by name and a sale by reference, only for those who may open them', async () => {

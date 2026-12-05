@@ -27,6 +27,7 @@ watch(open, (now) => {
 function validate() {
   const errors = validateDeclarant()
   if (!props.supersedes && donor.by === 'account' && !donor.accountId) errors.push({ name: 'accountId', message: t('fundraising.declaration.person-needed') })
+  if (!props.supersedes && donor.by === 'typed' && !donor.email.trim()) errors.push({ name: 'email', message: t('fundraising.declaration.no-donor') })
   return errors
 }
 
@@ -91,6 +92,7 @@ async function save() {
             name="email"
             :label="t('fundraising.record.email')"
             :help="t('fundraising.declaration.email-help')"
+            required
           >
             <UInput
               v-model="donor.email"

@@ -1,17 +1,9 @@
 // Donations in the console (FR-17, screens C2 and C3): newest first, searched by reference or donor,
-// filtered by fund, campaign and state. Pending and abandoned gifts show only when asked for: they are tries,
-// not gifts. Reading them is audited by the ability.
-import { z } from 'zod'
-import { all, first, refuse } from '#kit'
+// filtered by fund, campaign, state, how given, Gift Aid and when. Reading them is audited by the ability.
+import { and, count, sql } from 'drizzle-orm'
+import { all, first, refuse, useDb, type ListRead } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { DONATION_STATES } from './db/schema'
-
-export const donationQuery = z.object({
-  q: z.string().trim().max(120).optional(), // not-policy: shape bound
-  fundId: z.string().optional(),
-  campaignId: z.string().optional(),
-  state: z.enum(DONATION_STATES).optional(),
-}).strict()
+import { donations } from './db/schema'
 
 export interface DonationLine { id: string, reference: string | null, donor: string | null, amountMinor: number, refundedMinor: number, currency: string, fund: string, channel: string, state: string, receivedOn: string | null, giftAid: string }
 export interface Donation extends DonationLine {
@@ -34,17 +26,27 @@ const LINE = `d.id, d.reference, ${DONOR} AS donor, d.amount_minor AS amountMino
 const FROM = 'FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id LEFT JOIN core_accounts a ON a.id = d.account_id'
 const PAGE = 200 // not-policy: one screen of a list, searched for the rest
 
-export async function listDonations(query: z.infer<typeof donationQuery>): Promise<DonationLine[]> {
-  const like = query.q ? `%${query.q.toLowerCase()}%` : null
-  return all<DonationLine>(
-    `SELECT ${LINE} ${FROM}
-      WHERE (? IS NULL OR lower(coalesce(d.reference, '')) LIKE ? OR lower(coalesce(${DONOR}, '')) LIKE ?)
-        AND (? IS NULL OR d.fund_id = ?)
-        AND (? IS NULL OR d.campaign_id = ?)
-        AND (CASE WHEN ? IS NULL THEN d.state IN ('received', 'refunded') ELSE d.state = ? END)
-      ORDER BY coalesce(d.received_on, '') DESC, d.created_at DESC LIMIT ${PAGE}`,
-    like, like, like, query.fundId ?? null, query.fundId ?? null, query.campaignId ?? null, query.campaignId ?? null, query.state ?? null, query.state ?? null,
-  )
+const d = donations
+const DONOR_OF = sql<string | null>`coalesce(${d.donorName}, ${d.organisationName}, (SELECT a.name FROM core_accounts a WHERE a.id = ${d.accountId}), ${d.contactEmail})`
+
+/** C2: one page of the list, every search word found in the reference or the donor. */
+export async function listDonations(read: ListRead, words: string[]): Promise<{ rows: DonationLine[], total: number }> {
+  const found = words.map(w => sql`(instr(lower(coalesce(${d.reference}, '')), ${w}) > 0 OR instr(lower(coalesce(${DONOR_OF}, '')), ${w}) > 0)`)
+  const where = and(read.where(), ...found)
+  const db = useDb()
+  const rows = await db.select({
+    id: d.id, reference: d.reference, donor: DONOR_OF, amountMinor: d.amountMinor, refundedMinor: d.refundedMinor, currency: d.currency,
+    fund: sql<string>`(SELECT f.name FROM fundraising_funds f WHERE f.id = ${d.fundId})`, channel: d.channel, state: d.state, receivedOn: d.receivedOn, giftAid: d.giftAid,
+  }).from(d).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
+  const [{ n: total }] = await db.select({ n: count() }).from(d).where(where) as [{ n: number }]
+  return { rows: rows as DonationLine[], total }
+}
+
+/** The command palette: received or refunded gifts whose reference or donor holds the words typed. */
+export async function findDonations(q: string, most: number): Promise<string[]> {
+  const like = `%${q.toLowerCase()}%`
+  return (await all<{ id: string }>(`SELECT d.id ${FROM} WHERE d.state IN ('received', 'refunded') AND (lower(coalesce(d.reference, '')) LIKE ?1 OR lower(coalesce(${DONOR}, '')) LIKE ?1)
+    ORDER BY coalesce(d.received_on, '') DESC, d.created_at DESC LIMIT ?2`, like, most)).map(r => r.id)
 }
 
 /** A person's gifts received or refunded, merged accounts included, for the Giving tab on their account. */

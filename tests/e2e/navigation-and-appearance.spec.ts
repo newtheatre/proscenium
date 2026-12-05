@@ -66,7 +66,7 @@ test.describe('moving between pages', () => {
 
     // An address the menu does not vouch for is asked, and the server's answer stands.
     await page.evaluate(() => { void (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/console/gallery/denied').catch(() => null) })
-    await expect(page.getByRole('alert')).toContainText('Ask an administrator for this permission.')
+    await expect(page.getByRole('alert')).toContainText('Ask an administrator for it.')
     expect(asked.length).toBe(1)
   })
 })

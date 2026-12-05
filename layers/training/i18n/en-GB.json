@@ -956,5 +956,12 @@
   "training.trainer-notes.cancel": "Cancel",
   "training.trainer-notes.save": "Save notes",
   "training.trainer-notes.empty.title": "No notes for trainers yet",
-  "training.trainer-notes.empty.description": "Write down how this course is run, so a new trainer can pick it up."
+  "training.trainer-notes.empty.description": "Write down how this course is run, so a new trainer can pick it up.",
+  "training.course-form.category": "Category",
+  "training.course-form.category-help": "Groups the course on the course lists. Edit the categories on Training's Lists tab in Admin.",
+  "training.course-form.no-category": "No category",
+  "training.courses.category": "Category",
+  "training.courses.any-category": "Any category",
+  "training.courses-list.column.category": "Category",
+  "training.courses-list.no-category": "None"
 }
