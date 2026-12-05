@@ -23,7 +23,7 @@ const add = () => targets.value.push({ kind: props.kinds[0]?.kind ?? '', scope: 
     <div
       v-for="(x, i) in targets"
       :key="i"
-      class="space-y-2 rounded-md border border-default p-3"
+      class="space-y-2 rounded-md bg-elevated/50 p-3"
     >
       <div class="flex flex-wrap items-center gap-2">
         <FieldNumber

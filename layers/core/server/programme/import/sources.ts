@@ -207,7 +207,7 @@ function sessionItem(s: PretalxSession, line: number, event: string): ImportItem
   return {
     line, productionRef: ref, performanceRef: ref, title,
     summary: clip(s.abstract ?? undefined, SUMMARY_MAX), description: clip(s.description ?? undefined, DESCRIPTION_MAX),
-    room: s.room!.trim(), startsAt, endsAt: startsAt + minutes * MINUTE, category: clip(s.type, TITLE_MAX), track: clip(s.track ?? undefined, TITLE_MAX),
+    room: s.room!.trim(), startsAt, endsAt: startsAt + minutes * MINUTE, category: clip(s.type?.trim() || s.track?.trim() || undefined, TITLE_MAX), track: clip(s.track ?? undefined, TITLE_MAX),
     people: (s.persons ?? []).map(p => (p.public_name ?? p.name ?? '').trim()).filter(Boolean),
   }
 }

@@ -77,6 +77,7 @@ const actions = (h: StaffHold) => [
     <RecordList
       v-if="data.holds.length"
       :label="t('box-office.holds.title')"
+      :flush="!refusal"
     >
       <RecordListItem
         v-for="h in data.holds"

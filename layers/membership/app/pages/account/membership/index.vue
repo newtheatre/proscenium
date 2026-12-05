@@ -7,10 +7,9 @@
      a reference the list does not hold is said beside its field. The card (MEM-33, MEM-51) opens full screen with a code that
      Box office signs each time it is opened; without Box office it shows no code. -->
 <script setup lang="ts">
-import type { OfferedScheme } from '../../../utils/membership-join'
+import type { MembershipRenewAsks as RenewAsks, OfferedScheme } from '../../../utils/membership-join'
 
 interface Fee { amountMinor: number, currency: string }
-interface RenewAsks { options: { id: string, name: string, fee: Fee | null }[], fee: Fee | null, asksFor: string | null, endsByList: boolean, online: boolean }
 interface Mine { card: boolean, fields: boolean, applications: { id: string, schemeId: string, schemeName: string, appliedAt: number, waiting: 'staff' | 'address' | 'approval' | 'payment', reason: string | null, charge: { state: string, amountMinor: number, currency: string } | null }[], number: { label: string, since: string } | null, memberships: { id: string, schemeId: string, schemeName: string, side: string, length: string | null, startsOn: string, endsOn: string | null, mayEnd: boolean, renewal: { opensOn: string, closesOn: string, open: boolean, asks?: RenewAsks | null } | null, renewed: boolean, status: 'upcoming' | 'current' | 'in-grace' | 'lapsed' }[] }
 type Offered = OfferedScheme
 
@@ -35,10 +34,13 @@ const lastEnded = computed(() => {
 const detailsFor = computed(() => (mine.data.value?.memberships ?? []).find(m => m.status !== 'lapsed') ?? null)
 const held = computed(() => new Set([...(mine.data.value?.memberships ?? []).filter(m => m.status !== 'lapsed').map(m => m.schemeId), ...(mine.data.value?.applications ?? []).map(a => a.schemeId)]))
 const joinable = computed(() => (offered.data.value?.schemes ?? []).filter(s => !held.value.has(s.id)))
-/** A refusal about one field, shown under it; anything else shows above the form. */
-const fieldRefusal = (refusal: ReturnType<typeof toRefusal> | null | undefined, field: string) => refusal?.fields?.[field] ? refusal : null
 /** Why an application waits on the theatre, in the applicant's words: a reason for a check, or `approval` for the form's decision. */
 const waitingText = (reason: string | null | undefined) => t(reason === 'entry-already-used' || reason === 'name-differs' || reason === 'not-on-list' || reason === 'approval' ? `membership.screens.mine.waiting-${reason}` : 'membership.screens.mine.waiting-staff')
+const applicationLine = (a: Mine['applications'][number]) => {
+  if (a.waiting === 'payment' && a.charge) return t('membership.screens.mine.waiting-payment', { amount: money(a.charge) })
+  if (a.waiting === 'address') return t('membership.screens.mine.waiting-address')
+  return waitingText(a.waiting === 'approval' ? 'approval' : a.reason)
+}
 // One card: a membership that follows on from one held now is not shown as a second card.
 const cardFor = (m: Mine['memberships'][number]) => m.status === 'current' || m.status === 'in-grace' || (m.status === 'upcoming' && !(mine.data.value?.memberships ?? []).some(o => o.schemeId === m.schemeId && (o.status === 'current' || o.status === 'in-grace')))
 /** A held membership's line: when it starts if it has not yet, until when, and its renewal. */
@@ -70,34 +72,12 @@ async function endMine(m: Mine['memberships'][number]) {
     toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
   }
 }
-// Renewing: the scheme's own lengths and, where it checks a reference again, the reference. These
-// come with the membership, so a closed scheme, which is not among the open ones, still renews.
-const renewing = ref<Mine['memberships'][number] | null>(null)
-const renewChoice = reactive({ lengthOptionId: undefined as string | undefined, reference: '' })
-const renewScheme = computed(() => renewing.value?.renewal?.asks ?? null)
-const optionLabel = (o: { name: string, fee: Fee | null }) => o.fee ? `${o.name}, ${money(o.fee)}` : o.name
-const renewRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
-function openRenew(m: Mine['memberships'][number]) {
-  renewing.value = m
-  Object.assign(renewChoice, { lengthOptionId: undefined, reference: '' })
-  renewRefusal.value = null
-}
-async function renew() {
-  renewRefusal.value = null
-  try {
-    const done = await $api<{ pending: boolean, membershipId: string, waiting?: string }>(`/api/membership/mine/${renewing.value!.id}/renew` as string, {
-      method: 'POST',
-      headers: { 'idempotency-key': crypto.randomUUID() },
-      body: { lengthOptionId: renewScheme.value?.endsByList ? null : renewChoice.lengthOptionId ?? (renewScheme.value?.options.length === 1 ? renewScheme.value.options[0]!.id : null), reference: renewChoice.reference.trim() || undefined },
-    })
-    if (done.waiting === 'payment') return navigateTo(`/account/membership/${done.membershipId}/pay`)
-    toast.add({ title: t(done.pending ? 'membership.screens.mine.renew-pending' : 'membership.screens.mine.renewed', { scheme: renewing.value!.schemeName }), color: 'success' })
-    renewing.value = null
-    await mine.refresh()
-  }
-  catch (e) {
-    renewRefusal.value = toRefusal(e)
-  }
+// Renewing opens a dialogue with the scheme's own lengths and, where it asks again, the reference.
+const renewing = ref<{ id: string, schemeName: string, asks: RenewAsks | null } | null>(null)
+const openRenew = (m: Mine['memberships'][number]) => renewing.value = { id: m.id, schemeName: m.schemeName, asks: m.renewal?.asks ?? null }
+async function renewed() {
+  renewing.value = null
+  await mine.refresh()
 }
 // The card: shown full screen, with a code signed by the current key every time it is opened.
 const showing = ref<Mine['memberships'][number] | null>(null)
@@ -105,14 +85,13 @@ async function withdraw(a: Mine['applications'][number]) {
   if (!(await confirm({ verb: t('membership.screens.mine.verb-withdraw'), thing: a.schemeName, consequence: t('membership.screens.mine.confirm-withdraw'), button: t('membership.screens.mine.withdraw') }))) return
   try {
     await $api(`/api/membership/mine/${a.id}/withdraw` as string, { method: 'POST', body: {} })
+    toast.add({ title: t('membership.screens.mine.withdrawn', { scheme: a.schemeName }), color: 'success' })
     await mine.refresh()
   }
   catch (e) {
     toast.add({ title: toRefusal(e).reason, color: 'error' })
   }
 }
-const membershipRenewForm = useFormRef('membershipRenewForm')
-const joinForm = useTemplateRef('joinForm')
 </script>
 
 <template>
@@ -196,12 +175,15 @@ const joinForm = useTemplateRef('joinForm')
           v-if="mine.data.value?.applications.length"
           :title="t('membership.screens.mine.applications')"
         >
-          <RecordList :label="t('membership.screens.mine.applications')">
+          <RecordList
+            flush
+            :label="t('membership.screens.mine.applications')"
+          >
             <RecordListItem
               v-for="a in mine.data.value.applications"
               :key="a.id"
               :name="a.schemeName"
-              :description="a.waiting === 'payment' && a.charge ? t('membership.screens.mine.waiting-payment', { amount: money(a.charge) }) : a.waiting === 'address' ? t('membership.screens.mine.waiting-address') : waitingText(a.waiting === 'approval' ? 'approval' : a.reason)"
+              :description="applicationLine(a)"
             >
               <UButton
                 v-if="a.waiting === 'address'"
@@ -231,12 +213,13 @@ const joinForm = useTemplateRef('joinForm')
         >
           <p
             v-if="!joinable.length"
-            class="text-muted"
+            class="text-sm text-muted"
           >
             {{ t('membership.screens.mine.nothing-to-join') }}
           </p>
           <RecordList
             v-else
+            flush
             :label="t('membership.screens.mine.join-title')"
           >
             <RecordListItem
@@ -263,12 +246,16 @@ const joinForm = useTemplateRef('joinForm')
               >{{ t('membership.screens.mine.not-online') }}</span>
               <UButton
                 v-else-if="s.applicationForm"
+                color="neutral"
+                variant="outline"
                 :label="t('membership.screens.mine.apply')"
                 :aria-label="t('membership.screens.mine.apply-scheme', { scheme: s.name })"
                 :to="`/join/${s.key}`"
               />
               <UButton
                 v-else
+                color="neutral"
+                variant="outline"
                 :label="t('membership.screens.mine.join')"
                 :aria-label="t('membership.screens.mine.join-scheme', { scheme: s.name })"
                 @click="openJoin(s)"
@@ -278,111 +265,16 @@ const joinForm = useTemplateRef('joinForm')
         </PageSection>
       </div>
     </DataBoundary>
-    <UModal
-      :open="!!renewing"
-      :title="renewing ? t('membership.screens.mine.renew-title', { scheme: renewing.schemeName }) : ''"
-      @update:open="v => { if (!v) renewing = null }"
-    >
-      <template #body>
-        <UForm
-          id="membership-renew"
-          ref="membershipRenewForm"
-          :state="renewChoice"
-          :validate="() => needs({ ...(!renewScheme?.endsByList && (renewScheme?.options.length ?? 0) > 1 ? { lengthOptionId: renewChoice.lengthOptionId } : {}), ...(renewScheme?.asksFor ? { reference: renewChoice.reference } : {}) })"
-          class="space-y-4"
-          novalidate
-          @submit="renew"
-        >
-          <RefusalNotice
-            v-if="renewRefusal && !(renewScheme?.asksFor && fieldRefusal(renewRefusal, 'reference')) && !(!renewScheme?.endsByList && (renewScheme?.options.length ?? 0) > 1 && fieldRefusal(renewRefusal, 'lengthOptionId'))"
-            :refusal="renewRefusal"
-          />
-          <UFormField
-            v-if="!renewScheme?.endsByList && (renewScheme?.options.length ?? 0) > 1"
-            name="lengthOptionId"
-            :label="t('membership.screens.mine.choose-length')"
-            :error="fieldRefusal(renewRefusal, 'lengthOptionId')?.reason"
-            required
-          >
-            <USelect
-              v-model="renewChoice.lengthOptionId"
-              :items="renewScheme!.options.map(o => ({ value: o.id, label: optionLabel(o) }))"
-            />
-          </UFormField>
-          <p
-            v-if="renewScheme?.fee"
-            class="text-sm"
-          >
-            {{ t('membership.screens.mine.fee', { amount: money(renewScheme.fee) }) }}
-          </p>
-          <UFormField
-            v-if="renewScheme?.asksFor"
-            name="reference"
-            :label="renewScheme.asksFor"
-            :error="fieldRefusal(renewRefusal, 'reference')?.reason"
-            required
-          >
-            <UInput
-              v-model="renewChoice.reference"
-              autocomplete="off"
-              maxlength="254"
-            />
-            <template
-              v-if="fieldRefusal(renewRefusal, 'reference')"
-              #error
-            >
-              <MembershipRefusalText
-                :reason="renewRefusal!.reason"
-                :remedy="renewRefusal!.remedy"
-              />
-            </template>
-          </UFormField>
-          <p class="text-sm text-muted">
-            {{ t(renewScheme?.endsByList ? 'membership.screens.mine.renew-help-list' : 'membership.screens.mine.renew-help') }}
-          </p>
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="membership-renew"
-          :loading="membershipRenewForm?.loading"
-          :label="t('membership.screens.mine.renew')"
-        />
-      </template>
-    </UModal>
-    <UModal
-      :open="!!joining"
-      :title="joining ? t('membership.screens.mine.join-confirm-title', { scheme: joining.name }) : ''"
-      @update:open="v => { if (!v) joining = null }"
-    >
-      <template
-        v-if="joining?.summary"
-        #description
-      >
-        <MarkdownText
-          :text="joining.summary"
-          inline
-        />
-      </template>
-      <template #body>
-        <MembershipJoinForm
-          v-if="joining"
-          ref="joinForm"
-          :scheme="joining"
-          form-id="membership-join"
-          @applied="joined"
-        />
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="membership-join"
-          :loading="joinForm?.loading"
-          :label="joining ? t('membership.screens.mine.join-confirm', { scheme: joining.name }) : ''"
-        />
-      </template>
-    </UModal>
+    <MembershipRenewModal
+      :renewing="renewing"
+      @close="renewing = null"
+      @renewed="renewed"
+    />
+    <MembershipJoinModal
+      :scheme="joining"
+      @close="joining = null"
+      @applied="joined"
+    />
     <MembershipCardModal
       :membership="showing"
       :number="mine.data.value?.number?.label"

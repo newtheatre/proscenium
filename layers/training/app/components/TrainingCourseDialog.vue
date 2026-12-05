@@ -1,5 +1,5 @@
-<!-- K1's "New course" and K2's "Edit details" (TR-02): title, summary, whether the training lapses
-     and after how long, and whether people sign themselves up. A new course opens on its record. -->
+<!-- K1's "New course" and K2's "Edit details" (TR-02): title, summary, category, whether the training
+     lapses and after how long, and whether people sign themselves up. A new course opens on its record. -->
 <script setup lang="ts">
 import type { Course } from '../../server/courses'
 
@@ -12,7 +12,10 @@ const toast = useToast()
 const { toRefusal } = useRefusal()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const saving = ref(false)
-const blank = () => ({ title: props.course?.title ?? '', summary: props.course?.summary ?? '', expires: props.course?.expires ?? true, validFor: props.course?.validFor ?? null as number | null, selfSignUp: props.course?.selfSignUp ?? true })
+const NONE = 'none'
+const { data: options } = useAPI<{ categories: { id: string, label: string }[] }>('/api/training/course-categories', { key: 'training:course-categories', lazy: true, server: false })
+const categoryItems = computed(() => [{ value: NONE, label: t('training.course-form.no-category') }, ...(options.value?.categories ?? []).map(c => ({ value: c.id, label: c.label }))])
+const blank = () => ({ title: props.course?.title ?? '', summary: props.course?.summary ?? '', category: props.course?.categoryTermId ?? NONE, expires: props.course?.expires ?? true, validFor: props.course?.validFor ?? null as number | null, selfSignUp: props.course?.selfSignUp ?? true })
 const form = reactive(blank())
 watch(open, (now) => {
   if (!now) return
@@ -23,7 +26,7 @@ watch(open, (now) => {
 async function save() {
   refusal.value = null
   saving.value = true
-  const body = { title: form.title.trim(), summary: form.summary.trim() || null, expires: form.expires, validFor: form.expires ? form.validFor : null, selfSignUp: form.selfSignUp }
+  const body = { title: form.title.trim(), summary: form.summary.trim() || null, categoryTermId: form.category === NONE ? null : form.category, expires: form.expires, validFor: form.expires ? form.validFor : null, selfSignUp: form.selfSignUp }
   try {
     const id = props.course
       ? (await act(`/api/training/courses/${encodeURIComponent(props.course.id)}`, { method: 'PATCH', body }), props.course.id)
@@ -75,6 +78,17 @@ async function save() {
             v-model="form.summary"
             :rows="3"
             maxlength="500"
+          />
+        </UFormField>
+        <UFormField
+          v-if="categoryItems.length > 1 || form.category !== NONE"
+          name="categoryTermId"
+          :label="t('training.course-form.category')"
+          :help="t('training.course-form.category-help')"
+        >
+          <USelect
+            v-model="form.category"
+            :items="categoryItems"
           />
         </UFormField>
         <UCheckbox

@@ -1,5 +1,5 @@
-<!-- M2 Courses (training-records part 5; amended part 5): live courses with their ways to learn and
-     the person's own status. Filtered by a way to learn, or to the ones not yet held. -->
+<!-- M2 Courses (training-records part 5; amended part 5): live courses with their category, ways to
+     learn and the person's own status. Filtered by category, a way to learn, or to the ones not yet held. -->
 <script setup lang="ts">
 import type { CatalogueRow } from '../../../../../server/learner'
 import { WAYS } from '../../../../../shared/states'
@@ -19,10 +19,19 @@ const notHeld = computed({
   get: () => route.query.held === 'no',
   set: v => router.replace({ query: { ...route.query, held: v ? 'no' : undefined } }),
 })
+// Only the categories that live courses use are offered, alphabetically.
+const categories = computed(() => [...new Map((data.value?.courses ?? []).filter(c => c.category).map(c => [c.category!.id, c.category!.label])).entries()]
+  .sort(([, a], [, b]) => a.localeCompare(b)))
+const category = computed({
+  get: () => categories.value.some(([id]) => id === route.query.category) ? String(route.query.category) : 'any',
+  set: v => router.replace({ query: { ...route.query, category: v === 'any' ? undefined : v } }),
+})
+const categoryItems = computed(() => [{ value: 'any', label: t('training.courses.any-category') }, ...categories.value.map(([value, label]) => ({ value, label }))])
 const wayItems = computed(() => [{ value: 'any', label: t('training.courses.any-way') }, ...WAYS.map(w => ({ value: w, label: t(`training.ways.${w}`) }))])
 const HELD = new Set(['current', 'expiring', 'ends-early'])
 const shown = computed(() => (data.value?.courses ?? []).filter(c =>
-  (way.value === 'any' || c.ways.includes(way.value as CatalogueRow['ways'][number]))
+  (category.value === 'any' || c.category?.id === category.value)
+  && (way.value === 'any' || c.ways.includes(way.value as CatalogueRow['ways'][number]))
   && (!notHeld.value || !HELD.has(c.mine?.status ?? 'not-started'))))
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
@@ -50,6 +59,16 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           class="space-y-4"
         >
           <div class="flex flex-wrap items-end gap-4">
+            <UFormField
+              v-if="categories.length"
+              :label="t('training.courses.category')"
+            >
+              <USelect
+                v-model="category"
+                :items="categoryItems"
+                class="min-w-48"
+              />
+            </UFormField>
             <UFormField :label="t('training.courses.way')">
               <USelect
                 v-model="way"
@@ -78,7 +97,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
               :to="`/members/training/courses/${encodeURIComponent(c.slug)}`"
               icon="i-lucide-graduation-cap"
               :name="c.title"
-              :description="[ways(c.ways), c.summary].filter(Boolean).join(' · ')"
+              :description="[c.category?.label, ways(c.ways), c.summary].filter(Boolean).join(' · ')"
             >
               <TrainingStatusBadge
                 v-if="c.mine && c.mine.status !== 'not-started'"

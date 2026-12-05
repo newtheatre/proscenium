@@ -53,9 +53,15 @@ async function tryAdding(next: Pricing) {
     trying.value = false
   }
 }
+// Apply can be pressed with the box empty: the box then asks for a code.
+const codeMissing = ref(false)
+watch(codeTyped, () => { codeMissing.value = false })
 function addCode(typed?: string) {
   const code = (typed ?? codeTyped.value).trim()
-  if (!code) return
+  if (!code) {
+    codeMissing.value = true
+    return
+  }
   picked.value = undefined
   void tryAdding({ codes: [...props.pricing.codes.filter(c => c.toUpperCase() !== code.toUpperCase()), code], staff: props.pricing.staff })
 }
@@ -110,7 +116,7 @@ const added = computed(() => [
       name="promoCode"
       :label="t('payments.screens.till.discount-add')"
       :ui="{ label: 'sr-only' }"
-      :error="pickedChoice?.needsReason ? undefined : refusal?.reason"
+      :error="pickedChoice?.needsReason ? undefined : codeMissing ? t('payments.screens.till.discount-code-needed') : refusal?.reason"
     >
       <div
         v-if="pickedChoice?.needsReason"
@@ -157,7 +163,6 @@ const added = computed(() => [
           variant="outline"
           :label="t('payments.screens.till.discount-apply')"
           :loading="trying"
-          :disabled="!codeTyped.trim()"
           @click="addCode()"
         />
       </div>
@@ -165,6 +170,7 @@ const added = computed(() => [
     <UForm
       v-if="pickedChoice?.needsReason"
       :state="{ reason }"
+      :validate="() => needs({ reason })"
       novalidate
       @submit="addPicked"
     >
@@ -187,7 +193,6 @@ const added = computed(() => [
             variant="outline"
             :label="t('payments.screens.till.discount-give')"
             :loading="trying"
-            :disabled="!reason.trim()"
           />
         </div>
       </UFormField>

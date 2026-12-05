@@ -27,14 +27,19 @@ async function list(award: Mine, visibility: Mine['visibility']) {
 
 const showing = ref<Mine | null>(null)
 const doorCode = ref<string | null>(null)
+const signing = ref(false)
 async function showCard(award: Mine) {
   showing.value = award
   doorCode.value = null
+  signing.value = true
   try {
     doorCode.value = (await $api<{ doorCode: string }>(`/api/box-office/door-codes/awd/${award.id}` as string)).doorCode
   }
   catch {
     // Box office is off: the card is shown without a code.
+  }
+  finally {
+    signing.value = false
   }
 }
 </script>
@@ -71,20 +76,24 @@ async function showCard(award: Mine) {
           :title="award.typeName"
           :description="[awardDate(award), award.awardedFor].filter(Boolean).join(' · ')"
         >
+          <template
+            v-if="award.card"
+            #actions
+          >
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-qr-code"
+              :label="t('awards.screens.mine.show-card')"
+              @click="showCard(award)"
+            />
+          </template>
           <p
             v-if="award.citation"
             class="whitespace-pre-line"
           >
             {{ award.citation }}
           </p>
-          <UButton
-            v-if="award.card"
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-qr-code"
-            :label="t('awards.screens.mine.show-card')"
-            @click="showCard(award)"
-          />
           <UAlert
             v-if="award.listingPending"
             color="info"
@@ -130,13 +139,20 @@ async function showCard(award: Mine) {
             centred
             :facts="[{ label: t('awards.screens.award.awarded-on'), value: awardDate(showing) }]"
           />
+          <USkeleton
+            v-if="signing"
+            class="size-72"
+          />
           <QrCode
-            v-if="doorCode"
+            v-else-if="doorCode"
             :value="doorCode"
             :label="t('awards.screens.mine.card-code')"
             class="w-72!"
           />
-          <p class="text-sm text-muted">
+          <p
+            v-if="!signing"
+            class="text-sm text-muted"
+          >
             {{ t(doorCode ? 'core.card.show' : 'core.card.show-no-code') }}
           </p>
         </div>

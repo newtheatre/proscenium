@@ -7,10 +7,11 @@ import type { CourseState, Way } from '../../../../../shared/states'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, title: string, status: CourseState, ways: Way[], version: number | null, preparing: boolean, current: number, lapsing: number }
+interface Row { id: string, title: string, category: string | null, status: CourseState, ways: Way[], version: number | null, preparing: boolean, current: number, lapsing: number }
 
 const { t } = useT()
 const creating = ref(false)
+const { data: options } = useAPI<{ categories: { id: string, label: string }[] }>('/api/training/course-categories', { key: 'training:course-categories', lazy: true, server: false })
 const TONE = { unpublished: 'neutral', live: 'success', retired: 'neutral' } as const
 
 const list = computed(() => ({
@@ -18,6 +19,7 @@ const list = computed(() => ({
   filters: {
     status: { ...coursesList.filters.status, label: t('training.courses-list.column.status'), options: coursesList.filters.status.options.map(o => ({ value: o.value, label: t(`training.course-states.${o.value}`) })) },
     way: { ...coursesList.filters.way, label: t('training.courses-list.way'), options: coursesList.filters.way.options.map(o => ({ value: o.value, label: t(`training.ways.${o.value}`) })) },
+    category: { ...coursesList.filters.category, label: t('training.courses-list.column.category'), options: (options.value?.categories ?? []).map(c => ({ value: c.id, label: c.label })) },
   },
   sorts: { title: { ...coursesList.sorts.title, label: t('training.courses-list.column.title') } },
   columns: Object.fromEntries(Object.entries(coursesList.columns).map(([key, c]) => [key, { ...c, label: t(`training.courses-list.column.${key}`) }])),
@@ -49,6 +51,9 @@ const version = (row: Row) => row.version === null
         :tone="TONE[row.status as CourseState]"
         :label="t(`training.course-states.${row.status}`)"
       />
+    </template>
+    <template #cell-category="{ row }">
+      {{ (row as Row).category ?? t('training.courses-list.no-category') }}
     </template>
     <template #cell-ways="{ row }">
       {{ (row as Row).ways.length ? (row as Row).ways.map(w => t(`training.ways.${w}`)).join(', ') : t('training.course.no-ways') }}
