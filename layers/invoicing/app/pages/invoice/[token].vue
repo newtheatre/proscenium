@@ -34,7 +34,8 @@ useSeoMeta({ title: () => t('invoicing.screens.public.title'), robots: 'noindex'
 const { data, error, refresh } = await useAPI<PublicInvoice>(() => `/api/invoicing/pay/${token.value}`, { key: `invoicing:public:${token.value}` })
 const pay = useInvoiceCard(token, computed(() => data.value?.owedMinor ?? 0), refresh)
 const { card, starting, refusal, returnUrl } = pay
-const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, data.value?.currency ?? theatreCurrency.value)
 const MILLI = 1000 // not-policy: quantities are held in thousandths
 const PERCENT = 100 // not-policy: basis points to a percentage
 const facts = computed(() => data.value
