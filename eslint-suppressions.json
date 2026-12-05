@@ -71,14 +71,6 @@
       "count": 1
     }
   },
-  "layers/bar/app/components/BarAddProduct.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/components/BarChoices.vue": {
     "max-lines": {
       "count": 1
