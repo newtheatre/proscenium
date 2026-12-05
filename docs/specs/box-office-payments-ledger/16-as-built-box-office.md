@@ -61,7 +61,7 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
   - `box_office_promo_codes` and `box_office_promo_redemptions` are Promotions' `promotions_codes` and `promotions_redemptions`.
 - **Ledger accounts.**
   - There is no `box-office.donation-income`. A gift made with a booking is a checkout extra (`payments.checkout-extra`), posted by Fundraising.
-  - There is no `box-office.pass-liability`. Passes post to an income account, `box-office.pass-income` (`server/pass-sales.ts`, `server/pass-covers.ts`), not to a liability.
+  - There is no `box-office.pass-liability`. Passes post to an income account, `box-office.pass-income` (`server/pass-sales.ts`, `server/pass-covers.ts`), not to a liability, as Matt ruled on 18 November 2026; the spec now says so too (ruling R5, 5 December 2026).
 - **The access scheme's companions.** Part 5 names a value `core.access-scheme.companions`. The companion allowance is a ticket type of kind `companion` (or one that needs a paid ticket) beside the requirement `core.access-scheme`.
 
 ## Screen parts
