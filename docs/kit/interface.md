@@ -357,7 +357,10 @@ the server for actions and sources when it is first opened, not on every page.
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
   absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
-  needs the ability `core.history.view`.
+  needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
+  failed load says so with Try again (a refusal says the history is not available to you). The
+  `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
+  whole record must hear, such as a `RefusalNotice` for its primary action.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
   full, scrolling sideways when they do not fit rather than truncating. Filled pills are for a control
@@ -370,7 +373,8 @@ the server for actions and sources when it is first opened, not on every page.
   urgency, count? }`), components in the module's `app/home-cards/` folder that receive `count`. They
   sort overdue, today, information; a card whose count is zero is absent. With nothing waiting the page
   says so and offers up to three of the viewer's quick actions. The members', Tonight and Admin homes
-  use it.
+  use it. A home that could not be read shows the reason and Try again (`PageFailed`), never "nothing
+  is waiting"; `ConsoleHome` does the same.
 - **Shell tools.** A button a module puts in a shell's top bar beside the others (the console's
   bar, the members' bar, a Live page's strip) is a `core.shell-tool` contribution (`{ id, component,
   shells, ability?, shellsSetting? }`): a component in the module's `app/shell-tools/` folder that
