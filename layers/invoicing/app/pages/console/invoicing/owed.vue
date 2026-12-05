@@ -16,7 +16,7 @@ const facts = computed(() => BANDS.map(b => ({ label: t(`invoicing.screens.owed.
 // S5: each customer's own ageing, when their money falls in more than one band.
 const ageing = (d: Debtor) => BANDS.filter(b => d.bands[b]).length < 2 ? '' : BANDS.filter(b => d.bands[b]).map(b => t('invoicing.screens.owed.band-amount', { band: t(`invoicing.screens.owed.bands.${b}`), amount: money(d.bands[b]) })).join(', ')
 const describe = (d: Debtor) => [
-  t('invoicing.screens.owed.count', { n: d.invoices.length }),
+  t('invoicing.screens.owed.count', { n: d.invoices.length, count: d.invoices.length }),
   text.overdue(d.daysOverdue),
   ageing(d),
 ].filter(Boolean).join(' · ')
