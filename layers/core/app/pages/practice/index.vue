@@ -9,7 +9,7 @@ definePageMeta({ layout: 'live' })
 
 const { t } = useT()
 const { time } = useDates()
-const { nameOf } = useModuleWords()
+const { nameOf, listOf } = useModuleWords()
 const { confirm } = useConfirm()
 const { start } = usePracticeActions()
 const { data: list, status, refresh } = usePracticeList()
@@ -30,9 +30,9 @@ function why(blocked: NonNullable<PracticeList['scenarios'][number]['unavailable
 async function begin(id: string, options: { again?: boolean } = {}) {
   const other = active.value && active.value.scenarioId !== id ? active.value.scenarioId : null
   if (other && !(await confirm({
-    verb: t('core.practice.list.leave-verb'),
+    verb: t('core.practice.list.leave'),
     thing: labelOf(other),
-    consequence: t('core.practice.list.replace-consequence', { next: labelOf(id) }),
+    consequence: t('core.practice.list.replace-consequence', { starting: labelOf(id) }),
     button: t('core.practice.list.replace'),
   }))) return
   busy.value = id
@@ -71,11 +71,11 @@ async function begin(id: string, options: { again?: boolean } = {}) {
         :title="t('core.practice.list.off')"
       />
       <EmptyState
-        v-else-if="list?.checking && !scenarios.length"
+        v-else-if="list && !scenarios.length && list.checking"
         icon="i-lucide-graduation-cap"
-        :title="t('core.practice.list.none-admin')"
-        :description="t('core.practice.list.none-admin-description')"
-        :action="{ label: t('core.practice.list.modules'), to: '/admin/modules' }"
+        :title="t('core.practice.list.none-switched-on')"
+        :description="list.offeredBy.length ? t('core.practice.list.offered-by', { modules: listOf(list.offeredBy.map(nameOf)) }) : t('core.practice.list.offered-by-none')"
+        :action="list.offeredBy.length ? { label: t('core.practice.list.modules'), to: '/admin/modules' } : undefined"
       />
       <EmptyState
         v-else-if="list && !scenarios.length"
