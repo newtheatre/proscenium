@@ -633,6 +633,7 @@
   "core.history.title": "History",
   "core.history.description": "Who changed what, and when.",
   "core.history.unavailable": "The history of this record is not available to you.",
+  "core.history.failed": "The history could not be loaded",
   "core.history.empty": "Nothing has changed yet",
   "core.history.system": "The system",
   "core.history.loading": "Loading the history…",

@@ -5,6 +5,7 @@
      the viewer may not open them or the module is off); and a history panel from the audit trail. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { RefusalView } from '../utils/refusal'
 
 export interface RecordTab { id: string, label: string }
 
@@ -37,6 +38,8 @@ const emit = defineEmits<{ (e: 'primary'): void }>()
 defineSlots<{
   /** A side panel that stays put beside the tabs on a laptop (a poster); above them on a phone. */
   aside?: () => unknown
+  /** Above the tabs, whichever is open: what the whole record must hear, such as a refusal of its primary action. */
+  notice?: () => unknown
   [tab: `tab-${string}`]: () => unknown
 }>()
 
@@ -76,16 +79,24 @@ const slots = useSlots()
 
 const historyOpen = ref(false)
 const history = ref<{ at: number, who: string | null, kind: string, action: string, ability: string | null, detail: Record<string, unknown>, changes: { field: string }[] }[] | null>(null)
-const historyFailed = ref(false)
-watch(historyOpen, async (open) => {
-  if (!open || history.value) return
-  historyFailed.value = false
+// A refusal (403) is said as one; anything else can be tried again from the panel.
+const historyFailed = ref<RefusalView | null>(null)
+const historyLoading = ref(false)
+async function loadHistory() {
+  historyFailed.value = null
+  historyLoading.value = true
   try {
     history.value = (await $api<{ entries: NonNullable<typeof history.value> }>('/api/core/history', { query: { type: props.recordType, id: props.recordId } })).entries
   }
-  catch {
-    historyFailed.value = true
+  catch (error) {
+    historyFailed.value = toRefusal(error)
   }
+  finally {
+    historyLoading.value = false
+  }
+}
+watch(historyOpen, (open) => {
+  if (open && !history.value && !historyLoading.value) void loadHistory()
 })
 const { dateTime: when } = useDates()
 const { listOf: list } = useModuleWords()
@@ -161,6 +172,13 @@ const { te } = useT()
         :record-id="recordId"
       />
     </FactStrip>
+
+    <div
+      v-if="slots.notice"
+      class="mb-6 space-y-3"
+    >
+      <slot name="notice" />
+    </div>
 
     <div :class="hasAside ? 'max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8' : ''">
       <!-- On a phone the side panel folds to one line above the tabs, so the poster does not push the work down. -->
@@ -241,12 +259,16 @@ const { te } = useT()
       :description="t('core.history.description')"
     >
       <template #body>
-        <p
+        <UAlert
           v-if="historyFailed"
           role="alert"
-        >
-          {{ t('core.history.unavailable') }}
-        </p>
+          :color="historyFailed.status === 403 ? 'neutral' : 'error'"
+          variant="subtle"
+          :icon="historyFailed.status === 403 ? 'i-lucide-lock' : 'i-lucide-circle-alert'"
+          :title="historyFailed.status === 403 ? t('core.history.unavailable') : t('core.history.failed')"
+          :description="historyFailed.status === 403 ? undefined : historyFailed.reason"
+          :actions="historyFailed.status === 403 ? undefined : [{ label: t('core.failed.retry'), icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', loading: historyLoading, onClick: loadHistory }]"
+        />
         <EmptyState
           v-else-if="history && !history.length"
           :title="t('core.history.empty')"
@@ -258,9 +280,24 @@ const { te } = useT()
           color="neutral"
           size="xs"
         />
-        <p v-else>
-          {{ t('core.history.loading') }}
-        </p>
+        <div
+          v-else
+          role="status"
+          class="space-y-5"
+        >
+          <span class="sr-only">{{ t('core.history.loading') }}</span>
+          <div
+            v-for="n in 4"
+            :key="n"
+            class="flex gap-3"
+          >
+            <USkeleton class="size-6 shrink-0 rounded-full" />
+            <div class="flex-1 space-y-2">
+              <USkeleton class="h-4 w-3/4" />
+              <USkeleton class="h-3 w-1/3" />
+            </div>
+          </div>
+        </div>
       </template>
     </USlideover>
   </PageFrame>
