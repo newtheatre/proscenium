@@ -81,6 +81,6 @@ export async function selfCharge(unit: UnitView, input: z.infer<typeof selfCharg
   const tab = await staffTabOf(unit, actor.accountId!, 'checked')
   if (tab.state !== 'open') refuse('bar.tab.not-open', 'Your tab is being paid at the bar.', { status: 409, remedy: 'Add to it once the payment has gone through.' })
   await refuseFull(tab.id)
-  const basket = await writeBasket(unit, input.basket, { channel: 'self', attested: input.attested })
+  const basket = await writeBasket(unit, input.basket, { self: true, attested: input.attested })
   return await putOnTab(unit, tab, basket, true)
 }

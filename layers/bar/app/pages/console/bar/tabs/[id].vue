@@ -6,7 +6,8 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 type State = 'open' | 'settling' | 'settled' | 'written_off' | 'joined'
-interface Tab { id: string, kind: 'staff' | 'floating', name: string | null, state: State, outlet: string | null, totalMinor: number, limitMinor: number | null, openedBy: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null }
+interface Joined { id: string, name: string | null, state: State, closedAt: number | null }
+interface Tab { id: string, kind: 'staff' | 'floating', name: string | null, state: State, outlet: string | null, totalMinor: number, limitMinor: number | null, openedBy: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null, joinedTo: Joined | null }
 interface Sale { reference: string, at: number, totalMinor: number, state: string, selfServed: number, items: number }
 
 const { t } = useT()
@@ -43,8 +44,14 @@ const payment = computed(() => {
   const x = tab.value!
   if (x.state === 'settled') return t('bar.screens.tab.paid-on', { amount: money(x.totalMinor), when: dateTime(x.closedAt!) })
   if (x.state === 'written_off') return t('bar.screens.tab.written-off-on', { when: dateTime(x.closedAt!), reason: x.reason ?? '', amount: money(x.totalMinor) })
-  return x.state === 'joined' ? t('bar.screens.tab.joined') : t('bar.screens.tab.not-paid')
+  return x.state === 'joined' ? joinedText(x.joinedTo) : t('bar.screens.tab.not-paid')
 })
+const joinedText = (j: Joined | null) => {
+  const name = j?.name ?? t('bar.screens.tabs.no-name')
+  if (j?.state === 'settled') return t('bar.screens.tab.joined-paid', { name, when: dateTime(j.closedAt!) })
+  if (j?.state === 'written_off') return t('bar.screens.tab.joined-written-off', { name, when: dateTime(j.closedAt!) })
+  return t('bar.screens.tab.joined-open', { name })
+}
 const saleDetail = (s: Sale) => [dateTime(s.at), t('bar.screens.tab.items', { count: s.items }), s.selfServed ? t('bar.screens.tab.self-served') : null, s.state === 'void' ? t('bar.screens.sales.state.void') : null].filter(Boolean).join(' · ')
 </script>
 

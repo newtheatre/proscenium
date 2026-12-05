@@ -1,9 +1,9 @@
 // EL-15 (N8): one photo per nomination, uploaded by the nominee while nominations are open and checked
 // by core. The nominee and officials see it; everyone signed in once it is valid and nominations close.
-import { all, can, first, nowMs, refuse, useSetting } from '#kit'
+import { all, can, first, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { detachFile, stageUpload } from '#modules/core'
+import { detachFile, discardFiles, stageUpload } from '#modules/core'
 import { requireElection } from './elections'
 import type { NominationRow } from './nominations'
 
@@ -62,10 +62,5 @@ export async function photosOf(nominationIdsSql: string, ...params: unknown[]): 
 /** Erasure: the person's candidate photos go at once; the next files sweep removes the bytes. */
 export async function erasePhotos(unit: UnitView, subject: { accountId?: string }): Promise<void> {
   if (!subject.accountId) return
-  const at = nowMs()
-  unit.add({
-    sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE owner_type = '${PHOTO_OWNER}' AND slot = '${PHOTO_SLOT}' AND state IN ('pending', 'ready', 'rejected')
-            AND owner_id IN (SELECT id FROM elections_nominations WHERE account_id IN (${accountScopeSql('?2')}))`,
-    params: [at, subject.accountId],
-  })
+  discardFiles(unit, { ownerType: PHOTO_OWNER, slot: PHOTO_SLOT, owners: { sql: `SELECT id FROM elections_nominations WHERE account_id IN (${accountScopeSql('?1')})`, params: [subject.accountId] } })
 }
