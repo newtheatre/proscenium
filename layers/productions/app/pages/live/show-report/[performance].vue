@@ -19,7 +19,11 @@ const draft = reactive({ departmentTermId: undefined as string | undefined, body
 const departments = computed(() => (data.value?.departments ?? []).map(d => ({ value: d.id, label: d.name })))
 const label = (x: { kind: string, act: number | null | undefined }) => t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
 const context = computed(() => data.value ? `${data.value.performance.productionTitle} · ${time(data.value.performance.startsAt)}` : undefined)
+// Submit stays pressable: pressed too soon, it says what is still to record (Matt's ruling on validity).
+const tried = ref(false)
 async function send() {
+  tried.value = true
+  if (missing.value) return
   await submit(null)
   await refresh()
 }
@@ -148,8 +152,9 @@ function addNote() {
             class="space-y-2"
           >
             <p
-              v-if="missing"
+              v-if="tried && missing"
               class="text-sm text-error"
+              role="alert"
             >
               {{ t('productions.report.still-to-record', { list: missing }) }}
             </p>
@@ -157,7 +162,7 @@ function addNote() {
               size="lg"
               block
               :label="t('productions.report.submit')"
-              :disabled="!!missing || queue.count.value > 0"
+              :disabled="queue.count.value > 0"
               :loading="busy"
               @click="send"
             />

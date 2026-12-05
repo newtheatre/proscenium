@@ -45,28 +45,34 @@ const facts = computed(() => {
     { label: t('programme-planning.plan.facts.placed'), value: t('programme-planning.plans.placed', { placed: o.placed, wanted: o.wanted }) },
   ]
 })
+// The board is where a season is worked out, so it leads; the entries and the call sit beside it, and
+// adding by hand, bringing a production, telling acts and closing go in the ellipsis menu.
 const actions = computed(() => {
   if (!plan.value) return []
-  const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value!.season.slug}/board`, lesser: true }
-  const seen = data.value?.may.viewEntries ? [board, { label: t('programme-planning.entries.open'), icon: 'i-lucide-list', to: `/console/programme/${data.value!.season.slug}/entries`, lesser: true }] : [board]
-  // Screen 10, N5: telling acts by hand, once the plan is published.
-  const tell = plan.value.state === 'published' && data.value?.may.publish ? [{ label: t('programme-planning.tell.open'), icon: 'i-lucide-send', lesser: true, onSelect: () => { telling.value = true } }] : []
-  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [...seen, ...tell]
-  return [
-    { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
-    { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', lesser: true, onSelect: () => { bringing.value = true } },
-    ...seen,
-    ...tell,
-  ]
+  const slug = data.value!.season.slug
+  const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${slug}/board` }
+  const entries = data.value?.may.viewEntries ? [{ label: t('programme-planning.entries.open'), icon: 'i-lucide-list', to: `/console/programme/${slug}/entries`, lesser: true }] : []
+  const call = data.value?.may.manage ? [{ label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${slug}/call`, lesser: true }] : []
+  return [board, ...entries, ...call]
 })
 
-// Screen 7 and closing (U8) sit in the ellipsis menu, so the bar keeps room for the season's name.
 const menu = computed(() => {
-  if (!plan.value || !data.value?.may.manage) return []
-  const call = { label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value.season.slug}/call` }
-  return plan.value.state === 'closed'
-    ? [call, { label: t('programme-planning.plan.reopen'), icon: 'i-lucide-lock-open', onSelect: () => { void setClosed(false) } }]
-    : [call, { label: t('programme-planning.plan.close'), icon: 'i-lucide-lock', onSelect: () => { void setClosed(true) } }]
+  if (!plan.value) return []
+  const open = plan.value.state !== 'closed'
+  const adding = data.value?.may.manageEntries && open
+    ? [
+        { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
+        { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', onSelect: () => { bringing.value = true } },
+      ]
+    : []
+  // Screen 10, N5: telling acts by hand, once the plan is published.
+  const tell = plan.value.state === 'published' && data.value?.may.publish ? [{ label: t('programme-planning.tell.open'), icon: 'i-lucide-send', onSelect: () => { telling.value = true } }] : []
+  const closing = !data.value?.may.manage
+    ? []
+    : open
+      ? [{ label: t('programme-planning.plan.close'), icon: 'i-lucide-lock', onSelect: () => { void setClosed(true) } }]
+      : [{ label: t('programme-planning.plan.reopen'), icon: 'i-lucide-lock-open', onSelect: () => { void setClosed(false) } }]
+  return [[...adding, ...tell], closing]
 })
 
 async function setClosed(closed: boolean, undoing = false) {
@@ -171,6 +177,7 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
               <RecordListItem
                 v-for="e in tray"
                 :key="e.id"
+                :to="`/console/programme/entries/${e.id}`"
                 :icon="e.state === 'accepted' ? 'i-lucide-circle-check' : 'i-lucide-circle-dashed'"
                 :name="e.title"
                 :description="describe(e)"

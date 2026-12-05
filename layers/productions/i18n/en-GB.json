@@ -77,7 +77,7 @@
   "productions.team.left-heading": "Left the team",
   "productions.abilities.task.view.label": "See a production's schedule",
   "productions.navigation.mine.label": "My productions",
-  "productions.mine.help": "The productions you are on now. Open one for its team and schedule.",
+  "productions.mine.help": "Your tasks across the productions you are on, then each production. Open one for its team, schedule and show reports.",
   "productions.mine.empty": "You are not on a production's team",
   "productions.mine.empty-help": "When a producer or director adds you to a team, the production appears here.",
   "productions.mine.no-dates": "No dates yet",
@@ -613,5 +613,13 @@
   "productions.engagement.reports": "Show reports",
   "productions.engagement.no-reports": "No show reports yet",
   "productions.engagement.no-reports-description": "Each performance's report appears here once the stage manager submits it.",
-  "productions.engagement.no-summary": "No summary given."
+  "productions.engagement.no-summary": "No summary given.",
+  "productions.mine.productions": "Productions",
+  "productions.my-tasks.title": "My tasks",
+  "productions.my-tasks.count.one": "{count} open task is yours.",
+  "productions.my-tasks.count.other": "{count} open tasks are yours.",
+  "productions.my-tasks.empty-help": "Tasks for your position, or set for you by name, appear here with their dates.",
+  "productions.my-tasks.all": "All tasks",
+  "productions.workspace.whole-schedule": "Whole schedule",
+  "productions.report.title-of": "Show report: {production}"
 }
