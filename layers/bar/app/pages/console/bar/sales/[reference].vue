@@ -4,6 +4,8 @@
      reason and what happened to the goods. The button names the amount. Payments decides whether a
      second person must approve it. -->
 <script setup lang="ts">
+import { quantityRefundMinor } from '../../../../../shared/refund-share'
+
 type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
 interface Reversal { id: string, state: 'requested' | 'succeeded' | 'failed', quantity: number, amountMinor: number, reason: string, stockOutcome: string, at: number }
 interface Line { id: string, label: string, quantity: number, unitMinor: number, amountMinor: number, reversedQuantity: number, reversedMinor: number, packaged: boolean, reversals: Reversal[] }
@@ -58,7 +60,7 @@ function startRefund() {
 const amountOf = (l: Line) => {
   const f = form.value?.lines[l.id]
   if (!f) return 0
-  return f.goodwill ? (f.goodwillMinor ?? 0) : f.quantity * l.unitMinor
+  return f.goodwill ? (f.goodwillMinor ?? 0) : f.quantity ? quantityRefundMinor(l, f.quantity) : 0
 }
 const total = computed(() => (data.value?.sale.lines ?? []).reduce((s, l) => s + amountOf(l), 0))
 const reasonItems = computed(() => (reasons.value?.terms ?? []).map(r => ({ value: r.id, label: r.label })))

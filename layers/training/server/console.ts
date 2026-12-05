@@ -27,6 +27,7 @@ export async function courseRows(read: CourseRead, q: string) {
     id: courses.id,
     title: courses.title,
     status: courses.status,
+    category: sql<string | null>`(SELECT label FROM core_terms t WHERE t.id = training_courses.category_term_id)`,
     version: sql<number | null>`(SELECT number FROM training_course_versions v WHERE v.id = training_courses.live_version_id)`,
     preparing: sql<number>`EXISTS (SELECT 1 FROM training_course_versions v WHERE v.course_id = training_courses.id AND v.status = 'in-preparation')`,
     current: sql<number>`(SELECT count(DISTINCT r.account_id) FROM training_records r WHERE r.course_id = training_courses.id AND ${inForce(at)})`,

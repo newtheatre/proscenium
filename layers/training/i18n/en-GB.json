@@ -967,5 +967,12 @@
   "training.ready-made.held-and-lapsing.description": "Training completed, places on sessions and training lapsing, by course, over the committee year.",
   "training.ready-made.holders": "Who holds each competency",
   "training.ready-made.holders.description": "How many people hold each competency today.",
-  "training.setup-steps.first-course": "Add your first course"
+  "training.setup-steps.first-course": "Add your first course",
+  "training.course-form.category": "Category",
+  "training.course-form.category-help": "Groups the course on the course lists. Edit the categories on Training's Lists tab in Admin.",
+  "training.course-form.no-category": "No category",
+  "training.courses.category": "Category",
+  "training.courses.any-category": "Any category",
+  "training.courses-list.column.category": "Category",
+  "training.courses-list.no-category": "None"
 }

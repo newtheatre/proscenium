@@ -11,6 +11,7 @@ import { requestRefund } from '#modules/payments'
 import type { OwnerEntry } from '#modules/payments'
 import { saleReversals, STOCK_OUTCOMES } from './db/schema'
 import { returnForRefund } from './stock'
+import { quantityRefundMinor } from '../shared/refund-share'
 
 export const REASONS = 'bar.refund-reason'
 const INCOME = { key: 'bar.income' }
@@ -150,7 +151,7 @@ export async function refundSale(unit: UnitView, reference: string, input: Refun
     seen.add(asked.lineId)
     if (asked.quantity === 0 && !asked.goodwillMinor) refuse('bar.refund.nothing', 'Choose a quantity, or an amount of goodwill.', { status: 422 })
     if (asked.quantity > 0 && asked.goodwillMinor) refuse('bar.refund.both', 'A line is refunded by quantity or by a goodwill amount, not both.', { status: 422 })
-    const amountMinor = asked.quantity > 0 ? asked.quantity * line!.unitMinor : asked.goodwillMinor!
+    const amountMinor = asked.quantity > 0 ? quantityRefundMinor(line!, asked.quantity) : asked.goodwillMinor!
     if (asked.quantity > line!.quantity - line!.reversedQuantity || amountMinor > line!.amountMinor - line!.reversedMinor)
       refuse(TOO_MUCH.code, TOO_MUCH.reason, { status: 409, remedy: TOO_MUCH.remedy })
     return { line: line!, quantity: asked.quantity, amountMinor }

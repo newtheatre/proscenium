@@ -2,9 +2,10 @@
 // M3): the catalogue with their own standing on each course, one course with an action per step,
 // and their training at a glance. Only ever the caller's rows.
 import { all, first, nowMs, refuse, useSetting } from '#kit'
+import { listTerms } from '#modules/core'
 import { accountScopeSql } from '#kit/accounts'
 import { waysToLearn, type PlaceState, type StepKind, type Way } from '../shared/states'
-import { getCourse, stepsOf, type Course, type Step } from './courses'
+import { CATEGORIES, getCourse, stepsOf, type Course, type Step } from './courses'
 import { lessonFor, lessonReached } from './lessons'
 import { progressOn, recordsOf, type RecordView, type StepProgress } from './progress'
 import { quizState } from './quizzes'
@@ -65,6 +66,7 @@ export interface CatalogueRow {
   slug: string
   title: string
   summary: string | null
+  category: { id: string, label: string } | null
   ways: Way[]
   mine: MyCourse | null
   /** For a course with a session step, its soonest session still taking sign-ups. */
@@ -77,12 +79,15 @@ export interface CatalogueRow {
 export async function catalogue(accountId: string | undefined): Promise<CatalogueRow[]> {
   const courses = (await all<{ id: string }>('SELECT id FROM training_courses WHERE status = \'live\' ORDER BY lower(title)'))
   const records = accountId ? await recordsOf(accountId) : []
+  // Retired categories still name the courses that kept them.
+  const labels = new Map((await listTerms(CATEGORIES, { includeRetired: true })).map(t => [t.id, t.label]))
   const out: CatalogueRow[] = []
   for (const { id } of courses) {
     const course = (await getCourse(id))!
     const kinds = course.liveVersionId ? (await stepsOf(course.liveVersionId)).map(s => s.kind) : []
     const needsSession = kinds.includes('session')
-    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null, nextSession: needsSession ? await nextSessionOf(id) : null, needsSession })
+    const category = course.categoryTermId && labels.has(course.categoryTermId) ? { id: course.categoryTermId, label: labels.get(course.categoryTermId)! } : null
+    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, category, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null, nextSession: needsSession ? await nextSessionOf(id) : null, needsSession })
   }
   return out
 }
