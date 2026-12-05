@@ -8,6 +8,7 @@ import scan from '../../server/api/inventory/desk/scan.get'
 import readDesk from '../../server/api/inventory/desk/loans/[id]/index.get'
 import checkOutRoute from '../../server/api/inventory/desk/loans/[id]/check-out.post'
 import returnRoute from '../../server/api/inventory/desk/loans/[id]/return.post'
+import readItem from '../../server/api/inventory/items/[id]/index.get'
 import { day, item, ready, shelf, type Shelf } from './stage'
 
 const app = server({
@@ -16,6 +17,7 @@ const app = server({
   'GET /api/inventory/desk/loans/:id': readDesk,
   'POST /api/inventory/desk/loans/:id/check-out': checkOutRoute,
   'POST /api/inventory/desk/loans/:id/return': returnRoute,
+  'GET /api/inventory/items/:id': readItem,
 })
 
 const desk = person(['inventory.loan.approve', 'inventory.loan.issue'])
@@ -120,6 +122,19 @@ describe('checking out (INV-22, L11, K2 to K5)', () => {
     ok(await outAll(loanId, { collectorAccountId: collector, overrideReason: 'trained-elsewhere' }, overrider))
     expect((await lines(loanId))[0]!.requirement_overridden_by).toBe(overrider.accountId)
     expect((await rows('SELECT responsible_account_id FROM inventory_loans WHERE id = ?', loanId))[0]).toEqual({ responsible_account_id: collector })
+  })
+})
+
+describe('the item page while it is out (S2)', () => {
+  it('names who has it and when it is due back for someone who may see the loan, and only them', async () => {
+    const s = await shelf()
+    const lantern = await item(s)
+    const loanId = await lend(s, [lantern])
+    expect(ok(await req('GET', `/api/inventory/items/${lantern}`))).toMatchObject({ loan: null, issuing: true, lending: true })
+    ok(await outAll(loanId))
+    expect(ok(await req('GET', `/api/inventory/items/${lantern}`)).loan).toEqual({ id: loanId, borrower: 'Albany Players', dueBackOn: day(5), dueBackAt: expect.any(Number) })
+    const looker = person([], { grants: [{ ability: 'inventory.item.view', via: 'role', record: { type: 'inventory.department', id: s.departmentId } }] } as any)
+    expect(ok(await req('GET', `/api/inventory/items/${lantern}`, undefined, looker))).toMatchObject({ loan: null, issuing: false, lending: false, item: { onLoan: true } })
   })
 })
 

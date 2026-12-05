@@ -61,6 +61,14 @@ export const actionsOfMeeting = (meetingId: string) => select('x.meeting_id = ?2
 /** GV-23.2: "Matters arising" lists the body's open actions live. */
 export const openActionsOfBody = (bodyId: string) => select('x.body_id = ?2 AND x.state = \'open\'', bodyId)
 
+/** How many open actions are past their date in the bodies the reader manages, for the console's home. */
+export async function countOverdueManaged(actor: Actor): Promise<number> {
+  const bodies = await managedBodies(actor)
+  if (!bodies.length) return 0
+  return (await first<{ n: number }>(`SELECT count(*) AS n FROM governance_actions x WHERE x.state = 'open' AND x.due_on < ?1
+    AND x.body_id IN (SELECT value FROM json_each(?2))`, await today(), JSON.stringify(bodies.map(b => b.id))))?.n ?? 0
+}
+
 /** GV-29.4: a person's own open actions and those of the posts they hold today, overdue first. */
 const MINE = `x.state = 'open' AND (x.owner_account_id IN (${accountScopeSql('?2')}) OR x.owner_post_id IN (SELECT t.post_id FROM governance_terms t
   LEFT JOIN governance_term_ends e ON e.term_id = t.id WHERE t.account_id IN (${accountScopeSql('?2')}) AND t.starts_on <= ?1 AND coalesce(${LAST_DAY}, '9999-12-31') >= ?1))`

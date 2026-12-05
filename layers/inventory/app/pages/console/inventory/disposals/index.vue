@@ -49,6 +49,16 @@ const sections = computed(() => [
             >
               <template #trailing>
                 <InventoryDisposalButtons
+                  class="max-sm:hidden"
+                  :disposal="d"
+                  :busy="busy"
+                  @decide="decide(d.id, $event)"
+                  @finish="finish(d.id)"
+                />
+              </template>
+              <template #below>
+                <InventoryDisposalButtons
+                  class="sm:hidden"
                   :disposal="d"
                   :busy="busy"
                   @decide="decide(d.id, $event)"

@@ -830,6 +830,10 @@ export const compRequests = defineTable('box_office_comp_requests', {
   decidedBy: col.account('decided_by', { role: 'actor', nullable: true }),
   decidedAt: col.timestamp('decided_at'),
   orderId: col.ref('box_office_orders', { nullable: true }),
+  // Companies part 13: the company a contact asked for, and its name then, so history reads right after a rename.
+  companyRef: col.internal(text('company_ref')),
+  companyName: col.internal(text('company_name')),
+  companyAllowance: col.internal(integer('company_allowance')),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -840,6 +844,7 @@ export const compRequests = defineTable('box_office_comp_requests', {
   extra: t => [
     index('box_office_comp_requests_performance').on(t.performanceId, t.state),
     index('box_office_comp_requests_state').on(t.state, t.createdAt),
+    index('box_office_comp_requests_company').on(t.companyRef, t.performanceId),
     check('box_office_comp_requests_quantity', sql`${t.quantity} > 0`),
     check('box_office_comp_requests_state', sql`${t.state} IN ('requested', 'approved', 'declined', 'issued', 'withdrawn')`),
     check('box_office_comp_requests_not_own', sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.requestedBy}`),

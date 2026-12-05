@@ -63,6 +63,7 @@ async function act(r: Row, verb: 'approve' | 'confirm' | 'keep') {
 const declining = ref<Row | null>(null)
 const reason = ref<string | undefined>(undefined)
 const declineRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const declineForm = useFormRef('declineForm')
 function openDecline(r: Row) {
   declining.value = r
   reason.value = undefined
@@ -107,7 +108,7 @@ const rowActions = (r: Row): DropdownMenuItem[] => {
     :empty="{ title: t('payments.screens.refunds.empty.title'), description: t('payments.screens.refunds.empty-help'), icon: 'i-lucide-undo-2' }"
   >
     <template #cell-amount="{ row }">
-      <span class="font-medium">{{ money(row.amountMinor, row.currency) }}</span>
+      <span class="font-medium tabular-nums">{{ money(row.amountMinor, row.currency) }}</span>
     </template>
     <template #cell-method="{ row }">
       {{ methodLabel(row.method) }}
@@ -153,6 +154,7 @@ const rowActions = (r: Row): DropdownMenuItem[] => {
       <template #body>
         <UForm
           id="decline-refund"
+          ref="declineForm"
           class="space-y-4"
           :state="{ reason }"
           :validate="() => needs({ reason })"
@@ -177,6 +179,7 @@ const rowActions = (r: Row): DropdownMenuItem[] => {
         <UButton
           type="submit"
           form="decline-refund"
+          :loading="declineForm?.loading"
           :label="t('payments.screens.refunds.decline-button')"
         />
       </template>

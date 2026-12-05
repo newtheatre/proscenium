@@ -8,16 +8,27 @@ export function useItemPage(page: Ref<ItemPage | null | undefined>) {
   const { money } = useMoneyText()
 
   const nextDue = (i: ItemDetail) => i.nextDueOn ? day(i.nextDueOn) : t('inventory.item.none-due')
+  // Who has it and when it is due back, in place of the store it is not in (S2).
+  const where = (p: ItemPage) => {
+    const i = p.item
+    if (i.tracking === 'counted') return { label: t('inventory.item.quantity'), value: String(i.quantity) }
+    if (p.loan) return { label: t('inventory.item.with'), value: p.loan.borrower, to: `/console/inventory/loans/${p.loan.id}` }
+    return { label: t('inventory.item.now-at'), value: i.onLoan ? t('inventory.item.out-on-loan') : i.location }
+  }
+  const lending = (p: ItemPage) => p.loan
+    ? { label: t('inventory.item.due-back'), value: p.loan.dueBackAt < Date.now() ? t('inventory.item.overdue', { date: day(p.loan.dueBackOn) }) : day(p.loan.dueBackOn) }
+    : { label: t('inventory.item.loan'), value: t(p.item.onLoan ? 'inventory.item.on-loan' : p.item.lendable ? 'inventory.item.lendable' : 'inventory.item.not-lendable') }
   const summary = computed(() => {
-    const i = page.value?.item
-    if (!i) return []
+    const p = page.value
+    if (!p) return []
+    const i = p.item
     return [
       { label: t('inventory.item.department'), value: i.department },
       { label: t('inventory.item.category'), value: i.category },
-      i.tracking === 'counted' ? { label: t('inventory.item.quantity'), value: String(i.quantity) } : { label: t('inventory.item.now-at'), value: i.location },
+      where(p),
       { label: t('inventory.item.condition'), value: t(`inventory.conditions.${i.condition}`) },
       { label: t('inventory.item.next-due'), value: nextDue(i) },
-      { label: t('inventory.item.loan'), value: t(i.onLoan ? 'inventory.item.on-loan' : i.lendable ? 'inventory.item.lendable' : 'inventory.item.not-lendable') },
+      lending(p),
     ]
   })
 
