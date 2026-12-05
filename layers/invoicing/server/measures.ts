@@ -4,7 +4,7 @@ import { all, type Breakdown, type MeasureQuery, type MeasureRow } from '#kit'
 import { previousDate } from '#kit/clock'
 
 type Answer = Promise<{ rows: MeasureRow[] } | 'unsupported'>
-export const PARTY_KIND = "CASE WHEN i.party_module IS NULL THEN 'one-off' WHEN i.party_module = 'core' THEN 'person' ELSE i.party_module END"
+const PARTY_KIND = "CASE WHEN i.party_module IS NULL THEN 'one-off' WHEN i.party_module = 'core' THEN 'person' ELSE i.party_module END"
 const OWED = (overdue: boolean) => `SELECT ${PARTY_KIND} AS party_kind, i.currency,
     sum(i.total_minor - coalesce((SELECT sum(a.amount_minor) FROM invoicing_allocations a WHERE a.invoice_id = i.id AND a.on_date <= ?1), 0)) AS value
   FROM invoicing_invoices i WHERE i.direction = 'out' AND i.kind = 'invoice' AND i.state IN ('open', 'closed') AND i.issue_on <= ?1

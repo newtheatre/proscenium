@@ -54,6 +54,31 @@ const journal = (key: string, vat: number, at: number) => ({
     { account: { key: 'tickets.deferred' }, amountMinor: -vat, forModule: 'tickets' },
   ],
 })
+// Ticket money credited to deferred income (a liability) as Box office posts it, and a purchase
+// capitalised on an asset account.
+const deferredSale = (key: string, net: number, vat: number, at: number) => ({
+  key, source: source('payments', key), kind: 'transfer' as const, occurredAt: at,
+  entries: [
+    { account: { key: 'tickets.cash' }, amountMinor: net + vat, forModule: 'tickets' },
+    { account: { key: 'tickets.deferred' }, amountMinor: -net, forModule: 'tickets', taxCode: 'standard', taxMinor: -vat },
+    { account: { key: 'finance.vat-output' }, amountMinor: -vat, forModule: 'finance' },
+  ],
+})
+const assetBought = (key: string, net: number, vat: number, at: number) => ({
+  key, source: source('payments', key), kind: 'transfer' as const, occurredAt: at,
+  entries: [
+    { account: { key: 'tickets.cash' }, amountMinor: net, forModule: 'tickets', taxCode: 'standard', taxMinor: vat },
+    { account: { key: 'finance.vat-input' }, amountMinor: vat, forModule: 'finance' },
+    { account: { key: 'tickets.deferred' }, amountMinor: -(net + vat), forModule: 'tickets' },
+  ],
+})
+const outsideSale = (key: string, net: number, at: number) => ({
+  key, source: source('payments', key), kind: 'transfer' as const, occurredAt: at,
+  entries: [
+    { account: { key: 'tickets.cash' }, amountMinor: net, forModule: 'tickets' },
+    { account: { key: 'tickets.income' }, amountMinor: -net, forModule: 'tickets', taxCode: 'outside', taxMinor: 0 },
+  ],
+})
 
 beforeAll(async () => {
   setClock(NOV_30)
@@ -67,6 +92,10 @@ beforeAll(async () => {
   await commit(unit => postEntries(unit.view(), fee('fin07:3', 100, 20, NOV_30)))
   await commit(unit => postEntries(unit.view(), journal('fin07:4', 30, NOV_30)))
   await commit(unit => postEntries(unit.view(), sale('fin07:5', 5000, 1000, NOV_30 - DAY)))
+  await commit(unit => postEntries(unit.view(), deferredSale('fin07:6', 1000, 200, NOV_30 - 2 * DAY)))
+  await commit(unit => postEntries(unit.view(), assetBought('fin07:7', 500, 100, NOV_30 - 2 * DAY)))
+  await commit(unit => postEntries(unit.view(), outsideSale('fin07:8', 800, NOV_30 - 3 * DAY)))
+  await commit(unit => postEntries(unit.view(), sale('fin07:9', 400, 80, NOV_30 - 3 * DAY)))
 })
 
 describe('the VAT return (FIN-07)', () => {
@@ -92,6 +121,21 @@ describe('the VAT return (FIN-07)', () => {
     const { body } = await get('/api/finance/vat?from=2026-11-29&to=2026-11-29')
     expect(body.report).toMatchObject({ scheme: 'cash', sales: [{ code: 'standard', netMinor: 5000, taxMinor: 1000 }], purchases: [], dueMinor: 1000 })
     await set('finance.tax.scheme', 'standard')
+  })
+
+  it('counts a sale credited to a liability and a purchase debited to an asset in the rows', async () => {
+    const { body } = await get('/api/finance/vat?from=2026-11-28&to=2026-11-28')
+    expect(body.report).toMatchObject({
+      sales: [{ code: 'standard', netMinor: 1000, taxMinor: 200 }],
+      purchases: [{ code: 'standard', netMinor: 500, taxMinor: 100 }],
+      otherOutputMinor: 0, otherInputMinor: 0, outputMinor: 200, inputMinor: 100, dueMinor: 100,
+    })
+  })
+
+  it('leaves codes that are not on the VAT return off it', async () => {
+    const { body } = await get('/api/finance/vat?from=2026-11-27&to=2026-11-27')
+    expect(body.report.sales).toEqual([{ code: 'standard', label: 'Standard rate', netMinor: 400, taxMinor: 80 }])
+    expect(body.report).toMatchObject({ purchases: [], otherOutputMinor: 0, outputMinor: 80, dueMinor: 80 })
   })
 
   it('refuses a range that runs backwards', async () => {

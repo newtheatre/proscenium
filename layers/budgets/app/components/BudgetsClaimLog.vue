@@ -14,7 +14,7 @@ const text = useBudgetText()
       v-for="(e, i) in events"
       :key="i"
       icon="i-lucide-history"
-      :name="t(`budgets.screens.claim-actions.${e.action}`)"
+      :name="t(`budgets.screens.claim-actions.${e.outside ? 'paid-outside' : e.action}`)"
       :description="[dateTime(e.at), e.byName, e.amountMinor ? text.money(e.amountMinor, currency) : null, e.note].filter(Boolean).join(' · ')"
     />
   </RecordList>

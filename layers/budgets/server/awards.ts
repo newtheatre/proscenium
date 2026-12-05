@@ -3,8 +3,10 @@
 // the company's answer is recorded; accepted, it counts as committed on its line until it is closed.
 // The company is an opaque Companies id, named through core.record-resolver so neither module imports the other.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
-import { requireLine } from './budgets'
+import { sql } from 'drizzle-orm'
+import { all, can, first, inAccountScope, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { previousDate } from '#kit/clock'
+import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
 import { tellContacts } from './award-contacts'
 import { PAID_AS, type AWARD_STATES } from './db/schema'
@@ -101,24 +103,24 @@ async function checkFields(input: AwardFields): Promise<void> {
 const VALUES = (i: AwardFields) => [i.productionId, i.companyId, i.lineId, i.title, i.amountMinor, i.paidAs, i.conditions || null, i.claimBy]
 const SETS = 'production_id = ?, company_id = ?, line_id = ?, title = ?, amount_minor = ?, paid_as = ?, conditions = ?, claim_by = ?'
 
-export async function createAward(unit: UnitView, input: AwardFields): Promise<string> {
+export async function createAward(unit: UnitView, actor: Actor, input: AwardFields): Promise<string> {
   await checkFields(input)
   const id = newId('bfa')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO budgets_awards (id, production_id, company_id, line_id, title, amount_minor, paid_as, conditions, claim_by, state, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
-    params: [id, ...VALUES(input), at, at],
+    sql: `INSERT INTO budgets_awards (id, production_id, company_id, line_id, title, amount_minor, paid_as, conditions, claim_by, state, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
+    params: [id, ...VALUES(input), actor.accountId ?? null, at, at],
   })
   unit.audit({ action: 'create', record: ['budgets.award', id], detail: { amountMinor: input.amountMinor } })
   return id
 }
 
-/** A draft changes freely; once offered, its terms are what the company was offered. */
-export async function updateAward(unit: UnitView, award: Award, input: AwardFields): Promise<void> {
+/** A draft changes freely, and whoever changes it drafted it (C4); once offered, its terms are what the company was offered. */
+export async function updateAward(unit: UnitView, actor: Actor, award: Award, input: AwardFields): Promise<void> {
   if (award.state !== 'draft') refuse('budgets.award.offered', 'This award has been offered, so its terms stay as they are. Withdraw it and offer another.', { status: 409 })
   await checkFields(input)
-  unit.add({ sql: `UPDATE budgets_awards SET ${SETS}, updated_at = ? WHERE id = ? AND state = 'draft'`, params: [...VALUES(input), nowMs(), award.id] }).expect(1, CHANGED)
+  unit.add({ sql: `UPDATE budgets_awards SET ${SETS}, created_by = ?, updated_at = ? WHERE id = ? AND state = 'draft'`, params: [...VALUES(input), actor.accountId ?? null, nowMs(), award.id] }).expect(1, CHANGED)
   unit.audit({ action: 'update', record: ['budgets.award', award.id] })
 }
 
@@ -147,9 +149,37 @@ const STAMP: Record<AwardStep, string> = {
 /** The date a duration setting's whole days after `on`. */
 async function daysAfter(on: string, key: 'budgets.awards.respond-within' | 'budgets.awards.remind-before'): Promise<string> {
   const within = await useSetting(key) as number
-  return new Date(Date.parse(on) + Math.ceil(within * SECOND / DAY) * DAY).toISOString().slice(0, 10) // not-policy: the date part
+  return previousDate(on, -Math.ceil(within * SECOND / DAY))
 }
 const respondBy = async (): Promise<string> => daysAfter(await today(), 'budgets.awards.respond-within')
+
+/**
+ * Ruling 10, C3 at the offer: an award that would take its line over, counting pending claims and the
+ * line's other offers, is offered only by a holder of claim.approve-any.
+ */
+async function checkWithinBudget(actor: Actor, award: Award): Promise<void> {
+  const { budget } = await requireLine(award.lineId)
+  const line = (await budgetLines(budget)).lines.find(l => l.id === award.lineId)
+  const offered = await first<{ total: number }>("SELECT coalesce(sum(amount_minor), 0) AS total FROM budgets_awards WHERE line_id = ? AND state = 'offered' AND id <> ?", award.lineId, award.id)
+  const overMinor = award.amountMinor - ((line ? leftAfterPending(line.figures) : 0) - (offered?.total ?? 0))
+  if (overMinor > 0 && !(await can(actor, 'budgets.claim.approve-any')).allowed)
+    refuse('budgets.award.over-budget', 'Offering this would take the line over budget, so the treasurer offers it.', { status: 409, detail: { overMinor: String(overMinor) }, remedy: 'Ask the treasurer to offer it, or lower the amount.' })
+}
+
+const SECOND_PERSON = {
+  code: 'budgets.award.second',
+  reason: 'This award is more than one person may commit alone, so a treasurer other than whoever drafted it offers it.',
+  remedy: 'Ask the treasurer to offer it, or lower the amount.',
+}
+
+/** Ruling 10, C4 at the offer: above the threshold, a holder of claim.approve-any who did not draft the terms. */
+async function checkSecondPerson(unit: UnitView, actor: Actor, award: Award): Promise<void> {
+  const above = await useSetting('budgets.claims.second-approval-above') as number | null
+  if (above === null || award.amountMinor <= above) return
+  if (!actor.accountId || !(await can(actor, 'budgets.claim.approve-any')).allowed) refuse(SECOND_PERSON.code, SECOND_PERSON.reason, { status: 403, remedy: SECOND_PERSON.remedy })
+  unit.add(sql`UPDATE budgets_awards SET updated_at = updated_at WHERE id = ${award.id} AND state = 'draft' AND amount_minor = ${award.amountMinor}
+    AND (created_by IS NULL OR NOT ${inAccountScope('created_by', actor.accountId!)})`).expect(1, SECOND_PERSON)
+}
 
 /**
  * Part 3 by hand. Offering needs the line still live; withdrawing needs a note. Accepting or declining
@@ -159,7 +189,11 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
   const move = MOVES[step]
   if (!move.from.includes(award.state)) refuse('budgets.award.wrong-state', 'This award cannot do that now.', { status: 409, detail: { state: award.state } })
   if (step === 'withdraw' && !note) field('note', 'budgets.award.note-needed', 'Say why the award is withdrawn.')
-  if (step === 'offer') await checkFields(award)
+  if (step === 'offer') {
+    await checkFields(award)
+    await checkWithinBudget(actor, award)
+    await checkSecondPerson(unit, actor, award)
+  }
   const answerBy = step === 'offer' ? await respondBy() : null
   unit.add({
     sql: `UPDATE budgets_awards SET state = ?1, ${STAMP[step]}, note = coalesce(?6, note), updated_at = ?4 WHERE id = ?7 AND state = ?2`,
@@ -177,8 +211,10 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
 /** The daily task: an accepted award past its last day to claim closes, so it stops counting as committed. */
 export async function closeLapsedAwards(unit: UnitView, on: string): Promise<void> {
   const at = nowMs()
-  for (const { id } of await all<{ id: string }>("SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ?", on)) {
-    unit.add({ sql: "UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted'", params: [at, at, id] })
+  // A claim made in time but not yet decided keeps its award open, so it can still be approved.
+  const undecided = "NOT EXISTS (SELECT 1 FROM budgets_claims c WHERE c.award_id = budgets_awards.id AND c.state IN ('submitted', 'returned'))"
+  for (const { id } of await all<{ id: string }>(`SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ? AND ${undecided}`, on)) {
+    unit.add({ sql: `UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted' AND ${undecided}`, params: [at, at, id] })
     unit.audit({ action: 'state', record: ['budgets.award', id], detail: { from: 'accepted', to: 'closed' } })
   }
 }

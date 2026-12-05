@@ -6,7 +6,7 @@ import { accountsSource } from '../../sources'
 export default accountsSource({
   label: 'communications.sources.ability-holders',
   side: 'members',
-  parameters: { ability: { kind: 'code' }, recordType: { kind: 'code', optional: true }, recordId: { kind: 'code', optional: true } },
+  parameters: { ability: { kind: 'ability' }, recordType: { kind: 'code', optional: true }, recordId: { kind: 'code', optional: true } },
   notices: false,
   ability: 'core.role.read',
 }, async (params) => {

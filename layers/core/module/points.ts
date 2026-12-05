@@ -175,10 +175,8 @@ export const points = {
   'core.public-lines': point({ kind: 'code', contract: 'public-lines' }),
   // A short note under a field on one of core's records, such as a company name another module keeps in step.
   'core.field-note': point({ kind: 'code', contract: 'field-note' }),
-  'core.setup-step': point({
-    kind: 'data',
-    schema: z.object({ id: z.string(), required: z.boolean(), to: z.string().startsWith('/'), order: z.number().int().optional() }).strict(),
-  }),
+  // A switched-on module's first steps, after core's own on "Get your theatre ready" (M6).
+  'core.setup-step': point({ kind: 'code', contract: 'setup-step' }),
   'core.health-check': point({ kind: 'code', contract: 'health-check' }),
   // A season's own public words (C-67), such as a festival's "event" for production.
   'core.public-wording': point({ kind: 'code', contract: 'public-wording' }),

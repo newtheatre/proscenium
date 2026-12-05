@@ -1,9 +1,8 @@
 // A licence fee falling due becomes a commitment (BC-18): one approved request on the production's budget,
 // on its first live Rights line, keyed on the fee, replaced when the fee is announced again and withdrawn with it.
-import { first, newId, nowMs, wordsFrom, type EventRow, type UnitView } from '#kit'
-import catalogue from '../i18n/en-GB.json'
+import { first, newId, nowMs, type EventRow, type UnitView } from '#kit'
+import { say } from './say'
 
-const say = wordsFrom(catalogue)
 const DUE = 'productions.licence.fee-due'
 const WITHDRAWN = 'productions.licence.fee-withdrawn'
 

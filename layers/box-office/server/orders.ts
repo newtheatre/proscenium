@@ -6,7 +6,8 @@ import { lineKey, unnamedLines, withSections } from './line-names'
 import catalogue from '../i18n/en-GB.json'
 import { HIDDEN_TYPE } from './ticket-types'
 
-const say = wordsFrom(catalogue)
+/** The module's words, for the variables a message carries. */
+export const say = wordsFrom(catalogue)
 
 export interface OrderRow { id: string, reference: string, state: string, account_id: string | null, currency: string, total_minor: number, expires_at: number | null, release_at: number | null, intent_id: string | null, confirm_email: string | null, confirm_name: string | null, booked_with: string | null, admit_on_payment: number, sold_by: string | null }
 /** band_name is null when the production has one band; withSections also drops it where the type is sold in one section. */
@@ -65,7 +66,7 @@ export async function wordsFor(order: Pick<OrderRow, 'currency'>, lines: LineRow
     const name = unnamed.has(lineKey(line)) ? '' : line.band_name ? `${line.band_name}, ${line.type_name}` : line.type_name
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
-  const said = [...counts].map(([name, count]) => name ? `${count} × ${name}` : count === 1 ? '1 ticket' : `${count} tickets`).join(', ')
+  const said = [...counts].map(([name, count]) => name ? say('box-office.email.tickets.named', { count: String(count), name }) : say('box-office.email.tickets', { count })).join(', ')
   return {
     show: production.title,
     when: performance.shape === 'drop-in'
@@ -73,8 +74,7 @@ export async function wordsFor(order: Pick<OrderRow, 'currency'>, lines: LineRow
       : new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(performance.startsAt),
     tickets: said,
     /** The tickets, with the age every holder must be where the production is age-restricted, for the messages that carry the tickets. */
-    ticketsWithAge: said
-      + (production.ageRestricted && production.ageMin !== null ? `. Everyone using these tickets must be ${production.ageMin} or over; ID may be checked.` : ''),
+    ticketsWithAge: production.ageRestricted && production.ageMin !== null ? say('box-office.email.tickets.age', { tickets: said, age: production.ageMin }) : said,
     amount: new Intl.NumberFormat(locale, { style: 'currency', currency: order.currency }).format(amountMinor / 100), // not-policy: minor units to units; every currency sold here has two decimals
     timeOf: (at: number) => new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(at),
     startsAt: performance.startsAt,

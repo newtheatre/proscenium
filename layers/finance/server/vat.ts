@@ -3,8 +3,9 @@
 import { z } from 'zod'
 import { refuse, today, usePoint, useSetting } from '#kit'
 import { listPeriods } from './periods'
-import { rangeOf, toCsv } from './reports'
+import { ledgerRangeOf, toCsv } from './reports'
 import { listTaxCodes, taxTotals, type TaxTotal } from './tax'
+import { major as majorIn } from './sealed'
 import type { VatFigures, VatLine } from './points/vat-figures'
 
 export interface VatRow extends VatLine { label: string }
@@ -42,8 +43,8 @@ function fromLedger(totals: TaxTotal[], sales: Sums, purchases: Sums): { otherOu
   for (const t of totals) {
     if (t.vatAccount === 'output') output -= t.amountMinor
     else if (t.vatAccount === 'input') input += t.amountMinor
-    else if (t.accountKind === 'income') add(theirSales, t.taxCode, -t.amountMinor, -t.taxMinor)
-    else if (t.accountKind === 'expense') add(theirPurchases, t.taxCode, t.amountMinor, t.taxMinor)
+    else if (t.accountKind === 'income' || t.accountKind === 'liability') add(theirSales, t.taxCode, -t.amountMinor, -t.taxMinor)
+    else if (t.accountKind === 'expense' || t.accountKind === 'asset') add(theirPurchases, t.taxCode, t.amountMinor, t.taxMinor)
   }
   for (const [code, v] of theirSales) add(sales, code, v.netMinor, v.taxMinor)
   for (const [code, v] of theirPurchases) add(purchases, code, v.netMinor, v.taxMinor)
@@ -66,7 +67,7 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   const purchases: Sums = new Map()
   const own = await usePoint<VatFigures>('finance.vat-figures')
   const ownFigures = own.map(c => c.module)
-  const other = fromLedger(await taxTotals(await rangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
+  const other = fromLedger(await taxTotals(await ledgerRangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
   for (const { value } of own) {
     const figures = await value.figures({ from, to, scheme })
     for (const r of figures.sales) add(sales, r.code, r.netMinor, r.taxMinor)
@@ -75,14 +76,15 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
     other.otherInputMinor += figures.otherInputMinor ?? 0
   }
   const { otherOutputMinor, otherInputMinor } = other
-  const labels = new Map((await listTaxCodes()).map(c => [c.code, c.label]))
-  const rowsOf = (sums: Sums) => [...sums].filter(([code]) => code !== 'none').map(([code, s]) => ({ code, label: labels.get(code) ?? code, ...s })).sort((a, b) => a.code.localeCompare(b.code))
+  const codes = new Map((await listTaxCodes()).map(c => [c.code, c]))
+  const onReturn = (code: string) => code !== 'none' && codes.get(code)?.inScope !== false
+  const rowsOf = (sums: Sums) => [...sums].filter(([code]) => onReturn(code)).map(([code, s]) => ({ code, label: codes.get(code)?.label ?? code, ...s })).sort((a, b) => a.code.localeCompare(b.code))
   const outputMinor = taxOf(sales) + otherOutputMinor
   const inputMinor = taxOf(purchases) + otherInputMinor
   return { registered, scheme, from, to, sales: rowsOf(sales), purchases: rowsOf(purchases), otherOutputMinor, otherInputMinor, outputMinor, inputMinor, dueMinor: outputMinor - inputMinor, ownFigures }
 }
 
-const major = (minor: number) => (minor / 100).toFixed(2) // not-policy: pence to pounds
+const major = (minor: number) => majorIn(minor, 'GBP') // not-policy: a VAT return is in sterling
 
 export const VAT_CSV_WORDS = ['section', 'code', 'net', 'vat', 'sales', 'purchases', 'other', 'output', 'input', 'due'] as const
 export type VatCsvWords = Record<typeof VAT_CSV_WORDS[number], string>

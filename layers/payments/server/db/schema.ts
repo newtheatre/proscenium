@@ -223,6 +223,9 @@ export const attemptEvents = defineTable('payments_attempt_events', {
   extra: t => [index('payments_attempt_events_attempt').on(t.attemptId, t.at)],
 })
 
+// How a failed refund was paid outside the provider: a disbursement's methods, validated at the write path.
+export const REFUND_PAID_BY = ['bank-transfer', 'cheque', 'petty-cash', 'parent-body'] as const
+
 export const refunds = defineTable('payments_refunds', {
   id: col.id(),
   // The payment being refunded: a refund always goes back the way the money came.
@@ -241,6 +244,9 @@ export const refunds = defineTable('payments_refunds', {
   // A cash refund is handed back from a till session, and counts against its expected cash.
   sessionId: col.ref('payments_sessions', { nullable: true }),
   feeReturnedMinor: col.minor('fee_returned_minor'),
+  // A failed refund tried again, or paid another way, is a new refund pointing at the failed one.
+  retryOf: col.ref('payments_refunds', { nullable: true }),
+  paidBy: col.internal(text('paid_by', { enum: REFUND_PAID_BY })),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -250,6 +256,7 @@ export const refunds = defineTable('payments_refunds', {
   extra: t => [
     uniqueIndex('payments_refunds_idempotency_key').on(t.idempotencyKey),
     index('payments_refunds_part').on(t.partId),
+    uniqueIndex('payments_refunds_retried_once').on(t.retryOf).where(sql`retry_of IS NOT NULL`),
     // The Refunds list, newest first.
     index('payments_refunds_created').on(t.createdAt),
     index('payments_refunds_waiting').on(t.state).where(sql`state IN ('requested', 'approved', 'sent', 'failed')`),

@@ -1,15 +1,14 @@
 <!-- Recording that the chosen claims were paid (BC-30): how, when and with what reference. Payments
      records one payment out per claim, each for what is still owed, to the claimant's bank details
-     when they are on file. -->
+     when they are on file. While Payments is off, Budgets marks them paid outside the app (ruling 8). -->
 <script setup lang="ts">
 import type { ClaimToPay, PayGroup } from '../composables/usePaymentsToMake'
 
-const props = defineProps<{ group: PayGroup | null, claims: ClaimToPay[] }>()
+const props = defineProps<{ group: PayGroup | null, claims: ClaimToPay[], outside?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
-const { $api } = useNuxtApp()
 const text = useBudgetText()
 const METHOD_OF = { 'bank-transfer': 'bank-transfer', 'parent-body': 'parent-body', 'cash': 'petty-cash', 'cheque': 'cheque' } as const
 const methods = ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body'] as const
@@ -21,21 +20,18 @@ const { refusal, attempt, today } = useRecordDialog(open, formEl, () => {
 })
 const total = computed(() => props.claims.reduce((sum, c) => sum + c.owedMinor, 0))
 
+const recordPaid = useRecordPayment()
 async function save() {
-  const done = await attempt(key => $api('/api/payments/disbursements', {
-    method: 'POST',
-    headers: { 'idempotency-key': key },
-    body: { owner: 'budgets', parts: props.claims.map(c => ({ record: c.id, amountMinor: c.owedMinor })), method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null },
-  }))
-  if (done) emit('recorded')
+  const how = { outside: !!props.outside, method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null }
+  if (await attempt(key => recordPaid(props.claims, how, key))) emit('recorded')
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="t('budgets.screens.to-pay.record')"
-    :description="group ? t('budgets.screens.to-pay.record-help', { person: group.claimant, amount: text.money(total, group.currency), count: claims.length }) : ''"
+    :title="t(outside ? 'budgets.screens.to-pay.outside' : 'budgets.screens.to-pay.record')"
+    :description="group ? t(outside ? 'budgets.screens.to-pay.outside-help' : 'budgets.screens.to-pay.record-help', { person: group.claimant, amount: text.money(total, group.currency), count: claims.length }) : ''"
   >
     <template #body>
       <UForm
@@ -49,6 +45,7 @@ async function save() {
       >
         <RefusalNotice :refusal="refusal" />
         <UFormField
+          v-if="!outside"
           name="method"
           :label="t('budgets.screens.to-pay.method')"
           required

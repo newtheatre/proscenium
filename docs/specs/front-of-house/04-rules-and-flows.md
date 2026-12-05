@@ -18,7 +18,7 @@ Rules:
 1. The two settings are read when the shift is created or its times change. A later change to a setting does not move shifts that already exist; the settings screen says so.
 2. **Extend tonight.** A person leading the shift, or a manager, may move `window_closes_at` later for every shift of the performance, in steps of 30 minutes, to at most six hours after `ends_at`. It is audited and shown on the board. It never moves the window earlier.
 3. **When the performance moves.** On core's rescheduled event, every shift of the performance has its four times recomputed by the same offsets it had, in the event's unit of work. People with a live assignment are told. A person may then release the shift without the notice rule applying.
-4. **When the performance is cancelled.** Every shift becomes cancelled, every live assignment becomes released, and people are told once, in one notification.
+4. **When the performance is cancelled.** Every shift becomes cancelled, every live assignment becomes released, and people are told once, in one notification. If the performance is then reinstated, the shifts the cancellation cancelled go back to draft with nobody on them, for the manager to publish again; a shift a manager had cancelled with a reason before stays cancelled (ruling, 1 December 2026).
 5. **Closing.** The task `front-of-house.close-shifts` marks a shift completed once its window has closed. It does not resolve who worked; sign-off does (below), and the task does it for a shift not tied to a performance.
 6. The window is the same for everyone on a shift. Two duties at one performance may have different windows, because their call times differ.
 

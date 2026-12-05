@@ -113,8 +113,9 @@ export default defineModule({
   },
 
   calls: {
-    // Asking a provider to start a payment. The reconcile task asks after one with no answer as well.
-    'payments.start-payment': call({ reconcileAfter: '3m' }),
+    // Asking a provider to start a payment. One with no answer is asked after for a day, then given
+    // up; the attempt itself stays for Payments' own reconcile task and the attention list.
+    'payments.start-payment': call({ reconcileAfter: '3m', giveUpAfter: '1d' }),
   },
 
   jobs: {
@@ -122,6 +123,8 @@ export default defineModule({
     'payments.handle-webhook': job({ payload: z.object({ webhookEventId: z.string() }), retries: 8 }),
     // Asks the provider to send one approved refund, with its idempotency key. Retried while pending.
     'payments.send-refund': job({ payload: z.object({ refundId: z.string() }), retries: 8 }),
+    // A succeeded refund's entries, deferring while the module that sold it is switched off.
+    'payments.settle-refund': job({ payload: z.object({ refundId: z.string() }) }),
     // The receipts of a till sale once it is paid, each person's in a unit of its own. Retried for any not sent.
     'payments.till-receipts': job({ payload: z.object({ intentId: z.string() }), retries: 5 }),
   },
@@ -186,6 +189,7 @@ export default defineModule({
     'payments.settlement': [{ id: 'payments' }],
     'finance.period-close-check': [{ id: 'payments.money-in-flight', file: 'money-in-flight' }],
     'core.health-check': [{ id: 'payments.unknown-attempts', file: 'unknown-attempts' }],
+    'core.setup-step': [{ id: 'payments.first-provider', file: 'first-provider' }],
     // Asks for a provider's keys only once an account with that provider is added and lacks them.
     'core.credential-use': [{ id: 'payments.provider-keys', file: 'provider-keys' }],
     // What the policies say about paying (/policies): which card companies are really connected,
@@ -201,7 +205,7 @@ export default defineModule({
     ],
     'core.privacy-record': [
       { id: 'payments.payees', holds: 'Your bank account name, sort code and account number, if you give them to be paid back', why: 'To pay you money the theatre owes you, such as an expense claim', basis: 'To carry out our contract with you', keptFor: 'payments.payees.keep-for', order: 122 },
-      { id: 'payments.payments', holds: 'Payments and refunds: the amount, the type of card and its last four digits', why: 'To match payments to orders and make refunds', basis: 'To carry out our contract with you, and a legal duty (tax and accounting law)', keptFor: 'For as long as tax and accounting law requires', order: 120 },
+      { id: 'payments.payments', holds: 'Payments and refunds: the amount, whether it succeeded, how a card was presented (such as contactless) and the payment company\'s reference', why: 'To match payments to orders and make refunds', basis: 'To carry out our contract with you, and a legal duty (tax and accounting law)', keptFor: 'For as long as tax and accounting law requires', order: 120 },
       { id: 'payments.till-receipts', holds: 'An email address you give at the till for your receipt, or your account if you are found there', why: 'To send you a receipt for what you paid', basis: 'To carry out our contract with you', keptFor: 'A typed address until the receipt is sent; the account with the payment', order: 121 },
     ],
     // The till's receipts: one for a whole sale, or one for each person of a sale split by item, to a

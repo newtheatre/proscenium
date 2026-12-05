@@ -132,6 +132,8 @@ export const donations = defineTable('fundraising_donations', {
   linkHash: col.internal(text('link_hash')),
   // G6: the Add Gift Aid link a till or guest thanks email carries, single-use; its keyed hash only.
   giftAidLinkHash: col.internal(text('gift_aid_link_hash')),
+  // The Gift Aid declaration given with a gift not yet paid for, as JSON: made only once it is received.
+  giftAidDeclaring: col.personal(text('gift_aid_declaring'), { erase: 'clear' }),
   recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   postingId: col.internal(text('posting_id')),
   createdAt: col.createdAt(),
@@ -275,8 +277,8 @@ export const claims = defineTable('fundraising_claims', {
 })
 
 /**
- * What a claim holds: a gift once (kind claim), and a gift refunded after it was claimed once more
- * (kind adjustment, negative). Cancelling a claim deletes its lines, so the unique index frees them.
+ * What a claim holds: a gift once (kind claim), and a gift refunded after it was claimed, once per
+ * later claim (kind adjustment, negative). Cancelling a claim deletes its lines, so the indexes free them.
  */
 export const claimLines = defineTable('fundraising_claim_lines', {
   claimId: col.ref('fundraising_claims'),
@@ -292,7 +294,8 @@ export const claimLines = defineTable('fundraising_claim_lines', {
   realm: 'operational',
   subject: 'none',
   extra: t => [
-    uniqueIndex('fundraising_claim_lines_once').on(t.donationId, t.kind),
+    uniqueIndex('fundraising_claim_lines_claimed_once').on(t.donationId).where(sql`kind = 'claim'`),
+    uniqueIndex('fundraising_claim_lines_once_per_claim').on(t.claimId, t.donationId, t.kind),
     index('fundraising_claim_lines_claim').on(t.claimId, t.kind),
     check('fundraising_claim_lines_kind', sql`${t.kind} IN (${inList(CLAIM_LINE_KINDS)})`),
     check('fundraising_claim_lines_sign', sql`(${t.kind} = 'claim' AND ${t.amountMinor} > 0 AND ${t.taxMinor} >= 0) OR (${t.kind} = 'adjustment' AND ${t.amountMinor} < 0 AND ${t.taxMinor} <= 0)`),

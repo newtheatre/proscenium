@@ -1,7 +1,7 @@
 // Openings (tab 3, "An opening"): an outlet trades from its first sale until it is closed. Closing
 // voids the sales still open or parked, and is refused while one is waiting for its payment, because
 // that payment may still succeed.
-import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { notify, operatingDayOf } from '#modules/core'
 
 // The day's performance an opening trades for: the first not yet over, else the last; at the outlet's
@@ -16,14 +16,29 @@ const PERFORMANCE = `(SELECT p.id FROM core_performances p
  * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
  */
 export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<string> {
-  const trading = await first<{ id: string }>("SELECT id FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
-  const id = trading?.id ?? newId('bopn')
+  const day = await operatingDayOf(at)
+  const trading = await first<{ id: string, operatingDay: string }>("SELECT id, operating_day AS operatingDay FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
+  // Ruling 14: a show night's opening never trades into the next; it closes first, or names what holds it.
+  const stale = trading && trading.operatingDay < day
+  if (stale) await closeLastNight(unit, trading.id, by)
+  const id = trading && !stale ? trading.id : newId('bopn')
   unit.add({
     sql: `INSERT INTO bar_openings (id, outlet_id, performance_id, operating_day, state, opened_by, opened_at, created_at, updated_at)
           SELECT ?4, ?2, ${PERFORMANCE}, ?1, 'open', ?5, ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ?2 AND state = 'open')`,
-    params: [await operatingDayOf(at), outletId, at, id, by],
+    params: [day, outletId, at, id, by],
   })
   return id
+}
+
+/** Closes an opening from an earlier show night, unless floating tabs hold it: then names them. */
+async function closeLastNight(unit: UnitView, openingId: string, by: string | null): Promise<void> {
+  const held = await all<{ name: string, totalMinor: number }>(
+    "SELECT holder_name AS name, total_minor AS totalMinor FROM bar_tabs WHERE opening_id = ? AND kind = 'floating' AND state IN ('open', 'settling') ORDER BY opened_at, id", openingId)
+  if (held.length) {
+    const named = (await Promise.all(held.map(async t => `${t.name} ${await moneyInWords(t.totalMinor)}`))).join(', ')
+    refuse('bar.opening.stale', `Settle or write off last night's tabs first: ${named}.`, { status: 409, remedy: 'Settle or write off each tab on the Tabs sheet, then sell again.' })
+  }
+  await closeOpening(unit, openingId, by)
 }
 
 export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number, required: number }

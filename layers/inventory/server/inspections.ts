@@ -57,8 +57,8 @@ export function restorableSql(itemId: string): SQL {
 }
 
 /** What would still hold the item out once this kind's latest result is a pass (F4), for the screen to name. */
-export async function stillOut(itemId: string, reason: string | null, passedKindId: string | null): Promise<StillOut[]> {
-  const faults = await all<{ id: string }>('SELECT id FROM inventory_faults WHERE item_id = ? AND state = \'open\' AND takes_out_of_service = 1 ORDER BY created_at', itemId)
+export async function stillOut(itemId: string, reason: string | null, passedKindId: string | null, closingFaultId: string | null = null): Promise<StillOut[]> {
+  const faults = await all<{ id: string }>('SELECT id FROM inventory_faults WHERE item_id = ? AND state = \'open\' AND takes_out_of_service = 1 AND id <> ? ORDER BY created_at', itemId, closingFaultId ?? '')
   const failed = await all<{ kind_id: string, name: string }>(`SELECT u.kind_id, k.name FROM inventory_inspection_dues u JOIN inventory_inspections n ON n.id = u.last_inspection_id
     JOIN inventory_inspection_kinds k ON k.id = u.kind_id WHERE u.item_id = ? AND u.applies = 1 AND n.result = 'fail' AND u.kind_id <> ? ORDER BY lower(k.name)`, itemId, passedKindId ?? '')
   return [
@@ -85,9 +85,9 @@ function failItem(unit: UnitView, due: Due, input: RecordInput, ids: { inspectio
 }
 
 /** N8, F4: a pass brings the item back only when nothing else holds it out; the screen hears what does. */
-async function passItem(unit: UnitView, due: Due, input: RecordInput, ids: { inspectionId: string, actorId: string | null }): Promise<Omit<RecordResult, 'inspectionId'>> {
+async function passItem(unit: UnitView, due: Due, input: RecordInput, ids: { inspectionId: string, actorId: string | null, closedFaultId: string | null }): Promise<Omit<RecordResult, 'inspectionId'>> {
   if (due.state !== 'out-of-service') return { restored: false, stillOut: [] }
-  const remaining = await stillOut(input.itemId, due.reason, input.kindId)
+  const remaining = await stillOut(input.itemId, due.reason, input.kindId, ids.closedFaultId)
   if (remaining.length) return { restored: false, stillOut: remaining }
   unit.add(sql`UPDATE inventory_items SET state = 'active', out_of_service_reason = NULL, updated_at = ${nowMs()}
     WHERE id = ${input.itemId} AND state = 'out-of-service' AND ${restorableSql(input.itemId)}`)
@@ -95,6 +95,19 @@ async function passItem(unit: UnitView, due: Due, input: RecordInput, ids: { ins
   event(unit, { itemId: input.itemId, kind: 'back-in-service', inspectionId: ids.inspectionId, actorId: ids.actorId })
   unit.announce('inventory.item.restored', { itemId: input.itemId }, { record: ['inventory.item', input.itemId] })
   return { restored: true, stillOut: [] }
+}
+
+/** N9: a pass that corrects a fail closes the fault that fail opened, as repaired, so it no longer holds the item out. */
+async function closeCorrectedFault(unit: UnitView, input: RecordInput, actorId: string | null): Promise<string | null> {
+  if (input.result !== 'pass' || !input.supersedesId) return null
+  const fault = await first<{ id: string }>('SELECT id FROM inventory_faults WHERE inspection_id = ? AND state = \'open\'', input.supersedesId)
+  if (!fault) return null
+  const at = nowMs()
+  unit.add(sql`UPDATE inventory_faults SET state = 'repaired', resolution = 'Result corrected.', closed_by = ${actorId}, closed_at = ${at}, updated_at = ${at}
+    WHERE id = ${fault.id} AND state = 'open'`).expect(1, { code: 'inventory.fault.state-changed', reason: 'Someone has just changed this fault.', remedy: 'Look at the item again.' })
+  event(unit, { itemId: input.itemId, kind: 'fault-closed', faultId: fault.id, reason: 'repaired', actorId })
+  unit.announce('inventory.fault.closed', { faultId: fault.id, itemId: input.itemId, outcome: 'repaired' }, { record: ['inventory.fault', fault.id] })
+  return fault.id
 }
 
 /** Whether a result on this day would be the newest that counts, once `superseding` no longer does (N9). */
@@ -127,12 +140,13 @@ export async function recordInspection(unit: UnitView, actor: Actor, input: Reco
     WHERE item_id = ${input.itemId} AND kind_id = ${input.kindId} AND applies = 1`).expect(1, { code: 'inventory.inspection.excused', reason: 'This item has just been excused from this kind.' })
   event(unit, { itemId: input.itemId, kind: 'inspected', inspectionId: id, reason: input.result, actorId })
   unit.announce('inventory.inspection.recorded', { inspectionId: id, itemId: input.itemId, kindId: input.kindId, result: input.result }, { record: ['inventory.item', input.itemId] })
+  const closedFaultId = await closeCorrectedFault(unit, input, actorId)
   if (!newest) return { inspectionId: id, restored: false, stillOut: [] }
   if (input.result === 'fail') {
     failItem(unit, due, input, { inspectionId: id, actorId })
     return { inspectionId: id, restored: false, stillOut: [] }
   }
-  return { inspectionId: id, ...await passItem(unit, due, input, { inspectionId: id, actorId }) }
+  return { inspectionId: id, ...await passItem(unit, due, input, { inspectionId: id, actorId, closedFaultId }) }
 }
 
 /** N3: one item excused from a kind its category carries, with a reason code, or made to apply again. */

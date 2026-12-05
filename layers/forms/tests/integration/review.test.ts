@@ -181,6 +181,7 @@ describe('a conflict of interest', () => {
     expect(await mine(cat)).toBeUndefined()
     expect((await one(formId, responseId, cat)).status).toBe(403)
     expect((await move(formId, responseId, 'approve', cat)).status).toBe(403)
+    expect((await req('GET', `/api/forms/forms/${formId}/responses/${responseId}/preview?move=approve`, undefined, cat)).status).toBe(403)
     expect((await req('POST', `/api/forms/forms/${formId}/responses/${responseId}/release`, {}, cat)).status).toBe(403)
     const listed = await req('GET', `/api/forms/forms/${formId}/responses`, undefined, cat)
     expect(listed.body).toMatchObject({ total: 0, rows: [] })

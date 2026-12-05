@@ -102,6 +102,8 @@ export default defineModule({
     'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
     // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
     'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
+    // C2's export: every gift the list shows, with donors' names, as a file.
+    'donation.export': ability({ risk: 'privileged', fresh: false, audit: 'read', implies: ['donation.view'] }),
     // FR-15: a gift taken in the till's Donation panel, alone or beside other items.
     'donation.take': ability(),
     'declaration.view': ability({ on: 'fundraising.declaration', risk: 'privileged', fresh: false, audit: 'read', implies: ['core.account.find'] }),
@@ -403,6 +405,7 @@ export default defineModule({
     // FR-35: past donors, for an appeal; nothing until Communications is on.
     'communications.audience-source': [{ id: 'fundraising.donors', file: 'donors' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }, { id: 'fundraising.ledger-agrees', file: 'ledger-agrees' }],
+    'core.setup-step': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [

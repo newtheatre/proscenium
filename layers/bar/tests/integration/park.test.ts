@@ -10,6 +10,8 @@ import parkPost from '../../server/api/bar/sales/park.post'
 import parkedGet from '../../server/api/bar/sales/parked.get'
 import recallPost from '../../server/api/bar/sales/[id]/recall.post'
 import closePost from '../../server/api/bar/openings/[id]/close.post'
+import openTabPost from '../../server/api/bar/tabs/index.post'
+import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
@@ -20,8 +22,10 @@ const handle = server({
   'GET /api/bar/sales/parked': parkedGet,
   'POST /api/bar/sales/:id/recall': recallPost,
   'POST /api/bar/openings/:id/close': closePost,
+  'POST /api/bar/tabs': openTabPost,
+  'POST /api/bar/tabs/:id/charge': chargePost,
 })
-const first = person(['payments.session.open', 'bar.sale.sell', 'bar.sale.discount', 'bar.opening.manage'], { reassertedAt: NOW })
+const first = person(['payments.session.open', 'bar.sale.sell', 'bar.sale.discount', 'bar.opening.manage', 'bar.tab.open'], { reassertedAt: NOW })
 const second = person(['payments.session.open', 'bar.sale.sell'], { reassertedAt: NOW })
 const onlooker = person(['payments.session.open'], { reassertedAt: NOW })
 
@@ -49,6 +53,7 @@ beforeAll(async () => {
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
   await commit(async unit => standardListener({ payload: { moduleId: 'bar' } } as any, unit.view()))
   await commit(unit => changeSetting(unit.view(), 'core.locale.time-zone', 'Europe/London', { reason: 'test', confirm: true }))
+  await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
   for (const who of [first, second]) await commit(unit => openSession(unit.view(), { accountId: who.accountId!, pointLabel: 'Bar', floatMinor: 0 }))
   await commit(async (unit) => {
     const v = unit.view()
@@ -72,7 +77,7 @@ describe('parking a bar sale (T-I10)', () => {
     const made = await post('/api/bar/sales/park', { basket: basket(s.outlet, lines, 970, key), label: { termId: s.table } })
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     saleId = made.body.saleId
-    expect(await rows('SELECT state, park_label_term, park_number, parked_at, total_minor FROM bar_sales WHERE id = ?', saleId)).toEqual([{ state: 'open', park_label_term: s.table, park_number: null, parked_at: NOW, total_minor: 970 }])
+    expect(await rows('SELECT state, park_label_term, park_number, parked_at, total_minor, channel FROM bar_sales WHERE id = ?', saleId)).toEqual([{ state: 'open', park_label_term: s.table, park_number: null, parked_at: NOW, total_minor: 970, channel: 'till' }])
     const list = await parked(s.outlet)
     expect(list.body.sales).toEqual([expect.objectContaining({ id: saleId, label: 'Table 2', number: null, totalMinor: 970 })])
     expect(list.body.sales[0].basket).toMatchObject({ outletId: s.outlet, clientKey: key, lines: expect.arrayContaining([{ variantId: s.beer, quantity: 2, discount: { amountMinor: 50, reasonTermId: s.reason } }, { variantId: s.crisps, quantity: 1 }]) })
@@ -87,6 +92,14 @@ describe('parking a bar sale (T-I10)', () => {
   it('cannot be paid for until it is recalled', async () => {
     const paid = await post('/api/payments/till/sale', { panels: [{ basket: 'bar', input: basket(s.outlet, [{ variantId: s.crisps, quantity: 1 }], 120, key) }] })
     expect(paid.body.code).toBe('bar.sale.parked')
+  })
+
+  it('cannot be charged to a tab until it is recalled', async () => {
+    const tab = await post('/api/bar/tabs', { outletId: s.outlet, name: 'Park tab' })
+    expect(tab.status, JSON.stringify(tab.body)).toBe(200)
+    const charged = await post(`/api/bar/tabs/${tab.body.id}/charge`, basket(s.outlet, [{ variantId: s.crisps, quantity: 1 }], 120, key))
+    expect(charged.body.code).toBe('bar.sale.parked')
+    expect(await rows('SELECT total_minor FROM bar_tabs WHERE id = ?', tab.body.id)).toEqual([{ total_minor: 0 }])
   })
 
   it('is recalled once, by anyone selling at the outlet, and then paid for as the same sale', async () => {

@@ -196,6 +196,19 @@ describe('later claims (FR-28)', () => {
     expect(fourth.status).toBe(200)
     expect((await req('GET', `/api/fundraising/claims/${fourth.body.claimId}`)).body.schedule.rows.map((r: { donationId: string }) => r.donationId)).toEqual([fresh])
   })
+
+  it('adjusts a gift again when more is refunded after its adjustment was claimed (fundraising review 3)', async () => {
+    await env.DB.prepare('UPDATE fundraising_donations SET refunded_minor = 5000 WHERE id = ?').bind(big).run()
+    const open = (await rows<{ id: string }>("SELECT id FROM fundraising_claims WHERE state = 'draft'"))[0]!.id
+    expect((await step(open, 'refresh')).status).toBe(200)
+    expect(await rows('SELECT kind, amount_minor, tax_minor FROM fundraising_claim_lines WHERE claim_id = ? AND donation_id = ?', open, big)).toEqual([{ kind: 'adjustment', amount_minor: -2000, tax_minor: -500 }])
+    expect((await step(open, 'ready')).status).toBe(200)
+    const done = await step(open, 'submit', treasurer, { hmrcReference: 'CHAR-125', submittedOn: '2026-11-24' })
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    expect(await status(big)).toBe('adjusted')
+    const again = (await req('POST', '/api/fundraising/claims', { upTo: '2026-11-24' })).body.claimId
+    expect(await rows('SELECT 1 FROM fundraising_claim_lines WHERE claim_id = ? AND donation_id = ?', again, big)).toEqual([])
+  })
 })
 
 describe('the claim deadline (FR-29, C6)', () => {
@@ -207,6 +220,17 @@ describe('the claim deadline (FR-29, C6)', () => {
     const near = await inContext(() => deadlineCheck.check())
     expect(near).toMatchObject({ state: 'warning' })
     expect(near.sentence).toBe('One gift with Gift Aid must be claimed by 31 July 2027, or HMRC will not pay it.')
+  })
+
+  it('leaves a gift past its deadline out of a claim, and the weekly task marks it too late (G1)', async () => {
+    const late = await gift(5000, '2022-03-01', ada)
+    const [open] = await rows<{ id: string }>("SELECT id FROM fundraising_claims WHERE state = 'draft'")
+    expect((await step(open!.id, 'refresh')).status).toBe(200)
+    const gathered = (await req('GET', `/api/fundraising/claims/${open!.id}`)).body.schedule.rows.map((r: { donationId: string }) => r.donationId)
+    expect(gathered).not.toContain(late)
+    expect((await inContext(() => deadlineCheck.check())).sentence).toBe('One gift with Gift Aid must be claimed by 31 July 2027, or HMRC will not pay it.')
+    await commit(unit => deadlineTask(unit))
+    expect(await rows('SELECT gift_aid, gift_aid_reason FROM fundraising_donations WHERE id = ?', late)).toEqual([{ gift_aid: 'ineligible', gift_aid_reason: 'too-late' }])
   })
 
   it('emails those who prepare claims once a week while a gift is near its deadline', async () => {

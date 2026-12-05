@@ -31,7 +31,7 @@ describe('my elections (EL-34)', () => {
     const mineNow = await me(voter)
     expect(mineNow.open).toEqual(expect.arrayContaining([expect.objectContaining({ id: e.id, state: 'voting', voted: true, closesAt: NOW + 18 * DAY })]))
     expect(mineNow.voted).toEqual([expect.objectContaining({ id: e.id, title: 'Committee', channel: 'online' })])
-    expect(JSON.stringify(mineNow)).not.toContain('yes')
+    expect(JSON.stringify(mineNow)).not.toContain('"yes"')
     expect((await me(waiting)).open.find((o: { id: string }) => o.id === e.id)).toMatchObject({ voted: false })
     expect((await me(outsider)).open.find((o: { id: string }) => o.id === e.id)).toBeUndefined()
 

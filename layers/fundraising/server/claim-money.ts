@@ -56,7 +56,7 @@ export async function submitClaim(unit: UnitView, actor: Actor, id: string, inpu
   const counts = await all<{ kind: string, n: number }>('SELECT kind, count(*) AS n FROM fundraising_claim_lines WHERE claim_id = ? GROUP BY kind', id)
   const count = (kind: string) => counts.find(c => c.kind === kind)?.n ?? 0
   unit.add({ sql: `UPDATE fundraising_donations SET gift_aid = 'claimed', updated_at = ? WHERE id IN (${linesOf('claim')}) AND gift_aid = 'eligible'`, params: [at, id] }).expect(count('claim'), MOVED)
-  unit.add({ sql: `UPDATE fundraising_donations SET gift_aid = 'adjusted', updated_at = ? WHERE id IN (${linesOf('adjustment')}) AND gift_aid = 'claimed'`, params: [at, id] }).expect(count('adjustment'), MOVED)
+  unit.add({ sql: `UPDATE fundraising_donations SET gift_aid = 'adjusted', updated_at = ? WHERE id IN (${linesOf('adjustment')}) AND gift_aid IN ('claimed', 'adjusted')`, params: [at, id] }).expect(count('adjustment'), MOVED)
   const entries: EntryInput[] = (await taxByFund(id)).filter(f => f.taxMinor !== 0).map(f => ({ account: giftAidAccount(f.fundId), amountMinor: -f.taxMinor, productionId: f.productionId }))
   entries.push({ account: RECEIVABLE, amountMinor: claim.claimedMinor })
   await postEntries(unit, { key: `fundraising:claim:${id}:submitted`, source: { module: 'fundraising', type: 'claim', id }, kind: 'recognition', entries })

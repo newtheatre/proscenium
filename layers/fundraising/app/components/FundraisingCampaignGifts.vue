@@ -1,10 +1,12 @@
-<!-- A campaign's gifts, newest first (C6's gifts tab). Reading them is audited, as on Donations. -->
+<!-- A campaign's gifts, newest first (C6's gifts tab), the first hundred with a link to the rest on
+     Donations. Reading them is audited, as on Donations. -->
 <script setup lang="ts">
 import type { DonationLine } from '../composables/useDonationText'
 
 const props = defineProps<{ campaignId: string }>()
 const { t } = useT()
-const { data, status, error, refresh } = await useAPI<{ donations: DonationLine[] }>('/api/fundraising/donations', { key: `fundraising:campaign-gifts:${props.campaignId}`, query: { campaignId: props.campaignId } })
+const SHOWN = 100 // not-policy: the kit's largest page
+const { data, status, error, refresh } = await useAPI<{ rows: DonationLine[], total: number }>('/api/fundraising/donations', { key: `fundraising:campaign-gifts:${props.campaignId}`, query: { campaign: props.campaignId, size: SHOWN } })
 </script>
 
 <template>
@@ -15,14 +17,22 @@ const { data, status, error, refresh } = await useAPI<{ donations: DonationLine[
     @retry="refresh()"
   >
     <EmptyState
-      v-if="!data?.donations.length"
+      v-if="!data?.rows.length"
       icon="i-lucide-hand-heart"
       :title="t('fundraising.campaign.no-gifts')"
     />
-    <FundraisingDonationList
-      v-else
-      :donations="data.donations"
-      :label="t('fundraising.campaign.gifts')"
-    />
+    <template v-else>
+      <FundraisingDonationList
+        :donations="data.rows"
+        :label="t('fundraising.campaign.gifts')"
+      />
+      <ULink
+        v-if="data.total > data.rows.length"
+        :to="`/console/fundraising/donations?campaign=${props.campaignId}`"
+        class="mt-3 inline-block text-sm"
+      >
+        {{ t('fundraising.campaign.all-gifts', { count: data.total }) }}
+      </ULink>
+    </template>
   </DataBoundary>
 </template>

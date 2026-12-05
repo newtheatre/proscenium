@@ -2,12 +2,13 @@
 // through Payments as a part owned by Companies and held on `companies.deposits-held`. It goes back
 // as a Payments refund, less what the approved settlement keeps; a cancelled engagement's is returned or kept whole.
 import { z } from 'zod'
-import { first, newId, nowMs, refuse, type Actor, type UnitView } from '#kit'
+import { first, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { postEntries } from '#modules/finance'
 import { intentStatus, outsideAccounts, paymentsOf, recordReceived, requestRefund, type OwnerEntry, type Part } from '#modules/payments'
 import { LIMITS, type DepositState } from '../shared/companies'
 import type { DepositView } from '../shared/views'
 import { expectFigure, moneyWords } from './figures'
+import { history } from './history'
 
 const HELD = { key: 'companies.deposits-held' }
 const KEPT = { key: 'companies.other-income' }
@@ -48,11 +49,7 @@ async function settledKeep(engagementId: string): Promise<number | null> {
 
 function changed(unit: UnitView, actor: Actor | null, deposit: Deposit, move: { to: DepositState, amountMinor: number }): void {
   const { to, amountMinor } = move
-  const at = nowMs()
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, \'deposit-changed\', ?, ?, ?, ?)',
-    params: [newId('cpev'), deposit.id, JSON.stringify({ from: deposit.depositState, to, amountMinor }), actor?.accountId ?? null, at, at],
-  })
+  history(unit, actor, { engagementId: deposit.id, kind: 'deposit-changed', detail: { from: deposit.depositState, to, amountMinor } })
   unit.audit({ action: 'update', record: ['companies.engagement', deposit.id], detail: { deposit: to, amountMinor } })
 }
 

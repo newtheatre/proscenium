@@ -135,6 +135,13 @@ describe('hire fees (CO-31, hire-fee-bases)', () => {
     await rows('INSERT INTO companies_calls (id, engagement_id, kind, starts_at, ends_at, created_at, updated_at) VALUES (?, ?, \'get-in\', ?, ?, 0, 0)', newId('cpca'), hourly.engagementId, NOV_16, NOV_16 + 7.5 * HOUR)
     expect((await prepared(hourly)).balanceMinor).toBe(-15_000)
   })
+
+  it('names the hours on the line to two places, not as the raw fraction', async () => {
+    const hourly = await stage({ dealType: 'hire', hireFeeMinor: 3000, hireFeeBasis: 'per-hour' })
+    await rows('INSERT INTO companies_calls (id, engagement_id, kind, starts_at, ends_at, created_at, updated_at) VALUES (?, ?, \'get-in\', ?, ?, 0, 0)', newId('cpca'), hourly.engagementId, NOV_16, NOV_16 + 140 * 60_000)
+    const { settlementId } = await prepared(hourly)
+    expect(await rows('SELECT label FROM companies_settlement_lines WHERE settlement_id = ? AND kind = \'hire-fee\'', settlementId)).toEqual([{ label: 'Hire fee, 2.33 hours' }])
+  })
 })
 
 describe('agreeing and approving (CO-32, CO-33, S5 to S7)', () => {

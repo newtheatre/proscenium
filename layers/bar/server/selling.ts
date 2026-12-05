@@ -4,13 +4,12 @@
 // calls the settlement handler: the sale is paid and its income returned, in Payments' own batch; or
 // it is released, and the sale is open again with its lines kept, to pay another way or change.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { redeemSale, type DeskContext, type PricedSale, type PricingItem } from '#modules/payments'
 import { ageCheckSettings, recordSaleCheck } from './age-checks'
 import { priceLists, pricesFor } from './catalogue'
 import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, type Picked } from './choices'
 import { ensureOpening } from './openings'
-import { sayMoney } from './money'
 import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
 import { requireSeller } from './sell-requirement'
@@ -47,12 +46,12 @@ function parse(value: unknown): PanelInput {
   return parsed.data!
 }
 
-interface Outlet { id: string, name: string, price_list_id: string }
+interface Outlet { id: string, name: string, price_list_id: string, kind: string }
 type Discount = NonNullable<PanelInput['lines'][number]['discount']>
 interface Priced { variantId: string, quantity: number, label: string, unitMinor: number, amountMinor: number, discount: Discount | null, priceId: string, categoryId: string, parentCategoryId: string | null, productId: string, ageRestricted: boolean, choices: Picked[] }
 
 async function outletFor(id: string): Promise<Outlet> {
-  const outlet = await first<Outlet>('SELECT id, name, price_list_id FROM bar_outlets WHERE id = ? AND active = 1', id)
+  const outlet = await first<Outlet>('SELECT id, name, price_list_id, kind FROM bar_outlets WHERE id = ? AND active = 1', id)
   if (!outlet) refuse('bar.outlet.unknown', 'That outlet is not selling.', { status: 409, remedy: 'Choose another outlet.' })
   return outlet!
 }
@@ -169,16 +168,19 @@ export interface WrittenBasket {
   picks: SoldPick[]
 }
 
+// Where the sale was made: self-served, at the box office desk's outlet, or at a bar or kiosk till.
+const channelOf = (outlet: Outlet, self: boolean) => self ? 'self' : outlet.kind === 'desk' ? 'desk' : 'till'
+
 /**
  * Writes the basket as an open bar sale with its lines: the outlet's opening first if it is not
  * trading, then the sale (or the same sale again, after a payment that did not complete). Checks the
  * seller, the list, the total the seller saw and the age answer. The caller moves it on.
  */
-export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' | 'self', attested?: boolean, expect?: 'free' | 'any' }): Promise<WrittenBasket> {
+export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, self?: boolean, attested?: boolean, expect?: 'free' | 'any' } = {}): Promise<WrittenBasket> {
   const input = parse(value)
   const { actor } = useContext()
   // A staff tab's holder serving themselves (BAR-27) is a customer, not a seller, and answers for their own age.
-  const self = how.channel === 'self'
+  const self = !!how.self
   if (self) await requireAbility(actor, 'bar.tab.hold')
   else await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
   if (!self) await requireSeller(input.outletId, actor)
@@ -189,7 +191,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (list?.restricted) await requireAbility(actor, 'bar.sale.use-restricted-price-list', ['bar.outlet', input.outletId])
   // The panel knows its lines at their prices; what the till took off them is the till's to show.
   if (listMinor !== input.expectedTotalMinor)
-    refuse('bar.sale.total-changed', `The total is ${await sayMoney(listMinor)} now, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
+    refuse('bar.sale.total-changed', `The total is ${await moneyInWords(listMinor)} now, not ${await moneyInWords(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
   const given = await newDiscounts(lines, input.clientKey)
   if (given.length) await checkDiscounts(given, input.outletId, self)
   const discounts = discountsOf(lines, how.priced)
@@ -225,7 +227,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
     unit.add({
       sql: `INSERT INTO bar_sales (id, reference, opening_id, price_list_id, state, total_minor, currency, channel, sold_by, client_key, created_at, updated_at)
             SELECT ?, ?, o.id, ?, 'open', 0, ?, ?, ?, ?, ?, ? FROM bar_openings o WHERE o.outlet_id = ? AND o.state = 'open'`,
-      params: [saleId, await reference(), priceListId, await useSetting('core.locale.currency') as string, how.channel, actor.accountId, input.clientKey, at, at, outlet.id],
+      params: [saleId, await reference(), priceListId, await useSetting('core.locale.currency') as string, channelOf(outlet, self), actor.accountId, input.clientKey, at, at, outlet.id],
     }).expect(1, SALE_GONE)
   }
   // The line ids are made here so each saving can name its line before the lines are written.
@@ -280,7 +282,7 @@ export function recordChecked(unit: UnitView, basket: WrittenBasket, by: string 
 
 /** The basket written as a bar sale awaiting payment, in the batch that makes the intent. */
 export async function deskPrepare(unit: UnitView, context: DeskContext): Promise<{ owner: { module: string, record: string }, amountMinor: number }> {
-  const basket = await writeBasket(unit, context.input, { priced: context.priced, channel: 'desk' })
+  const basket = await writeBasket(unit, context.input, { priced: context.priced })
   const at = nowMs()
   unit.add({
     sql: "UPDATE bar_sales SET state = 'awaiting_payment', updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = ?",

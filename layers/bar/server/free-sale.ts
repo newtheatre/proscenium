@@ -8,7 +8,7 @@ import { moveForBasket } from './stock'
 const SALE_GONE = { code: 'bar.sale.not-open', reason: 'This bar sale is already being paid for, or has finished.', remedy: 'Start a new sale.' }
 
 export async function completeFree(unit: UnitView, value: unknown): Promise<{ saleId: string }> {
-  const basket = await writeBasket(unit, value, { channel: 'desk', expect: 'free' })
+  const basket = await writeBasket(unit, value, { expect: 'free' })
   const at = nowMs()
   unit.add({
     sql: "UPDATE bar_sales SET state = 'paid', paid_at = ?, updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = 0",

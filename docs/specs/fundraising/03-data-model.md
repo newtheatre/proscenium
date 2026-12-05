@@ -109,7 +109,7 @@ A donation's money record lives in Payments and Finance; this row is what a char
 
 ## Gift Aid declarations
 
-**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.gift-aid`, counted from the last claimed donation it covers (rule E2); append-only.
+**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.gift-aid`, counted from the end of the accounting year of the last claimed donation it covers, or from its ending where it covered none; swept once ended (rule E2, ruling 13); append-only.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -246,7 +246,7 @@ A donation appears on at most one `claim` line across claims that are not cancel
 
 ## Small donations
 
-**`fundraising_collections`**: id prefix `gco`; realm operational; subject none; retention `fundraising.retention.gift-aid`, counted from the end of the tax year claimed in. A counted bucket or tin collection: either for the Gift Aid Small Donations Scheme, or, when beneficiary\_name is set, cash collected for another charity (SD8), whose retention counts from collected\_on instead. Small till gifts need no table of their own: they are donations whose `sds_status` says whether they count.
+**`fundraising_collections`**: id prefix `gco`; realm operational; subject none; no retention as built (12-as-built, slice 12: it holds nothing about a person and is the scheme's record). A counted bucket or tin collection: either for the Gift Aid Small Donations Scheme, or, when beneficiary\_name is set, cash collected for another charity (SD8). Small till gifts need no table of their own: they are donations whose `sds_status` says whether they count.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |

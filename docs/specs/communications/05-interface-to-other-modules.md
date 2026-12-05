@@ -43,7 +43,7 @@ Every arrow is a name in the index below.
 | Points offered | `communications.audience-source`, `communications.block`. Audience sources this module declares on its own point: `communications.list-subscribers`, `communications.campaign-recipients`, `communications.production-team`, `communications.role-holders`, `communications.ability-holders`, `communications.members` |
 | Facts | none |
 | Topics | `communications.audience-mailings`, `communications.member-mailings` |
-| Notification types | `communications.mailing.audience`, `communications.mailing.member`, `communications.notice.audience`, `communications.notice.member`, `communications.subscription.confirm`, `communications.subscription.already`, `communications.subscription.preferences`, `communications.campaign.test`, `communications.campaign.finished`, `communications.campaign.review-requested`, `communications.import.finished` |
+| Notification types | `communications.mailing.audience`, `communications.mailing.member`, `communications.notice.audience`, `communications.notice.member`, `communications.subscription.confirm`, `communications.subscription.already`, `communications.subscription.joined`, `communications.subscription.preferences`, `communications.campaign.test`, `communications.campaign.finished`, `communications.campaign.review-requested`, `communications.import.finished` |
 | Events | `communications.list.created`, `.list.archived`, `communications.campaign.scheduled`, `.campaign.started`, `.campaign.sent`, `.campaign.cancelled`, `communications.subscription.changed` (internal) |
 | Jobs | `communications.prepare-campaign`, `communications.send-tranche`, `communications.check-import`, `communications.run-import`, `communications.export-subscribers` |
 | Tasks | `communications.start-campaigns`, `communications.sweep-campaigns`, `communications.purge-expired` |
@@ -74,7 +74,7 @@ A way of choosing people that another module understands. This is the only route
 | key | The contribution's id, named with the contributor's module id: `box-office.ticket-holders-of-performance` |
 | label | The i18n key of its name |
 | side, sideOf | `audience` or `members`. A source serves one side; one whose side is its record's, such as a list's subscribers, also gives `sideOf(params)`, and is offered on both sides until its record is chosen |
-| parameters | A schema, each parameter a record picker, a number or a code: a performance, a production, a number of months, an ability's name |
+| parameters | A schema, each parameter a record picker, a number, an ability chosen from the site's, or a code: a performance, a production, a number of months, an ability. Each may carry `label`, an i18n key in the contributing module, which the composer names it by |
 | notices | true if being in this source is itself a reason to be told something. Only such a source can receive a notice. Box office calls this purpose 'service' |
 | ability, abilityOn | The ability a person needs to use the source, checked on the record named by the parameter `abilityOn` where there is one |
 | count(params) | How many subjects, for the composer |
@@ -145,13 +145,14 @@ A content block a body may use: a name, its properties, an email rendering and a
 | communications.notice.member | Transactional | Members | none | email, inbox | prompt | From the campaign |
 | communications.subscription.confirm | Transactional | Follows the list | none | email | prompt | Shipped wording |
 | communications.subscription.already | Transactional | Audience | none | email | prompt | Shipped wording |
+| communications.subscription.joined | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.subscription.preferences | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.campaign.test | Transactional | Members | none | email | prompt | From the campaign |
 | communications.campaign.finished | Optional | Members | core's staff topic; until core has one, `communications.campaign-results` | inbox, email | prompt | Shipped wording |
 | communications.campaign.review-requested | Optional | Members | core's staff topic | inbox, email | prompt | Shipped wording |
 | communications.import.finished | Optional | Members | core's staff topic | inbox | prompt | Shipped wording |
 
-None may join a digest. Mailings have no coalescing window. The lane and content columns follow rulings N1 and N2. The first release declares five of the nine: the two notice types, `communications.subscription.confirm`, `communications.campaign.test` and `communications.campaign.finished`. The two mailing types, `communications.campaign.review-requested` and `communications.import.finished` are declared with the later stories that need them. `communications.subscription.already` tells an address that signs up for a list it is already on, so that the sign-up box answers the same either way (COM-03); `communications.subscription.preferences` carries the preferences link (COM-07). Both are in the first release.
+None may join a digest. Mailings have no coalescing window. The lane and content columns follow rulings N1 and N2. The first release declares five of the nine: the two notice types, `communications.subscription.confirm`, `communications.campaign.test` and `communications.campaign.finished`. The two mailing types, `communications.campaign.review-requested` and `communications.import.finished` are declared with the later stories that need them. `communications.subscription.already` tells an address that signs up for a list it is already on, so that the sign-up box answers the same either way (COM-03); `communications.subscription.joined` tells an address that signed up where double opt-in is off that it is on the list, with its manage link (COM-03); `communications.subscription.preferences` carries the preferences link (COM-07). All three are in the first release.
 
 ## Services Communications calls
 

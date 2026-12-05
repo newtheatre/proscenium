@@ -13,7 +13,7 @@ import { describeRefunds } from '../../../payments/server/refunds'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { deliver, env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
 import recogniseIncome from '../../server/tasks/recognise-income'
-import { buy, house, NOV_16, ready, req, type House } from './stage'
+import { buy, house, NOV_16, ready, req, say, type House } from './stage'
 
 const boxOfficeManager = person(['box-office.order.cancel', 'box-office.order.refund'])
 const assistant = person(['box-office.order.cancel'])
@@ -90,7 +90,10 @@ describe('cancelling tickets on a paid order', () => {
       .toEqual([{ kind: 'staff', reason_term_id: reason, note: 'Rang to say they cannot come', line_ids: JSON.stringify([o.lines[0]]), refund_id: done.body.refund.id, fee_minor: 0, by: boxOfficeManager.accountId }])
     expect(await count("SELECT count(*) AS n FROM core_events WHERE name = 'box-office.order.cancelled' AND record_id = ?", o.orderId)).toBe(1)
     const [told] = await rows<{ payload: string }>("SELECT payload FROM core_notifications WHERE type_key = 'box-office.order-cancelled' AND subject_id = ?", o.orderId)
-    expect(JSON.parse(told!.payload)).toMatchObject({ cancelled: '1 ticket', remaining: expect.stringContaining('12.00') })
+    expect(JSON.parse(told!.payload)).toMatchObject({
+      cancelled: say('box-office.email.tickets', { count: 1 }),
+      remaining: expect.stringMatching(new RegExp(`^${say('box-office.email.left.paid', { tickets: '.+' })} ${say('box-office.email.refund', { amount: '£12.00' }).replace('.', '\\.')}$`)),
+    })
 
     // The cancelled ticket's code is refused at the door, whichever of the three it was; the others still open it.
     const results = []

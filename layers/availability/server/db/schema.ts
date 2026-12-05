@@ -143,6 +143,8 @@ export const requestPeople = defineTable('availability_request_people', {
   state: col.internal(text('state', { enum: ASKED_STATES }).notNull().default('asked')),
   answeredAt: col.timestamp('answered_at'),
   remindersSent: col.internal(integer('reminders_sent').notNull().default(0)),
+  // Withdrawn by the daily task for leaving every chosen group, so asked again on rejoining one (R6).
+  leftGroups: col.internal(integer('left_groups', { mode: 'boolean' }).notNull().default(false)),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {

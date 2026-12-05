@@ -120,9 +120,7 @@ export default definePracticeSample({
     const { type, memberType } = await setUp(production, nights.map(n => n.id), !!results.member)
     const cast = await people()
     const holder = cast.at(-1)!
-    const pass = createUnit()
-    await importPasses(pass.view(), [{ code: PASS_CODE, passType: t('box-office.practice.pass'), price: t('box-office.practice.pass-price'), email: holder.address, name: holder.name, paid: true }], false)
-    await pass.commit()
+    await importPasses([{ code: PASS_CODE, passType: t('box-office.practice.pass'), price: t('box-office.practice.pass-price'), email: holder.address, name: holder.name, paid: true }], false)
     const seats = Math.min(await houseOf(results.tonight!) ?? MOST_SEATS, MOST_SEATS)
     // The bookings after the reservations are paid, so these two are among tonight's paid bookers.
     await onTheScheme(cast.slice(0, -1))

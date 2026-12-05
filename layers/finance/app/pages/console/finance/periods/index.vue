@@ -8,6 +8,7 @@ const { money } = await useMoney()
 const { data, status, error, refresh } = await useAPI<{ periods: Period[] }>('/api/finance/periods', { key: 'finance:periods' })
 const newestFirst = computed(() => [...(data.value?.periods ?? [])].reverse())
 const { day: dateOf } = useDates()
+const words = useFinanceWords()
 </script>
 
 <template>
@@ -35,7 +36,7 @@ const { day: dateOf } = useDates()
           v-for="p in newestFirst"
           :key="p.id"
           :to="`/console/finance/periods/${p.id}`"
-          :name="p.label"
+          :name="words.period(p)"
           :description="t('finance.screens.periods.range', { from: dateOf(p.startsOn), to: dateOf(p.endsOn) })"
         >
           <span class="text-sm text-muted tabular-nums">{{ t('finance.screens.periods.moved', { amount: money(p.debitsMinor) }) }}</span>

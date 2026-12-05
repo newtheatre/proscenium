@@ -132,6 +132,7 @@ Where the build departs from, or is narrower than, this specification and the se
 
 ## The console: competencies and evidence (K8, K9), 24 November 2026
 
+- **Setup step.** `training.first-course` ("Add your first course", optional, `/console/training/courses`) on "Get your theatre ready", done once a course is live; a drafted course does not count.
 - **Navigation.** `training.competencies` ("Competencies", `/console/training/competencies`, setup section, shown with `training.competency.manage`) and `training.evidence` ("Evidence to check", `/console/training/evidence`, everyday section, shown with `training.evidence.verify`). The evidence entry counts what waits for the reader (`training.evidence-waiting`).
 - **K8 Competencies** reads `GET /api/training/console/competencies`, a declared list (`training.competencies`): title, the courses its routes use, how many hold it now and the state. Views: Active (the default), Retired and All. "New competency" asks for a title and a description and opens the new competency.
 - **K8 A competency** shows its routes and how many hold it now. The primary action is "Edit routes"; the menu holds Edit details, and Make active or Retire (with Undo).
@@ -269,7 +270,7 @@ Matt chose to detach these too, as with records, so session and quiz figures sti
 ## Evidence files and the person's data (TR-15), 30 November 2026
 
 - **The download.** The `core.export-contributor` contribution `training.evidence-files` adds each evidence file the person sent that is still held, as `evidence/<evidence id>.<pdf, png, jpg or webp>` in Training's folder, titled with the course. The data-class registry already exports the evidence rows.
-- **Erasure.** The `core.erasure-handler` contribution `training.evidence-files` deletes the person's evidence files at once, with no restore period: those of their evidence, and any they uploaded for evidence they never sent. Core's next files sweep removes the bytes. The registry clears the evidence's own details as before.
+- **Erasure.** The `core.erasure-handler` contribution `training.evidence-files` deletes the person's evidence files at once through core's `discardFiles`, with no restore period: those of their evidence, and any they uploaded for evidence they never sent. Core's next files sweep removes the bytes. The registry clears the evidence's own details as before.
 
 `tests/integration/evidence-files.test.ts` covers both.
 

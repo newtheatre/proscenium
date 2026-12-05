@@ -292,7 +292,7 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 
 - after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
 - after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
-- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (a photo is deleted, its bytes removed by core's next files sweep).
+- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (every photo, a turned-down one too, is discarded through core's `discardFiles`, its bytes removed by core's next files sweep).
 
 Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
 
@@ -396,7 +396,7 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 **Answers (D4).** `POST /api/elections/results/:id/answer` with `answer` and a `reason` (needed for a recount or setting aside), for `elections.election.run`. A changed number of open challenges refuses with `elections.challenge.changed`, so the officer sees every challenge they answer.
 - **Dismiss** clears the open challenges and logs `challenge-dismissed`; the task makes the result final once the window has also passed.
 - **Recount** counts the contest again. The count is allowed after declaration only for a challenged result, or one set aside with nothing in its place. If the outcome is the same, the challenges are answered and the result stands. If it differs, the result is set aside with the reason and the new one is declared in the same unit, with a fresh window. A tie the recount meets is drawn as before, then the officer recounts again.
-- **Set aside** makes the result void with the reason, which shows beside it; the log keeps `voided`. A recount of the set-aside result later declares the contest again; otherwise the election goes final without it, and a new election is the remedy.
+- **Set aside** makes the result void with the reason, which shows beside it; the log keeps `voided`. A result set aside with nothing in its place holds the election declared for a fresh challenge window from the moment it was set aside (`void_at`), so the task cannot make it final before a recount can come (E2, lane C's review, ruled 1 December 2026). A recount in that time declares the contest again; otherwise the election goes final without it when the fresh window ends, and a new election is the remedy. The hold is bounded, rather than lasting until a recount, because where the remedy is a new election a recount would never come, and the election's other results would then stay provisional, and their terms unapplied, for good.
 
 On the results tab (14e) the officer sees each result's open challenges with "Answer the challenge", and "Recount" on a result set aside with nothing in its place.
 
@@ -432,8 +432,8 @@ Elections contributes three lines to `core.privacy-record` (part 5): the registe
 ## Who may vote (EL-19, E4), 1 December 2026
 
 - **The form.** Screen 13 has a part "Who may vote", whose requirements start from `elections.defaults.electorate` for a new election and from the election's own for one being changed. A person must meet every one. It can change while the details can (E5).
-- **What is offered.** `GET /api/elections/electorate-options` (`elections.election.manage`, with `?id=` for an election's stored references) offers the facts whose holders can be counted, of modules switched on and not about one record, then every option of the `core.requirement` sources switched on, with the default. Seat booking schemes (`core.access-scheme`) are left out, since they are about tickets.
-- **Publishing** checks E4 as before: every reference resolves (`elections.election.electorate-unknown`), and one is a fact whose holders can be counted (`elections.election.electorate-uncountable`), named on the field.
+- **What is offered.** `GET /api/elections/electorate-options` (`elections.election.manage`, with `?id=` for an election's stored references) offers the facts whose holders can be counted, of modules switched on and not about one record, with the default. Nothing else is offered: an electorate takes countable facts only (E1, lane C's review, ruled 1 December 2026), because a task has no person to check any other requirement against, so the count of those entitled (the notices, turnout, the quorum share and `eligible_at_close`) would include people who cannot vote. A stored reference of another kind is still shown, so it can be taken out. Seat booking schemes (`core.access-scheme`) are left out, since they are about tickets.
+- **Publishing** checks E4: every reference resolves (`elections.election.electorate-unknown`), and every one is a fact whose holders can be counted (`elections.election.electorate-uncountable`, listing those that are not), named on the field. A draft may hold any reference until then.
 - **The kit.** `PageForm` gained a `requirements` field kind for this, drawn with `FieldRequirements`.
 
 `tests/integration/timetable.test.ts` ("who may vote") covers the options and the publishing checks.

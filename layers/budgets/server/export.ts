@@ -3,22 +3,10 @@
 import { toCsv } from '#modules/finance'
 import { budgetLines, listBudgets } from './budgets'
 import { major } from './money'
+import { say } from './say'
 
-const COLUMNS = [
-  { key: 'budget', label: 'Budget' },
-  { key: 'subject', label: 'For' },
-  { key: 'scope', label: 'Kind' },
-  { key: 'state', label: 'State' },
-  { key: 'year', label: 'Year starting' },
-  { key: 'line', label: 'Line' },
-  { key: 'kind', label: 'Expense or income' },
-  { key: 'currency', label: 'Currency' },
-  { key: 'budgeted', label: 'Budgeted' },
-  { key: 'committed', label: 'Committed' },
-  { key: 'pending', label: 'Claimed, awaiting approval' },
-  { key: 'actual', label: 'Spent or received' },
-  { key: 'remaining', label: 'Remaining' },
-] as const
+const COLUMNS = (['budget', 'subject', 'scope', 'state', 'year', 'line', 'kind', 'currency', 'budgeted', 'committed', 'pending', 'actual', 'remaining'] as const)
+  .map(key => ({ key, label: say(`budgets.export.${key}`) }))
 
 /** Every budget of a finance year, or of every year, with a row for each line and its figures. */
 export async function budgetsCsv(yearStartsOn?: string): Promise<{ csv: string, budgets: number }> {

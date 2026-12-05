@@ -93,6 +93,10 @@ describe('an item\'s photos and documents (INV-10)', () => {
     expect((await send('DELETE', `/api/inventory/items/${itemId}/files/fil_missing`, lead, {})).status).toBe(404)
     expect((await send('DELETE', `/api/inventory/items/${itemId}/files/${id}`, lead, {})).status).toBe(200)
     expect((await send('GET', `/api/inventory/items/${itemId}`, lead)).body.files.photos).toEqual([])
+    // Removed with no restore period, so the next files sweep takes the bytes.
+    const [gone] = await rows<{ state: string, deleted_at: number, purge_after: number }>('SELECT state, deleted_at, purge_after FROM core_files WHERE id = ?', id)
+    expect(gone).toMatchObject({ state: 'deleted', purge_after: gone!.deleted_at })
+    expect((await send('DELETE', `/api/inventory/items/${itemId}/files/${id}`, lead, {})).status).toBe(404)
   })
 
   it('lets whoever sees the department read both, and a borrower see the photos of lendable kit only', async () => {

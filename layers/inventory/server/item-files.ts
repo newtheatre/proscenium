@@ -1,7 +1,7 @@
 // An item's photos and manuals or receipts (INV-10; part 2): core files in two slots, checked by core
 // before they are served; at most eight photos and five documents (part 5, the slots' limits).
-import { all, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
-import { fileUrl, stageUpload } from '#modules/core'
+import { all, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { discardFiles, fileUrl, stageUpload } from '#modules/core'
 import { ITEM_FILE_SLOTS, ITEM_PHOTO_LIMIT, type ItemFile, type ItemFileKind, type ItemFiles } from '../shared/item-files'
 
 const OWNER = 'inventory.item'
@@ -40,10 +40,6 @@ export async function uploadItemFile(unit: UnitView, actor: Actor, itemId: strin
 export async function removeItemFile(unit: UnitView, itemId: string, fileId: string): Promise<void> {
   const { photos, documents } = await itemFiles(itemId)
   if (![...photos, ...documents].some(f => f.id === fileId)) refuse('core.not-found', 'There is no such file on this item.', { status: 404 })
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE id = ?2 AND owner_type = ?3 AND owner_id = ?4 AND state IN ('pending', 'ready', 'rejected')", // not-policy: numbered parameters
-    params: [at, fileId, OWNER, itemId],
-  }).expect(1, { code: 'inventory.item.changed', reason: 'This item changed while you were looking at it.' })
+  discardFiles(unit, { ownerType: OWNER, owners: { sql: '?1', params: [itemId] }, id: fileId }).expect(1, { code: 'inventory.item.changed', reason: 'This item changed while you were looking at it.' })
   unit.audit({ action: 'update', record: [OWNER, itemId], detail: { fileRemoved: fileId } })
 }

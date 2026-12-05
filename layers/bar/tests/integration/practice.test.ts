@@ -136,7 +136,7 @@ describe('practising the bar till (bar.till)', () => {
     expect(await passed(me)).toEqual(['refuse-age'])
 
     const intentId = await bar.sell(drink, 'id_checked')
-    expect((await marked(me, 'POST', `/api/payments/intents/${intentId}/start`, { providerAccountId: bar.offer('card_reader').providerAccountId, method: 'card_reader' })).status).toBe(200)
+    expect((await marked(me, 'POST', `/api/payments/intents/${intentId}/start`, { providerAccountId: bar.offer('card_reader').providerAccountId, method: 'card_reader', returnTo: '/practice/live/till' })).status).toBe(200)
     const waiting = (await marked(me, 'GET', '/api/core/practice/session')).body.waiting
     expect((await marked(me, 'POST', `/api/core/practice/calls/${waiting[0].attemptId}`, { outcome: 'approved' })).body.state).toBe('succeeded')
     expect(await passed(me)).toEqual(['recipe-drink', 'refuse-age'])

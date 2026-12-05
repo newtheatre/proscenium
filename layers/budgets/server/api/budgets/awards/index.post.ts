@@ -2,6 +2,6 @@
 import { defineRoute } from '#kit'
 import { awardFields, createAward } from '../../../awards'
 
-export default defineRoute({ ability: 'budgets.award.manage', rateLimit: 'write', idempotent: true, input: awardFields }, async (_event, { input, unit }) => (
-  { awardId: await createAward(unit.view(), input) }
+export default defineRoute({ ability: 'budgets.award.manage', rateLimit: 'write', idempotent: true, input: awardFields }, async (_event, { actor, input, unit }) => (
+  { awardId: await createAward(unit.view(), actor, input) }
 ))

@@ -75,7 +75,7 @@ export default defineModule({
     // A fee is a kind of item a promotion can apply to: an offer on joining, or a code typed there.
     'promotions.target': [{ id: 'membership-fees.fee', file: 'fee' }],
     // Setting up fees (MEM-45): a price for each scheme that requires payment, set on the scheme's page.
-    'core.setup-step': [{ id: 'membership-fees.prices', required: false, to: '/admin/modules/membership/schemes', order: 42 }],
+    'core.setup-step': [{ id: 'membership-fees.prices', file: 'prices' }],
     'core.record-resolver': [{ id: 'membership-fees.charge', file: 'charge' }, { id: 'membership-fees.price', file: 'price' }],
     // Expected to find none: a fee paid with no income in the ledger (tab 4).
     'core.health-check': [{ id: 'membership-fees.unposted-charges', file: 'unposted-charges' }],

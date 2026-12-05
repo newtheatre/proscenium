@@ -8,6 +8,7 @@ import unitPeople from '../../server/api/rehearsals/productions/[id]/units/[unit
 import lineup from '../../server/api/rehearsals/calls/[id]/lineup.put'
 import issue from '../../server/api/rehearsals/productions/[id]/sheets.post'
 import preview from '../../server/api/rehearsals/productions/[id]/sheets/preview.get'
+import { myCalls } from '../../server/mine'
 import { NOV_24, at, castMember, code, kind, manager, ok, positions, production, ready, req } from './stage'
 
 const more = server({
@@ -122,6 +123,9 @@ describe('change notices (I-6; N1 to N3)', () => {
     expect(await told('rehearsals.call.changed')).toEqual([{ account_id: cast[0], n: 1 }])
     expect((await variables('rehearsals.call.changed', cast[0]!))!.yours).toMatch(/from 20:30/)
     expect(await told('rehearsals.call.yours', cast[2])).toEqual([{ account_id: cast[2], n: 1 }])
+    // Someone added after a change hears of the call as new, so it is not marked Changed for them (R7).
+    const changedFor = async (who: string) => (await inContext(() => myCalls(who))).find(c => c.id === callId)!.changed
+    expect([await changedFor(cast[0]!), await changedFor(cast[2]!)]).toEqual([true, false])
 
     const asked = await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { people: named(cast[0]!, cast[2]!) })
     expect(code(asked)).toBe('rehearsals.confirm-removal')
@@ -140,5 +144,16 @@ describe('change notices (I-6; N1 to N3)', () => {
     ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/cancel`, { note: 'The director is unwell.' }))
     expect((await variables('rehearsals.call.cancelled', cast[1]!))!.note).toBe('The director is unwell.')
     setClock(NOV_24)
+  })
+
+  it('does not tell someone of a cancellation before they were told of the call', async () => {
+    setClock(NOV_24)
+    const { productionId, cast, kindId } = await company()
+    const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 14), people: named(cast[0]!) }))
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { people: named(cast[0]!, cast[2]!) }))
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/cancel`, { note: 'The hall flooded.' }))
+    expect(await told('rehearsals.call.cancelled', cast[0])).toEqual([{ account_id: cast[0], n: 1 }])
+    expect(await told('rehearsals.call.cancelled', cast[2])).toEqual([])
   })
 })
