@@ -13,7 +13,7 @@ import serveFile from '../../server/routes/files/[id].get'
 import { runJob } from '#kit/jobs'
 import { resetRateLimits } from '#kit/ratelimit'
 import { createUnit, setClock } from '#kit'
-import { storeFile } from '../../server/files/service'
+import { attachFile, storeFile } from '../../server/files/service'
 import sweepFiles from '../../server/tasks/sweep-files'
 import eraseFiles from '../../server/contributions/core.erasure-handler/files'
 import { readers } from '../../../../tests/fixtures/modules/seats/server/contributions/core.file-access/seats-performance'
@@ -170,6 +170,19 @@ describe('the brand (C-35, C-36)', () => {
     const second = await readyLogo('New')
     await send('PUT', '/api/core/branding', { actor: designer, body: { logo: second }, headers: { 'idempotency-key': crypto.randomUUID() } })
     expect(await rows('SELECT id, state FROM core_files ORDER BY state')).toEqual([{ id: first, state: 'deleted' }, { id: second, state: 'ready' }])
+  })
+
+  it('refuses one of two logos saved at the same moment, so the slot never holds two (core review 1.11)', async () => {
+    const first = await readyLogo('First')
+    const second = await readyLogo('Second')
+    const meanwhile = () => send('PUT', '/api/core/branding', { actor: designer, body: { logo: second }, headers: { 'idempotency-key': crypto.randomUUID() } }).then(r => expect(r.status).toBe(200))
+    await expect(inContext(async () => {
+      const unit = createUnit()
+      await attachFile(unit.view(), first, { slot: 'core.brand-logo', ownerType: 'site', ownerId: 'site' })
+      await meanwhile()
+      await unit.commit()
+    })).rejects.toMatchObject({ code: 'core.files.slot-changed' })
+    expect(await rows('SELECT id FROM core_files WHERE attached_at IS NOT NULL AND state = \'ready\'')).toEqual([{ id: second }])
   })
 
   it('asks for a fresh, strong sign-in to save', async () => {

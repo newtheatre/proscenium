@@ -19,6 +19,8 @@ import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import checkPost from '../../server/api/fundraising/give/[token]/check.post'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
 import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
+import donationOptionsGet from '../../server/api/fundraising/donations/options.get'
+import donationsExport from '../../server/api/fundraising/donations/export.get'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -31,6 +33,8 @@ const handle = server({
   'POST /api/fundraising/give/:token/pay': payPost,
   'POST /api/fundraising/give/:token/check': checkPost,
   'GET /api/fundraising/donations': donationsGet,
+  'GET /api/fundraising/donations/options': donationOptionsGet,
+  'GET /api/fundraising/donations/export': donationsExport,
   'GET /api/fundraising/donations/:id': donationGet,
 })
 const treasurer = person(['fundraising.fund.manage', 'fundraising.donation.view'])
@@ -181,13 +185,44 @@ describe('the donations list', () => {
     expect((await req('GET', '/api/fundraising/donations', undefined, person([]))).status).toBe(403)
     const listed = await req('GET', '/api/fundraising/donations')
     expect(listed.status, JSON.stringify(listed.body)).toBe(200)
-    const all = listed.body.donations as { id: string, donor: string | null, state: string }[]
+    const all = listed.body.rows as { id: string, donor: string | null, state: string }[]
+    expect(all.length).toBeGreaterThan(0)
     expect(all.every(d => d.state === 'received' || d.state === 'refunded')).toBe(true)
-    const found = (await req('GET', '/api/fundraising/donations?q=dana')).body.donations as { id: string, donor: string }[]
+    const found = (await req('GET', '/api/fundraising/donations?q=dana')).body.rows as { id: string, donor: string }[]
     expect(found.map(d => d.donor)).toEqual(['Dana Donor'])
-    expect((await req('GET', '/api/fundraising/donations?state=abandoned')).body.donations).toHaveLength(1)
+    expect((await req('GET', '/api/fundraising/donations?state=abandoned')).body.rows).toHaveLength(1)
     const one = await req('GET', `/api/fundraising/donations/${found[0]!.id}`)
     expect(one.body.donation).toMatchObject({ donor: 'Dana Donor', email: 'donor@example.com', acknowledgeAs: 'The Donor family', message: 'Break a leg', fund: 'General fund', channel: 'online' })
     expect(await inContext(async () => (await settlement.describe!(found[0]!.id)))).toMatchObject({ reference: expect.stringMatching(/^G-/), buyer: 'Dana Donor', to: `/console/fundraising/donations/${found[0]!.id}` })
+  })
+
+  it('filters, sorts and pages from the address, and says what is left out (lane A review, fundraising 17)', async () => {
+    const received = (await req('GET', '/api/fundraising/donations')).body as { rows: { id: string, amountMinor: number, giftAid: string, channel: string }[], total: number }
+    const byAmount = (await req('GET', '/api/fundraising/donations?sort=amount&order=asc&size=25')).body.rows as { amountMinor: number }[]
+    expect(byAmount.map(r => r.amountMinor)).toEqual([...received.rows.map(r => r.amountMinor)].sort((a, b) => a - b))
+    const fund = await general()
+    expect((await req('GET', `/api/fundraising/donations?fund=${fund}&channel=online&state=received,refunded`)).body.total)
+      .toBe((await rows("SELECT 1 FROM fundraising_donations WHERE fund_id = ? AND channel = 'online' AND state IN ('received', 'refunded')", fund)).length)
+    expect((await req('GET', '/api/fundraising/donations?fund=fnd_none')).body).toMatchObject({ rows: [], total: 0 })
+    expect((await req('GET', '/api/fundraising/donations?giftAid=claimed')).body.total).toBe(0)
+    const paged = (await req('GET', '/api/fundraising/donations?view=all&size=25&page=2')).body
+    expect(paged.rows).toHaveLength(Math.max(0, Math.min(25, paged.total - 25)))
+    expect((await req('GET', '/api/fundraising/donations?state=nonsense')).status).toBe(422)
+    const options = (await req('GET', '/api/fundraising/donations/options')).body
+    expect(options).toMatchObject({ canRecord: false, canExport: false })
+    expect(options.funds.map((f: { value: string }) => f.value)).toContain(fund)
+  })
+
+  it('exports what the list shows to those who may, as an audited CSV', async () => {
+    expect((await call(handle, 'GET', '/api/fundraising/donations/export', { actor: treasurer })).status).toBe(403)
+    const exporter = person(['fundraising.donation.export'])
+    const response = await call(handle, 'GET', '/api/fundraising/donations/export?q=dana', { actor: exporter })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/csv')
+    const lines = (await response.text()).split('\r\n').filter(Boolean)
+    expect(lines[0]).toBe('Reference,Donor,Fund,How given,Received,Amount,Refunded,Currency,Gift Aid,State')
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toMatch(/^G-[^,]+,Dana Donor,General fund,Online,2026-11-24,\d+\.\d\d,\d+\.\d\d,GBP,[^,]+,Received$/)
+    expect(await rows("SELECT action FROM core_audit WHERE action = 'export' AND detail LIKE '%fundraising.donations%'")).toHaveLength(1)
   })
 })

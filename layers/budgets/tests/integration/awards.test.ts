@@ -460,3 +460,38 @@ describe('offering within budget (ruling 10, C3)', () => {
     setClock(NOV_29)
   })
 })
+
+describe('offering above the second-approval threshold (ruling 10, C4)', () => {
+  it.skipIf(keptOff('companies'))('needs a treasurer other than whoever drafted the terms, and leaves offers within it alone', async () => {
+    setClock(NOV_29 + 10 * 60_000) // not-policy: past the earlier tests' rate-limit window
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'budgets.claims.second-approval-above', 20_000, { reason: 'test' })
+      await unit.commit()
+    })
+    const own = await account('Sam Second', MANAGE)
+    const offer = (id: string, by: Actor) => req('POST', `/api/budgets/awards/${id}/step`, { step: 'offer', note: null }, by)
+    const { lineId } = await approvedBudget()
+    const small = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 20_000 }), own)).awardId
+    expect((await offer(small, own)).status).toBe(200)
+
+    const drafted = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 25_000 }), own)).awardId
+    expect((await offer(drafted, own)).body).toMatchObject({ code: 'budgets.award.second' })
+    const alone = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 25_000 }), treasurer)).awardId
+    expect((await offer(alone, treasurer)).body).toMatchObject({ code: 'budgets.award.second' })
+    // Whoever last set the terms drafted them: the treasurer's change leaves the treasurer alone.
+    await ok('PUT', `/api/budgets/awards/${drafted}`, fields(lineId, { amountMinor: 26_000 }), treasurer)
+    expect((await offer(drafted, treasurer)).body).toMatchObject({ code: 'budgets.award.second' })
+    expect((await offer(alone, own)).body).toMatchObject({ code: 'budgets.award.second' })
+    const byTreasurer = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 25_000 }), own)).awardId
+    expect((await offer(byTreasurer, treasurer)).status).toBe(200)
+    expect(await rows('SELECT created_by, offered_by FROM budgets_awards WHERE id = ?', byTreasurer)).toEqual([{ created_by: own.accountId, offered_by: treasurer.accountId }])
+
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'budgets.claims.second-approval-above', null, { reason: 'test' })
+      await unit.commit()
+    })
+    setClock(NOV_29)
+  })
+})

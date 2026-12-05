@@ -29,7 +29,7 @@ export default {
   },
 
   release(unit: UnitView, part: Part) {
-    unit.add({ sql: "UPDATE fundraising_donations SET state = 'abandoned', updated_at = ? WHERE id = ? AND state = 'pending' AND intent_id = ?", params: [nowMs(), part.record, part.intentId] })
+    unit.add({ sql: "UPDATE fundraising_donations SET state = 'abandoned', gift_aid_declaring = NULL, updated_at = ? WHERE id = ? AND state = 'pending' AND intent_id = ?", params: [nowMs(), part.record, part.intentId] })
   },
 
   async describe(record: string) {

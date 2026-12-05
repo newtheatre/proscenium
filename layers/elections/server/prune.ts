@@ -2,6 +2,7 @@
 // who voted is unlinked from the person, and unsuccessful manifestos and photos are cleared, each after its own period.
 import { all, nowMs, useSetting } from '#kit'
 import type { UnitView } from '#kit'
+import { discardFiles } from '#modules/core'
 import { logEntry } from './log'
 import { PHOTO_OWNER, PHOTO_SLOT } from './photos'
 
@@ -40,8 +41,7 @@ export function pruneElection(unit: UnitView, due: Due): void {
   // A random id in place of the account: still counted, no longer anyone's (rule R4 after the period).
   if (due.register) unit.add({ sql: 'UPDATE elections_register SET account_id = \'acc_\' || lower(hex(randomblob(13))), added_by = NULL WHERE election_id = ?', params: [due.id] })
   if (due.manifestos) {
-    unit.add({ sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?2, purge_after = ?2 WHERE owner_type = '${PHOTO_OWNER}' AND slot = '${PHOTO_SLOT}'
-      AND state IN ('pending', 'ready') AND owner_id IN (${UNSUCCESSFUL})`, params: [due.id, nowMs()] })
+    discardFiles(unit, { ownerType: PHOTO_OWNER, slot: PHOTO_SLOT, owners: { sql: UNSUCCESSFUL, params: [due.id] } })
     unit.add({ sql: `UPDATE elections_nominations SET manifesto = NULL, updated_at = ?2 WHERE id IN (${UNSUCCESSFUL})`, params: [due.id, nowMs()] })
   }
   unit.audit({ action: 'update', record: ['elections.election', due.id], detail: { pruned: [due.ballots && 'ballots', due.register && 'register', due.manifestos && 'manifestos'].filter(Boolean) } })
