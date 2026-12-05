@@ -164,10 +164,16 @@ bordered list of records. Use these two for headings and lists; do not hand-buil
 holds what belongs under it (a short form, a detail). A row that is a link takes a second link or a
 button in its `trailing` slot, which is drawn beside the link and never inside it; `label` gives the
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
-with the name when the description runs to several lines. A RecordList that fills a PageSection is
-`flush`: no border of its own inside the card's. **FactStrip** (`facts: { label, value }[]`) is the
+with the name when the description runs to several lines. A row with `@select` and no `to` is a
+button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
+nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
+`flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
+or bottom only where it is the first or last thing in the card, so a line or an alert above it keeps
+its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
+sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
-holds it, and a long value takes two columns. **FieldGroup** (`title`, `description`, `first`) is a
+holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
+needs someone: its value is coloured, marked with a shape and read out as needing attention. **FieldGroup** (`title`, `description`, `first`) is a
 titled group of fields inside one form or card: a real heading, with a rule above every group but the
 first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-model:open`, `clear`) is the Filters button for a screen that is not
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the

@@ -257,6 +257,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('answer')).toHaveText('restored')
     })
 
+    test('a choice row is a button, a figure that needs someone says so, and a flush list keeps the gap under the words above it', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample choices' })
+      await expect(section.getByRole('definition').filter({ hasText: 'Needs attention' })).toContainText('3')
+      const above = (await section.getByTestId('above-list').boundingBox())!
+      const list = (await section.getByRole('list', { name: 'Pass holders' }).boundingBox())!
+      expect(list.y).toBeGreaterThanOrEqual(above.y + above.height + 12)
+      await section.getByRole('button', { name: /Rosa Diaz/ }).click()
+      await expect(page.getByTestId('answer')).toHaveText('picked Rosa')
+      await noViolations(page)
+    })
+
     test('a failed first load shows only the reason and Retry, or the way back when a retry cannot help', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const failed = page.getByRole('alert').filter({ hasText: 'The sample service is not answering.' })
