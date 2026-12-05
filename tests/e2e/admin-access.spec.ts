@@ -78,6 +78,14 @@ test.describe('someone who reads roles and sets up sign-in', () => {
     await expect(page).toHaveURL(/\/admin\/roles\/automatic$/)
   })
 
+  test('a screen of Admin they may not open is refused inside Admin, naming the permission (interface review 3.2)', async ({ page }) => {
+    await visit(page, '/admin/branding')
+    await expect(page.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText(/It needs the permission “.+”\. Ask an administrator for it\./)
+    await expect(page.getByRole('navigation', { name: 'Admin', exact: true })).toBeVisible()
+    await noViolations(page)
+  })
+
   test('sign-in settings open', async ({ page }) => {
     await visit(page, '/admin/sign-in')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible()
