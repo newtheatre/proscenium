@@ -72,7 +72,7 @@ test.describe('as a course manager', () => {
     await expect(page.getByText('Version 1 published', { exact: true })).toBeVisible()
     await expect(page.getByText('Live', { exact: true }).first()).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Trainers' }).click()
+    await page.getByRole('tab', { name: 'Trainers', exact: true }).click()
     await expect(page.getByText('No trainers yet')).toBeVisible()
     await noViolations(page)
 
