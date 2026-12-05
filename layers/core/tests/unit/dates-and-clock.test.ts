@@ -1,18 +1,20 @@
-// useDates' wall-clock formatter and useClock, with Nuxt's auto-imports stood in for.
+// useDates' wall-clock formatter, useClock and a list of names in the theatre's language, with Nuxt's
+// auto-imports stood in for.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { useDates } from '../../app/composables/useDates'
 import { useClock } from '../../app/composables/useClock'
+import { useModuleWords } from '../../app/composables/useModuleWords'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
-function stubDates(timeZone: string) {
+function stubDates(timeZone: string, language = 'en-GB') {
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('useT', () => ({ t: (key: string) => key }))
-  vi.stubGlobal('usePublicSettings', () => ({ data: ref({ 'core.locale.language': { value: 'en-GB' }, 'core.locale.time-zone': { value: timeZone } }) }))
+  vi.stubGlobal('usePublicSettings', () => ({ data: ref({ 'core.locale.language': { value: language }, 'core.locale.time-zone': { value: timeZone } }) }))
 }
 
 describe('a stored local date and time', () => {
@@ -59,5 +61,14 @@ describe('useClock', () => {
     life.unmounted!()
     vi.advanceTimersByTime(5000)
     expect(now.value).toBe(1_005_000)
+  })
+})
+
+describe('a list of names', () => {
+  it('is joined in the theatre\'s language', () => {
+    stubDates('Europe/Paris', 'fr-FR')
+    vi.stubGlobal('useDates', useDates)
+    vi.stubGlobal('useT', () => ({ t: (key: string) => key, te: () => false }))
+    expect(useModuleWords().listOf(['Finance', 'Payments'])).toBe('Finance et Payments')
   })
 })
