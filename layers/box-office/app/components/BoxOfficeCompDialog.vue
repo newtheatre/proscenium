@@ -6,6 +6,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ done: [] }>()
 
 const { t } = useT()
+const compForm = useFormRef('compForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -44,6 +45,7 @@ async function submit() {
     <template #body>
       <UForm
         id="box-office-comp"
+        ref="compForm"
         class="space-y-4"
         :state="form"
         :validate="() => needs({ reasonTermId: form.reasonTermId })"
@@ -71,6 +73,7 @@ async function submit() {
       <UButton
         type="submit"
         form="box-office-comp"
+        :loading="compForm?.loading"
         :label="t(needsApproval ? 'box-office.order.comp.button' : 'box-office.order.comp.button-direct')"
       />
     </template>
