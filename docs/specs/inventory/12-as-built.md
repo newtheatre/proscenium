@@ -188,6 +188,7 @@ A pass over every screen on a phone and a desktop, as a store manager, a technic
 - **Lending form.** A camera button adds items by their labels; `?item=<id>` arrives with that item and its department chosen.
 - **Report a fault (S8).** A camera button finds the item; a tag typed and not looked up is looked up on sending.
 - **Inspections (S7).** "Start a session" is a menu of the kinds, so a session starts in two presses (the choosing dialog is gone). The session has a camera button.
+- **Items (S1).** Each row shows the item's first photo (`photo` on the list's rows, as the catalogue has it).
 - **Loans (S4).** Search by borrower or department beside "Lend kit"; without `?tab=`, the first tab with anything in it opens.
 - **Borrow kit (S12, S13).** Alike items (one name in one category) share a row with how many are free and a number box once added, in place of a row per tag. `GET /api/inventory/catalogue` adds `departments` (id, guidance, contact for departments lending to members), shown under each department's name, as the data model meant (`guidance`: "shown to borrowers"). The request page shows alike items as one line with their tags. "My loans" is a button beside the request; the request button shows only once something is chosen.
 - **My loan (S14).** The department's guidance and contact show under "Collecting and returning" while the loan is requested, agreed or out (`guidance` and `contact` on the loan). "Ask for more time" hides while an ask is waiting.
