@@ -414,6 +414,12 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 - `IconButton`: a button that is only an icon. Its one `label` is the accessible name and a tooltip,
   so a person with a pointer is told what the arrow or the bin does. `bun run check:conformance`
   refuses an icon-only `UButton`.
+- `CopyField`: something to copy, such as an invitation link or the redirect address another service
+  asks for: the `value` in a read-only box that selects itself when focused, and Copy, which says
+  Copied for a moment (and tells a screen reader) or, where the browser refuses, says to copy it by
+  hand. Inside a `UFormField` the box takes the field's label; otherwise `label` names it. `mono`
+  sets a code or an address in a fixed-width face; `copy-label` words the button ("Copy link").
+  Do not write `navigator.clipboard` and a "Copied" flag by hand for this.
 - `RowActions`: the ellipsis menu a row or a record ends with. It takes `items` and a `label`
   ("Actions for Hamlet") and draws nothing when there are no items.
 - **Right-click menus.** A row's right-click menu is its ellipsis menu, never a second list: a
@@ -551,7 +557,8 @@ for any other screen:
   nobody types `30m` by hand.
 - `colour`: `FieldColour`, a swatch that opens a picker beside the hex value.
 - `reference`: `FieldRecord`, which searches the record type's `core.search-source` and keeps the
-  record's id. A record type nothing searches falls back to the id as text.
+  record's id. Its list says what to do before two letters are typed, when nothing matches and when
+  the search failed. A record type nothing searches falls back to the id as text.
 - `list` of text: tags (`UInputTags`), a value kept when it is typed and left or pasted. A list that
   names a `choices` route (a GET answering `{ items: { value, label }[] }`) is `FieldListChoices`
   instead, a multiple `UInputMenu` of those values, such as the policies a site has.
