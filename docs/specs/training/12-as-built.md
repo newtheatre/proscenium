@@ -377,3 +377,7 @@ From the documentation correctness pass. The specs (Training records and this on
 - **K1** shows the ways to learn of a course not yet published from its version in preparation. **K2**
   shows the Sessions tab and the next session only for a course taught at sessions. **K4**'s course
   fact links to the course.
+- **Marking a whole register at once (T4).** `PUT /api/training/sessions/:id/attendance` writes every
+  change set-wise: one statement for the places, one for the sign-offs, one for any voids, and the
+  records earned (with their supersedes, events, audit and notices) as one set. Before, each place took
+  several statements, and a register of more than about eight attended was refused as too large.

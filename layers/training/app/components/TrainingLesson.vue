@@ -77,9 +77,17 @@ function open(at: number) {
           v-else
           class="space-y-4"
         >
-          <p class="text-sm text-muted">
-            {{ t('training.lesson.progress', { at: index + 1, of: sections.length }) }}
-          </p>
+          <div class="space-y-2">
+            <p class="text-sm text-muted">
+              {{ t('training.lesson.progress', { at: index + 1, of: sections.length }) }}
+            </p>
+            <UProgress
+              :model-value="index + 1"
+              :max="sections.length"
+              size="sm"
+              :aria-label="t('training.lesson.progress', { at: index + 1, of: sections.length })"
+            />
+          </div>
           <h2 class="text-xl font-semibold text-highlighted">
             {{ current.title }}
           </h2>

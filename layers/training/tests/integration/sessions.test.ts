@@ -234,6 +234,27 @@ describe('attendance (TR-12, TR-13; S6, P7)', () => {
     expect(await signed()).toEqual(stepIds)
   })
 
+  it('marks a whole register of twelve at once, awarding all twelve, and voids them all at once (T4)', async () => {
+    const trainer = await someone(MANAGER, 'Tess Trainer')
+    const { sessionId } = await session(trainer, { capacity: 12 })
+    const people = []
+    for (let i = 0; i < 12; i++) people.push(await learner(`Learner ${i}`))
+    const places: string[] = []
+    for (const p of people) places.push((await req(p, 'POST', `/api/training/sessions/${sessionId}/places`, {})).body.placeId)
+
+    setClock(START + 3 * HOUR)
+    const all = await req(trainer, 'PUT', `/api/training/sessions/${sessionId}/attendance`, { marks: places.map(placeId => ({ placeId, state: 'attended' })) })
+    expect(all.status, JSON.stringify(all.body)).toBe(200)
+    expect(all.body.awarded).toHaveLength(12)
+    expect(await rows('SELECT count(*) AS n FROM training_session_places WHERE session_id = ? AND state = \'attended\'', sessionId)).toEqual([{ n: 12 }])
+    expect(await rows('SELECT count(*) AS n FROM training_sign_offs WHERE place_id IN (SELECT id FROM training_session_places WHERE session_id = ?)', sessionId)).toEqual([{ n: 12 }])
+    expect(await rows('SELECT count(DISTINCT account_id) AS n FROM training_records WHERE status = \'awarded\' AND id IN (SELECT value FROM json_each(?))', JSON.stringify(all.body.awarded))).toEqual([{ n: 12 }])
+
+    const none = await req(trainer, 'PUT', `/api/training/sessions/${sessionId}/attendance`, { marks: places.map(placeId => ({ placeId, state: 'absent' })) })
+    expect(none.status, JSON.stringify(none.body)).toBe(200)
+    expect(await rows('SELECT count(*) AS n FROM training_sign_offs WHERE kind = \'void\' AND voids_id IN (SELECT id FROM training_sign_offs WHERE place_id IN (SELECT id FROM training_session_places WHERE session_id = ?))', sessionId)).toEqual([{ n: 12 }])
+  })
+
   it('adds a walk-in without an account, marked attended, and never lets a trainer mark themself', async () => {
     const trainer = await someone(MANAGER)
     const { sessionId } = await session(trainer)
