@@ -116,14 +116,6 @@
       "count": 1
     }
   },
-  "layers/bar/app/pages/console/bar/stock/deliveries/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/console/bar/stock/index.vue": {
     "max-lines": {
       "count": 1
