@@ -299,6 +299,7 @@ async function saveAllergens() {
           </p>
           <RecordList
             v-else-if="g.source === 'mixers' || !g.active"
+            flush
             :label="g.name"
           >
             <RecordListItem
