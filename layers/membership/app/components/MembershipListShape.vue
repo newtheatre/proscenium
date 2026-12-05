@@ -27,6 +27,7 @@ const { t } = useT()
       />
     </UFormField>
     <UFormField
+      name="referenceNoun"
       :label="t('membership.screens.list.noun')"
       :help="t('membership.screens.list.noun-help')"
       :error="nounError"
