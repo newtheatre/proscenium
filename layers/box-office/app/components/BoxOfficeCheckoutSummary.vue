@@ -52,21 +52,21 @@ const amount = (minor: number) => (minor === 0 ? t('box-office.basket.free') : m
         class="flex justify-between py-2"
       >
         <span>{{ ticketsLine(t, line.count, line.label) }}</span>
-        <span>{{ amount(line.amountMinor) }}</span>
+        <span class="tabular-nums">{{ amount(line.amountMinor) }}</span>
       </li>
       <li
         v-if="basket.promo"
         class="flex justify-between py-2"
       >
         <span>{{ t('box-office.basket.promo', { code: basket.promo.code }) }}</span>
-        <span>{{ t('box-office.basket.saving', { amount: money(basket.promo.savingMinor, basket.currency) }) }}</span>
+        <span class="tabular-nums">{{ t('box-office.basket.saving', { amount: money(basket.promo.savingMinor, basket.currency) }) }}</span>
       </li>
       <li
         v-if="basket.bookingFeeMinor"
         class="flex justify-between py-2"
       >
         <span>{{ t('box-office.basket.booking-fee') }}</span>
-        <span>{{ money(basket.bookingFeeMinor, basket.currency) }}</span>
+        <span class="tabular-nums">{{ money(basket.bookingFeeMinor, basket.currency) }}</span>
       </li>
       <li
         v-for="line in extraLines"
@@ -74,12 +74,12 @@ const amount = (minor: number) => (minor === 0 ? t('box-office.basket.free') : m
         class="flex justify-between py-2"
       >
         <span>{{ line.label }}</span>
-        <span>{{ money(line.amountMinor, basket.currency) }}</span>
+        <span class="tabular-nums">{{ money(line.amountMinor, basket.currency) }}</span>
       </li>
     </ul>
     <p class="flex justify-between font-semibold">
       <span>{{ t('box-office.basket.total') }}</span>
-      <span>{{ amount(payMinor) }}</span>
+      <span class="tabular-nums">{{ amount(payMinor) }}</span>
     </p>
     <div class="flex flex-wrap gap-2 pt-2">
       <UButton
