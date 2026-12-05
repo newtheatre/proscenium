@@ -27,6 +27,7 @@ export interface PracticeList {
 }
 
 const PANEL = 'core:practice:session'
+const LEFT = 'core:practice:left'
 const LIST = 'core:practice:list'
 const OUTSIDE = ['/api/core/practice/start', '/api/core/practice/leave']
 
@@ -70,7 +71,8 @@ export function usePracticeSignals() {
     },
     /** The store has gone under a framed page: the Ended screen says why (PM-S6). */
     ended() {
-      if (liveOf(useRouter().currentRoute.value.path) === null) return
+      // Leaving ends the store too: a read still on its way then must not open the Ended screen over the way out.
+      if (useState(LEFT, () => false).value || liveOf(useRouter().currentRoute.value.path) === null) return
       const id = useNuxtData<PracticePanelData>(PANEL).data.value?.scenario.id
       void navigateTo(id ? `/practice/${encodeURIComponent(id)}?ended=1` : '/practice', { replace: true })
     },
@@ -100,6 +102,7 @@ function returnTo(): string {
 export function usePracticeActions() {
   const { $api } = useNuxtApp()
   const leaving = useState('core:practice:leaving', () => false)
+  const left = useState(LEFT, () => false)
   return {
     /** Remembers the page that opened practice, so leaving returns there. */
     remember(from: unknown) {
@@ -112,7 +115,14 @@ export function usePracticeActions() {
     },
     /** S5: ends the session, forgets the device's practice copies and goes back to where practice began. */
     async leave() {
-      await $api('/api/core/practice/leave', { method: 'POST', body: {} })
+      left.value = true
+      try {
+        await $api('/api/core/practice/leave', { method: 'POST', body: {} })
+      }
+      catch (error) {
+        left.value = false
+        throw error
+      }
       forgetPracticeCopies()
       leaving.value = true
       await navigateTo(returnTo(), { replace: true })
@@ -121,6 +131,7 @@ export function usePracticeActions() {
     /** Starts, carries on or starts again (S2 to S4, S8), then opens the scenario's live page. */
     async start(scenario: string, options: { again?: boolean, replace?: boolean } = {}) {
       const answer = await $api<{ to: string }>('/api/core/practice/start', { method: 'POST', body: { scenario, ...options } })
+      left.value = false
       if (options.again || options.replace) forgetPracticeCopies()
       await navigateTo(answer.to, { replace: true })
     },
