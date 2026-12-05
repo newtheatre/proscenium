@@ -91,7 +91,7 @@ async function addWanted() {
         :record-id="d.loan.id"
         :tabs="[{ id: 'lines', label: t('inventory.loan.lines') }]"
         :trail="[{ label: t('inventory.navigation.loans.label'), to: '/console/inventory/loans' }]"
-        @primary="primary && 'run' in primary && primary.run()"
+        @primary="primary?.run?.()"
       >
         <template #tab-lines>
           <div class="max-w-3xl space-y-4">
