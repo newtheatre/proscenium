@@ -35,9 +35,9 @@ const shown = computed(() => (data.value?.courses ?? []).filter(c =>
   && (way.value === 'any' || c.ways.includes(way.value as CatalogueRow['ways'][number]))
   && (!notHeld.value || !HELD.has(c.mine?.status ?? 'not-started'))))
 const { dayNamed } = useDates()
-/** For a course not begun: online any time, the next session, or none planned. */
+/** For a course not begun: any time (online, or with no session to come to), the next session, or none planned. */
 function when(c: CatalogueRow): { tone: 'info' | 'neutral', label: string } {
-  if (!c.needsSession) return { tone: 'info', label: t('training.courses.any-time') }
+  if (!c.needsSession) return { tone: 'info', label: t(c.ways.includes('online') ? 'training.courses.any-time' : 'training.courses.start-any-time') }
   return c.nextSession ? { tone: 'info', label: t('training.courses.next-session', { when: dayNamed(c.nextSession.startsAt) }) } : { tone: 'neutral', label: t('training.courses.no-sessions') }
 }
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])

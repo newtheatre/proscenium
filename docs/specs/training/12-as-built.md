@@ -387,3 +387,6 @@ From the documentation correctness pass. The specs (Training records and this on
   change set-wise: one statement for the places, one for the sign-offs, one for any voids, and the
   records earned (with their supersedes, events, audit and notices) as one set. Before, each place took
   several statements, and a register of more than about eight attended was refused as too large.
+- **M10** shows a progress bar under "3 of 4". The section it opens on (the first not yet reached) is now
+  worked out the same on the server as in the browser; before, the server always rendered the first.
+- **M2** says "Start any time" for a course with no session to come to and no online step.

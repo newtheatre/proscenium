@@ -85,7 +85,7 @@ function open(at: number) {
               :model-value="index + 1"
               :max="sections.length"
               size="sm"
-              :aria-label="t('training.lesson.progress', { at: index + 1, of: sections.length })"
+              :get-value-label="() => t('training.lesson.progress', { at: index + 1, of: sections.length })"
             />
           </div>
           <h2 class="text-xl font-semibold text-highlighted">

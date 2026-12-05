@@ -175,6 +175,7 @@
   "training.courses.empty.title": "There are no courses yet",
   "training.courses.empty.description": "Courses appear here once whoever runs training publishes them.",
   "training.courses.any-time": "Online, start any time",
+  "training.courses.start-any-time": "Start any time",
   "training.courses.next-session": "Next session {when}",
   "training.courses.no-sessions": "No sessions planned",
   "training.course.ways": "How it is learnt",
