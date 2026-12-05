@@ -1,9 +1,9 @@
 // The daily claims task and the over-budget notice: undecided claims and requests are chased, claims
 // past budgets.retention.claims are anonymised (BC-33), and a line that goes over budget is told once (BC-34).
 import { all, moneyInWords, nowMs, useSetting, type UnitView } from '#kit'
-import { accountLabel, holdersOf, notify } from '#modules/core'
+import { accountLabel, discardFiles, holdersOf, notify } from '#modules/core'
 import { budgetLines, getBudget, type Budget } from './budgets'
-import { approversOf, COLUMNS as CLAIM_COLUMNS, itemsOf, type Claim } from './claims'
+import { approversOf, COLUMNS as CLAIM_COLUMNS, ITEM_OWNER, itemsOf, type Claim } from './claims'
 import { COLUMNS as REQUEST_COLUMNS, FROM as REQUEST_FROM, type Request } from './requests'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -14,12 +14,7 @@ const FINAL = "('draft', 'withdrawn', 'declined', 'paid', 'voided')"
  * deleted; amounts, lines and postings stay. `ids` numbers its parameters from ?1.
  */
 export function clearClaims(unit: UnitView, ids: { sql: string, params: unknown[] }): void {
-  const at = `?${ids.params.length + 1}`
-  const items = `SELECT id FROM budgets_claim_items WHERE claim_id IN (${ids.sql})`
-  unit.add({
-    sql: `UPDATE core_files SET state = 'deleted', deleted_at = ${at}, purge_after = ${at} WHERE owner_type = 'budgets.claim-item' AND owner_id IN (${items}) AND state IN ('pending', 'ready', 'rejected')`,
-    params: [...ids.params, nowMs()],
-  })
+  discardFiles(unit, { ownerType: ITEM_OWNER, owners: { sql: `SELECT id FROM budgets_claim_items WHERE claim_id IN (${ids.sql})`, params: ids.params } })
   unit.add({ sql: `UPDATE budgets_claim_events SET note = NULL WHERE note IS NOT NULL AND claim_id IN (${ids.sql})`, params: ids.params })
   unit.add({ sql: `UPDATE budgets_claim_items SET description = '', no_receipt_reason = NULL, part_reason = NULL WHERE claim_id IN (${ids.sql})`, params: ids.params })
   unit.add({ sql: `UPDATE budgets_claims SET claimant_id = NULL, title = '' WHERE id IN (${ids.sql})`, params: ids.params })

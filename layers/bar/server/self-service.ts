@@ -8,7 +8,7 @@ import { ageStatus } from '#modules/core'
 import { menu, priceLists, type Menu } from './catalogue'
 import { writeBasket } from './selling'
 import { receiptHistory } from './tab-history'
-import { putOnTab, refuseFull, requireTabs, staffTabOf, type TabState } from './tabs'
+import { putOnTab, refuseFull, requireTabs, staffTabOf } from './tabs'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
 
@@ -78,11 +78,9 @@ export async function selfCharge(unit: UnitView, input: z.infer<typeof selfCharg
   const listId = input.basket.priceListId
   if (typeof listId === 'string' && !(await listsFor(actor, outletId)).some(l => l.id === listId))
     refuse('bar.price-list.unknown', 'That price list is not yours to use.', { status: 403 })
-  const tabId = await staffTabOf(unit, actor.accountId!, 'checked')
-  const tab = await first<TabState>('SELECT id, kind, state, outlet_id, holder_account, total_minor, limit_minor, currency FROM bar_tabs WHERE id = ?', tabId)
-  if (tab && tab.state !== 'open') refuse('bar.tab.not-open', 'Your tab is being paid at the bar.', { status: 409, remedy: 'Add to it once the payment has gone through.' })
-  if (tab) await refuseFull(tabId)
-  const basket = await writeBasket(unit, input.basket, { channel: 'self', attested: input.attested })
-  const fresh: TabState = tab ?? { id: tabId, kind: 'staff', state: 'open', outlet_id: null, holder_account: actor.accountId!, total_minor: 0, limit_minor: await useSetting('bar.tabs.staff-limit') as number || null, currency: await useSetting('core.locale.currency') as string }
-  return await putOnTab(unit, fresh, basket, true)
+  const tab = await staffTabOf(unit, actor.accountId!, 'checked')
+  if (tab.state !== 'open') refuse('bar.tab.not-open', 'Your tab is being paid at the bar.', { status: 409, remedy: 'Add to it once the payment has gone through.' })
+  await refuseFull(tab.id)
+  const basket = await writeBasket(unit, input.basket, { self: true, attested: input.attested })
+  return await putOnTab(unit, tab, basket, true)
 }

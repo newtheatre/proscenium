@@ -2,6 +2,7 @@
 // entered by hand. The provider is the fixture cardco.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { reconcileDue } from '#kit/external'
 import { collect, recordAnswer, recordPayout, retryStart, startAttempt } from '../../server/services'
 import testPaymentRoute from '../../server/api/payments/providers/[id]/test-payment.post'
 import payoutRoute from '../../server/api/payments/payouts.post'
@@ -109,6 +110,24 @@ describe('retry-does-not-charge-twice', () => {
     // Once answered, a retry is refused rather than asking again.
     await expect(inContext(() => retryStart(first.attemptId))).rejects.toMatchObject({ code: 'payments.attempt.already-answered' })
     expect(world.startKeys).toHaveLength(2)
+  })
+})
+
+describe('a start the provider never answers', () => {
+  it('is asked about again until a day has passed, then given up, leaving the attempt to be reconciled', async () => {
+    const { intentId } = await order(700)
+    world.startFail = true
+    const started = await inContext(() => startAttempt(intentId, { providerAccountId: live, method: 'card_online' }))
+    expect(started.state).toBe('started')
+    const last = async () => (await rows<{ result: string }>(
+      "SELECT result FROM core_external_calls WHERE purpose = 'payments.start-payment' AND reference = ? AND phase = 'outcome' ORDER BY at DESC, id DESC LIMIT 1", `payments.attempt:${started.attemptId}`))[0]?.result
+    setClock(NOV_16 + 10 * MINUTE)
+    await inContext(() => reconcileDue(nowMs()), { kind: 'job' })
+    expect(await last()).toBe('unknown')
+    setClock(NOV_16 + 25 * 60 * MINUTE)
+    await inContext(() => reconcileDue(nowMs()), { kind: 'job' })
+    expect(await last()).toBe('failed')
+    expect(await state('payments_attempts', started.attemptId)).toBe('started')
   })
 })
 

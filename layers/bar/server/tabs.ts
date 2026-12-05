@@ -2,7 +2,7 @@
 // charging a basket to one; the charge moves stock at once and posts nothing, because income is
 // posted when the tab is paid. A charged sale is awaiting_payment with its tab and no intent.
 import type { z } from 'zod'
-import { all, can, first, moneyFormatter, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
+import { all, can, first, moneyFormatter, moneyInWords, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, addressDigest, ageStatus, canonicalAccount, holdersOf } from '#modules/core'
 import type { openTabInput } from './input'
@@ -25,7 +25,8 @@ async function limitFor(kind: 'staff' | 'floating'): Promise<number | null> {
 /** The key name the bar's receipt digests are made under, here and in Identity's matching. */
 export const RECEIPT_KEY = 'bar.tab-receipt'
 
-const NOT_HERE = { code: 'bar.tab.not-here', reason: 'Bar tabs are kept at a bar till, not at the box office desk.', remedy: 'Open or settle the tab at the bar.' }
+export const NOT_HERE = { code: 'bar.tab.not-here', reason: 'Bar tabs are kept and paid at a bar till, not at the box office desk.', remedy: 'Open, add to or settle the tab at the bar.' }
+export const TAB_NOT_OPEN = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Refresh, and choose a tab that is open.' }
 const NOT_HOLDER = { code: 'bar.tab.not-holder', reason: 'This person may not have a staff tab.', remedy: 'Ask whoever manages roles to give them the bar tab ability.' }
 const HOLDER_LOST = { code: 'bar.tab.holder-lost', reason: 'This person no longer holds a staff tab, so nothing more can go on it.', remedy: 'Take payment for this sale now, and settle the tab as it stands.' }
 const mayHold = async (accountId: string) => (await holdersOf('bar.tab.hold')).includes(await canonicalAccount(accountId))
@@ -40,7 +41,7 @@ export async function receiptAddress(email: string | undefined): Promise<{ addre
 }
 
 /** Opens a floating tab under a name at an outlet, starting the outlet's opening if it is not trading. */
-export async function openFloatingTab(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<string> {
+export async function openFloatingTab(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<TabState> {
   await requireTabs()
   const { actor } = useContext()
   await requireAbility(actor, 'bar.tab.open', ['bar.outlet', input.outletId])
@@ -48,7 +49,7 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   if (!outlet) refuse('bar.outlet.unknown', 'That outlet is not selling.', { status: 409, remedy: 'Choose another outlet.' })
   if (outlet!.kind === 'desk') refuse(NOT_HERE.code, NOT_HERE.reason, { status: 409, remedy: NOT_HERE.remedy })
   const at = nowMs()
-  const id = newId('btab')
+  const tab = await newTab('floating', input.outletId, null)
   const email = await receiptAddress(input.email)
   await ensureOpening(unit, input.outletId, actor.accountId ?? null, at)
   unit.add({
@@ -56,10 +57,10 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
           SELECT ?, 'floating', 'audience', o.outlet_id, o.id, ?, ?, ?, 'open', ?, 0, ?, ?, ?, ?, ? FROM bar_openings o
            WHERE o.outlet_id = ? AND o.state = 'open'
              AND NOT EXISTS (SELECT 1 FROM bar_tabs t WHERE t.outlet_id = o.outlet_id AND t.kind = 'floating' AND t.state IN ('open', 'settling') AND lower(t.holder_name) = lower(?))`,
-    params: [id, input.name, email.address, email.digest, await limitFor('floating'), await useSetting('core.locale.currency') as string, actor.accountId, at, at, at, input.outletId, input.name],
+    params: [tab.id, input.name, email.address, email.digest, tab.limit_minor, tab.currency, actor.accountId, at, at, at, input.outletId, input.name],
   }).expect(1, NAME_TAKEN)
-  unit.audit({ action: 'create', record: ['bar.tab', id], detail: { kind: 'floating', outletId: input.outletId } })
-  return id
+  unit.audit({ action: 'create', record: ['bar.tab', tab.id], detail: { kind: 'floating', outletId: input.outletId } })
+  return tab
 }
 
 /**
@@ -67,12 +68,11 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
  * refused charge opens nothing.
  */
 export async function openAndCharge(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<{ id: string, totalMinor?: number }> {
-  const id = await openFloatingTab(unit, input)
-  if (input.basket === undefined) return { id }
-  const basket = await writeBasket(unit, input.basket, { channel: 'till' })
+  const tab = await openFloatingTab(unit, input)
+  if (input.basket === undefined) return { id: tab.id }
+  const basket = await writeBasket(unit, input.basket)
   if (basket.outletId !== input.outletId) refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Choose a tab opened here.' })
-  const tab: TabState = { id, kind: 'floating', state: 'open', outlet_id: input.outletId, holder_account: null, total_minor: 0, limit_minor: await limitFor('floating'), currency: await useSetting('core.locale.currency') as string }
-  return { id, totalMinor: (await putOnTab(unit, tab, basket, false)).totalMinor }
+  return { id: tab.id, totalMinor: (await putOnTab(unit, tab, basket, false)).totalMinor }
 }
 
 const NOT_EMPTY = { code: 'bar.tab.not-empty', reason: 'This tab owes something, or has closed.', remedy: 'Settle it, or ask a bar manager to write it off.' }
@@ -104,7 +104,28 @@ export async function refuseFull(tabId: string): Promise<void> {
 
 export interface TabState { id: string, kind: 'staff' | 'floating', state: string, outlet_id: string | null, holder_account: string | null, total_minor: number, limit_minor: number | null, currency: string }
 
-const TAB_CLOSED = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Choose another tab, or open a new one.' }
+const TAB_STATE = 'SELECT id, kind, state, outlet_id, holder_account, total_minor, limit_minor, currency FROM bar_tabs'
+export const tabState = (tabId: string) => first<TabState>(`${TAB_STATE} WHERE id = ?`, tabId)
+
+/** A tab about to be opened, open and empty, with the limit and currency it copies. */
+async function newTab(kind: 'staff' | 'floating', outletId: string | null, holder: string | null): Promise<TabState> {
+  return { id: newId('btab'), kind, state: 'open', outlet_id: outletId, holder_account: holder, total_minor: 0, limit_minor: await limitFor(kind), currency: await useSetting('core.locale.currency') as string }
+}
+
+// Guards a change to an open tab on its statements (0004, 0005): a tab no longer open, or owing other
+// than the total shown, refuses saying which, with the total shown.
+export async function guardShownTotal(unit: UnitView, tab: { id: string, currency: string }, shownMinor: number, at: number): Promise<void> {
+  unit.add({ sql: "UPDATE bar_tabs SET updated_at = ? WHERE id = ? AND state = 'open'", params: [at, tab.id] }).expect(1, TAB_NOT_OPEN)
+  const shown = await moneyInWords(shownMinor, tab.currency)
+  unit.add({ sql: 'UPDATE bar_tabs SET updated_at = ? WHERE id = ? AND total_minor = ?', params: [at, tab.id, shownMinor] })
+    .expect(1, { code: 'bar.tab.total-changed', reason: `The tab no longer owes ${shown}: something was added to it or taken off it.`, remedy: 'Look at the tab again.' })
+}
+
+/** Refuses a total the person was not shown, quoting both (0004, 0005). */
+export async function refuseOtherTotal(tab: { total_minor: number, currency: string }, shownMinor: number, remedy: string): Promise<void> {
+  if (tab.total_minor === shownMinor) return
+  refuse('bar.tab.total-changed', `The tab owes ${await moneyInWords(tab.total_minor, tab.currency)} now, not ${await moneyInWords(shownMinor, tab.currency)}.`, { status: 409, remedy })
+}
 
 /**
  * Charges the till's basket to a tab, in one batch: the sale is written with its lines and moved to
@@ -112,12 +133,12 @@ const TAB_CLOSED = { code: 'bar.tab.not-open', reason: 'This tab is being paid, 
  */
 export async function chargeToTab(unit: UnitView, tabId: string, value: unknown): Promise<{ saleId: string, totalMinor: number }> {
   await requireTabs()
-  const tab = await first<TabState>('SELECT id, kind, state, outlet_id, holder_account, total_minor, limit_minor, currency FROM bar_tabs WHERE id = ?', tabId)
+  const tab = await tabState(tabId)
   if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
-  if (tab!.state !== 'open') refuse(TAB_CLOSED.code, TAB_CLOSED.reason, { status: 409, remedy: TAB_CLOSED.remedy })
+  if (tab!.state !== 'open') refuse(TAB_NOT_OPEN.code, TAB_NOT_OPEN.reason, { status: 409, remedy: TAB_NOT_OPEN.remedy })
   await refuseFull(tabId)
   const { actor } = useContext()
-  const basket = await writeBasket(unit, value, { channel: 'till' })
+  const basket = await writeBasket(unit, value)
   await requireAbility(actor, 'bar.tab.open', ['bar.outlet', basket.outletId])
   // A staff tab is charged at any bar till; a floating one only where it was opened, never at the desk.
   if (tab!.kind === 'floating' && tab!.outlet_id !== basket.outletId)
@@ -155,12 +176,13 @@ async function refuseUnderEighteen(tab: TabState, basket: WrittenBasket, selfSer
   refuse('bar.tab.under-18', reason, { status: 409, remedy: 'Soft drinks and snacks can still go on it.' })
 }
 
+const TAB_ROW = `SELECT t.id, t.kind, t.holder_name AS name, t.state, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.currency, t.opened_at AS openedAt,
+    (SELECT count(*) FROM bar_sales s WHERE s.tab_id = t.id AND s.state <> 'void') AS sales FROM bar_tabs t`
+
 /** The floating tabs open at an outlet's opening, for the till, oldest first. */
 export async function tabsAt(outletId: string): Promise<TabRow[]> {
   return await all<TabRow>(
-    `SELECT t.id, t.kind, t.holder_name AS name, t.state, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.currency, t.opened_at AS openedAt,
-            (SELECT count(*) FROM bar_sales s WHERE s.tab_id = t.id AND s.state <> 'void') AS sales
-       FROM bar_tabs t WHERE t.outlet_id = ? AND t.kind = 'floating' AND t.state IN ('open', 'settling') ORDER BY t.opened_at, t.id`,
+    `${TAB_ROW} WHERE t.outlet_id = ? AND t.kind = 'floating' AND t.state IN ('open', 'settling') ORDER BY t.opened_at, t.id`,
     outletId,
   )
 }
@@ -189,9 +211,7 @@ export async function takeOff(unit: UnitView, saleId: string): Promise<void> {
 /** Open staff tabs whose name contains the words typed, for the till's "Staff tabs" (part 6): names only, no account is read. */
 export async function staffTabsNamed(words: string): Promise<TabRow[]> {
   return await all<TabRow>(
-    `SELECT t.id, t.kind, t.holder_name AS name, t.state, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.currency, t.opened_at AS openedAt,
-            (SELECT count(*) FROM bar_sales s WHERE s.tab_id = t.id AND s.state <> 'void') AS sales
-       FROM bar_tabs t WHERE t.kind = 'staff' AND t.state IN ('open', 'settling') AND lower(t.holder_name) LIKE ?
+    `${TAB_ROW} WHERE t.kind = 'staff' AND t.state IN ('open', 'settling') AND lower(t.holder_name) LIKE ?
       ORDER BY lower(t.holder_name), t.id LIMIT 20`, // not-policy: a short list to pick from
     `%${words.toLowerCase()}%`,
   )
@@ -202,20 +222,20 @@ export async function staffTabsNamed(words: string): Promise<TabRow[]> {
  * itself on the first charge). Opened at no outlet, under the name the site knows them by. `checked`
  * when the caller has already required bar.tab.hold of the holder themselves.
  */
-export async function staffTabOf(unit: UnitView, accountId: string, holding: 'checked' | 'ask' = 'ask'): Promise<string> {
+export async function staffTabOf(unit: UnitView, accountId: string, holding: 'checked' | 'ask' = 'ask'): Promise<TabState> {
   await requireTabs()
   const holder = await canonicalAccount(accountId)
-  const live = await first<{ id: string }>(`SELECT id FROM bar_tabs WHERE kind = 'staff' AND state IN ('open', 'settling') AND holder_account IN (${accountScopeSql('?1')})`, holder)
+  const live = await first<TabState>(`${TAB_STATE} WHERE kind = 'staff' AND state IN ('open', 'settling') AND holder_account IN (${accountScopeSql('?1')})`, holder)
   if (holding === 'ask' && !await mayHold(holder)) refuse(NOT_HOLDER.code, NOT_HOLDER.reason, { status: 409, remedy: NOT_HOLDER.remedy })
-  if (live) return live.id
+  if (live) return live
   const { actor } = useContext()
   const at = nowMs()
-  const id = newId('btab')
+  const tab = await newTab('staff', null, holder)
   unit.add({
     sql: `INSERT INTO bar_tabs (id, kind, realm, holder_name, holder_account, state, limit_minor, total_minor, currency, opened_by, opened_at, created_at, updated_at)
           VALUES (?, 'staff', 'members', ?, ?, 'open', ?, 0, ?, ?, ?, ?, ?)`,
-    params: [id, await accountLabel(holder), holder, await limitFor('staff'), await useSetting('core.locale.currency') as string, actor.accountId ?? holder, at, at, at],
+    params: [tab.id, await accountLabel(holder), holder, tab.limit_minor, tab.currency, actor.accountId ?? holder, at, at, at],
   })
-  unit.audit({ action: 'create', record: ['bar.tab', id], detail: { kind: 'staff' }, subject: holder })
-  return id
+  unit.audit({ action: 'create', record: ['bar.tab', tab.id], detail: { kind: 'staff' }, subject: holder })
+  return tab
 }

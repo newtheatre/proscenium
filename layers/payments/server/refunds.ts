@@ -17,9 +17,11 @@ import type { AttemptRow } from './answers'
 import type { RefundAnswer } from './points/provider'
 import { ownerEntries } from './owner-entries'
 import { tellPayer } from './refund-notice'
+import { FROM } from './disbursements'
+import type { DisbursementMethod } from './points/disbursement'
 
 export type RefundState = 'requested' | 'approved' | 'sent' | 'succeeded' | 'failed' | 'declined'
-export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, created_at: number }
+export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, paid_by?: DisbursementMethod | null, created_at: number }
 
 export async function getRefund(id: string): Promise<RefundRow | null> {
   return first<RefundRow>('SELECT * FROM payments_refunds WHERE id = ?', id)
@@ -154,7 +156,7 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'succeeded' } })
   // Test money posts nothing, going out as coming in.
   if (await isTestMoney(intent.id, attempt)) return
-  await tellPayer(unit, { refund, part, currency: intent.currency, method: attempt.method })
+  await tellPayer(unit, { refund, part, currency: intent.currency, method: refund.paid_by ?? attempt.method })
   // The provider has already refunded, so an owner switched off only delays its entries.
   if (part.settled_at !== null && !(await settlements()).has(part.owner_module)) unit.enqueue('payments.settle-refund', { refundId: refund.id })
   else await postRefund(unit, { refund, part, intent, attempt })
@@ -181,7 +183,7 @@ async function postRefund(unit: UnitView, { refund, part, intent, attempt }: Ref
     kind: 'refund',
     currency: intent.currency,
     postedBy: null,
-    entries: [{ account: clearingFor(attempt.method, attempt.provider_account_id), amountMinor: -refund.amount_minor }, ...back],
+    entries: [{ account: refund.paid_by ? { key: FROM[refund.paid_by] } : clearingFor(attempt.method, attempt.provider_account_id), amountMinor: -refund.amount_minor }, ...back],
   })
 }
 
@@ -269,6 +271,42 @@ export async function confirmRefund(unit: UnitView, refundId: string, by: string
     unit.add({ sql: 'UPDATE payments_refunds SET session_id = ? WHERE id = ?', params: [session.id, refund.id] })
   }
   await succeed(unit, refund)
+}
+
+const NOT_FAILED = { code: 'payments.refund.not-failed', reason: 'This refund has not failed, or has already been tried again or paid another way.' }
+
+/** Ruling 4: a refund in place of a failed one, approved as it was, pointing at it; the unique index lets it happen once. */
+async function replaceFailed(unit: UnitView, refundId: string, paidBy: DisbursementMethod | null): Promise<RefundRow> {
+  const failed = await getRefund(refundId)
+  if (!failed) throw new Refusal('core.not-found', 'There is no such refund.', { status: 404 })
+  if (failed.state !== 'failed' || await first('SELECT 1 AS n FROM payments_refunds WHERE retry_of = ?', refundId)) throw new Refusal(NOT_FAILED.code, NOT_FAILED.reason, { status: 409 })
+  const id = newId('rfd')
+  const at = nowMs()
+  unit.add({
+    sql: `INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, approved_by, retry_of, paid_by, created_at, updated_at)
+      SELECT ?1, r.attempt_id, r.part_id, r.amount_minor, 'approved', ?2, r.requested_by, r.self_approve_limit_minor, r.approved_by, r.id, ?3, ?4, ?4 FROM payments_refunds r
+      WHERE r.id = ?5 AND r.state = 'failed' AND NOT EXISTS (SELECT 1 FROM payments_refunds n WHERE n.retry_of = r.id)
+        AND (SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = r.part_id) - (SELECT coalesce(sum(amount_minor), 0) FROM payments_refunds WHERE part_id = r.part_id AND state = 'requested') >= r.amount_minor`, // not-policy: numbered parameters
+    params: [id, `payments:refund:${id}`, paidBy, at, refundId],
+  }).expect(1, NOT_FAILED)
+  const part = (await partOf(failed.part_id))!
+  unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
+  unit.audit({ action: 'create', record: ['payments.refund', id], detail: { retryOf: refundId, ...paidBy ? { paidBy } : {} } })
+  return { ...failed, id, state: 'approved', idempotency_key: `payments:refund:${id}`, provider_ref: null, paid_by: paidBy, created_at: at }
+}
+
+/** Tries a failed refund again through its provider (ruling 4). */
+export async function retryRefund(unit: UnitView, refundId: string): Promise<{ refundId: string }> {
+  const refund = await replaceFailed(unit, refundId, null)
+  unit.enqueue('payments.send-refund', { refundId: refund.id })
+  return { refundId: refund.id }
+}
+
+/** Records a failed refund as paid another way, from that method's account (ruling 4). */
+export async function payRefundOtherwise(unit: UnitView, refundId: string, method: DisbursementMethod): Promise<{ refundId: string }> {
+  const refund = await replaceFailed(unit, refundId, method)
+  await succeed(unit, refund)
+  return { refundId: refund.id }
 }
 
 export interface RefundSummary { id: string, partId: string, attemptId: string, /** The order (or other record) refunded, with its reference, buyer and address when its owner gives them. */ owner: DescribedOwner, amountMinor: number, currency: string, method: string, state: RefundState, requestedBy: string | null, requestedByName: string | null, approvedBy: string | null, approvedByName: string | null, selfApproveLimitMinor: number, createdAt: number, /** A person hands the money back and confirms it: cash, or a provider that cannot refund itself. */ handBack: boolean, /** The system's refund, withdrawn because the payment was kept. */ kept: boolean }

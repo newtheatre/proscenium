@@ -42,7 +42,7 @@ function addMonths(date: string, months: number): string {
 }
 
 /** I-45: written-off VAT invoices whose relief is claimable by today and not yet recorded. */
-export async function reliefDue(): Promise<Relief[]> {
+async function reliefDue(): Promise<Relief[]> {
   const rows = await all<{ id: string, number: string, name: string, total: number, tax: number, due: string, supply: string, written: number }>(
     `SELECT i.id, i.number, i.bill_to_name AS name, i.total_minor AS total, i.tax_minor AS tax, i.due_on AS due, coalesce(i.supplied_on, i.issue_on) AS supply,
        (SELECT sum(a.amount_minor) FROM invoicing_allocations a WHERE a.invoice_id = i.id AND a.kind = 'write_off') AS written

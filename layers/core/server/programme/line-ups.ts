@@ -2,7 +2,7 @@
 // production of its own or just a name, an optional set time inside the performance and a length.
 // Every rule is a predicate on its statement; a read beforehand only chooses the words of a refusal.
 import { sql, type SQL } from 'drizzle-orm'
-import { all, first, newId, refuse } from '#kit'
+import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
 
 export interface LineUpItem {
@@ -94,8 +94,9 @@ export async function addLineUpItem(unit: UnitView, performanceId: string, input
   const refusal = await refusalFor(performanceId, productionId, startsAt)
   const id = newId('lup')
   const sort = placeAfter(unit, performanceId, input.after)
+  const at = nowMs()
   unit.add(sql`INSERT INTO core_performance_line_ups (id, performance_id, production_id, name, note, starts_at, minutes, announced, sort, created_at, updated_at)
-    SELECT ${id}, ${performanceId}, ${productionId}, ${name.slice(0, NAME_MAX)}, ${input.note ?? null}, ${startsAt}, ${input.minutes ?? null}, ${input.announced === false ? 0 : 1}, ${sort}, ${Date.now()}, ${Date.now()}
+    SELECT ${id}, ${performanceId}, ${productionId}, ${name.slice(0, NAME_MAX)}, ${input.note ?? null}, ${startsAt}, ${input.minutes ?? null}, ${input.announced === false ? 0 : 1}, ${sort}, ${at}, ${at}
     WHERE ${timeFits(performanceId, startsAt)} AND ${notAlreadyIn(performanceId, productionId)}
       AND (${productionId} IS NULL OR EXISTS (SELECT 1 FROM core_productions WHERE id = ${productionId}))`).expect(1, refusal)
   unit.audit({ action: 'update', record: record(performanceId), detail: { lineUp: 'added', item: id } })
@@ -120,7 +121,7 @@ export async function updateLineUpItem(unit: UnitView, itemId: string, patch: Om
   const startsAt = patch.startsAt === undefined ? row.starts_at : patch.startsAt
   const refusal = await refusalFor(row.performance_id, null, startsAt, itemId)
   unit.add(sql`UPDATE core_performance_line_ups SET name = ${patch.name?.trim() || row.name}, note = ${patch.note === undefined ? row.note : patch.note},
-      starts_at = ${startsAt}, minutes = ${patch.minutes === undefined ? row.minutes : patch.minutes}, announced = ${patch.announced === undefined ? row.announced : patch.announced ? 1 : 0}, updated_at = ${Date.now()}
+      starts_at = ${startsAt}, minutes = ${patch.minutes === undefined ? row.minutes : patch.minutes}, announced = ${patch.announced === undefined ? row.announced : patch.announced ? 1 : 0}, updated_at = ${nowMs()}
     WHERE id = ${itemId} AND ${timeFits(row.performance_id, startsAt)}`).expect(1, refusal)
   unit.audit({ action: 'update', record: record(row.performance_id), detail: { lineUp: 'changed', item: itemId } })
   unit.announce('core.line-up.changed', { performanceId: row.performance_id }, { record: record(row.performance_id) })
@@ -135,7 +136,7 @@ export async function moveLineUpItem(unit: UnitView, itemId: string, input: { af
   unit.add(sql`UPDATE core_performance_line_ups SET sort = -1 WHERE id = ${itemId}`).expect(1, CHANGED)
   unit.add(sql`UPDATE core_performance_line_ups SET sort = sort - 1 WHERE performance_id = ${row.performance_id} AND sort > ${row.sort}`)
   const sort = placeAfter(unit, row.performance_id, input.after, itemId)
-  unit.add(sql`UPDATE core_performance_line_ups SET sort = ${sort}, updated_at = ${Date.now()} WHERE id = ${itemId}`).expect(1, CHANGED)
+  unit.add(sql`UPDATE core_performance_line_ups SET sort = ${sort}, updated_at = ${nowMs()} WHERE id = ${itemId}`).expect(1, CHANGED)
   unit.audit({ action: 'update', record: record(row.performance_id), detail: { lineUp: 'moved', item: itemId } })
   unit.announce('core.line-up.changed', { performanceId: row.performance_id }, { record: record(row.performance_id) })
 }

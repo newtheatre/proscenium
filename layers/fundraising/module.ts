@@ -102,6 +102,8 @@ export default defineModule({
     'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
     // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
     'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
+    // C2's export: every gift the list shows, with donors' names, as a file.
+    'donation.export': ability({ risk: 'privileged', fresh: false, audit: 'read', implies: ['donation.view'] }),
     // FR-15: a gift taken in the till's Donation panel, alone or beside other items.
     'donation.take': ability(),
     'declaration.view': ability({ on: 'fundraising.declaration', risk: 'privileged', fresh: false, audit: 'read', implies: ['core.account.find'] }),

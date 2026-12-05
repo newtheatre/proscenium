@@ -250,6 +250,13 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+- `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
+  removes, in one statement and with no restore period, the files of every owner `owners.sql`
+  selects (its parameters numbered from `?1`; with `except`, every owner it does not select, so that
+  subquery must never select NULL, or `NOT IN` matches nothing and no file goes). Use it for erasure,
+  retention sweeps and a draft's own uploads instead of writing `core_files`; it returns the unit, so
+  `.expect(n)` can guard a single file. Unlike `detachFile` it announces no `core.file.deleted` per
+  file. The next files sweep takes the bytes.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
   upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
@@ -830,6 +837,9 @@ from `#kit` ("£12.50"), or `moneyFormatter(currency?)` for a loop of figures. B
 `core.locale.language`, take the theatre's currency when none is given and use that currency's own
 minor digits; never write `Intl.NumberFormat` over `/ 100` by hand. `dayInLanguage(date)` writes a local date the same way ("14 March 2027"). `SECOND` from `#kit` turns a
 duration setting, held in seconds, into milliseconds.
+`addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
+calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
+reach the next day.
 
 ## The interface
 

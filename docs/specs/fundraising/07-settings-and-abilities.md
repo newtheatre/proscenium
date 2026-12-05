@@ -50,6 +50,7 @@ Rules checked together: Gift Aid on needs the charity name, HMRC reference, year
 | `fundraising.donation.view` | `fundraising.donation` | normal | grants | `core.account.find` | See donations and donor names; audited read | Fundraising lead, treasurer |
 | `fundraising.donation.take` | site | normal | ignored |  | Take a gift in the till panel | Box office and bar sellers; fact `front-of-house.on-shift` |
 | `fundraising.donation.record` | site | privileged | ignored | `donation.view` | Record a gift that arrived by cheque, transfer or elsewhere | Treasurer |
+| `fundraising.donation.export` | site | privileged | ignored | `donation.view` | Export the donations list as a CSV file, donors' names included; audited read | Treasurer |
 | `fundraising.donation.refund` | `fundraising.donation` | privileged | refuses | `donation.view` | Ask Payments to refund a gift | Treasurer |
 | `fundraising.donation.correct` | `fundraising.donation` | privileged | refuses | `donation.view` | Move a gift to another fund or campaign (D7) | Treasurer |
 | `fundraising.campaign.manage` | `fundraising.campaign` | normal | grants |  | Create, edit, publish and close campaigns | Fundraising lead; a production's marketing lead, granted on the production |

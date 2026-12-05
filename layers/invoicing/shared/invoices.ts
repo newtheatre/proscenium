@@ -34,7 +34,7 @@ export const draftLine = z.object({
   productionId: z.string().min(1).nullable().optional(),
 }).strict()
 
-export const draftParty = z.discriminatedUnion('kind', [
+const draftParty = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('account'), accountId: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('company'), companyId: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('one-off') }).strict(),
@@ -53,6 +53,14 @@ export const draftFields = z.object({
   lines: z.array(draftLine).max(200), // not-policy: lines one invoice holds
 }).strict()
 export type DraftInput = z.infer<typeof draftFields>
+
+/** What may change once an invoice is issued (I-15). */
+export const issuedFields = z.object({
+  billToEmail: z.email().max(254).nullable(), // not-policy: the longest address
+  internalNote: z.string().trim().max(1000), // not-policy: the column's bound
+  remindersOn: z.boolean(),
+  version: z.number().int().min(0),
+}).strict()
 
 /** A bill's line: as an invoice's, with the VAT typed from the supplier's invoice (I-43). */
 export const billLine = z.object({

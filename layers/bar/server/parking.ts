@@ -15,7 +15,7 @@ export const parkInput = z.object({
 const NOT_PARKED = { code: 'bar.sale.not-parked', reason: 'This bar sale is no longer parked: someone else may have recalled it.', remedy: 'Look at the parked sales again.' }
 
 export async function parkSale(unit: UnitView, input: z.infer<typeof parkInput>): Promise<{ saleId: string }> {
-  const basket = await writeBasket(unit, input.basket, { channel: 'desk', expect: 'any' })
+  const basket = await writeBasket(unit, input.basket, { expect: 'any' })
   const at = nowMs()
   const termId = 'termId' in input.label ? input.label.termId : null
   if (termId && !await first('SELECT 1 FROM core_terms WHERE id = ? AND vocabulary_key = \'bar.park-label\' AND retired_at IS NULL', termId))
