@@ -123,3 +123,5 @@ tests/e2e/                             Browser tests (the gallery build)
   file is linted and fixed; and `check:changed` runs before an agent may finish.
 - `.mcp.json`: the Nuxt, Nuxt UI and Cloudflare documentation servers, and Playwright for driving
   the built site. Prefer them to memory for any framework question.
+- `.claude/skills/`: Nuxt 4.7 and Nuxt UI 4.13 skills that load by path, and `ui-review` for auditing
+  a screen. They follow this file where they differ; see `.claude/skills/README.md`.
