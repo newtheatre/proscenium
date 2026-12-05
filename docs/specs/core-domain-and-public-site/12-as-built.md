@@ -79,7 +79,7 @@ What the code does, area by area, where it adds to or differs from parts 1 to 11
 
 - Accounts, sign-in, roles and erasure are the [identity specification](../identity/)'s. Core's own part is the records it holds against an account: credits (above), files, inbox items, preferences and tokens.
 - **Erasure handlers.** `core.files` (own files go at once), `core.credits` (unlink, keep the printed name), `core.tokens` (sign-in links to the person's addresses) and `core.mentions` (another person's message that names them keeps its words with the name replaced), in `layers/core/server/contributions/core.erasure-handler/`.
-- **Merge.** A notification preference moves to the survivor unless the survivor has one for the same topic and channel, which stands; undoing the merge does not restore it. Credits and notifications alias to the survivor.
+- **Merge.** A notification preference moves to the survivor unless the survivor has one for the same topic and channel, which stands, switched off if the merged-away row was off. The other row is set aside on the merge's list and deleted when the window closes. Undoing the merge puts every listed row back, and a moved opt-out is also left on the survivor, so the stricter choice stands on both (identity `merge-once.ts`, which also settles access applications, sharing choices and authenticators). Credits and notifications alias to the survivor.
 - **Console.** `/console/people` lists accounts under `core.account.read`; the palette searches people, productions, seasons and venues (`core.search-source`).
 
 ## The public site (C-38 to C-47, C-42), 1 December 2026
