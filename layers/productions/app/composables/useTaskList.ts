@@ -9,6 +9,8 @@ export type TaskDue = 'overdue' | 'week' | 'undated'
 export const ownerKey = (x: TaskRow) => x.ownerPositionId ? `position:${x.ownerPositionId}` : x.ownerAccountId ? `account:${x.ownerAccountId}` : null
 
 export async function useTaskList(productionId: () => string) {
+  // Before the await: the Nuxt instance is only to hand until then.
+  const { toggle: tickIn } = useTaskTick(() => refresh())
   const { data, status, error, refresh } = await useAPI<TaskPage>(() => `/api/productions/${encodeURIComponent(productionId())}/tasks`, { key: `productions:tasks:${productionId()}` })
   // Somebody who works tasks but does not run the production starts on their own.
   const view = ref<TaskView>(data.value && !data.value.canManage && data.value.tasks.some(x => x.state === 'open' && x.mine) ? 'mine' : 'open')
@@ -37,7 +39,6 @@ export async function useTaskList(productionId: () => string) {
   const tasks = computed(() => (data.value?.tasks ?? []).filter(x => IN_VIEW[view.value](x) && matches(x) && filtered(x)))
   const counts = computed(() => Object.fromEntries((Object.keys(IN_VIEW) as TaskView[]).map(v => [v, (data.value?.tasks ?? []).filter(IN_VIEW[v]).length])) as Record<TaskView, number>)
 
-  const { toggle: tickIn } = useTaskTick(refresh)
   const toggle = (x: TaskRow) => tickIn(productionId(), x)
   return { data, status, error, refresh, view, search, filters, filtersOn, clearFilters, tasks, counts, toggle }
 }

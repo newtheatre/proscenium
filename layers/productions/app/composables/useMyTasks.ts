@@ -8,6 +8,8 @@ export interface MyTask { task: TaskRow, production: MyTaskProduction, overdue: 
 
 export async function useMyTasks(productions: () => MyTaskProduction[], key: string) {
   const { $api } = useNuxtApp()
+  // Before the await: the Nuxt instance is only to hand until then.
+  const { toggle } = useTaskTick(() => refresh())
   const { data, status, error, refresh } = await useAsyncData(`productions:my-tasks:${key}`, async () => {
     const pages = await Promise.all(productions().map(p =>
       $api<TaskPage>(`/api/productions/${encodeURIComponent(p.id)}/tasks` as string).then(page => ({ p, page })).catch(() => null)))
@@ -16,6 +18,5 @@ export async function useMyTasks(productions: () => MyTaskProduction[], key: str
       : [])
       .sort((a, b) => (a.task.dueOn ?? '9999').localeCompare(b.task.dueOn ?? '9999'))
   }, { watch: [() => productions().map(p => p.id).join()], default: () => [] as MyTask[] })
-  const { toggle } = useTaskTick(refresh)
   return { tasks: data, status, error, refresh, tick: (x: MyTask) => toggle(x.production.id, x.task) }
 }
