@@ -14,6 +14,7 @@ const { day } = useDates()
       <RecordList
         v-if="documents.length"
         :label="t('governance.handover-record.documents')"
+        flush
       >
         <RecordListItem
           v-for="doc in documents"
