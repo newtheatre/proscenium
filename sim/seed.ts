@@ -49,11 +49,12 @@ const steps: Record<string, () => Promise<void>> = {
         { name: 'Spears Theatre', kind: 'Auditorium', defaultCapacity: 65, performable: true },
         { name: 'Atlas Theatre', kind: 'Studio', defaultCapacity: 46, performable: true },
         { name: 'Gallery', kind: 'Other', defaultCapacity: null, performable: true },
-        { name: 'Cinema', kind: 'Studio', defaultCapacity: 40, performable: true },
-        { name: 'Avon', kind: 'Rehearsal room', defaultCapacity: 30, performable: false },
-        { name: 'Milburn', kind: 'Rehearsal room', defaultCapacity: 30, performable: false },
+        { name: 'Cinema (R0.21)', was: 'Cinema', kind: 'Studio', defaultCapacity: 40, performable: true },
         { name: 'WSAF office', kind: 'Front of house', defaultCapacity: null, performable: false },
       ] },
+      // Rehearsal rooms in week 7: separate buildings elsewhere on campus, not in the Ramphal (Matt, 5 Dec).
+      { venue: { name: 'Milburn House', addressLines: 'Milburn House, University of Warwick', ...campus }, spaces: [{ name: 'Milburn House', kind: 'Rehearsal room', defaultCapacity: 30, performable: false }] },
+      { venue: { name: 'Avon Building', addressLines: 'Avon Building, University of Warwick', ...campus }, spaces: [{ name: 'Avon Building', kind: 'Rehearsal room', defaultCapacity: 30, performable: false }] },
       { venue: { name: 'Faculty of Arts', addressLines: 'Faculty of Arts Building, University of Warwick', ...campus }, spaces: [{ name: 'FAB Terrace', kind: 'Studio', defaultCapacity: 50, performable: true }] },
       { venue: { name: 'The Graduate', addressLines: 'University of Warwick', ...campus }, spaces: [{ name: 'The Graduate', kind: 'Other', defaultCapacity: 60, performable: true }] },
     ]
@@ -70,7 +71,7 @@ const steps: Record<string, () => Promise<void>> = {
       const fallback = row.spaces.find(s => s.name === venue.name)
       for (const space of spaces) {
         const body = { name: space.name, kindTermId: kind(space.kind), defaultCapacity: space.defaultCapacity, performable: space.performable }
-        const found = row.spaces.find(s => s.name === space.name)
+        const found = row.spaces.find(s => s.name === space.name || s.name === (space as { was?: string }).was)
         if (found) {
           await api(client, 'PATCH', `/api/core/venues/${row.id}/spaces/${found.id}`, body)
           state.spaces[space.name] = found.id
@@ -81,7 +82,11 @@ const steps: Record<string, () => Promise<void>> = {
         }
         save()
       }
-      if (fallback && !spaces.some(s => s.name === venue.name)) await api(client, 'POST', `/api/core/venues/${row.id}/spaces/${fallback.id}/archive`, {})
+      if (fallback && !spaces.some(s => s.name === venue.name)) await api(client, 'POST', `/api/core/venues/${row.id}/spaces/${fallback.id}/archive`, {}).catch(() => {})
+      for (const gone of row.spaces.filter(s => ['Avon', 'Milburn'].includes(s.name))) {
+        await api(client, 'POST', `/api/core/venues/${row.id}/spaces/${gone.id}/archive`, {}).catch(e => console.log('archive', e.message.slice(0, 200)))
+        delete state.spaces[gone.name]
+      }
     }
   },
 
@@ -127,16 +132,31 @@ const steps: Record<string, () => Promise<void>> = {
     state.planId = plan.planId
     save()
     console.log('brought', (await api(client, 'POST', `/api/programme-planning/plans/${plan.planId}/bring-all`, {})).brought)
-    const { productions } = await api<{ productions: { id: string, title: string }[] }>(client, 'GET', `/api/programme-planning/plans/${plan.planId}/productions`)
+    const productions: { id: string, title: string }[] = []
+    for (let page = 1; page === 1 || productions.length % 100 === 0; page++) {
+      const rows = (await api<{ rows: { id: string, title: string }[] }>(client, 'GET', `/api/core/productions?season=${state.seasonId}&size=100&page=${page}`)).rows
+      productions.push(...rows)
+      if (!rows.length) break
+    }
     state.ticketTypeId ??= (await api(client, 'POST', '/api/box-office/ticket-types', { name: 'Free ticket', kind: 'standard' })).ticketTypeId
     save()
+    // The pretalx tracks are WSAF's categories; the importer sends tracks to collections, so the
+    // director sets each category by hand, adding the four the default list lacks (finding 8).
+    const vocab = '/api/core/vocabularies/core.production-category'
+    const terms = (await api<{ terms: { id: string, label: string }[] }>(client, 'GET', vocab)).terms
+    const term = async (label: string) => terms.find(t => t.label === label)?.id ?? (terms.push({ id: (await api(client, 'POST', `${vocab}/terms`, { label })).id, label }), terms.at(-1)!.id)
+    const as: Record<string, string> = { Theatre: 'Theatre', Music: 'Music', Comedy: 'Comedy', Dance: 'Dance', Workshop: 'Workshop', Film: 'Film', Mixed: 'Mixed', 'Visual Art': 'Visual art' }
+    const programme = JSON.parse(readFileSync('sim/data/programme.json', 'utf8')) as { title: string, category: string, company: string | null }[]
     const ticketed = new Set([state.spaces['Spears Theatre'], state.spaces['Atlas Theatre'], state.spaces['FAB Terrace']])
     state.ticketed ??= {}
     for (const p of productions) {
       const detail = await api(client, 'GET', `/api/core/productions/${p.id}/performances`)
       const spaces = new Set<string>((detail.performances ?? []).map((d: { spaceId: string }) => d.spaceId))
       const needsTickets = [...spaces].some(s => ticketed.has(s))
-      await api(client, 'PATCH', `/api/core/productions/${p.id}`, { effectsConfirmedNone: true, advisoriesConfirmedNone: true, freeTurnUp: !needsTickets })
+      const source = programme.find(s => s.title.trim() === p.title.trim())
+      const category = source ? await term(as[source.category] ?? 'Other') : await term('Other')
+      const summary = `${source?.category ?? 'An event'} at the festival${source?.company ? `, from ${source.company}` : ''}.`
+      await api(client, 'PATCH', `/api/core/productions/${p.id}`, { effectsConfirmedNone: true, advisoriesConfirmedNone: true, freeTurnUp: !needsTickets, categoryTermId: category, summary })
       if (needsTickets && !state.ticketed[p.id]) {
         const { bandId } = await api(client, 'POST', `/api/box-office/productions/${p.id}/bands`, { name: 'General admission' })
         await api(client, 'POST', `/api/box-office/productions/${p.id}/prices`, { prices: [{ bandId, ticketTypeId: state.ticketTypeId, amountMinor: 0 }] })
@@ -149,6 +169,33 @@ const steps: Record<string, () => Promise<void>> = {
     console.log(JSON.stringify(review).slice(0, 3000))
     if (process.env.APPLY !== '1') return
     console.log(await api(client, 'POST', `/api/programme-planning/plans/${plan.planId}/publish`, { version: review.version, count: review.count }))
+  },
+
+  // The director settles the board's hard clashes: the four Sunset Session sets join the B-side
+  // session's line-up instead of holding the terrace themselves, and each other pair's later act
+  // moves to start when the earlier one ends.
+  async clashes() {
+    const base = `/api/programme-planning/plans/${state.planId}`
+    type Draft = { performanceId: string, entryId: string, title: string, spaceId: string, startsAt: number, endsAt: number, warnings: { kind: string, hard: boolean, with: { id: string } }[] }
+    const review = () => api<{ version: number, drafts: Draft[] }>(client, 'GET', `${base}/publish`)
+    let r = await review()
+    const host = r.drafts.find(d => d.title === 'B-side x Ftr Sunset Session')
+    for (const set of r.drafts.filter(d => /^Sunset Session: set \d$/.test(d.title)).sort((a, b) => a.startsAt - b.startsAt)) {
+      if (!host) break
+      await api(client, 'POST', `${base}/line-ups`, { entryId: set.entryId, performanceId: host.performanceId, version: (await review()).version })
+      await api(client, 'DELETE', `${base}/placements/${set.performanceId}`, { version: (await review()).version })
+      console.log('line-up', set.title)
+    }
+    r = await review()
+    for (const d of r.drafts) {
+      const clash = d.warnings.find(w => w.hard && w.kind === 'space-taken')
+      const other = clash && r.drafts.find(o => o.performanceId === clash.with.id)
+      if (!other || d.startsAt < other.startsAt || (d.startsAt === other.startsAt && d.title < other.title)) continue
+      await api(client, 'PATCH', `${base}/placements/${d.performanceId}`, { spaceId: d.spaceId, startsAt: other.endsAt, version: (await review()).version })
+      console.log('moved', d.title, 'after', other.title)
+      r = await review()
+    }
+    console.log('hard left', (await review()).drafts.flatMap(d => d.warnings.filter(w => w.hard).map(w => `${d.title}: ${w.kind}`)))
   },
 
   // Maps the pretalx rooms to the venues' spaces, previews again, and applies with APPLY=1.
