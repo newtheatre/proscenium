@@ -343,7 +343,8 @@ From the documentation correctness pass. The specs (Training records and this on
 - **Evidence files (T2).** Uploading an evidence file now goes through core's `stageUpload`, as other
   modules' personal uploads do, rather than a copy of it. Sending evidence with a file checks that the
   sender uploaded that file, under the evidence id given; evidence sent with no file always gets a new
-  id, whatever id the request carries.
+  id, whatever id the request carries. Sending attaches the file through core's `attachFile` (cross-module
+  review, 5 December 2026), so Training writes nothing to `core_files` itself.
 - **One piece waiting (T3).** "Already waiting to be checked" is now the predicate on the insert, so
   two pieces sent at once for one step leave one, and the other is refused with
   `training.evidence.waiting`.
