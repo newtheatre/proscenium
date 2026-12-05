@@ -58,7 +58,9 @@ test.describe('an administrator checking a practice', () => {
     await noViolations(page, '[role="dialog"]')
     await panel.getByRole('button', { name: 'Leave practice' }).click()
     await expect(page).toHaveURL(/\/practice$/)
-    await expect(page.getByRole('status').filter({ hasText: 'Practice · not real' })).toHaveCount(0)
+    // The list keeps its own banner, but nothing is running: no panel and no way out to offer.
+    await expect(page.getByRole('status').getByRole('button', { name: 'Leave practice' })).toHaveCount(0)
+    await expect(page.getByRole('status').getByRole('button', { name: 'Practice panel' })).toHaveCount(0)
   })
 
   test('says why a practice ended, and starts it again', async ({ page }) => {
