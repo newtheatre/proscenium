@@ -132,6 +132,8 @@ contributes: {
   job and delivered through Files (the members list does this).
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
+  A panel closes clean (Cancel puts back what it opened with, a save keeps what was saved) and asks
+  again about whatever is typed into it the next time it is open.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
   summary, a Reset to default, who may change each (said only to someone who may not), and a tag where a content page quotes it.
 - **KeysCard**: the keys a page manages, by name, as one section: where each comes from now
@@ -342,7 +344,8 @@ the server for actions and sources when it is first opened, not on every page.
   from the menu is kept; `let-people-choose` off removes the choice; `public-dark` off keeps the public
   pages light. The mode is kept in a cookie and decided on the server before the page renders
   (`server/middleware/appearance.ts`, `middleware/appearance.global.ts`), so no page is drawn in one
-  mode and corrected to another.
+  mode and corrected to another. A navigation that is stopped (Go back on a leave question, a page
+  fenced off in practice) keeps the mode of the page the person stays on (`plugins/appearance-kept.client.ts`).
 
 ## Record pages and home pages
 

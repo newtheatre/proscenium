@@ -283,6 +283,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Giving on an account (FR-17).** A person's page gains a Giving tab for holders of `fundraising.donation.view`: their received and refunded gifts, merged accounts included, each opening its own page. Their Gift Aid declarations show under it only for holders of `fundraising.declaration.view`.
 - **Grants on a company.** A company's page gains a Grants tab for holders of `fundraising.grant.view`, listing the applications that name it as funder, as the production's tab does.
 
+## The donations list: C2 (2 December 2026)
+
+- **A kit list.** Donations is a `PageList` declared in `shared/lists.ts` (`fundraising.donations`): filters by fund, campaign, state, how given, Gift Aid status and date received, all in the address; sorts by date received (newest first) and amount; paging to the kit's 10,000-row depth. Views: Received (received and refunded, the default), Not paid (being paid and not completed) and All. Search is by reference or donor, applied by the route, so there is no search index. Funds and campaigns for the filters come from `GET /api/fundraising/donations/options`, with whether the viewer may record a gift or export. Campaign is a filter, not a column (C2 lists it as both).
+- **Export.** `fundraising.donation.export` (privileged, audited read, implying `donation.view`, in the treasurer's role template) downloads what the list shows as a CSV: reference, donor, fund, how given, received, amount, refunded, currency, Gift Aid and state, money in units. Audited as an export.
+- **Elsewhere.** A campaign's Gifts tab reads the same route filtered to the campaign, 100 at a time with a link to the rest on Donations; the command palette keeps its own search of received gifts. Declarations and collections still stop at 200 rows (lane A's review, fundraising 17); they move to the kit's lists in the same way when next touched.
+
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
