@@ -54,6 +54,8 @@ test('a report prints as its question and figures alone, on A4, with the day it 
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByText(/^Printed /)).toBeVisible()
   await expect(page.locator('#console')).toBeHidden()
-  await expect(page.getByText('Tickets sold').first()).toBeVisible()
+  // Only the sheet prints: the page's own description and controls stay on screen.
+  await expect(page.getByText('Tickets sold', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(/^Tickets sold and complimentary/)).toBeHidden()
   await context.close()
 })

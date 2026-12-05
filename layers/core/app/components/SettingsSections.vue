@@ -84,7 +84,7 @@ const emit = defineEmits<{ saved: [keys: string[]] }>()
 const { t } = useT()
 const toast = useToast()
 const { confirm } = useConfirm()
-const { language, day: when, dayOfYear: dayAndMonth } = useDates()
+const { language, day: when, dayLong, dayOfYear: dayAndMonth } = useDates()
 const { data: publicSettings } = usePublicSettings()
 const currency = computed(() => (publicSettings.value?.['core.locale.currency']?.value as string | undefined) ?? 'GBP')
 const { data, status, error, refresh } = await useAPI<{ page: { id: string, module: string } | null, settings: SettingView[] }>('/api/core/settings', {
@@ -208,8 +208,8 @@ function takesAway(s: SettingView): boolean {
 }
 
 const limit = (s: SettingView, which: 'min' | 'max') => typeof s[which] === 'number' ? s[which] : undefined
-/** A duration's limits are written like 5m or 14d. */
-const durationLimit = (s: SettingView, which: 'min' | 'max') => typeof s[which] === 'string' ? s[which] : undefined
+/** A duration's or a date's limits are written, like 14d or 2027-09-01. */
+const writtenLimit = (s: SettingView, which: 'min' | 'max') => typeof s[which] === 'string' ? s[which] : undefined
 
 /** A time is stored as 19:30; the control works in clock times. */
 function timeOf(value: unknown) {
@@ -252,6 +252,7 @@ const words = () => ({
   off: t('core.settings-page.off'),
   rate: (count: number, per: string) => t('core.settings-page.rate', { count, period: per }),
   duration: durationWords,
+  date: dayLong,
   money: (minor: number) => new Intl.NumberFormat(language.value, { style: 'currency', currency: currency.value }).format(minor / 10 ** (new Intl.NumberFormat(language.value, { style: 'currency', currency: currency.value }).resolvedOptions().maximumFractionDigits ?? 2)),
 })
 /** Seconds as words in the largest unit that divides them, 1800 as "30 minutes", for the default and the confirmation. */
@@ -359,8 +360,8 @@ onMounted(() => {
                 <DurationInput
                   v-else-if="s.kind === 'duration'"
                   :model-value="draft[s.key]"
-                  :min="durationLimit(s, 'min')"
-                  :max="durationLimit(s, 'max')"
+                  :min="writtenLimit(s, 'min')"
+                  :max="writtenLimit(s, 'max')"
                   :units="s.units"
                   :disabled="!s.canChange"
                   :label="t(s.labelKey)"
@@ -473,6 +474,15 @@ onMounted(() => {
                   :disabled="!s.canChange"
                   class="w-32"
                   @update:model-value="onEdit(s, $event ? $event.toString().slice(0, 5) : '')"
+                />
+                <FieldDate
+                  v-else-if="s.kind === 'date'"
+                  :model-value="draft[s.key]"
+                  :min="writtenLimit(s, 'min')"
+                  :max="writtenLimit(s, 'max')"
+                  :disabled="!s.canChange"
+                  class="w-48"
+                  @update:model-value="onEdit(s, $event ?? '')"
                 />
                 <UTextarea
                   v-else-if="s.kind === 'text' && s.multiline"

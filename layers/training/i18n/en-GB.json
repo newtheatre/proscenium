@@ -973,5 +973,12 @@
   "training.first.save": "Save",
   "training.first.saved": "Courses to take first saved",
   "training.first.register-title": "Not yet taken the courses to take first",
-  "training.first.register-line": "{name}: {courses}"
+  "training.first.register-line": "{name}: {courses}",
+  "training.course-form.category": "Category",
+  "training.course-form.category-help": "Groups the course on the course lists. Edit the categories on Training's Lists tab in Admin.",
+  "training.course-form.no-category": "No category",
+  "training.courses.category": "Category",
+  "training.courses.any-category": "Any category",
+  "training.courses-list.column.category": "Category",
+  "training.courses-list.no-category": "None"
 }

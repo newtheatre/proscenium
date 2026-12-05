@@ -17,7 +17,7 @@ const full = computed(() => props.tab.state !== 'open' || (props.tab.limitMinor 
   <li class="flex items-center gap-3 py-2">
     <div class="min-w-0 flex-1">
       <p class="truncate font-medium">
-        {{ tab.name }}
+        {{ tab.name ?? t('bar.screens.tabs.no-name') }}
       </p>
       <p class="text-sm text-muted tabular-nums">
         {{ owes }}

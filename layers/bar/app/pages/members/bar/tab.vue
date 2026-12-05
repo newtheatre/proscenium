@@ -25,7 +25,7 @@ const facts = computed(() => {
   return [
     { label: t('bar.my-tab.owe'), value: money(tab?.totalMinor ?? 0) },
     { label: t('bar.my-tab.limit'), value: tab?.limitMinor ? money(tab.limitMinor) : t('bar.screens.tabs.no-limit') },
-    ...(tab ? [{ label: t('bar.my-tab.since'), value: day(new Date(tab.openedAt).toISOString().slice(0, 10)) }] : []),
+    ...(tab ? [{ label: t('bar.my-tab.since'), value: day(tab.openedAt) }] : []),
   ]
 })
 async function added(owes: number) {

@@ -10,6 +10,8 @@ import parkPost from '../../server/api/bar/sales/park.post'
 import parkedGet from '../../server/api/bar/sales/parked.get'
 import recallPost from '../../server/api/bar/sales/[id]/recall.post'
 import closePost from '../../server/api/bar/openings/[id]/close.post'
+import openTabPost from '../../server/api/bar/tabs/index.post'
+import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
@@ -20,8 +22,10 @@ const handle = server({
   'GET /api/bar/sales/parked': parkedGet,
   'POST /api/bar/sales/:id/recall': recallPost,
   'POST /api/bar/openings/:id/close': closePost,
+  'POST /api/bar/tabs': openTabPost,
+  'POST /api/bar/tabs/:id/charge': chargePost,
 })
-const first = person(['payments.session.open', 'bar.sale.sell', 'bar.sale.discount', 'bar.opening.manage'], { reassertedAt: NOW })
+const first = person(['payments.session.open', 'bar.sale.sell', 'bar.sale.discount', 'bar.opening.manage', 'bar.tab.open'], { reassertedAt: NOW })
 const second = person(['payments.session.open', 'bar.sale.sell'], { reassertedAt: NOW })
 const onlooker = person(['payments.session.open'], { reassertedAt: NOW })
 
@@ -49,6 +53,7 @@ beforeAll(async () => {
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
   await commit(async unit => standardListener({ payload: { moduleId: 'bar' } } as any, unit.view()))
   await commit(unit => changeSetting(unit.view(), 'core.locale.time-zone', 'Europe/London', { reason: 'test', confirm: true }))
+  await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
   for (const who of [first, second]) await commit(unit => openSession(unit.view(), { accountId: who.accountId!, pointLabel: 'Bar', floatMinor: 0 }))
   await commit(async (unit) => {
     const v = unit.view()
@@ -87,6 +92,14 @@ describe('parking a bar sale (T-I10)', () => {
   it('cannot be paid for until it is recalled', async () => {
     const paid = await post('/api/payments/till/sale', { panels: [{ basket: 'bar', input: basket(s.outlet, [{ variantId: s.crisps, quantity: 1 }], 120, key) }] })
     expect(paid.body.code).toBe('bar.sale.parked')
+  })
+
+  it('cannot be charged to a tab until it is recalled', async () => {
+    const tab = await post('/api/bar/tabs', { outletId: s.outlet, name: 'Park tab' })
+    expect(tab.status, JSON.stringify(tab.body)).toBe(200)
+    const charged = await post(`/api/bar/tabs/${tab.body.id}/charge`, basket(s.outlet, [{ variantId: s.crisps, quantity: 1 }], 120, key))
+    expect(charged.body.code).toBe('bar.sale.parked')
+    expect(await rows('SELECT total_minor FROM bar_tabs WHERE id = ?', tab.body.id)).toEqual([{ total_minor: 0 }])
   })
 
   it('is recalled once, by anyone selling at the outlet, and then paid for as the same sale', async () => {

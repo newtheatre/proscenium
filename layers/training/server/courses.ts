@@ -1,9 +1,10 @@
 // Courses, their versions and steps, and who may teach them (part 3, V1 to V8; TR-01 to TR-04).
 // A live or replaced version is never edited: every change is made to the one version in
 // preparation, and publishing it replaces the live one in the same write.
+import { sql } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { canonicalAccount } from '#modules/core'
+import { assertTerm, canonicalAccount, listTerms } from '#modules/core'
 import { slotQuiz } from '#modules/forms'
 import type { ChangeKind, CourseState, NeededFor, StepKind, VersionState } from '../shared/states'
 import type { CourseChange, CourseInput, StepInput } from './inputs'
@@ -138,17 +139,27 @@ async function validityOf(expires: boolean, validFor: number | null | undefined)
   return value
 }
 
+export const CATEGORIES = 'training.course-category'
+const BAD_CATEGORY = { code: 'training.course.bad-category', reason: 'That category is not on the list.', remedy: 'Choose a category from the list, or none.' }
+// No category, or a live term of the course categories, checked on the write itself.
+const categoryHolds = (id: string | null) => id ? assertTerm(id, CATEGORIES) : sql`1`
+
+/** The live course categories, in the theatre's order. */
+export async function courseCategories(): Promise<{ id: string, label: string }[]> {
+  return (await listTerms(CATEGORIES)).map(t => ({ id: t.id, label: t.label }))
+}
+
 /** A new course, unpublished, with version 1 in preparation and no steps yet. */
 export async function createCourse(unit: UnitView, actor: Actor, input: CourseInput): Promise<{ courseId: string, versionId: string }> {
   const courseId = newId('tcrs')
   const versionId = newId('tver')
   const at = nowMs()
   const validFor = await validityOf(input.expires, input.validFor)
-  unit.add({
-    sql: `INSERT INTO training_courses (id, title, slug, summary, category_term_id, expires, valid_for, self_sign_up, status, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'unpublished', ?, ?, ?)`,
-    params: [courseId, input.title, await freeSlug(input.title), input.summary ?? null, input.categoryTermId ?? null, input.expires ? 1 : 0, validFor, input.selfSignUp === false ? 0 : 1, actor.accountId ?? null, at, at],
-  })
+  const category = input.categoryTermId ?? null
+  unit.add(sql`INSERT INTO training_courses (id, title, slug, summary, category_term_id, expires, valid_for, self_sign_up, status, created_by, created_at, updated_at)
+    SELECT ${courseId}, ${input.title}, ${await freeSlug(input.title)}, ${input.summary ?? null}, ${category}, ${input.expires ? 1 : 0}, ${validFor}, ${input.selfSignUp === false ? 0 : 1},
+      'unpublished', ${actor.accountId ?? null}, ${at}, ${at}
+    WHERE ${categoryHolds(category)}`).expect(1, BAD_CATEGORY)
   unit.add({ sql: 'INSERT INTO training_course_versions (id, course_id, number, status, created_at) VALUES (?, ?, 1, \'in-preparation\', ?)', params: [versionId, courseId, at] })
   unit.audit({ action: 'create', record: ['training.course', courseId] })
   return { courseId, versionId }
@@ -160,14 +171,13 @@ export async function updateCourse(unit: UnitView, id: string, change: CourseCha
   const expires = change.expires ?? before.expires
   const validFor = await validityOf(expires, change.validFor === undefined ? before.validFor : change.validFor)
   const title = change.title ?? before.title
-  unit.add({
-    sql: 'UPDATE training_courses SET title = ?, slug = ?, summary = ?, category_term_id = ?, expires = ?, valid_for = ?, self_sign_up = ?, updated_at = ? WHERE id = ?',
-    params: [
-      title, title === before.title ? before.slug : await freeSlug(title, id), change.summary === undefined ? before.summary : change.summary,
-      change.categoryTermId === undefined ? before.categoryTermId : change.categoryTermId, expires ? 1 : 0, validFor,
-      (change.selfSignUp ?? before.selfSignUp) ? 1 : 0, nowMs(), id,
-    ],
-  }).expect(1)
+  const summary = change.summary === undefined ? before.summary : change.summary
+  const category = change.categoryTermId === undefined ? before.categoryTermId : change.categoryTermId
+  // A category kept as it was is not checked again, so a course keeps a term retired since.
+  const holds = change.categoryTermId === undefined || category === before.categoryTermId ? sql`1` : categoryHolds(category)
+  unit.add(sql`UPDATE training_courses SET title = ${title}, slug = ${title === before.title ? before.slug : await freeSlug(title, id)}, summary = ${summary},
+      category_term_id = ${category}, expires = ${expires ? 1 : 0}, valid_for = ${validFor}, self_sign_up = ${(change.selfSignUp ?? before.selfSignUp) ? 1 : 0}, updated_at = ${nowMs()}
+    WHERE id = ${id} AND ${holds}`).expect(1, BAD_CATEGORY)
   unit.audit({ action: 'update', record: ['training.course', id], detail: { fields: Object.keys(change) } })
 }
 
