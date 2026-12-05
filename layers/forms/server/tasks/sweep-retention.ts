@@ -7,5 +7,5 @@ import { sweepAbandonedFiles } from '../files'
 export default defineTask(async (unit) => {
   const at = nowMs()
   await sweepRetention(unit, at)
-  sweepAbandonedFiles(unit, at)
+  await sweepAbandonedFiles(unit, at)
 })

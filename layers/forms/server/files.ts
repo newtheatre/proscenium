@@ -171,9 +171,12 @@ export function discardFileAnswers(responses: string, at: string): string {
 }
 
 /** Files of unsent responses older than a week (the longest a working copy is kept off the account) whose response never came. */
-export function sweepAbandonedFiles(unit: UnitView, at: number): void {
+export async function sweepAbandonedFiles(unit: UnitView, at: number): Promise<void> {
   const KEEP = 7 * 86_400_000 // not-policy: the interface specification's limit for a draft kept on a device
-  discardFiles(unit, { ownerType: OWNER, slot: FILE_SLOT, owners: { sql: "SELECT id FROM forms_responses WHERE state = 'draft'", except: true }, unattachedBefore: at - KEEP })
+  const drafts = "SELECT id FROM forms_responses WHERE state = 'draft'"
+  // Read first so a day with nothing to remove leaves the task's unit empty, with no change to audit.
+  const any = await first(`SELECT 1 AS yes FROM core_files WHERE owner_type = ? AND slot = ? AND attached_at IS NULL AND state IN ('pending', 'ready', 'rejected') AND created_at < ? AND owner_id NOT IN (${drafts}) LIMIT 1`, OWNER, FILE_SLOT, at - KEEP)
+  if (any) discardFiles(unit, { ownerType: OWNER, slot: FILE_SLOT, owners: { sql: drafts, except: true }, unattachedBefore: at - KEEP })
 }
 
 /** Whether this person may read a file answer of this response (point core.file-access). */
