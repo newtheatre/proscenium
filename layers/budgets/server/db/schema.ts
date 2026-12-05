@@ -208,6 +208,8 @@ export const claims = defineTable('budgets_claims', {
   totalMinor: col.minor('total_minor').notNull().default(0),
   approvedMinor: col.minor('approved_minor'),
   paidMinor: col.minor('paid_minor').notNull().default(0),
+  // What this claim's approval added to its request's fulfilled amount, capped there; voiding takes back exactly this.
+  fulfilledMinor: col.minor('fulfilled_minor').notNull().default(0),
   payRoute: col.internal(text('pay_route', { enum: PAY_ROUTES }).notNull()),
   declaredAt: col.timestamp('declared_at'),
   submittedAt: col.timestamp('submitted_at'),
@@ -325,6 +327,8 @@ export const awards = defineTable('budgets_awards', {
   claimBy: col.localDate('claim_by'),
   // Why it was withdrawn or declined, or how the company answered.
   note: col.internal(text('note')),
+  // Who drafted it: offering needs a second person above the line's limit (C4).
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   offeredBy: col.account('offered_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   respondedBy: col.account('responded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   offeredAt: col.timestamp('offered_at'),

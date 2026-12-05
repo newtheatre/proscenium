@@ -20,6 +20,8 @@ import locationPost from '../../server/api/bar/stock/locations/index.post'
 import recipePost from '../../server/api/bar/variants/[id]/recipe.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
+import { stockUsed } from '../../server/takings'
+import { prepareSettle } from '../../server/tab-settling'
 
 const NOW = Date.UTC(2026, 10, 30, 20) // not-policy: a test's moment
 const handle = server({
@@ -62,6 +64,10 @@ const settle = (tabId: string, expectedTotalMinor: number, actor = seller) =>
 const tab = async (id: string) => (await rows<{ state: string, total_minor: number, intent_id: string | null, part_id: string | null }>('SELECT state, total_minor, intent_id, part_id FROM bar_tabs WHERE id = ?', id))[0]!
 const salesOn = (id: string) => rows<{ state: string }>('SELECT state FROM bar_sales WHERE tab_id = ? ORDER BY id', id)
 const income = async () => (await rows<{ total: number | null }>("SELECT sum(e.amount_minor) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = 'bar.income'"))[0]!.total ?? 0
+const kegUsed = async (tabId: string) => {
+  const opening = (await rows<{ opening_id: string }>('SELECT opening_id FROM bar_tabs WHERE id = ?', tabId))[0]!.opening_id
+  return (await inContext(() => stockUsed({ opening }))).find(u => u.stockItemId === s.keg)?.quantity ?? 0
+}
 const kegLevel = async () => (await rows<{ quantity: number }>('SELECT quantity FROM bar_stock_levels WHERE stock_item_id = ? AND location_id = ?', s.keg, s.location))[0]?.quantity ?? 0
 const referenceOf = async (saleId: string) => (await rows<{ reference: string }>('SELECT reference FROM bar_sales WHERE id = ?', saleId))[0]!.reference
 
@@ -116,6 +122,19 @@ describe('settling a bar tab (T-I32)', () => {
     expect(await tab(id)).toMatchObject({ state: 'open', intent_id: null })
   })
 
+  it('names the total shown when a charge lands between reading the tab and settling it', async () => {
+    const raced = await openTab('Raced')
+    expect((await charge(raced, basket([[s.crisps, 1]], 120))).status).toBe(200)
+    const refused = await inContext(async () => {
+      const unit = createUnit()
+      await prepareSettle(unit.view(), { outletId: s.outlet, tabId: raced, expectedTotalMinor: 120 })
+      expect((await charge(raced, basket([[s.crisps, 1]], 120))).status).toBe(200)
+      return await unit.commit().then(() => null, (error: unknown) => error as { code: string, reason: string })
+    }, seller)
+    expect([refused?.code, refused?.reason]).toEqual(['bar.tab.total-changed', 'The tab no longer owes £1.20: something was added to it or taken off it.'])
+    expect(await tab(raced)).toMatchObject({ state: 'open', total_minor: 240, intent_id: null })
+  })
+
   it('takes one payment for the whole tab, and takes no charges while it is being paid (T-N12)', async () => {
     const before = await income()
     const made = await settle(id, 1020)
@@ -147,14 +166,28 @@ describe('settling a bar tab (T-I32)', () => {
     await inContext(() => attest({ intentId: again.body.intentId, providerAccountId: cash, method: 'cash' }), seller)
     expect(await tab(other)).toMatchObject({ state: 'settled', total_minor: 360 })
   })
+
+  it('settles a tab of more sales than a unit holds statements, announcing every sale paid', async () => {
+    const long = await openTab('Jo')
+    const saleIds: string[] = []
+    for (let i = 0; i < 40; i++) saleIds.push((await charge(long, basket([[s.crisps, 1]], 120))).body.saleId)
+    const made = await settle(long, 4800)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(await inContext(() => attest({ intentId: made.body.intentId, providerAccountId: cash, method: 'cash' }), seller)).toMatchObject({ settled: true })
+    expect(await tab(long)).toMatchObject({ state: 'settled', total_minor: 4800 })
+    const announced = await rows<{ saleId: string }>("SELECT json_extract(payload, '$.saleId') AS saleId FROM core_events WHERE name = 'bar.sale.paid' AND record_id IN (SELECT id FROM bar_sales WHERE tab_id = ?)", long)
+    expect(announced.map(e => e.saleId).sort()).toEqual([...saleIds].sort())
+  })
 })
 
 describe('taking a sale off a tab', () => {
   it('voids it and puts its stock back, and only while the tab is open', async () => {
     const id = await openTab('Alex')
     const level = await kegLevel()
+    const used = await kegUsed(id)
     const charged = await charge(id, basket([[s.pint, 1]], 450))
     expect(await kegLevel()).toBe(level - 568)
+    expect(await kegUsed(id)).toBe(used + 568)
     const reference = await referenceOf(charged.body.saleId)
     expect((await send('GET', `/api/bar/sales/${reference}`, undefined, supervisor)).body.canTakeOff).toBe(true)
     expect((await send('POST', `/api/bar/sales/${reference}/take-off`, {}, seller)).status).toBe(403)
@@ -164,6 +197,7 @@ describe('taking a sale off a tab', () => {
     expect(await salesOn(id)).toEqual([{ state: 'void' }])
     expect(await tab(id)).toMatchObject({ state: 'open', total_minor: 0 })
     expect(await kegLevel()).toBe(level)
+    expect(await kegUsed(id)).toBe(used)
     expect((await send('POST', `/api/bar/sales/${reference}/take-off`, {}, supervisor)).body.code).toBe('bar.tab.not-on-tab')
 
     const kept = await charge(id, basket([[s.crisps, 1]], 120))

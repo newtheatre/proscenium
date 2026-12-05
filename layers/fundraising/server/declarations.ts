@@ -2,10 +2,9 @@
 // afterwards from the thanks page or the emailed Add Gift Aid link. A declaration is never edited; a
 // new enduring one supersedes the one in force, which ends the day the new one is made.
 import { z } from 'zod'
-import { first, linkTokens, newId, nowMs, refuse, siteUrl, today, useSetting, type UnitView } from '#kit'
+import { first, linkTokens, moneyInWords, newId, nowMs, Refusal, refuse, siteUrl, today, useSetting, type UnitView } from '#kit'
 import { currentPolicyVersion, notify, notifyAddress } from '#modules/core'
 import { declarationById, declarationsOf, giftAidOn, onReceipt, pastFourYears, refreshDonor, type Change, type Covering, type Donor, type Reason } from './gift-aid'
-import { amountWords } from './words'
 
 export const declarationFields = z.object({
   title: z.string().trim().max(4).optional(), // not-policy: HMRC's schedule limit
@@ -58,6 +57,11 @@ async function checked(making: Making): Promise<{ charity: string, versionId: st
   if (making.fields.scope === 'single' && !making.donationId) refuse('fundraising.gift-aid.no-gift', 'A declaration for one gift needs that gift.', { status: 422 }) // not-policy: HTTP status
   const postcode = postcodeOf(making.fields)
   return { charity: wording!.charity, versionId: (await currentPolicyVersion('gift-aid'))!.id, postcode }
+}
+
+/** Refuses a declaration that could not be made now, without making it. */
+export async function checkDeclaration(making: Making): Promise<void> {
+  await checked(making)
 }
 
 /** G7: the enduring declaration a new one ends: the one named, or the donor's in force. */
@@ -129,12 +133,30 @@ export async function declareForGift(unit: UnitView, gift: GiftForGiftAid, field
 }
 
 /**
+ * Ruling 12: the declaration given with a gift is made once the gift is received, never before. If
+ * Gift Aid went off or its wording changed while the donor paid, none is made and the thanks offers the link.
+ */
+export async function declareOnReceipt(unit: UnitView, gift: { id: string, account_id: string | null, contact_email: string | null, gift_aid_declaring: string | null }): Promise<Change> {
+  if (!gift.gift_aid_declaring) return {}
+  const donor = { accountId: gift.account_id, email: gift.account_id ? null : gift.contact_email }
+  try {
+    const { change } = await declare(unit, { donor, fields: declarationFields.parse(JSON.parse(gift.gift_aid_declaring)), donationId: gift.id, method: 'online' })
+    await refreshDonor(unit, donor, change)
+    return change
+  }
+  catch (error) {
+    if (error instanceof Refusal) return {}
+    throw error
+  }
+}
+
+/**
  * On receipt: the gift's Gift Aid status, and for one a declaration would fix, a new Add Gift Aid
  * link for the thanks email (its token handed straight to the notification, its hash kept).
  */
-export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receivedOn: string): Promise<{ status: string, reason: Reason | null, link: string | null, covered: boolean }> {
+export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receivedOn: string, change: Change = {}): Promise<{ status: string, reason: Reason | null, link: string | null, covered: boolean }> {
   const donor = { accountId: gift.account_id, email: gift.contact_email }
-  const settled = await onReceipt({ id: gift.id, receivedOn, organisation: !!gift.organisation, hasBenefit: !!gift.has_benefit }, donor)
+  const settled = await onReceipt({ id: gift.id, receivedOn, organisation: !!gift.organisation, hasBenefit: !!gift.has_benefit }, donor, change)
   let link: string | null = null
   let hash: string | null = null
   if (settled.reason === 'no-declaration' && (donor.accountId || donor.email)) {
@@ -149,5 +171,5 @@ export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receiv
 /** What Gift Aid adds to a gift, as the thanks email and the Give page say it. */
 export async function giftAidWorth(amountMinor: number, currency: string): Promise<string> {
   const rate = await useSetting('fundraising.gift-aid.rate-percent') as number
-  return amountWords(Math.floor(amountMinor * rate / 100), currency) // not-policy: a percentage
+  return moneyInWords(Math.floor(amountMinor * rate / 100), currency) // not-policy: a percentage
 }

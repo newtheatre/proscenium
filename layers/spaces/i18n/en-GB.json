@@ -378,6 +378,9 @@
   "spaces.booking-page.see-linked": "Open",
   "spaces.booking-page.decision-note": "Note from the room manager",
   "spaces.booking-page.override": "Booked outside the usual rules",
+  "spaces.booking-page.booker-suspended": "The booker's account is suspended",
+  "spaces.booking-page.booker-no-standing": "The booker no longer has a place on the members' side",
+  "spaces.booking-page.booker-decide": "The booking stands until someone decides. Cancel it if it should not go ahead.",
   "spaces.booking-page.cancel": "Cancel",
   "spaces.booking-page.cancel-button": "Cancel booking",
   "spaces.booking-page.cancel-consequence": "The room will be free for others to book.",
@@ -462,6 +465,8 @@
   "spaces.requests.whole-series.other": "Decide all {count} dates waiting in this series",
   "spaces.requests.whole-series-help": "Untick to decide only this date.",
   "spaces.requests.replaces": "Moves an existing booking",
+  "spaces.requests.booker-suspended": "Booker suspended",
+  "spaces.requests.booker-no-standing": "Booker not on the members' side",
   "spaces.requests.own": "This request is for you, so someone else must decide it.",
   "spaces.requests.mark-asked": "Mark as asked",
   "spaces.requests.asked-done": "Marked as asked",
@@ -521,5 +526,7 @@
   "spaces.measures.room-use": "Room use",
   "spaces.measures.room-use.help": "Time booked as a share of time open. It can pass 100% when a room is booked outside its opening hours.",
   "spaces.ready-made.room-use": "Room use",
-  "spaces.ready-made.room-use.description": "Each room's time open, time booked and time performing last month, and how much of its open time was booked."
+  "spaces.ready-made.room-use.description": "Each room's time open, time booked and time performing last month, and how much of its open time was booked.",
+  "spaces.setup-steps.bookables": "Add the rooms and spaces people can book",
+  "spaces.setup-steps.purposes": "Add what spaces can be booked for"
 }

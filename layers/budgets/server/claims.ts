@@ -1,12 +1,11 @@
 // Expense claims (BC-19 to BC-28, spec part 3, "The claim"): a member records what they bought, with
 // a receipt for each item, and submits it; holders of the lines it touches approve it. Its content is
 // fixed once submitted. Deciding a claim is in claim-decisions.ts.
-import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { accountLabel, holdersOf, notify, stageUpload } from '#modules/core'
+import { accountLabel, discardFiles, holdersOf, notify, stageUpload } from '#modules/core'
 import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
-import { formatMoney } from './money'
 import { lockedTo, withinAward } from './award-limits'
 import { itemTax } from './claim-vat'
 
@@ -31,6 +30,8 @@ export interface Claim {
   totalMinor: number
   approvedMinor: number | null
   paidMinor: number
+  /** What its approval added to its request's fulfilled amount (budgets 3). */
+  fulfilledMinor: number
   payRoute: string
   declaredAt: number | null
   submittedAt: number | null
@@ -66,7 +67,7 @@ export interface Item {
 }
 
 export const COLUMNS = `c.id, c.number, c.claimant_id AS claimantId, c.request_id AS requestId, c.award_id AS awardId, c.title, c.state, c.currency,
-  c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.paid_minor AS paidMinor, c.pay_route AS payRoute,
+  c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.paid_minor AS paidMinor, c.fulfilled_minor AS fulfilledMinor, c.pay_route AS payRoute,
   c.declared_at AS declaredAt, c.submitted_at AS submittedAt, c.decided_at AS decidedAt, c.first_approved_by AS firstApprovedBy,
   c.expense_posting_id AS expensePostingId, c.version, c.created_at AS createdAt`
 
@@ -251,11 +252,7 @@ export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Clai
 /** Removes an item and its receipts. */
 export async function removeItem(unit: UnitView, actor: Actor, claim: Claim, item: Item): Promise<void> {
   await requireOwnEditable(actor, claim)
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE owner_type = ?2 AND owner_id = ?3 AND slot = ?4 AND state IN ('pending', 'ready', 'rejected')", // not-policy: numbered parameters
-    params: [at, ITEM_OWNER, item.id, RECEIPT_SLOT],
-  })
+  discardFiles(unit, { ownerType: ITEM_OWNER, slot: RECEIPT_SLOT, owners: { sql: '?1', params: [item.id] } })
   unit.add({ sql: `DELETE FROM budgets_claim_items WHERE id = ? AND ${whileEditable}`, params: [item.id, claim.id] }).expect(1, changed())
   retotal(unit, claim.id)
   unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemRemoved: item.id } })
@@ -281,11 +278,7 @@ export async function removeReceipt(unit: UnitView, actor: Actor, on: { claim: C
   const { claim, item } = on
   await requireOwnEditable(actor, claim)
   if (!item.receipts.some(r => r.id === fileId)) refuse('core.not-found', 'There is no such receipt.', { status: 404 })
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE id = ?2 AND owner_type = ?3 AND owner_id = ?4", // not-policy: numbered parameters
-    params: [at, fileId, ITEM_OWNER, item.id],
-  }).expect(1, changed())
+  discardFiles(unit, { ownerType: ITEM_OWNER, owners: { sql: '?1', params: [item.id] }, id: fileId }).expect(1, changed())
 }
 
 /** What stops a claim being submitted, item by item, as field errors. */
@@ -336,18 +329,20 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
   if (to.length) {
     await notify(unit, 'budgets.claim-to-approve', {
       to,
-      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
       subject: ['budgets.claim', claim.id],
     })
   }
 }
+
+const numberTaken = { code: 'budgets.claim.number-taken', reason: 'Someone submitted a claim at the same moment. Submit again.' }
 
 /** The finance year's next claim number, "2026-0042"; the counter is raised on the statement, so two submissions never share one. */
 export async function takeNumber(unit: UnitView): Promise<string> {
   const year = await financeYearOf(await today())
   const next = (await first<{ n: number }>('SELECT next_number AS n FROM budgets_counters WHERE year_starts_on = ?', year.startsOn))?.n ?? 1
   unit.add({ sql: 'INSERT INTO budgets_counters (year_starts_on, next_number) VALUES (?, 1) ON CONFLICT (year_starts_on) DO NOTHING', params: [year.startsOn] })
-  unit.add({ sql: 'UPDATE budgets_counters SET next_number = next_number + 1 WHERE year_starts_on = ? AND next_number = ?', params: [year.startsOn, next] }).expect(1, changed())
+  unit.add({ sql: 'UPDATE budgets_counters SET next_number = next_number + 1 WHERE year_starts_on = ? AND next_number = ?', params: [year.startsOn, next] }).expect(1, numberTaken)
   return `${year.startsOn.slice(0, 4)}-${String(next).padStart(4, '0')}` // not-policy: the year of an ISO date and four digits, as the spec's "2026-0042"
 }
 
@@ -364,7 +359,7 @@ export async function withdraw(unit: UnitView, actor: Actor, claim: Claim): Prom
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: claim.state, to: 'withdrawn' } })
 }
 
-export interface ClaimEvent { action: string, by: string | null, at: number, amountMinor?: number | null, note?: string | null, postingId?: string | null, disbursementId?: string | null }
+export interface ClaimEvent { action: string, by: string | null, at: number, amountMinor?: number | null, note?: string | null, postingId?: string | null, disbursementId?: string | null, outside?: boolean }
 
 export function logEvent(unit: UnitView, claimId: string, event: ClaimEvent): void {
   unit.add({
@@ -374,9 +369,10 @@ export function logEvent(unit: UnitView, claimId: string, event: ClaimEvent): vo
 }
 
 export async function eventsOf(claimId: string): Promise<(ClaimEvent & { byName: string | null })[]> {
-  const rows = await all<ClaimEvent>('SELECT action, by, at, amount_minor AS amountMinor, note, posting_id AS postingId FROM budgets_claim_events WHERE claim_id = ? ORDER BY at, id', claimId)
+  const rows = await all<ClaimEvent & { awayFromPayments: number }>(
+    "SELECT action, by, at, amount_minor AS amountMinor, note, posting_id AS postingId, (action = 'paid' AND disbursement_id IS NULL) AS awayFromPayments FROM budgets_claim_events WHERE claim_id = ? ORDER BY at, id", claimId)
   const out = []
-  for (const row of rows) out.push({ ...row, byName: row.by ? await accountLabel(row.by) : null })
+  for (const { awayFromPayments, ...row } of rows) out.push({ ...row, outside: !!awayFromPayments, byName: row.by ? await accountLabel(row.by) : null })
   return out
 }
 

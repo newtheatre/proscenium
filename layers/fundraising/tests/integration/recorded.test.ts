@@ -10,6 +10,7 @@ import fundsPost from '../../server/api/fundraising/funds/index.post'
 import campaignsPost from '../../server/api/fundraising/campaigns/index.post'
 import campaignPatch from '../../server/api/fundraising/campaigns/[id]/index.patch'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
+import donationOptionsGet from '../../server/api/fundraising/donations/options.get'
 import donationsPost from '../../server/api/fundraising/donations/index.post'
 import recordOptionsGet from '../../server/api/fundraising/donations/record-options.get'
 import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
@@ -27,6 +28,7 @@ const handle = server({
   'GET /api/fundraising/donations': donationsGet,
   'POST /api/fundraising/donations': donationsPost,
   'GET /api/fundraising/donations/record-options': recordOptionsGet,
+  'GET /api/fundraising/donations/options': donationOptionsGet,
   'GET /api/fundraising/donations/:id': donationGet,
   'POST /api/fundraising/donations/:id/refund': refundPost,
   'POST /api/fundraising/donations/:id/hand-back': handBackPost,
@@ -103,8 +105,8 @@ describe('recording a gift (FR-16)', () => {
   it('lists it among the gifts, says how it came, and offers no refund through the site', async () => {
     const made = await record({ name: 'Charles Babbage', howReceived: 'bank-transfer', reference: 'BACS 77' })
     const list = await req('GET', '/api/fundraising/donations?q=babbage', undefined, viewer)
-    expect(list.body.donations).toHaveLength(1)
-    expect(list.body.donations[0]).toMatchObject({ channel: 'recorded', fund: 'General fund', amountMinor: 5000 })
+    expect(list.body.rows).toHaveLength(1)
+    expect(list.body.rows[0]).toMatchObject({ channel: 'recorded', fund: 'General fund', amountMinor: 5000 })
     const page = await req('GET', `/api/fundraising/donations/${made.body.donationId}`)
     expect(page.body.donation.howReceived).toBe('bank-transfer')
     const refund = await req('POST', `/api/fundraising/donations/${made.body.donationId}/refund`, { amountMinor: 100 })
@@ -144,8 +146,8 @@ describe('recording a gift (FR-16)', () => {
   })
 
   it('says on the list whether the viewer may record a gift', async () => {
-    expect((await req('GET', '/api/fundraising/donations')).body.canRecord).toBe(true)
-    expect((await req('GET', '/api/fundraising/donations', undefined, viewer)).body.canRecord).toBe(false)
+    expect((await req('GET', '/api/fundraising/donations/options')).body.canRecord).toBe(true)
+    expect((await req('GET', '/api/fundraising/donations/options', undefined, viewer)).body.canRecord).toBe(false)
   })
 })
 
@@ -183,7 +185,8 @@ describe('the Donations accounts against the gifts (R5)', () => {
     await commit(unit => postEntries(unit, { key: 'test:gifts-apart', source: { module: 'finance', type: 'finance.correction', id: 'test' }, kind: 'correction', entries: [{ account: { key: 'fundraising.donations', scope: roof }, amountMinor: -100 }, { account: other, amountMinor: 100 }] }))
     const found = await inContext(() => ledgerAgrees.check())
     expect(found.state).toBe('failing')
-    const [ledger, gifts] = [...found.sentence.matchAll(/(\d+\.\d\d) GBP/g)].map(m => Number(m[1]))
+    expect(found.sentence).toMatch(/^Donations are £[\d,]+\.\d\d in the ledger but the gifts received come to £[\d,]+\.\d\d\.$/)
+    const [ledger, gifts] = [...found.sentence.matchAll(/£([\d,]+\.\d\d)/g)].map(m => Number(m[1]!.replace(/,/g, '')))
     expect(Math.round((ledger! - gifts!) * 100)).toBe(100)
   })
 })

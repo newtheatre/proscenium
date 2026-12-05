@@ -61,14 +61,13 @@ export default defineModule({
     // An approved request that nothing has spent stops counting as committed after this.
     'requests.lapse-after': setting.duration({ default: '60d', min: '7d', max: '1y', change: 'budgets.settings.manage', audience: 'staff' }),
     // How long a decided request keeps its requester and description. Shortening it erases at the next run.
-    'retention.requests': setting.duration({ default: '2y', min: '6mo', max: '7y', change: 'budgets.settings.manage', audience: 'public', quotable: true, onChange: 'confirm' }),
+    'retention.requests': setting.duration({ default: '2y', min: '6mo', max: '7y', change: 'budgets.settings.manage', audience: 'staff', onChange: 'confirm' }),
     // An item without a receipt needs a reason; off, neither is asked.
     'claims.receipt-required': setting.boolean({ default: true, change: 'budgets.settings.manage', audience: 'public', quotable: true }),
     // Items spent longer ago than this are marked late for the approver; never refused.
     'claims.late-after': setting.duration({ default: '90d', min: '7d', max: '2y', change: 'budgets.settings.manage', audience: 'public', quotable: true }),
     // A claim above this with no request is marked "not asked first". Unset: never marked.
     'requests.expected-above': setting.money({ unset: true, min: 100, max: 1000000, change: 'budgets.settings.manage', audience: 'public', quotable: true }),
-    // How long a claim, its items and receipts are kept after its last event. Shortening it erases at the next run.
     // Above it a claim needs a second approver who holds claim.approve-any (C4). Unset: one approver.
     'claims.second-approval-above': setting.money({ unset: true, min: 100, max: 10000000, change: 'budgets.settings.manage', audience: 'public', quotable: true }),
     // How claims may be paid; each needs the matching Payments method.
@@ -81,6 +80,7 @@ export default defineModule({
     'awards.respond-within': setting.duration({ default: '14d', min: '1d', max: '90d', units: ['week', 'day'], change: 'budgets.settings.manage', audience: 'staff' }),
     // How long before its day to answer by the company is reminded of an offer it has not answered (BC-39).
     'awards.remind-before': setting.duration({ default: '3d', min: '1d', max: '30d', units: ['week', 'day'], change: 'budgets.settings.manage', audience: 'staff' }),
+    // How long a claim, its items and receipts are kept after its last event. Shortening it erases at the next run.
     'retention.claims': setting.duration({ default: '6y', min: '2y', max: '10y', change: 'budgets.settings.manage', audience: 'staff', onChange: 'confirm' }),
   }),
 
@@ -134,6 +134,8 @@ export default defineModule({
     'finance.system-account': [
       { id: 'claims-payable', name: 'Expense claims to pay', kind: 'liability' },
       { id: 'expenses', name: 'General expenses', kind: 'expense' },
+      // Claims marked paid outside the app while Payments is off (ruling 8).
+      { id: 'paid-outside', name: 'Claims paid outside the app', kind: 'asset' },
     ],
     // The Budget tab and fact on a production's page (BC-11).
     'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],

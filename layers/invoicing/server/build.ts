@@ -3,7 +3,7 @@
 // recorded as a run with the map digest and the file's SHA-256, so a closed range taken twice is
 // shown to be the same file (E-09).
 import { all, first, newId, nowMs, refuse, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
-import { entryCounts, entryRows, ledgerAccounts, listPeriods, rangeClosed, rangeOf, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
+import { entryCounts, entryRows, ledgerAccounts, ledgerRangeOf, listPeriods, rangeClosed, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
 import { previousDate } from '#kit/clock'
 import { storeFile } from '#modules/core'
 import { AMOUNT_COLUMNS, type ColumnKey, type ExportColumn } from '../shared/exports'
@@ -62,7 +62,7 @@ export async function openingRange(profile: Profile): Promise<{ from: string, to
 /** What a file would hold, before it is taken (E-05, E-07, E-08). */
 export async function coverage(profile: Profile, from: string, to: string): Promise<Coverage> {
   refuseBackwards(from, to)
-  const [counts, codes, accounts, closed] = await Promise.all([entryCounts(await rangeOf(from, to)), codesOf(profile.id), ledgerAccounts(), rangeClosed(from, to)])
+  const [counts, codes, accounts, closed] = await Promise.all([entryCounts(await ledgerRangeOf(from, to)), codesOf(profile.id), ledgerAccounts(), rangeClosed(from, to)])
   const lookup = lookupOf(codes)
   const byId = new Map(accounts.map(a => [a.id, a]))
   const unmapped = new Map<string, number>()
@@ -84,7 +84,7 @@ function refuseCeiling(lines: number): void {
 }
 
 async function readEntries(from: string, to: string): Promise<EntryRow[]> {
-  const range = await rangeOf(from, to)
+  const range = await ledgerRangeOf(from, to)
   const out: EntryRow[] = []
   for (;;) {
     const page = await entryRows(range, { afterId: out.at(-1)?.entryId, limit: ENTRY_PAGE_MAX })
@@ -137,38 +137,39 @@ export interface BuiltFile {
   unmappedRows: number
 }
 
-/** The file: one line per entry or per day, account, code and tag set, then the total line (E-02 to E-04, E-11, E-15). */
-export async function buildFile(profile: Profile, from: string, to: string): Promise<BuiltFile> {
-  refuseBackwards(from, to)
-  const counted = (await entryCounts(await rangeOf(from, to))).reduce((n, c) => n + c.entries, 0)
-  refuseCeiling(counted)
-  const [entries, codes, accounts, zone] = await Promise.all([readEntries(from, to), codesOf(profile.id), ledgerAccounts(), theatreTimeZone()])
-  const lookup = lookupOf(codes)
-  const kindCoded = hasKindCode(codes)
-  const accountById = new Map(accounts.map(a => [a.id, a]))
-  const productions = await titlesOf('core_productions', new Set(entries.map(e => e.productionId).filter((x): x is string => !!x)))
-  const performances = await titlesOf('core_performances', new Set(entries.map(e => e.performanceId).filter((x): x is string => !!x)))
-  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const clockOf = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  const whenOf = (at: number) => `${dayOf.format(at)} ${clockOf.format(at)}`
+interface Clock { day: (at: number) => string, time: (at: number) => string }
 
-  // A posting's label is its kind's, for the module or account it is for: the first entry not on Payments' or Finance's accounts.
+function clockIn(zone: string): Clock {
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const timeOf = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return { day: at => dayOf.format(at), time: at => timeOf.format(at) }
+}
+
+/** A posting's label is its kind's, for the module or account it is for: the first entry not on Payments' or Finance's accounts. */
+function labelsOf(profile: Profile, entries: EntryRow[]): (e: EntryRow) => string {
   const ownerOf = new Map<string, { module: string, key: string | null }>()
   for (const e of entries) {
     if (ownerOf.has(e.postingId)) continue
     const module = e.forModule ?? e.systemKey?.split('.')[0] ?? e.source.module
     if (module !== 'payments' && module !== 'finance') ownerOf.set(e.postingId, { module, key: e.systemKey })
   }
-  const labelOf = (e: EntryRow) => {
+  return (e) => {
     const owner = ownerOf.get(e.postingId) ?? { module: e.source.module, key: null }
     return profile.kindLabels[`${e.kind}:${owner.key}`] ?? profile.kindLabels[`${e.kind}:${owner.module}`] ?? profile.kindLabels[e.kind] ?? KIND_WORDS[e.kind] ?? e.kind
   }
+}
 
-  let lines: Line[] = entries.map((e) => {
+/** One line per entry, coded through the profile's map and tagged with its production and performance. */
+async function linesOf(profile: Profile, entries: EntryRow[], lookup: Lookup, clock: Clock): Promise<Line[]> {
+  const productions = await titlesOf('core_productions', new Set(entries.map(e => e.productionId).filter((x): x is string => !!x)))
+  const performances = await titlesOf('core_performances', new Set(entries.map(e => e.performanceId).filter((x): x is string => !!x)))
+  const labelOf = labelsOf(profile, entries)
+  return entries.map((e) => {
     const { code, codeName } = lookup(e.accountId, e.kind)
+    const startsAt = e.performanceId ? performances.get(e.performanceId) : undefined
     return {
       occurredAt: e.occurredAt,
-      day: dayOf.format(e.occurredAt),
+      day: clock.day(e.occurredAt),
       posting: e.postingId,
       kind: e.kind,
       kindLabel: labelOf(e),
@@ -180,89 +181,103 @@ export async function buildFile(profile: Profile, from: string, to: string): Pro
       amountMinor: e.amountMinor,
       currency: e.currency,
       production: e.productionId ? productions.get(e.productionId) ?? '' : '',
-      performance: e.performanceId && performances.has(e.performanceId) ? whenOf(Number(performances.get(e.performanceId))) : '',
+      performance: startsAt === undefined ? '' : `${clock.day(Number(startsAt))} ${clock.time(Number(startsAt))}`,
       source: `${e.source.type}:${e.source.id}`,
       reference: e.postingId,
     }
   })
-  const unmapped = (l: Line) => l.code === ''
+}
 
-  if (profile.granularity === 'daily') {
-    // One line per day, account, code (a kind's own code keeps its kind apart) and tag set (E-03).
-    const groups = new Map<string, Line>()
-    entries.forEach((e, i) => {
-      const l = lines[i]!
-      const kind = kindCoded(e.accountId, e.kind) ? e.kind : ''
-      const tag = profile.splitBy === 'production' ? l.production : profile.splitBy === 'source-module' ? e.source.module : ''
-      const key = [l.day, e.accountId, kind, tag, l.currency].join('\t')
-      const group = groups.get(key)
-      if (group) group.amountMinor += l.amountMinor
-      else groups.set(key, { ...l, occurredAt: null, posting: l.day, kind, kindLabel: kind ? l.kindLabel : '', production: profile.splitBy === 'production' ? tag : '', performance: '', source: profile.splitBy === 'source-module' ? tag : '', reference: '' })
-    })
-    lines = [...groups.values()]
+/** One line per day, account, code (a kind's own code keeps its kind apart) and tag set (E-03). */
+function groupDaily(profile: Profile, entries: EntryRow[], lines: Line[], kindCoded: (accountId: string, kind: string) => boolean): Line[] {
+  const groups = new Map<string, Line>()
+  entries.forEach((e, i) => {
+    const l = lines[i]!
+    const kind = kindCoded(e.accountId, e.kind) ? e.kind : ''
+    const tag = profile.splitBy === 'production' ? l.production : profile.splitBy === 'source-module' ? e.source.module : ''
+    const key = [l.day, e.accountId, kind, tag, l.currency].join('\t')
+    const group = groups.get(key)
+    if (group) group.amountMinor += l.amountMinor
+    else groups.set(key, { ...l, occurredAt: null, posting: l.day, kind, kindLabel: kind ? l.kindLabel : '', production: profile.splitBy === 'production' ? tag : '', performance: '', source: profile.splitBy === 'source-module' ? tag : '', reference: '' })
+  })
+  return [...groups.values()]
+}
+
+const decimals = (currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+const major = (minor: number, currency: string) => (minor / 10 ** decimals(currency)).toFixed(decimals(currency)) // not-policy: minor units to major
+
+interface Writing { profile: Profile, clock: Clock }
+type Writer = (l: Line, w: Writing) => string
+const signed = (minor: number, profile: Profile) => (profile.signs === 'credit' ? -minor : minor)
+function dated(day: string, profile: Profile): string {
+  const [y, m, d] = day.split('-')
+  return profile.dateFormat === 'dmy' ? `${d}/${m}/${y}` : profile.dateFormat === 'mdy' ? `${m}/${d}/${y}` : day
+}
+
+/** What each column writes for a line. */
+const WRITERS: Record<ColumnKey, Writer> = {
+  'date': (l, w) => dated(l.day, w.profile),
+  'day': l => l.day,
+  'time': (l, w) => l.occurredAt === null ? '' : w.clock.time(l.occurredAt),
+  'posting': l => l.posting,
+  'kind': l => l.kind,
+  'kind-label': l => l.kindLabel,
+  'account-code': l => l.accountCode,
+  'code': (l, w) => l.code || w.profile.unmappedCode,
+  'code-name': l => l.codeName,
+  'account-name': l => l.accountName,
+  'description': l => l.accountName,
+  'debit': l => l.amountMinor > 0 ? major(l.amountMinor, l.currency) : '',
+  'credit': l => l.amountMinor < 0 ? major(-l.amountMinor, l.currency) : '',
+  'amount': (l, w) => major(signed(l.amountMinor, w.profile), l.currency),
+  'amount-minor': (l, w) => String(signed(l.amountMinor, w.profile)),
+  'currency': l => l.currency,
+  'production': l => l.production,
+  'performance': l => l.performance,
+  'source': l => l.source,
+  'money': l => l.money ? 'Money' : 'Not money',
+  'reference': l => l.reference,
+}
+
+/** The total line: what the money accounts, or one of them, hold from the range, money in positive (E-04 leaves it out). */
+async function totalRows(profile: Profile, entries: EntryRow[], columns: ExportColumn[], codeOf: (accountId: string) => string | undefined): Promise<((key: ColumnKey) => string)[]> {
+  if (profile.totalLine === 'none') return []
+  const label = profile.totalLabel || (profile.totalLine === 'net' ? 'Money net' : `Total of ${profile.totalLine}`)
+  const labelKey = (['kind-label', 'description', 'account-name', 'code-name'] as const).find(k => columns.some(c => c.key === k)) ?? columns.find(c => !AMOUNT_COLUMNS.includes(c.key))?.key
+  const totals = new Map<string, number>()
+  for (const e of entries) {
+    const counts = profile.totalLine === 'net' ? isMoney({ systemKey: e.systemKey, kind: e.accountKind }) : codeOf(e.accountId) === profile.totalLine
+    if (counts) totals.set(e.currency, (totals.get(e.currency) ?? 0) + e.amountMinor)
   }
+  if (!totals.size) totals.set(entries[0]?.currency ?? await useSetting('core.locale.currency') as string, 0)
+  return [...totals].sort().map(([currency, minor]) => (key: ColumnKey) => {
+    if (key === labelKey) return label
+    if (key === 'debit') return minor > 0 ? major(minor, currency) : ''
+    if (key === 'credit') return minor < 0 ? major(-minor, currency) : ''
+    if (key === 'amount') return major(minor, currency)
+    if (key === 'amount-minor') return String(minor)
+    if (key === 'currency') return currency
+    return ''
+  })
+}
 
+/** The file: one line per entry or per day, account, code and tag set, then the total line (E-02 to E-04, E-11, E-15). */
+export async function buildFile(profile: Profile, from: string, to: string): Promise<BuiltFile> {
+  refuseBackwards(from, to)
+  refuseCeiling((await entryCounts(await ledgerRangeOf(from, to))).reduce((n, c) => n + c.entries, 0))
+  const [entries, codes, accounts, zone] = await Promise.all([readEntries(from, to), codesOf(profile.id), ledgerAccounts(), theatreTimeZone()])
+  const clock = clockIn(zone)
+  const each = await linesOf(profile, entries, lookupOf(codes), clock)
+  const lines = profile.granularity === 'daily' ? groupDaily(profile, entries, each, hasKindCode(codes)) : each
   const columns = columnsOf(profile)
-  const decimals = (currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-  const major = (minor: number, currency: string) => (minor / 10 ** decimals(currency)).toFixed(decimals(currency)) // not-policy: minor units to major
-  const date = (day: string) => {
-    const [y, m, d] = day.split('-')
-    return profile.dateFormat === 'dmy' ? `${d}/${m}/${y}` : profile.dateFormat === 'mdy' ? `${m}/${d}/${y}` : day
-  }
-  const signed = (minor: number) => (profile.signs === 'credit' ? -minor : minor)
-  const value = (l: Line, key: ColumnKey): string => {
-    switch (key) {
-      case 'date': return date(l.day)
-      case 'day': return l.day
-      case 'time': return l.occurredAt === null ? '' : clockOf.format(l.occurredAt)
-      case 'posting': return l.posting
-      case 'kind': return l.kind
-      case 'kind-label': return l.kindLabel
-      case 'account-code': return l.accountCode
-      case 'code': return l.code || profile.unmappedCode
-      case 'code-name': return l.codeName
-      case 'account-name': return l.accountName
-      case 'description': return l.accountName
-      case 'debit': return l.amountMinor > 0 ? major(l.amountMinor, l.currency) : ''
-      case 'credit': return l.amountMinor < 0 ? major(-l.amountMinor, l.currency) : ''
-      case 'amount': return major(signed(l.amountMinor), l.currency)
-      case 'amount-minor': return String(signed(l.amountMinor))
-      case 'currency': return l.currency
-      case 'production': return l.production
-      case 'performance': return l.performance
-      case 'source': return l.source
-      case 'money': return l.money ? 'Money' : 'Not money'
-      case 'reference': return l.reference
-    }
-  }
   const rowOf = (cells: (key: ColumnKey) => string) => columns.map((c: ExportColumn) => cell(cells(c.key), AMOUNT_COLUMNS.includes(c.key))).join(',')
-  const out = [columns.map(c => cell(c.header, false)).join(',')]
-  for (const l of lines) out.push(rowOf(key => value(l, key)))
-
-  // The total line: what the money accounts, or one of them, hold from the range, money in positive (E-04 leaves it out).
-  if (profile.totalLine !== 'none') {
-    const label = profile.totalLabel || (profile.totalLine === 'net' ? 'Money net' : `Total of ${profile.totalLine}`)
-    const labelKey = (['kind-label', 'description', 'account-name', 'code-name'] as const).find(k => columns.some(c => c.key === k)) ?? columns.find(c => !AMOUNT_COLUMNS.includes(c.key))?.key
-    const totals = new Map<string, number>()
-    for (const e of entries) {
-      const account = accountById.get(e.accountId)
-      const counts = profile.totalLine === 'net' ? isMoney({ systemKey: e.systemKey, kind: e.accountKind }) : account?.code === profile.totalLine
-      if (counts) totals.set(e.currency, (totals.get(e.currency) ?? 0) + e.amountMinor)
-    }
-    if (!totals.size) totals.set(entries[0]?.currency ?? await useSetting('core.locale.currency') as string, 0)
-    for (const [currency, minor] of [...totals].sort()) {
-      out.push(rowOf((key) => {
-        if (key === labelKey) return label
-        if (key === 'debit') return minor > 0 ? major(minor, currency) : ''
-        if (key === 'credit') return minor < 0 ? major(-minor, currency) : ''
-        if (key === 'amount') return major(minor, currency)
-        if (key === 'amount-minor') return String(minor)
-        if (key === 'currency') return currency
-        return ''
-      }))
-    }
-  }
-  return { csv: `${out.join('\r\n')}\r\n`, rows: lines.length, unmappedRows: lines.filter(unmapped).length }
+  const codeById = new Map(accounts.map(a => [a.id, a.code]))
+  const out = [
+    columns.map(c => cell(c.header, false)).join(','),
+    ...lines.map(l => rowOf(key => WRITERS[key](l, { profile, clock }))),
+    ...(await totalRows(profile, entries, columns, id => codeById.get(id))).map(rowOf),
+  ]
+  return { csv: `${out.join('\r\n')}\r\n`, rows: lines.length, unmappedRows: lines.filter(l => l.code === '').length }
 }
 
 export interface Run {

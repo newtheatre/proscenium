@@ -224,6 +224,7 @@ flowchart LR
   started -->|"sent"| pending
   pending -->|"paid"| succeeded
   pending -->|"timed out"| unknown
+  started -->|"start never answered"| unknown
   pending -->|"declined"| failed
   unknown -->|"reconciled as paid"| succeeded
   unknown -->|"reconciled as not paid"| failed
@@ -240,7 +241,7 @@ flowchart LR
 | Intent transition | Guard |
 | --- | --- |
 | open to succeeded | Succeeded attempts sum to exactly the intent amount. In the same batch every part's settle handler runs (below) |
-| open to cancelled | No attempt is pending, unknown or succeeded |
+| open to cancelled | No attempt has succeeded. Attempts still started, pending or unknown are returned to the caller to stop; one that succeeds after all is handled as a late success |
 | open to expired | `expires_at` passed and no attempt is pending or unknown |
 | open to unfulfilled | An attempt succeeded but an owner could not settle its part (below) |
 
@@ -298,7 +299,7 @@ It is one batch: a desk intent for the order's total with one `other_attested` a
 
 | Transition | Guard |
 | --- | --- |
-| (none) to requested | The attempt succeeded; the amount is above zero and fits within what the part and the attempt have left, less refunds already `requested` (checked on the insert itself, so two requests at once cannot both take the last of it); the refund names one part of the intent. The owning module checks its own ability first (`box-office.order.refund` for an order) and then calls Payments. A person starting a refund from Payments' own screens needs `payments.refund.request`. The value of `payments.refunds.self-approve-up-to` at that moment is copied onto the refund as `self_approve_limit_minor` |
+| (none) to requested | The attempt succeeded; the amount is above zero and fits within what the part and the attempt have left, less refunds already `requested` (checked on the insert itself, so two requests at once cannot both take the last of it); the refund names one part of the intent. The owning module checks its own ability first (`box-office.order.refund` for an order) and then calls Payments. A person starting a refund from Payments' own screens needs `payments.refund.request`. The value of `payments.refunds.self-approve-up-to` at that moment is copied onto the refund as `self_approve_limit_minor`, except that each piece of a refund split across several payments stores 0 when the whole is over the limit, so its requester cannot approve any piece |
 | requested to approved | The amount fits within what remains on the part and on the attempt (their CHECKs). A refund still `requested` holds its money: approving it cannot fail for want of room, except for a request made before that rule, which is refused with `payments.refund.too-much` quoting what is left and what it asks for. The approver is not the requester, unless the amount is at or under the limit stored on the refund: one CHECK on the refund states both halves, so a later change to the setting cannot loosen a refund already requested. Approving needs `payments.refund.approve` |
 | approved to sent | Integrated provider: the refund call is made with the refund's idempotency key. Cash or attested: a person confirms they handed the money back |
 | sent to succeeded | The provider's answer, or the person's confirmation. The owner's `refunded(unit, part, refund)` returns its entries and Payments writes the posting here |
@@ -417,15 +418,17 @@ Positive is a debit, negative a credit. Account keys are `<module>.<key>`, decla
 
 - Every posting carries an idempotency key built from its source (`box-office:order:<id>:paid`), so replaying a batch cannot post twice.
 - Ticket income is always deferred until the performance takes place (Matt, question 4). It is one fixed rule with one trigger, the daily task; no event posts it. Advance sales for a show that is later cancelled are therefore never reported as income.
-- A correction is a new posting that reverses the old one (`reverses_id`) and, if needed, a second that states the right figures. Nothing is edited.
+- A correction is a new posting that reverses the old one (`reverses_id`); if the figures were wrong, the module that owns them posts them again through its own flow. A reversal is never itself reversed (`finance.posting.is-reversal`). Nothing is edited.
 
 ## Closing a period
 
 | Transition | Guard |
 | --- | --- |
-| open to closed | `finance.period.close`. Finance checks what it owns: the period has ended, every earlier period is closed, no posting in it is unsealed, and its entries sum to zero. Everything else that should hold a close comes from other modules through the point `finance.period-close-check` (part 4), since Finance requires nothing and reads no other module's tables: Payments reports a till session opened in the period and still open, and an intent from the period unfulfilled without a refund; Box office reports a performance completed in the period whose income is not yet recognised. Any blocker refuses the close and is listed with a link. The close row records the period's debit and credit totals |
+| open to closed | `finance.period.close`. Finance checks what it owns: the period has ended, every earlier period is closed, no posting in it is unsealed, and its entries sum to zero. Everything else that should hold a close comes from other modules through the point `finance.period-close-check` (part 4), since Finance requires nothing and reads no other module's tables: Payments reports a till session opened in the period and still open, and money taken in the period for an intent that could not complete (unfulfilled, cancelled or expired) and is not back with the payer yet; Box office reports a performance completed in the period whose income is not yet recognised. Any blocker refuses the close and is listed with a link. The close row records the period's debit and credit totals |
 | closed to open | `finance.period.reopen`, a privileged ability, with a reason code. A new row; the old close stays in the history |
 
 A posting whose `occurred_at` falls in a closed period is written into the earliest open period instead, keeping its true `occurred_at`, so late facts (a provider fee, a refund) never reopen the books.
+
+A range that is whole periods (its first day starts a period and its last day ends one) is read by the period each posting was filed in, not by `occurred_at`: Finance's export, the VAT return and Invoices' exports all do this (`ledgerRangeOf`), so a late fact goes out once, in the period it was filed in, still showing its true date. Any other range is read by `occurred_at`.
 
 Periods are made as they are needed. When a posting is written, Finance adds any missing periods up to today's, by month or quarter from `finance.year.starts`, and chooses the posting's period inside the same batch: the earliest period not closed whose end is on or after the fact's local date. A close racing a posting therefore cannot let the posting into a closed period. A period can be closed only after it has ended, so today's period is always open.

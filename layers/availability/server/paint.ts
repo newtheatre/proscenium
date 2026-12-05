@@ -2,16 +2,14 @@
 // day or as a change to the pattern covering it. Clear takes back what was painted there.
 import { sql } from 'drizzle-orm'
 import { inAccountScope, newId, nowMs, refuse, useDb, type UnitView } from '#kit'
-import { clockOf as clock, DAY_MINUTES, repaint, spanOf, without, type Span } from '../shared/grid'
+import { addDays, clockOf as clock, DAY_MINUTES, repaint, spanOf, without, type Span } from '../shared/grid'
 import type { Level } from '../shared/levels'
 import { checkLines, entryDates, touched, updatePattern, type LineInput } from './entries'
-import { nextDate, weekdayOf } from './levels'
+import { weekdayOf } from './levels'
 
 export interface Stroke { date: string, from: string | null, until: string | null, level: Level | 'clear', target: 'days' | 'pattern' }
 
 interface ExceptionRow { id: string, first_date: string, last_date: string, weekdays: string | null, from_local: string | null, until_local: string | null, level: Level, reason: string | null, reason_shared: number, entered_by: string, request_id: string | null, created_at: number }
-
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) // not-policy: a day
 
 /**
  * Takes the stroke out of the person's entries on that day. An entry over several days keeps its
@@ -25,8 +23,8 @@ function clearDay(unit: UnitView, accountId: string, date: string, cut: Span, ro
     const span = spanOf(e.from_local, e.until_local)
     if (cut.end <= span.start || span.end <= cut.start) continue
     const pieces: { first: string, last: string, span: Span }[] = []
-    if (e.first_date < date) pieces.push({ first: e.first_date, last: dayBefore(date), span })
-    if (e.last_date > date) pieces.push({ first: nextDate(date), last: e.last_date, span })
+    if (e.first_date < date) pieces.push({ first: e.first_date, last: addDays(date, -1), span })
+    if (e.last_date > date) pieces.push({ first: addDays(date, 1), last: e.last_date, span })
     for (const s of without(span, cut)) pieces.push({ first: date, last: date, span: s })
     unit.add(sql`DELETE FROM availability_exceptions WHERE id = ${e.id}`).expect(1, { code: 'availability.changed', reason: 'Your availability changed while you were painting.', remedy: 'Try again.' })
     for (const p of pieces) {

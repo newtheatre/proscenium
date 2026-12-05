@@ -28,7 +28,7 @@ export const settingChanges = defineTable('core_setting_changes', {
   reason: col.freeText(text('reason')),
   at: col.timestamp('at').notNull(),
   actor: col.account('actor', { role: 'actor', onMerge: 'alias', nullable: true }),
-}, { id: 'sch', realm: 'system', appendOnly: true, retention: 'core.retention.setting-changes', extra: t => [index('core_setting_changes_key').on(t.key, t.at)] })
+}, { id: 'sch', realm: 'system', appendOnly: true, retention: 'core.retention.setting-changes', sweptAfter: { column: 'at', floor: '365d' }, extra: t => [index('core_setting_changes_key').on(t.key, t.at)] }) // not-policy: the least core.retention.setting-changes allows
 
 export const migrations = defineTable('core_migrations', {
   owner: col.internal(text('owner').notNull()),
@@ -107,6 +107,7 @@ export const externalCalls = defineTable('core_external_calls', {
   extra: t => [
     uniqueIndex('core_external_calls_attempt').on(t.idempotencyKey).where(sql`phase = 'attempt'`),
     uniqueIndex('core_external_calls_outcome').on(t.idempotencyKey).where(sql`phase = 'outcome' AND result != 'unknown'`),
+    index('core_external_calls_unknown').on(t.idempotencyKey, t.at).where(sql`phase = 'outcome' AND result = 'unknown'`),
   ],
 })
 

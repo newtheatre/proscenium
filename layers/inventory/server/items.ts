@@ -1,8 +1,10 @@
 // Adding and changing items (INV-10, INV-11). One unit adds an item, or several alike, with its tag,
 // its `added` event, its tags and one due per inspection its category needs (I1, I2, N1, N4).
+import { sql } from 'drizzle-orm'
 import { first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { operatingDayOf } from '#modules/core'
 import type { Category } from '../shared/setup'
+import { BELOW_HELD, peakHeldSql, refuseBelowHeld } from './promise'
 import type { ItemInput, NewItemsInput } from '../shared/item-input'
 
 const ITEM_PLACE = { code: 'inventory.item.place', reason: 'Its category or department is archived, its home is archived, or its container cannot hold it.', remedy: 'Reload and choose again.' }
@@ -95,6 +97,8 @@ interface ItemChange { item: ItemCore, category: Category, input: ItemInput, act
 export async function updateItem(unit: UnitView, { item, category, input, actorId }: ItemChange): Promise<void> {
   if (item.state === 'disposed') refuse('inventory.item.disposed', 'This item has been disposed of.')
   if (category.departmentId !== item.departmentId) refuse('inventory.item.other-department', 'An item moves only between categories of its own department.', { remedy: 'Its tag stays; dispose of it and add it again to move it to another department.' })
+  const lower = input.tracking === 'counted' && item.tracking === 'counted' && input.quantity < item.quantity
+  if (lower) await refuseBelowHeld(item.id, input.quantity)
   const at = nowMs()
   unit.add({
     sql: `UPDATE inventory_items SET category_id = ?3, tracking = ?2, quantity = ?4, updated_at = ?5, ${DETAIL_SET}
@@ -104,6 +108,7 @@ export async function updateItem(unit: UnitView, { item, category, input, actorI
              AND EXISTS (SELECT 1 FROM inventory_categories c WHERE c.id = ?3 AND (c.state = 'active' OR c.id = inventory_items.category_id))`,
     params: [item.id, input.tracking, category.id, input.tracking === 'counted' ? input.quantity : 1, at, ...detailValues(input)],
   }).expect(1, { code: 'inventory.item.changed', reason: 'This item could not be changed: it has been lent or inspected, so its tracking is fixed, or its category or home is archived.', remedy: 'Reload it and try again.' })
+  if (lower) unit.add(sql`UPDATE inventory_items SET updated_at = updated_at WHERE id = ${item.id} AND quantity >= ${peakHeldSql(item.id, at)}`).expect(1, BELOW_HELD)
   setTags(unit, [item.id], input.tagIds)
   const events: { kind: string, condition: string | null }[] = [{ kind: 'edited', condition: null }]
   if (category.id !== item.categoryId) events.push({ kind: 'recategorised', condition: null })

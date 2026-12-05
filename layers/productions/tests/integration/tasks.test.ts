@@ -27,6 +27,7 @@ import tasksGet from '../../server/api/productions/[id]/tasks/index.get'
 import tasksPost from '../../server/api/productions/[id]/tasks/index.post'
 import applyPost from '../../server/api/productions/[id]/tasks/apply.post'
 import tickPost from '../../server/api/productions/[id]/tasks/[task]/tick.post'
+import taskPatch from '../../server/api/productions/[id]/tasks/[task]/index.patch'
 
 const handle = server({
   'POST /api/core/productions': createProduction,
@@ -46,6 +47,7 @@ const handle = server({
   'POST /api/productions/:id/tasks': tasksPost,
   'POST /api/productions/:id/tasks/apply': applyPost,
   'POST /api/productions/:id/tasks/:task/tick': tickPost,
+  'PATCH /api/productions/:id/tasks/:task': taskPatch,
 })
 const lead = person(['core.production.create', 'core.production.edit', 'core.performance.schedule', 'core.venue.manage', 'productions.team.manage', 'productions.task.manage', 'productions.template.manage'])
 
@@ -81,7 +83,7 @@ const listen = (handler: typeof followPerformances, name: string, payload: objec
   await handler({ name, payload } as never, unit.view())
   await unit.commit()
 })
-const task = (id: string) => rows<{ state: string, due_on: string | null, closed_by_rule: number, done_by: string | null }>('SELECT state, due_on, closed_by_rule, done_by FROM productions_tasks WHERE id = ?', id).then(r => r[0]!)
+const task = (id: string) => rows<{ state: string, due_on: string | null, due_pinned: number, closed_by_rule: number, done_by: string | null }>('SELECT state, due_on, due_pinned, closed_by_rule, done_by FROM productions_tasks WHERE id = ?', id).then(r => r[0]!)
 
 async function template(items: object[]): Promise<string> {
   const made = await req('POST', '/api/productions/templates', { name: `Template ${++n}` })
@@ -170,6 +172,20 @@ describe('dates follow the performances (PD-13)', () => {
     expect((await task(done!)).due_on).toBe('2027-06-03')
     expect((await task(pinned)).due_on).toBe('2027-06-01')
   })
+
+  it('unpins a task whose typed date is cleared, so it follows the performances again', async () => {
+    const p = await production()
+    const perf = await performance(p, Date.UTC(2027, 5, 10, 19, 30))
+    await req('POST', `/api/productions/${p}/tasks/apply`, { templateId: await template([{ kind: 'task', title: 'Cleared', anchor: 'first-performance', offsetDays: -7 }]) })
+    const [id] = (await rows<{ id: string }>('SELECT id FROM productions_tasks WHERE production_id = ?', p)).map(r => r.id)
+    expect((await req('PATCH', `/api/productions/${p}/tasks/${id}`, { dueOn: '2027-05-01' })).status).toBe(200)
+    expect((await task(id!)).due_pinned).toBe(1)
+    expect((await req('PATCH', `/api/productions/${p}/tasks/${id}`, { dueOn: null })).status).toBe(200)
+    expect((await task(id!)).due_pinned).toBe(0)
+    await env.DB.prepare('UPDATE core_performances SET operating_day = \'2027-06-17\' WHERE id = ?').bind(perf).run()
+    await listen(followPerformances, 'core.performance.rescheduled', { productionId: p })
+    expect((await task(id!)).due_on).toBe('2027-06-10')
+  })
 })
 
 describe('ticking (PD-15)', () => {
@@ -203,6 +219,17 @@ describe('closing by rule (PD-16, PD-17)', () => {
     await req('POST', `/api/productions/${p}/tasks/${id}/tick`, { to: 'open' })
     await req('POST', `/api/productions/${p}/team`, { accountId: tia, positionId: await position('producer') })
     expect((await task(id)).state).toBe('open')
+  })
+
+  it('closes a task added or changed by hand at once when its reference already holds, as a template\'s would', async () => {
+    const p = await production()
+    await env.DB.prepare('UPDATE core_productions SET state = \'published\' WHERE id = ?').bind(p).run()
+    const added = (await req('POST', `/api/productions/${p}/tasks`, { kind: 'milestone', title: 'Published', closesWhen: 'core:published' })).body.id
+    expect(await task(added)).toMatchObject({ state: 'done', closed_by_rule: 1 })
+    const changed = (await req('POST', `/api/productions/${p}/tasks`, { kind: 'milestone', title: 'Later published' })).body.id
+    expect((await task(changed)).state).toBe('open')
+    expect((await req('PATCH', `/api/productions/${p}/tasks/${changed}`, { closesWhen: 'core:published' })).status).toBe(200)
+    expect(await task(changed)).toMatchObject({ state: 'done', closed_by_rule: 1 })
   })
 
   it('closes core:published on publishing and reopens on withdrawal; a reference whose module is off never closes', async () => {

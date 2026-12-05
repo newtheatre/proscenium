@@ -17,6 +17,7 @@ import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import linkGet from '../../server/api/fundraising/gift-aid/[token]/index.get'
 import linkPost from '../../server/api/fundraising/gift-aid/[token]/index.post'
 import donationsPost from '../../server/api/fundraising/donations/index.post'
+import settlement from '../../server/contributions/payments.settlement/fundraising'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -123,6 +124,31 @@ describe('declaring on the Give page (FR-20)', () => {
     expect(stale.body.code).toBe('fundraising.gift-aid.wording-changed')
     const abroad = await req('POST', '/api/fundraising/give', { amountMinor: 1000, email: 'b@example.org', giftAid: declaration({ postcode: undefined, overseas: true, scope: 'single' }) })
     expect(abroad.status, JSON.stringify(abroad.body)).toBe(200)
+  })
+
+  it('covers the donor\'s earlier gifts too, with an enduring declaration made on the Give page (G1, G6)', async () => {
+    const earlier = await give({ email: 'mary@example.org' })
+    expect(await gift(earlier.id)).toMatchObject({ gift_aid: 'ineligible', gift_aid_reason: 'no-declaration' })
+    await give({ email: 'mary@example.org', giftAid: declaration({ firstName: 'Mary', lastName: 'Somerville' }) })
+    const [made] = await rows<{ id: string }>("SELECT id FROM fundraising_declarations WHERE contact_email = 'mary@example.org'")
+    expect(await gift(earlier.id)).toEqual({ gift_aid: 'eligible', gift_aid_reason: null, declaration_id: made!.id })
+  })
+
+  it('makes the declaration only once the gift is paid for, and none for a gift never paid (ruling 12)', async () => {
+    const started = await req('POST', '/api/fundraising/give', { amountMinor: 1000, email: 'hedy@example.org', giftAid: declaration({ firstName: 'Hedy', lastName: 'Lamarr' }) })
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    expect(await rows("SELECT 1 FROM fundraising_declarations WHERE contact_email = 'hedy@example.org'")).toEqual([])
+    const paying = await req('POST', `/api/fundraising/give/${started.body.token}/pay`, {})
+    await inContext(() => recordAnswer(paying.body.attemptId, { state: 'succeeded', providerRef: `cc_${paying.body.attemptId}` }, { kind: 'poll' }))
+    const [made] = await rows<{ id: string }>("SELECT id FROM fundraising_declarations WHERE contact_email = 'hedy@example.org'")
+    const hash = await inContext(() => linkTokens.hash(started.body.token))
+    expect(await rows('SELECT gift_aid, declaration_id, gift_aid_declaring FROM fundraising_donations WHERE link_hash = ?', hash)).toEqual([{ gift_aid: 'eligible', declaration_id: made!.id, gift_aid_declaring: null }])
+
+    const unpaid = await req('POST', '/api/fundraising/give', { amountMinor: 1000, email: 'nobody@example.org', giftAid: declaration() })
+    const [pending] = await rows<{ id: string, intent_id: string, part_id: string }>('SELECT id, intent_id, part_id FROM fundraising_donations WHERE link_hash = ?', await inContext(() => linkTokens.hash(unpaid.body.token)))
+    await commit(unit => settlement.release(unit, { id: pending!.part_id, intentId: pending!.intent_id, record: pending!.id } as never))
+    expect(await rows('SELECT state, gift_aid_declaring FROM fundraising_donations WHERE id = ?', pending!.id)).toEqual([{ state: 'abandoned', gift_aid_declaring: null }])
+    expect(await rows("SELECT 1 FROM fundraising_declarations WHERE contact_email = 'nobody@example.org'")).toEqual([])
   })
 
   it('supersedes the declaration in force when the donor makes a new one', async () => {

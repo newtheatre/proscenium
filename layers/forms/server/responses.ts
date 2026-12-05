@@ -151,6 +151,9 @@ export function refuseInvalid(evaluation: Evaluation): void {
 export const retentionFrom = (form: FormRow, kind: string, at: number): number | null =>
   form.retentionDays === null || !isFinal(kind) ? null : at + form.retentionDays * 86_400_000 // not-policy: milliseconds in a day
 
+/** Marks a host's withdrawal in a response's history; an author's move key can never take this shape. */
+export const WITHDRAWN_MOVE = '~withdrawn'
+
 /** Writes the history row of a move, in the unit that makes it (FB-403). */
 export function recordMove(unit: UnitView, move: { responseId: string, from: string | null, to: Stage, transitionKey: string, revision: number, actorId: string | null, at: number }): void {
   unit.add({
@@ -464,13 +467,4 @@ export function cells(answers: StoredAnswer[], columns: Column[], currency?: str
     else if (!a.restricted && text) cell.text = cell.text ? `${cell.text} | ${text}` : text
   }
   return out
-}
-
-/** Rows as CSV. A cell a spreadsheet would run as a formula is written as text. */
-export function toCsv(header: string[], rows: string[][]): string {
-  const cell = (value: string): string => {
-    const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
-  return `${[header, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}\r\n`
 }

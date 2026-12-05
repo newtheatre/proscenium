@@ -2,14 +2,14 @@
 // items on the budgets they hold, and the approval that leaves no item undecided posts the expense in
 // the same unit, unless the claim is above the second-approval threshold and still needs a second
 // person. Returning, declining and voiding each carry a note the claimant sees.
-import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, moneyInWords, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
-import { budgetLines, requireBudget, requireLine } from './budgets'
+import { budgetLines, leftAfterPending, requireBudget, requireLine } from './budgets'
+import { say } from './say'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
-import { pendingOn } from './pending'
-import { formatMoney } from './money'
+import { coverOf, pendingOn } from './pending'
 import { approvedVat } from './claim-vat'
 
 /** Where a claimant opens their claim: the members' area, or My account for a claim against an award (BC-39). */
@@ -57,12 +57,13 @@ async function overByLine(claim: Claim, decided: { lineId: string, amountMinor: 
     const { lines } = await budgetLines(budget)
     const own = await pendingOn(budgetId)
     const others = await pendingOn(budgetId, claim.id)
+    const covered = await coverOf(claim.id)
     for (const line of lines) {
       const asked = byLine.get(line.id)
       if (asked === undefined) continue
-      // The line's remaining already counts this claim as pending; take it back out before adding what is approved.
+      // Pending counts this claim and committed its request: approving spends both.
       const ownPending = (own.get(line.id) ?? 0) - (others.get(line.id) ?? 0)
-      const left = line.figures.remainingMinor + ownPending
+      const left = leftAfterPending(line.figures) + ownPending + Math.min(asked, covered.get(line.id) ?? 0)
       if (asked > left) over.set(line.id, asked - Math.max(0, left))
     }
   }
@@ -188,7 +189,7 @@ async function settleApproval(unit: UnitView, actor: Actor, claim: Claim, input:
   logEvent(unit, claim.id, { action: 'approved', by: actor.accountId ?? null, at, amountMinor: total, postingId })
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: 'submitted', to: 'approved', approvedMinor: total } })
   unit.announce('budgets.claim.decided', { claimId: claim.id, decision: 'approved', amountMinor: total }, { record: ['budgets.claim', claim.id] })
-  await tellClaimant(unit, claim, { decision: 'approved', amountMinor: total, note: decided.some(i => i.partReason) ? 'Part of it was approved; the reasons are on the claim.' : 'It will be paid by the route you chose.' })
+  await tellClaimant(unit, claim, { decision: 'approved', amountMinor: total, note: say(decided.some(i => i.partReason) ? 'budgets.told.note.approved-part' : 'budgets.told.note.approved') })
 }
 
 /** Tells the treasurers, other than the first approver and the claimant, that a claim waits on their second approval. */
@@ -199,7 +200,7 @@ async function askSecond(unit: UnitView, claim: Claim, first: Actor, total: numb
   if (!to.length) return
   await notify(unit, 'budgets.claim-to-approve', {
     to,
-    variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(total, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+    variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(total, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
     subject: ['budgets.claim', claim.id],
   })
 }
@@ -219,7 +220,7 @@ export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'cur
   for (const item of items) {
     if (!item.approvedMinor) continue
     const line = accounts.find(a => a.lineId === item.lineId)
-    const account = (item.categoryId ? categoryAccounts.get(item.categoryId) : null) ?? line?.accountId ?? null
+    const account = item.categoryId ? (categoryAccounts.get(item.categoryId) ?? null) : (line?.accountId ?? null)
     const vat = approvedVat(item, item.approvedMinor)
     total += item.approvedMinor
     entries.push({ account: account ?? { key: 'budgets.expenses' }, amountMinor: item.approvedMinor - vat, budgetLineId: item.lineId, taxCode: item.taxCode, taxMinor: vat, ...(line?.productionId ? { productionId: line.productionId } : {}) })
@@ -253,9 +254,14 @@ function releaseAward(unit: UnitView, claim: Claim, at: number): void {
   unit.audit({ action: 'update', record: ['budgets.award', claim.awardId!], detail: { releasedMinor: claim.approvedMinor ?? 0, claimId: claim.id } })
 }
 
-/** BC-27: an approved claim fulfils the request it names, up to the request's amount. */
+/** BC-27: an approved claim fulfils the request it names, up to the request's amount, and keeps what it added. */
 function fulfil(unit: UnitView, claim: Claim, amountMinor: number, at: number): void {
   if (!claim.requestId) return
+  unit.add({
+    sql: `UPDATE budgets_claims SET fulfilled_minor = coalesce((SELECT max(0, min(?1, r.amount_minor - r.fulfilled_minor)) FROM budgets_spending_requests r
+            WHERE r.id = ?2 AND r.state = 'approved'), 0) WHERE id = ?3`, // not-policy: numbered parameters
+    params: [amountMinor, claim.requestId, claim.id],
+  })
   unit.add({
     sql: `UPDATE budgets_spending_requests SET fulfilled_minor = min(amount_minor, fulfilled_minor + ?1),
             state = CASE WHEN fulfilled_minor + ?1 >= amount_minor THEN 'fulfilled' ELSE state END, updated_at = ?2
@@ -264,12 +270,12 @@ function fulfil(unit: UnitView, claim: Claim, amountMinor: number, at: number): 
   })
 }
 
-export async function tellClaimant(unit: UnitView, claim: Claim, told: { decision: string, amountMinor: number, note: string }): Promise<void> {
+export async function tellClaimant(unit: UnitView, claim: Claim, told: { decision: 'approved' | 'paid' | 'declined' | 'returned' | 'voided', amountMinor: number, note: string }): Promise<void> {
   const { decision, amountMinor, note } = told
   if (!claim.claimantId) return
   await notify(unit, 'budgets.claim-decided', {
     to: claim.claimantId,
-    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await formatMoney(amountMinor, claim.currency), note, link: claimLink(claim) },
+    variables: { number: claim.number ?? '', title: claim.title, decision: say(`budgets.told.decision.${decision}`), amount: await moneyInWords(amountMinor, claim.currency), note, link: claimLink(claim) },
     subject: ['budgets.claim', claim.id],
   })
 }
@@ -295,7 +301,7 @@ async function reject(unit: UnitView, actor: Actor, claim: Claim, input: { versi
   logEvent(unit, claim.id, { action: state, by: actor.accountId ?? null, at, note: input.note })
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: 'submitted', to: state } })
   unit.announce('budgets.claim.decided', { claimId: claim.id, decision: state, amountMinor: 0 }, { record: ['budgets.claim', claim.id] })
-  await tellClaimant(unit, claim, { decision: input.decline ? 'declined' : 'sent back to you', amountMinor: claim.totalMinor, note: input.note })
+  await tellClaimant(unit, claim, { decision: input.decline ? 'declined' : 'returned', amountMinor: claim.totalMinor, note: input.note })
 }
 
 /** Voids an approved claim nothing has been paid on (BC-25): the treasurer, never on their own; the expense is reversed. */
@@ -312,9 +318,11 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
   }).expect(1, changed())
   if (claim.awardId) releaseAward(unit, claim, at)
   if (claim.requestId) {
+    // Budgets 3: only what this claim fulfilled comes off, so other claims on the request still count.
     unit.add({
-      sql: 'UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1), state = CASE WHEN state = \'fulfilled\' THEN \'approved\' ELSE state END, updated_at = ?2 WHERE id = ?3', // not-policy: numbered parameters
-      params: [claim.approvedMinor ?? 0, at, claim.requestId],
+      sql: `UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1),
+              state = CASE WHEN state = 'fulfilled' AND ?1 > 0 THEN 'approved' ELSE state END, updated_at = ?2 WHERE id = ?3`, // not-policy: numbered parameters
+      params: [claim.fulfilledMinor, at, claim.requestId],
     })
   }
   logEvent(unit, claim.id, { action: 'voided', by: actor.accountId ?? null, at, note: input.note, postingId })
@@ -325,16 +333,40 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
 
 export interface WaitingClaim { id: string, number: string | null, title: string, claimantId: string | null, currency: string, totalMinor: number, submittedAt: number | null, overMinor: number, late: boolean, notAskedFirst: boolean }
 
-/** Claims waiting on this person (BC-21): submitted, not their own, with items still to decide on budgets they hold; oldest first. */
-export async function claimsWaitingOn(actor: Actor): Promise<WaitingClaim[]> {
+/**
+ * Which submitted claims, not this person's own, wait on them: an undecided item on a budget they
+ * hold (an award's, for whoever manages awards), or a second approval they may give. Oldest first.
+ */
+export async function claimsFor(actor: Actor): Promise<Claim[]> {
   if (!actor.accountId) return []
   const rows = await all<Claim>(
     `SELECT ${COLUMNS} FROM budgets_claims c WHERE c.state = 'submitted' AND (c.claimant_id IS NULL OR c.claimant_id NOT IN (${accountScopeSql('?1')}))
       ORDER BY c.submitted_at`, actor.accountId)
-  const out: WaitingClaim[] = []
+  if (!rows.length) return []
+  const open = await all<{ claimId: string, budgetId: string }>(`SELECT DISTINCT i.claim_id AS claimId, l.budget_id AS budgetId FROM budgets_claim_items i JOIN budgets_lines l ON l.id = i.line_id
+    WHERE i.approved_minor IS NULL AND i.claim_id IN (SELECT id FROM budgets_claims WHERE state = 'submitted')`)
+  const any = (await can(actor, 'budgets.claim.approve-any')).allowed
+  const awards = (await can(actor, 'budgets.award.manage')).allowed
+  const holds = new Map<string, boolean>()
+  const held = async (budgetId: string) => {
+    if (!holds.has(budgetId)) holds.set(budgetId, any || (await can(actor, 'budgets.budget.hold', ['budgets.budget', budgetId])).allowed)
+    return holds.get(budgetId)!
+  }
+  const out: Claim[] = []
   for (const claim of rows) {
+    const budgets = open.filter(o => o.claimId === claim.id).map(o => o.budgetId)
+    let mine = false
+    for (const b of budgets) mine ||= claim.awardId ? awards : await held(b)
+    if (mine || await maySecond(actor, claim, any)) out.push(claim)
+  }
+  return out
+}
+
+/** Claims waiting on this person (BC-21), with what the Approvals page shows of each; oldest first. */
+export async function claimsWaitingOn(actor: Actor): Promise<WaitingClaim[]> {
+  const out: WaitingClaim[] = []
+  for (const claim of await claimsFor(actor)) {
     const review = await reviewOf(actor, claim)
-    if (!review.yours.length && !review.mayApproveSecond) continue
     out.push({
       id: claim.id, number: claim.number, title: claim.title, claimantId: claim.claimantId, currency: claim.currency, totalMinor: claim.totalMinor,
       submittedAt: claim.submittedAt, overMinor: review.overMinor, late: review.marks.lateItems.length > 0, notAskedFirst: review.marks.notAskedFirst,

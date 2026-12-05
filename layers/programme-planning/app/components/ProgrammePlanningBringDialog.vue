@@ -34,6 +34,14 @@ function save() {
     t('programme-planning.entry.brought', { title: chosen.value?.title ?? '' }),
   )
 }
+
+const bringingAll = ref(false)
+async function bringAll() {
+  bringingAll.value = true
+  const count = productions.value?.length ?? 0
+  await submit(() => $api(`/api/programme-planning/plans/${props.planId}/bring-all` as string, { method: 'POST', body: {} }), t('programme-planning.entry.brought-all', { count }))
+  bringingAll.value = false
+}
 </script>
 
 <template>
@@ -89,6 +97,14 @@ function save() {
       v-if="productions?.length"
       #footer
     >
+      <UButton
+        v-if="productions.length > 1"
+        color="neutral"
+        variant="outline"
+        :loading="bringingAll"
+        :label="t('programme-planning.entry.bring-all', { count: productions.length })"
+        @click="bringAll"
+      />
       <UButton
         type="submit"
         form="programme-planning-bring"

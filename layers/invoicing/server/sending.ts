@@ -2,11 +2,10 @@
 // public invoice page without signing in. Only its hash is kept; the token itself is derived from the
 // invoice and the link's expiry, so every message sent while the link lasts carries the same one, and
 // a send after it lapses makes a new link and the old one dies.
-import { all, first, linkTokens, newId, nowMs, refuse, siteUrl, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
+import { all, dayInLanguage, first, linkTokens, moneyInWords, newId, nowMs, refuse, siteUrl, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
 import { localParts, previousDate } from '#kit/clock'
 import { closuresBetween, notifyAddress } from '#modules/core'
 import { requireInvoice, type Invoice } from './invoices'
-import { formatDay, formatMoney } from './money'
 import { makePdf } from './document'
 
 export type SendStep = 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual'
@@ -26,7 +25,7 @@ async function linkFor(unit: UnitView, invoice: Invoice): Promise<string> {
 }
 
 /** Emails the invoice, or a reminder of it, to its address, and records the step (I-17, I-35). */
-export async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendStep, by: string | null): Promise<void> {
+async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendStep, by: string | null): Promise<void> {
   if (invoice.direction !== 'out' || invoice.state === 'draft' || invoice.state === 'submitted') refuse('invoicing.invoice.not-issued', 'Only an issued invoice can be sent.', { status: 409 })
   if (!invoice.billToEmail) refuse('invoicing.invoice.no-email', 'This invoice has no email address to send it to.', { status: 409, remedy: 'Print the PDF and post it instead.' })
   const token = await linkFor(unit, invoice)
@@ -35,8 +34,8 @@ export async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendSt
     address: invoice.billToEmail!,
     variables: {
       number: invoice.number!,
-      amount: await formatMoney(step === 'sent' ? invoice.totalMinor : outstanding, invoice.currency),
-      due: await formatDay(invoice.dueOn!),
+      amount: await moneyInWords(step === 'sent' ? invoice.totalMinor : outstanding, invoice.currency),
+      due: await dayInLanguage(invoice.dueOn!),
       link: await siteUrl(`/invoice/${token}`),
     },
     dedupeKey: step === 'manual' ? `invoicing:${invoice.id}:manual:${newId('ivn')}` : `invoicing:${invoice.id}:${step}`,

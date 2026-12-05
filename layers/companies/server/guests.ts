@@ -7,6 +7,7 @@ import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { findOrCreateAccount } from '#modules/core'
 import { LIMITS } from '../shared/companies'
 import type { GuestIssuer } from './points/guest-issuer'
+import { history } from './history'
 
 export interface Allocation { id: string, engagementId: string, performanceId: string, places: number, named: number, state: string, namesDueAt: number, holdRef: string | null }
 
@@ -66,10 +67,7 @@ export async function nameGuest(unit: UnitOfWork, actor: Actor, allocation: Allo
     sql: 'INSERT INTO companies_guests (id, allocation_id, account_id, places, order_ref, state, named_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \'issued\', ?, ?, ?)',
     params: [guestId, allocation.id, accountId, input.places, orderRef, actor.accountId ?? null, at, at],
   })
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, \'guest-named\', ?, ?, ?, ?)',
-    params: [newId('cpev'), allocation.engagementId, JSON.stringify({ allocationId: allocation.id, guestId, places: input.places }), actor.accountId ?? null, at, at],
-  })
+  history(unit, actor, { engagementId: allocation.engagementId, kind: 'guest-named', detail: { allocationId: allocation.id, guestId, places: input.places }, at })
   unit.audit({ action: 'create', record: ['companies.engagement', allocation.engagementId], detail: { allocationId: allocation.id, guestId, places: input.places } })
   return { guestId, orderRef }
 }
@@ -94,9 +92,6 @@ export async function withdrawGuest(unit: UnitOfWork, actor: Actor, guest: Guest
     .expect(1, { code: 'companies.guest.withdrawn', reason: 'This guest has already been withdrawn.', remedy: 'Reload the page.' })
   // A place withdrawn while the allocation still holds goes back to its hold, to be named again (L4).
   if (guest.orderRef) await (await issuer()).withdraw(unit, { orderRef: guest.orderRef, by: actor.accountId ?? null, holdRef: guest.allocationState === 'released' ? null : guest.holdRef })
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, \'guest-withdrawn\', ?, ?, ?, ?)',
-    params: [newId('cpev'), guest.engagementId, JSON.stringify({ allocationId: guest.allocationId, guestId: guest.id, places: guest.places }), actor.accountId ?? null, at, at],
-  })
+  history(unit, actor, { engagementId: guest.engagementId, kind: 'guest-withdrawn', detail: { allocationId: guest.allocationId, guestId: guest.id, places: guest.places }, at })
   unit.audit({ action: 'update', record: ['companies.engagement', guest.engagementId], detail: { guestId: guest.id, to: 'withdrawn' } })
 }

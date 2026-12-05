@@ -6,6 +6,7 @@ import { all, first, newId, nowMs, refuse, today, type Actor, type UnitView } fr
 import type { Award } from './awards'
 import { postExpense } from './claim-decisions'
 import { logEvent, takeNumber, type Claim } from './claims'
+import { say } from './say'
 
 /** BC-40: the lump sum's claim, approved and owed, in the unit that records the acceptance. */
 export async function lumpSumClaim(unit: UnitView, actor: Actor, award: Award): Promise<string> {
@@ -22,11 +23,11 @@ export async function lumpSumClaim(unit: UnitView, actor: Actor, award: Award): 
   })
   unit.add({
     sql: `INSERT INTO budgets_claim_items (id, claim_id, spent_on, description, amount_minor, line_id, category_id, no_receipt_reason, approved_minor, sort_order, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'A funding award paid as a lump sum.', ?, 0, ?, ?)`,
-    params: [newId('eci'), id, await today(), award.title, award.amountMinor, award.lineId, item.categoryId, award.amountMinor, at, at],
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    params: [newId('eci'), id, await today(), award.title, award.amountMinor, award.lineId, item.categoryId, say('budgets.told.lump-sum.no-receipt'), award.amountMinor, at, at],
   })
   unit.add({ sql: 'UPDATE budgets_awards SET claimed_minor = amount_minor, updated_at = ? WHERE id = ? AND claimed_minor = 0', params: [at, award.id] }).expect(1, { code: 'budgets.award.changed', reason: 'This award changed while you were looking at it.' })
-  logEvent(unit, id, { action: 'approved', by: actor.accountId ?? null, at, amountMinor: award.amountMinor, postingId, note: 'Made for the award when it was accepted.' })
+  logEvent(unit, id, { action: 'approved', by: actor.accountId ?? null, at, amountMinor: award.amountMinor, postingId, note: say('budgets.told.lump-sum.made') })
   unit.audit({ action: 'create', record: ['budgets.claim', id], detail: { awardId: award.id, amountMinor: award.amountMinor, state: 'approved' } })
   unit.announce('budgets.claim.decided', { claimId: id, decision: 'approved', amountMinor: award.amountMinor }, { record: ['budgets.claim', id] })
   return id

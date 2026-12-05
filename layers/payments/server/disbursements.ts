@@ -2,7 +2,8 @@
 // by cheque, on the theatre's card, from petty cash, or the parent body pays it; Payments records
 // it, never sends it. The owner's handler returns its debit (the payable cleared) and Payments posts
 // the credit on the method's account, as one transfer with the purpose disbursement.
-import { all, first, localDate, newId, nowMs, Refusal, runInContext, useContext, usePoint, useSetting, type UnitView } from '#kit'
+import { all, first, localDate, newId, nowMs, Refusal, runInContext, theatreTimeZone, useContext, usePoint, useSetting, type UnitView } from '#kit'
+import { instantOfLocal } from '#kit/clock'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
 import type { DisbursementHandler, DisbursementMethod, DisbursementPart } from './points/disbursement'
 import { payeeFor, touchPayee, type MaskedPayee } from './payees'
@@ -11,7 +12,7 @@ import { ownerEntries } from './owner-entries'
 export const DISBURSEMENT_METHODS: readonly DisbursementMethod[] = ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body']
 
 /** The account each method pays from: the bank, a till's cash, or what the parent body holds for the theatre. */
-const FROM: Record<DisbursementMethod, string> = {
+export const FROM: Record<DisbursementMethod, string> = {
   'bank-transfer': 'payments.bank',
   'cheque': 'payments.bank',
   'theatre-card': 'payments.bank',
@@ -19,8 +20,6 @@ const FROM: Record<DisbursementMethod, string> = {
   'parent-body': 'payments.parent-body',
 }
 
-// A date entered by hand is placed at noon UTC, which falls on that same date in any theatre's zone.
-const NOON_UTC = 'T12:00:00Z' // not-policy: see above
 const REFERENCE_MAX = 40 // not-policy: the column's own check, as long as a bank's reference field
 
 /** The disbursement handlers of the modules that are on, each run as its own module. */
@@ -62,7 +61,7 @@ export async function recordDisbursement(unit: UnitView, input: DisbursementInpu
 
   const id = newId('pdb')
   const currency = await useSetting('core.locale.currency') as string
-  const part: DisbursementPart = { disbursementId: id, ownerRecord: input.owner.record, amountMinor: input.amountMinor, currency, method: input.method }
+  const part: DisbursementPart = { disbursementId: id, ownerRecord: input.owner.record, amountMinor: input.amountMinor, currency, method: input.method, paidOn: input.paidOn }
   const owned = await handler.settle(unit, part)
   const total = owned.reduce((sum, e) => sum + e.amountMinor, 0)
   if (total !== input.amountMinor) throw new Refusal('payments.disbursement.owner-entries', `${input.owner.module} returned entries for ${total}, not the ${input.amountMinor} paid.`, { status: 500 })
@@ -76,7 +75,7 @@ export async function recordDisbursement(unit: UnitView, input: DisbursementInpu
     source: { module: 'payments', type: 'payments.disbursement', id },
     kind: 'transfer',
     purpose: 'disbursement',
-    occurredAt: Date.parse(`${input.paidOn}${NOON_UTC}`),
+    occurredAt: instantOfLocal(input.paidOn, '12:00', await theatreTimeZone()), // not-policy: midday, safely inside the day
     currency,
     entries,
   })
@@ -138,7 +137,7 @@ export async function reverseDisbursement(unit: UnitView, disbursementId: string
   const handler = (await disbursementHandlers()).get(row.owner_module)
   if (!handler) throw new Refusal('payments.disbursement.no-owner', `${row.owner_module} is switched off, so its payment cannot be reversed now.`, { status: 409 })
   const id = newId('pdb')
-  await handler.reversed(unit, { disbursementId: row.id, ownerRecord: row.owner_record, amountMinor: row.amount_minor, currency: row.currency, method: row.method })
+  await handler.reversed(unit, { disbursementId: row.id, ownerRecord: row.owner_record, amountMinor: row.amount_minor, currency: row.currency, method: row.method, paidOn: row.paid_on })
   const postingId = await reversePosting(unit, row.posting_id)
   const { actor } = useContext()
   unit.add({

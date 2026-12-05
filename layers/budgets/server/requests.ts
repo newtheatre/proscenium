@@ -1,11 +1,11 @@
 // Spending requests (BC-15 to BC-17, spec part 3, "The spending request"): a member asks to spend on a
 // line of an approved budget; a holder of that budget, never the requester, approves or declines;
 // approved, it counts as committed until claims or bills fulfil it or it lapses.
-import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, dayInLanguage, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
-import { budgetLines, requireLine } from './budgets'
-import { formatMoney } from './money'
+import { budgetLines, leftAfterPending, requireLine } from './budgets'
+import { say } from './say'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 
@@ -77,7 +77,7 @@ export async function makeRequest(unit: UnitView, actor: Actor, input: { lineId:
   if (holders.length) {
     await notify(unit, 'budgets.request-to-approve', {
       to: holders,
-      variables: { person: actor.accountId ? await accountLabel(actor.accountId) : '', amount: await formatMoney(input.amountMinor, budget.currency), line: line.name, budget: budget.name, link: '/console/budgets/approvals' },
+      variables: { person: actor.accountId ? await accountLabel(actor.accountId) : '', amount: await moneyInWords(input.amountMinor, budget.currency), line: line.name, budget: budget.name, link: '/console/budgets/approvals' },
       subject: ['budgets.request', id],
     })
   }
@@ -89,7 +89,7 @@ export async function overBy(request: Request): Promise<number> {
   const { budget } = await requireLine(request.lineId)
   const line = (await budgetLines(budget)).lines.find(l => l.id === request.lineId)
   if (!line) return 0
-  return Math.max(0, request.amountMinor - line.figures.remainingMinor)
+  return Math.max(0, request.amountMinor - leftAfterPending(line.figures))
 }
 
 /**
@@ -119,17 +119,10 @@ export async function decide(unit: UnitView, actor: Actor, request: Request, dec
   if (request.requestedBy) {
     await notify(unit, 'budgets.request-decided', {
       to: request.requestedBy,
-      variables: { amount: await formatMoney(request.amountMinor, request.currency), line: request.lineName, decision: decision.approve ? 'approved' : 'declined', note: decision.note || await lapseWords(lapsesOn!), link: '/members/expenses' },
+      variables: { amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, decision: say(decision.approve ? 'budgets.told.request.approved' : 'budgets.told.request.declined'), note: decision.note || say('budgets.told.request.set-aside', { day: await dayInLanguage(lapsesOn!) }), link: '/members/expenses' },
       subject: ['budgets.request', request.id],
     })
   }
-}
-
-/** What an approval tells the requester: until when the money is set aside. */
-async function lapseWords(on: string): Promise<string> {
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${on}T12:00:00Z`))
-  return `The money is set aside until ${day}; claim it before then.`
 }
 
 /** Withdraws a request nothing has been spent against: its requester, a holder, or the treasurer. */
@@ -154,15 +147,22 @@ export async function myRequests(accountId: string): Promise<Request[]> {
 
 /** Requests waiting on this person (BC-16): on budgets they hold, or all for the treasurer; not their own; oldest first. */
 export async function waitingOn(actor: Actor): Promise<(Request & { overMinor: number })[]> {
+  const out: (Request & { overMinor: number })[] = []
+  for (const row of await requestsFor(actor)) out.push({ ...row, overMinor: await overBy(row) })
+  return out
+}
+
+/** Which requests wait on this person, without how far over each would go: what the count needs. */
+export async function requestsFor(actor: Actor): Promise<Request[]> {
   if (!actor.accountId) return []
   const rows = await all<Request>(
     `SELECT ${COLUMNS} ${FROM} WHERE r.state = 'requested' AND (r.requested_by IS NULL OR r.requested_by NOT IN (${accountScopeSql('?1')}))
       ORDER BY r.created_at`, actor.accountId)
   const allowed = new Map<string, boolean>()
-  const out: (Request & { overMinor: number })[] = []
+  const out: Request[] = []
   for (const row of rows) {
     if (!allowed.has(row.budgetId)) allowed.set(row.budgetId, (await authority(actor, row.budgetId)).holds)
-    if (allowed.get(row.budgetId)) out.push({ ...row, overMinor: await overBy(row) })
+    if (allowed.get(row.budgetId)) out.push(row)
   }
   return out
 }

@@ -16,6 +16,7 @@ const facts = computed(() => {
     { label: t('budgets.screens.figures.committed'), value: money(totals.committedMinor) },
     { label: t('budgets.screens.figures.spent'), value: money(totals.actualMinor) },
     { label: t('budgets.screens.figures.remaining'), value: totals.remainingMinor < 0 ? t('budgets.screens.over-by', { amount: money(-totals.remainingMinor) }) : money(totals.remainingMinor) },
+    ...(totals.pendingMinor ? [{ label: t('budgets.screens.figures.pending'), value: money(totals.pendingMinor) }] : []),
     ...(data.value?.lines?.some(l => l.kind === 'income') ? [{ label: t('budgets.screens.figures.income'), value: t('budgets.screens.figures.income-of', { received: money(totals.incomeActualMinor), planned: money(totals.incomeBudgetedMinor) }) }] : []),
   ]
 })

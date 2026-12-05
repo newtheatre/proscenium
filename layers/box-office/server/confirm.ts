@@ -55,7 +55,8 @@ export async function confirmOrder(unit: UnitView, order: OrderRow, lines: LineR
     ? sql`state = 'basket' AND expires_at > ${at}`
     : options.from === 'reserved'
       ? sql`state = 'reserved'`
-      : sql`state = 'awaiting_payment' AND intent_id = ${options.intentId ?? null}`
+      : sql`state = 'awaiting_payment' AND intent_id = ${options.intentId ?? null} AND NOT EXISTS (SELECT 1 FROM box_office_order_lines l JOIN core_performances f ON f.id = l.performance_id
+          WHERE l.order_id = ${order.id} AND l.kind = 'ticket' AND l.state = 'live' AND f.state = 'cancelled')`
   unit.add(sql`UPDATE box_office_orders SET account_id = ${accountId}, signed_in = ${options.account ? options.account.signedIn : sql`signed_in`}, state = 'confirmed',
       confirmed_at = ${at}, expires_at = NULL, release_at = NULL, link_token_hash = ${await hashOf(token)}, updated_at = ${at},
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL

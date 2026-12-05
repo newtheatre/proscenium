@@ -24,6 +24,10 @@ const studio = `Studio ${RUN}`
 // operating day is inside it whatever the hour.
 const londonDate = (offsetDays: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(Date.now() + offsetDays * 86_400_000)
 const [yesterday, today, tomorrow, dayAfter] = [-1, 0, 1, 2].map(londonDate) as [string, string, string, string]
+const minutesToNightEnd = (at: number) => {
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':').map(Number) as [number, number]
+  return (((4 * 60 - (hour * 60 + minute)) % 1440) + 1440) % 1440 // not-policy: core.locale.day-start's default, 04:00
+}
 const spaces: Record<string, { venueId: string, spaceId: string }> = {}
 let seasonId = ''
 let seasonSlug = ''
@@ -144,13 +148,15 @@ test('as a festival-first site, /events is the timetable and a show\'s page live
 })
 
 test('people counted in while the doors are open show on festival control, and in attendance', async ({ page }) => {
-  // A show whose doors opened ten minutes ago and which starts in twenty, today.
+  // A show whose doors are open now and whose start is in tonight's show night, which ends at 04:00:
+  // in its last half hour the show started ten minutes ago instead of starting in twenty.
   const made = await ok(await page.request.post('/api/core/productions', { data: { title: `Doors Open ${RUN}`, kind: 'event', seasonId } }))
   const category = (await ok(await page.request.get(`/api/core/productions?season=${seasonId}`))).rows.find((r: { categoryTermId: string | null }) => r.categoryTermId).categoryTermId
   await ok(await page.request.patch(`/api/core/productions/${made.id}`, { data: { summary: 'Doors open.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true } }))
   await ok(await page.request.post(`/api/core/productions/${made.id}/publish`, { data: {} }))
   const now = Date.now()
-  const date = await ok(await page.request.post(`/api/core/productions/${made.id}/performances`, { data: { ...spaces[studio], startsAt: now + 20 * 60_000, endsAt: now + 80 * 60_000, doorsAt: now - 10 * 60_000, capacity: 100 } }))
+  const start = now + (minutesToNightEnd(now) > 30 ? 20 : -10) * 60_000
+  const date = await ok(await page.request.post(`/api/core/productions/${made.id}/performances`, { data: { ...spaces[studio], startsAt: start, endsAt: start + 60 * 60_000, doorsAt: start - 30 * 60_000, capacity: 100 } }))
   await ok(await page.request.post(`/api/core/performances/${date.id}/schedule`, { data: {} }))
   const tap = () => `hct_${Array.from({ length: 26 }, () => 'abcdefghijklmnopqrstuvwxyz234567'[Math.floor(Math.random() * 32)]).join('')}`
   await ok(await page.request.post(`/api/box-office/performances/${date.id}/headcount/taps`, { data: { deviceLabel: 'Studio door', items: [{ kind: 'in', id: tap(), quantity: 12, at: Date.now() }] } }))

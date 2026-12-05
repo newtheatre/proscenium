@@ -172,7 +172,7 @@ test.describe('a request to check availability', () => {
   test.beforeAll(async ({ playwright }) => {
     const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(organiser) })
     const made = await api.post('/api/availability/requests', {
-      headers: { 'idempotency-key': `e2e-${Date.now()}` },
+      headers: { 'idempotency-key': crypto.randomUUID() },
       data: { title: 'Spring rehearsals', message: 'Please mark your exams.', groupIds: [], accountIds: [member.accountId], from: monday, to: monday, dueOn: monday },
     })
     expect(made.status(), await made.text()).toBe(200)
@@ -233,7 +233,10 @@ test.describe('finding a time', () => {
     await expect(panel.getByRole('heading', { name: /^Not known/ })).toBeVisible()
     await expect(panel).toContainText('Ada Available')
     await noViolations(page)
+    await panel.getByRole('button', { name: 'Add to poll' }).click()
+    await expect(panel.getByRole('button', { name: 'In the poll' })).toHaveAttribute('aria-pressed', 'true')
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('heading', { name: 'Times for a poll (1)' })).toBeVisible()
     await page.getByRole('checkbox', { name: /Ada Available/ }).check()
     await expect(page.getByText('No time works for everyone who must come')).toBeVisible()
   })

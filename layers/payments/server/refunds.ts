@@ -4,7 +4,7 @@
 // or when the payment is kept, and their CHECKs refuse the rest. The limit one person may approve alone is copied onto the refund
 // when it is requested, so a later change to the setting cannot loosen it.
 import { sql } from 'drizzle-orm'
-import { all, createUnit, first, isRefusal, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
+import { all, createUnit, first, isRefusal, moneyFormatter, moneyInWords, newId, nowMs, Refusal, SECOND, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { assertTerm } from '#modules/core'
 import { postEntries, type EntryInput } from '#modules/finance'
@@ -17,11 +17,11 @@ import type { AttemptRow } from './answers'
 import type { RefundAnswer } from './points/provider'
 import { ownerEntries } from './owner-entries'
 import { tellPayer } from './refund-notice'
-
-const SECOND = 1000 // not-policy: milliseconds in a second
+import { FROM } from './disbursements'
+import type { DisbursementMethod } from './points/disbursement'
 
 export type RefundState = 'requested' | 'approved' | 'sent' | 'succeeded' | 'failed' | 'declined'
-export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, created_at: number }
+export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, paid_by?: DisbursementMethod | null, created_at: number }
 
 export async function getRefund(id: string): Promise<RefundRow | null> {
   return first<RefundRow>('SELECT * FROM payments_refunds WHERE id = ?', id)
@@ -52,7 +52,7 @@ function ownerOf(part: PartRow) {
 }
 
 /** Whether the attempt's provider sends refunds itself, or a person hands the money back. */
-async function integrated(attempt: AttemptRow): Promise<boolean> {
+export async function integrated(attempt: AttemptRow): Promise<boolean> {
   const account = await providerAccount(attempt.provider_account_id)
   return !!account && !!(await providers()).get(account.provider)?.refund
 }
@@ -83,7 +83,7 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   if (part.settled_at === null && intent.state !== 'unfulfilled') throw new Refusal('payments.refund.not-paid', 'Nothing has been paid for this yet.', { status: 409 })
   // A request holds its money from the moment it is made, so two cannot ask for the same money.
   const partLeft = part.amount_minor - part.refunded_minor - await waitingOn('part_id', part.id)
-  if (input.amountMinor > partLeft) throw new Refusal('payments.refund.too-much', `At most ${partLeft} of this part can be refunded.`, { status: 422, fields: { amountMinor: 'payments.refund.too-much' } })
+  if (input.amountMinor > partLeft) throw new Refusal('payments.refund.too-much', `At most ${await moneyInWords(partLeft, intent.currency)} of this part can be refunded.`, { status: 422, fields: { amountMinor: 'payments.refund.too-much' } })
   const attempt = await attemptFor(intent.id, input)
   if (!attempt) throw new Refusal('payments.refund.no-payment', 'No payment for this has enough left to refund that amount.', { status: 422 })
   if (input.requestedBy) {
@@ -92,12 +92,14 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   }
   const limit = await useSetting('payments.refunds.self-approve-up-to') as number
   const oneStep = input.requestedBy === null || Math.max(input.amountMinor, input.wholeMinor ?? 0) <= limit
+  // A piece of a split refund over the limit stores 0, so neither the check nor the CHECK lets its requester approve it.
+  const storedLimit = (input.wholeMinor ?? 0) > limit ? 0 : limit
   const id = newId('rfd')
   const at = nowMs()
   unit.add({
     sql: `INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, approved_by, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${LEFT_ON_PART} >= ?4`,
-    params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, limit, oneStep ? input.requestedBy : null, at, at],
+    params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, storedLimit, oneStep ? input.requestedBy : null, at, at],
   }).expect(1, { code: 'payments.refund.too-much', reason: 'Another refund of this payment has just been asked for.', remedy: 'Reload it and see what is left to refund.' })
   unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
   unit.audit({ action: 'create', record: ['payments.refund', id], detail: { attemptId: attempt.id, amountMinor: input.amountMinor, approved: oneStep } })
@@ -118,8 +120,8 @@ export async function approveRefund(unit: UnitView, refundId: string, approver: 
   const { room, currency } = (await first<{ room: number, currency: string }>(`SELECT min((SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = ?1), (SELECT amount_minor - refunded_minor FROM payments_attempts WHERE id = ?2)) AS room,
     (SELECT i.currency FROM payments_intents i JOIN payments_intent_parts p ON p.intent_id = i.id WHERE p.id = ?1) AS currency`, refund.part_id, refund.attempt_id))!
   if (refund.amount_minor > room) {
-    const say = new Intl.NumberFormat((await useSetting('core.locale.language') as string | null) ?? 'en-GB', { style: 'currency', currency })
-    throw new Refusal('payments.refund.too-much', `Only ${say.format(room / 100)} of this payment is left to refund, and this refund is for ${say.format(refund.amount_minor / 100)}.`, { status: 409, remedy: 'Decline it, and ask again for what is left if anything is owed.' }) // not-policy: minor units to units
+    const say = await moneyFormatter(currency)
+    throw new Refusal('payments.refund.too-much', `Only ${say(room)} of this payment is left to refund, and this refund is for ${say(refund.amount_minor)}.`, { status: 409, remedy: 'Decline it, and ask again for what is left if anything is owed.' })
   }
   unit.add({ sql: "UPDATE payments_refunds SET state = 'approved', approved_by = ?, updated_at = ? WHERE id = ? AND state = 'requested'", params: [approver, nowMs(), refund.id] })
     .expect(1, { code: 'payments.refund.not-requested', reason: 'This refund is no longer waiting for approval.' })
@@ -154,15 +156,22 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'succeeded' } })
   // Test money posts nothing, going out as coming in.
   if (await isTestMoney(intent.id, attempt)) return
-  await tellPayer(unit, { refund, part, currency: intent.currency, method: attempt.method })
+  await tellPayer(unit, { refund, part, currency: intent.currency, method: refund.paid_by ?? attempt.method })
+  // The provider has already refunded, so an owner switched off only delays its entries.
+  if (part.settled_at !== null && !(await settlements()).has(part.owner_module)) unit.enqueue('payments.settle-refund', { refundId: refund.id })
+  else await postRefund(unit, { refund, part, intent, attempt })
+}
+
+interface Refunded { refund: RefundRow, part: PartRow, intent: IntentRow, attempt: AttemptRow }
+
+async function postRefund(unit: UnitView, { refund, part, intent, attempt }: Refunded): Promise<void> {
   let back: EntryInput[]
   if (part.settled_at === null) {
     // An unfulfilled payment: the money was held in payments.unfulfilled, never the owner's.
     back = [{ account: { key: 'payments.unfulfilled' }, amountMinor: refund.amount_minor }]
   }
   else {
-    const handler = (await settlements()).get(part.owner_module)
-    if (!handler) throw new Refusal('payments.refund.owner-off', 'The module this was sold by is switched off, so its refund cannot be recorded.', { status: 409 })
+    const handler = (await settlements()).get(part.owner_module)!
     const entries = await handler.refunded(unit, asPart(part, intent.currency), { id: refund.id, amountMinor: refund.amount_minor, by: refund.requested_by ?? refund.approved_by })
     const total = entries.reduce((s, e) => s + e.amountMinor, 0)
     if (total !== refund.amount_minor) throw new Refusal('payments.settlement.part-mismatch', `${part.owner_module}'s entries for this refund total ${total}, not ${refund.amount_minor}.`, { status: 500 })
@@ -174,8 +183,20 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
     kind: 'refund',
     currency: intent.currency,
     postedBy: null,
-    entries: [{ account: clearingFor(attempt.method, attempt.provider_account_id), amountMinor: -refund.amount_minor }, ...back],
+    entries: [{ account: refund.paid_by ? { key: FROM[refund.paid_by] } : clearingFor(attempt.method, attempt.provider_account_id), amountMinor: -refund.amount_minor }, ...back],
   })
+}
+
+/** A succeeded refund's entries, once its selling module is on again: 'waiting' until then. */
+export async function settleRefund(unit: UnitView, refundId: string): Promise<'waiting' | 'done'> {
+  const refund = await getRefund(refundId)
+  if (refund?.state !== 'succeeded') return 'done'
+  const part = (await partOf(refund.part_id))!
+  if (!(await settlements()).has(part.owner_module)) return 'waiting'
+  const intent = (await getIntent(part.intent_id))! as IntentRow
+  const attempt = (await first<AttemptRow>('SELECT * FROM payments_attempts WHERE id = ?', refund.attempt_id))!
+  await postRefund(unit, { refund, part, intent, attempt })
+  return 'done'
 }
 
 /** Records a provider's answer to a refund, in its own unit. */
@@ -189,7 +210,7 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   else if (answer.state === 'pending') {
     if (refund.state === 'sent' && (refund.provider_ref || !answer.providerRef)) return
     view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [answer.providerRef ?? null, at, refund.id] })
-    if (refund.state === 'approved') view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
+    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
   }
   else {
     const part = (await partOf(refund.part_id))!
@@ -229,7 +250,7 @@ export async function sendRefund(refundId: string): Promise<RefundAnswer | null>
   // What the provider has already refunded of this payment for other refunds (attempts.refunded_minor
   // also counts approved refunds not yet sent, this one among them).
   const before = await first<{ total: number }>("SELECT coalesce(sum(amount_minor), 0) AS total FROM payments_refunds WHERE attempt_id = ? AND id <> ? AND state = 'succeeded'", attempt.id, refund.id)
-  const answer = await provider.refund({ id: refund.id, amountMinor: refund.amount_minor, currency: asked.currency, idempotencyKey: refund.idempotency_key, refundedBeforeMinor: before?.total ?? 0, attempt: asked })
+  const answer = await provider.refund({ id: refund.id, amountMinor: refund.amount_minor, currency: asked.currency, idempotencyKey: refund.idempotency_key, refundedBeforeMinor: before?.total ?? 0, providerRef: refund.provider_ref, attempt: asked })
   await answerRefund(refund.id, answer)
   return answer
 }
@@ -250,6 +271,42 @@ export async function confirmRefund(unit: UnitView, refundId: string, by: string
     unit.add({ sql: 'UPDATE payments_refunds SET session_id = ? WHERE id = ?', params: [session.id, refund.id] })
   }
   await succeed(unit, refund)
+}
+
+const NOT_FAILED = { code: 'payments.refund.not-failed', reason: 'This refund has not failed, or has already been tried again or paid another way.' }
+
+/** Ruling 4: a refund in place of a failed one, approved as it was, pointing at it; the unique index lets it happen once. */
+async function replaceFailed(unit: UnitView, refundId: string, paidBy: DisbursementMethod | null): Promise<RefundRow> {
+  const failed = await getRefund(refundId)
+  if (!failed) throw new Refusal('core.not-found', 'There is no such refund.', { status: 404 })
+  if (failed.state !== 'failed' || await first('SELECT 1 AS n FROM payments_refunds WHERE retry_of = ?', refundId)) throw new Refusal(NOT_FAILED.code, NOT_FAILED.reason, { status: 409 })
+  const id = newId('rfd')
+  const at = nowMs()
+  unit.add({
+    sql: `INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, approved_by, retry_of, paid_by, created_at, updated_at)
+      SELECT ?1, r.attempt_id, r.part_id, r.amount_minor, 'approved', ?2, r.requested_by, r.self_approve_limit_minor, r.approved_by, r.id, ?3, ?4, ?4 FROM payments_refunds r
+      WHERE r.id = ?5 AND r.state = 'failed' AND NOT EXISTS (SELECT 1 FROM payments_refunds n WHERE n.retry_of = r.id)
+        AND (SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = r.part_id) - (SELECT coalesce(sum(amount_minor), 0) FROM payments_refunds WHERE part_id = r.part_id AND state = 'requested') >= r.amount_minor`, // not-policy: numbered parameters
+    params: [id, `payments:refund:${id}`, paidBy, at, refundId],
+  }).expect(1, NOT_FAILED)
+  const part = (await partOf(failed.part_id))!
+  unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
+  unit.audit({ action: 'create', record: ['payments.refund', id], detail: { retryOf: refundId, ...paidBy ? { paidBy } : {} } })
+  return { ...failed, id, state: 'approved', idempotency_key: `payments:refund:${id}`, provider_ref: null, paid_by: paidBy, created_at: at }
+}
+
+/** Tries a failed refund again through its provider (ruling 4). */
+export async function retryRefund(unit: UnitView, refundId: string): Promise<{ refundId: string }> {
+  const refund = await replaceFailed(unit, refundId, null)
+  unit.enqueue('payments.send-refund', { refundId: refund.id })
+  return { refundId: refund.id }
+}
+
+/** Records a failed refund as paid another way, from that method's account (ruling 4). */
+export async function payRefundOtherwise(unit: UnitView, refundId: string, method: DisbursementMethod): Promise<{ refundId: string }> {
+  const refund = await replaceFailed(unit, refundId, method)
+  await succeed(unit, refund)
+  return { refundId: refund.id }
 }
 
 export interface RefundSummary { id: string, partId: string, attemptId: string, /** The order (or other record) refunded, with its reference, buyer and address when its owner gives them. */ owner: DescribedOwner, amountMinor: number, currency: string, method: string, state: RefundState, requestedBy: string | null, requestedByName: string | null, approvedBy: string | null, approvedByName: string | null, selfApproveLimitMinor: number, createdAt: number, /** A person hands the money back and confirms it: cash, or a provider that cannot refund itself. */ handBack: boolean, /** The system's refund, withdrawn because the payment was kept. */ kept: boolean }

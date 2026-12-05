@@ -103,6 +103,8 @@ const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
 export const identitySettingRules: SettingRule[] = [
   { id: 'idle-within-lifetime', check: s => s['sessions.idle-limit'] <= s['sessions.lifetime'] },
+  // I1: the privacy page promises removals once armed, and no sweep performs them until ID-36.
+  { id: 'retention-sweeps-later', check: s => s['retention.armed'] !== true },
   { id: 'managed-domains-need-provider', check: s => (!s['sign-in.managed-domains'].length || s['sign-in.google']) && (!s['sign-in.microsoft-managed-domains'].length || s['sign-in.microsoft']) && (!s['sign-in.oidc-managed-domains'].length || s['sign-in.oidc']) },
   // MS4: an address signs in through one provider only.
   { id: 'managed-domain-one-provider', check: (s) => {
@@ -230,11 +232,13 @@ export const identityTasks = {
   'core.module-defaults': task({ every: '1h' }),
 }
 
-// CORE_SESSION_KEY protects every session, and CORE_OWNER_RECOVERY is for when no Owner can sign
-// in to the app at all, so both stay Worker secrets.
+// CORE_SESSION_KEY protects every session, CORE_OWNER_RECOVERY is for when no Owner can sign in to
+// the app at all, and CORE_SETUP_CODE proves who deployed before any site exists: all Worker secrets.
 export const identitySecrets = {
   CORE_SESSION_KEY: secret({ needed: 'always' }),
   CORE_OWNER_RECOVERY: secret({ needed: 'optional' }),
+  // Optional so a site with its Owner is never asked for it; /setup says where to set it.
+  CORE_SETUP_CODE: secret({ needed: 'optional' }),
 }
 
 // Keys typed on Admin > Sign-in (Matt, 17 November), never read from the Worker: Google's client

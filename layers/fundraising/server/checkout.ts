@@ -6,9 +6,10 @@ import { z } from 'zod'
 import { changeSetting, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import type { CheckoutContext } from '#modules/payments'
 import { getCampaign, type Campaign } from './campaigns'
-import { declarationFields, declare } from './declarations'
+import { checkDeclaration, declarationFields } from './declarations'
 import { defaultFund } from './funds'
 import { giftAidOffer, type GiftAidOffer } from './giving'
+import { say } from './say'
 
 const POUND = 100 // not-policy: minor units in a pound
 const STEPS = { 'off': 0, 'pound': POUND, 'five-pounds': 5 * POUND } as const // not-policy: what each round-up setting means
@@ -88,23 +89,28 @@ export async function checkoutSummary(input: unknown, context: CheckoutContext):
   const gift = giftOf(input)
   if (!gift) return null
   const to = await checked(gift, context)
-  return { label: `Gift to ${to.name}`, amountMinor: gift.amountMinor }
+  return { label: say('fundraising.words.gift-to', { name: to.name }), amountMinor: gift.amountMinor }
 }
 
-/** A pending gift that rides with the owner's record, and the buyer's Gift Aid declaration if made. */
+/**
+ * A pending gift that rides with the owner's record, holding the buyer's Gift Aid declaration until it is
+ * paid for (ruling 12). Signed out, the buyer is a guest by the address typed, whatever account it matches.
+ */
 export async function checkoutPrepare(unit: UnitView, input: unknown, context: CheckoutContext): Promise<{ owner: { module: string, record: string }, amountMinor: number } | null> {
   const gift = giftOf(input)
   if (!gift) return null
   const to = await checked(gift, context)
   const id = newId('gdn')
   const at = nowMs()
+  const guest = context.guestEmail ? context.guestEmail.toLowerCase() : null
+  const donor = { accountId: guest ? null : context.accountId, email: guest }
+  if (gift.giftAid) await checkDeclaration({ donor, fields: gift.giftAid, donationId: id, method: 'online' })
   unit.add({
-    sql: `INSERT INTO fundraising_donations (id, account_id, amount_minor, currency, fund_id, campaign_id, production_id, channel, state, rode_with, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'checkout', 'pending', ?, ?, ?)`,
-    params: [id, context.accountId, gift.amountMinor, context.currency, to.fundId, to.campaignId, to.productionId, `${context.owner.module}:${context.owner.record}`, at, at],
+    sql: `INSERT INTO fundraising_donations (id, account_id, contact_email, amount_minor, currency, fund_id, campaign_id, production_id, channel, state, rode_with, gift_aid_declaring, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'checkout', 'pending', ?, ?, ?, ?)`,
+    params: [id, donor.accountId, donor.email, gift.amountMinor, context.currency, to.fundId, to.campaignId, to.productionId, `${context.owner.module}:${context.owner.record}`, gift.giftAid ? JSON.stringify(gift.giftAid) : null, at, at],
   })
   unit.audit({ action: 'create', record: ['fundraising.donation', id], detail: { channel: 'checkout', amountMinor: gift.amountMinor } })
-  if (gift.giftAid) await declare(unit, { donor: { accountId: context.accountId, email: null }, fields: gift.giftAid, donationId: id, method: 'online' })
   return { owner: { module: 'fundraising', record: id }, amountMinor: gift.amountMinor }
 }
 
@@ -118,5 +124,5 @@ export async function checkoutLine(donationId: string): Promise<{ label: string,
   const row = await first<{ amount: number, fund: string }>(
     `SELECT d.amount_minor AS amount, coalesce(c.title, f.name) AS fund FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id
       LEFT JOIN fundraising_campaigns c ON c.id = d.campaign_id WHERE d.id = ? AND d.channel = 'checkout'`, donationId)
-  return row ? { label: `Thank you for your gift to ${row.fund}`, amountMinor: row.amount } : null
+  return row ? { label: say('fundraising.words.thanks-line', { name: row.fund }), amountMinor: row.amount } : null
 }

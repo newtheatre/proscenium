@@ -9,6 +9,7 @@ import { takeBack } from '../../hand-back'
 import { grantSettled, isGrant } from '../../grant-money'
 import { collectionSettled, isCollection } from '../../collection-bank'
 import { isSponsorship, sponsorshipSettled } from '../../sponsorship-money'
+import { say } from '../../say'
 
 const byBank = (record: string) => isClaim(record) || isGrant(record) || isCollection(record) || isSponsorship(record)
 
@@ -28,25 +29,25 @@ export default {
   },
 
   release(unit: UnitView, part: Part) {
-    unit.add({ sql: "UPDATE fundraising_donations SET state = 'abandoned', updated_at = ? WHERE id = ? AND state = 'pending' AND intent_id = ?", params: [nowMs(), part.record, part.intentId] })
+    unit.add({ sql: "UPDATE fundraising_donations SET state = 'abandoned', gift_aid_declaring = NULL, updated_at = ? WHERE id = ? AND state = 'pending' AND intent_id = ?", params: [nowMs(), part.record, part.intentId] })
   },
 
   async describe(record: string) {
     if (isClaim(record)) {
       const claim = await first<{ number: number }>('SELECT number FROM fundraising_claims WHERE id = ?', record)
-      return claim ? { reference: `Gift Aid claim ${claim.number}`, buyer: 'HMRC', to: `/console/fundraising/gift-aid/claims/${record}` } : null
+      return claim ? { reference: say('fundraising.words.claim', { number: claim.number }), buyer: say('fundraising.words.hmrc'), to: `/console/fundraising/gift-aid/claims/${record}` } : null
     }
-    if (isCollection(record)) return { reference: 'Collection', buyer: null, to: '/console/fundraising/collections' }
+    if (isCollection(record)) return { reference: say('fundraising.words.collection'), buyer: null, to: '/console/fundraising/collections' }
     if (isSponsorship(record)) {
       const s = await first<{ name: string }>('SELECT sponsor_name AS name FROM fundraising_sponsorships WHERE id = ?', record)
-      return s ? { reference: 'Sponsorship', buyer: s.name, to: `/console/fundraising/sponsorships/${record}` } : null
+      return s ? { reference: say('fundraising.words.sponsorship'), buyer: s.name, to: `/console/fundraising/sponsorships/${record}` } : null
     }
     if (isGrant(record)) {
       const grant = await first<{ title: string, funder: string }>('SELECT title, funder_name AS funder FROM fundraising_grant_applications WHERE id = ?', record)
       return grant ? { reference: grant.title, buyer: grant.funder, to: `/console/fundraising/grants/${record}` } : null
     }
     const row = await first<{ reference: string | null, donor: string | null }>('SELECT reference, coalesce(donor_name, acknowledge_as) AS donor FROM fundraising_donations WHERE id = ?', record)
-    return row ? { reference: row.reference ?? 'Gift', buyer: row.donor, to: `/console/fundraising/donations/${record}` } : null
+    return row ? { reference: row.reference ?? say('fundraising.words.gift'), buyer: row.donor, to: `/console/fundraising/donations/${record}` } : null
   },
 
   // A donor, by account or the address they gave; money that came by bank has nobody to tell.

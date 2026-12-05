@@ -1,14 +1,14 @@
 // Gift Aid declarations for staff (C9, C10, FR-24; rules G7, G8): the list, one declaration and the
 // gifts it covers, a paper form entered, and ending or superseding one. A declaration is never edited.
 import { z } from 'zod'
-import { all, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
+import { all, dayInLanguage, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { addDays } from '#kit/clock'
 import { addressDigest, fileUrl, notify, notifyAddress, verifiedAddressDigests } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
 import type { DonationLine } from './donations'
 import { refreshDonor, type Donor } from './gift-aid'
-import { dayWords } from './words'
 import { attachScan } from './declaration-scans'
 
 const PAGE = 200 // not-policy: one screen of a list, searched for the rest
@@ -76,7 +76,9 @@ export const endFields = z.object({
   endsOn: z.iso.date().optional(),
 }).strict()
 
-const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) // not-policy: one day
+// Ruling 11: HMRC has been paid on these, so the declaration cannot be undone as if never made.
+const CLAIMED_GIFT = "SELECT 1 FROM fundraising_donations WHERE declaration_id = ?1 AND gift_aid IN ('claimed', 'adjusted')"
+const CLAIMED = { code: 'fundraising.declaration.claimed', reason: 'Gift Aid has been claimed on gifts this declaration covers, so it cannot be ended as entered in error.' }
 
 /**
  * G8: a declaration stops covering gifts from the day it ends, tomorrow at the earliest, so today's stay
@@ -87,10 +89,13 @@ export async function endDeclaration(unit: UnitView, actor: Actor, id: string, i
   if (!d) refuse('core.not-found', 'There is no declaration with that reference.', { status: 404 }) // not-policy: HTTP status
   const error = input.reason === 'entered-in-error'
   if (d!.kind === 'single' && !error) refuse('fundraising.declaration.single', 'A declaration for one gift cannot be cancelled once the gift is given.', { status: 409, fields: { reason: 'fundraising.declaration.single' } }) // not-policy: HTTP status
-  const earliest = dayAfter(await today())
+  if (error && await first(CLAIMED_GIFT, id))
+    refuse(CLAIMED.code, CLAIMED.reason, { status: 409, remedy: 'Tell HMRC, and end it from the day it should stop instead.' }) // not-policy: HTTP status
+  const earliest = addDays(await today(), 1)
   const endsOn = error ? d!.covers_from : input.endsOn ?? earliest
   if (endsOn < earliest && !error) refuse('fundraising.declaration.ends-too-soon', 'A declaration stops covering gifts from tomorrow at the earliest.', { status: 422, fields: { endsOn: 'fundraising.declaration.ends-too-soon' } }) // not-policy: HTTP status
-  unit.add({ sql: 'INSERT INTO fundraising_declaration_ends (declaration_id, ends_on, reason, recorded_by, created_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fundraising_declaration_ends WHERE declaration_id = ?)', params: [id, endsOn, input.reason, actor.accountId, nowMs(), id] })
+  const unclaimed = error ? ` AND NOT EXISTS (${CLAIMED_GIFT})` : ''
+  unit.add({ sql: `INSERT INTO fundraising_declaration_ends (declaration_id, ends_on, reason, recorded_by, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM fundraising_declaration_ends WHERE declaration_id = ?1)${unclaimed}`, params: [id, endsOn, input.reason, actor.accountId, nowMs()] })
     .expect(1, { code: 'fundraising.declaration.ended', reason: 'That declaration has already ended.' })
   unit.audit({ action: 'update', record: ['fundraising.declaration', id], detail: { ended: input.reason } })
   const donor = { accountId: d!.account_id, email: d!.contact_email }
@@ -101,7 +106,7 @@ export async function endDeclaration(unit: UnitView, actor: Actor, id: string, i
 
 async function tellEnded(unit: UnitView, donor: Donor, id: string, endsOn: string): Promise<void> {
   const wording = await declarationWording()
-  const variables = { charity: wording?.charity ?? '', date: await dayWords(endsOn) }
+  const variables = { charity: wording?.charity ?? '', date: await dayInLanguage(endsOn) }
   const record = ['fundraising.declaration', id] as const
   if (donor.accountId) await notify(unit, 'fundraising.declaration-ended', { to: donor.accountId, variables, dedupeKey: `${id}:ended`, subject: record })
   else if (donor.email) await notifyAddress(unit, 'fundraising.declaration-ended', { address: donor.email, variables, dedupeKey: `${id}:ended`, record })

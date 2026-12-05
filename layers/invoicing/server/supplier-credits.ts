@@ -4,17 +4,16 @@
 // allocates it against the bill up to what is owed; any rest is money the supplier owes back,
 // received like a payment against an invoice.
 import { z } from 'zod'
-import { can, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
+import { can, first, moneyInWords, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { postEntries, type EntryInput } from '#modules/finance'
-import { allocate, checkedCredit, creditable, creditLines, creditNotesOf, insertCredit } from './credits'
+import { allocate, checkedCredit, creditable, creditLineFields, creditLines, creditNotesOf, insertCredit } from './credits'
 import { getBill, requireSecondPerson } from './bills'
 import { linesOf, type Invoice, type Worked } from './invoices'
-import { formatMoney } from './money'
 
 const changed = { code: 'invoicing.bill.changed', reason: 'Someone else changed this credit note a moment ago.', remedy: 'Reload it and try again.' }
 
 export const supplierCreditFields = z.object({
-  lines: z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().min(1) }).strict()).min(1).max(200), // not-policy: lines one bill holds
+  lines: creditLineFields,
   number: z.string().trim().min(1).max(40), // not-policy: a supplier's document number
   issueOn: z.iso.date(),
   expectedTotalMinor: z.number().int().min(1),
@@ -51,7 +50,7 @@ export async function approveSupplierCredit(unit: UnitView, actor: Actor, note: 
   if (note.state !== 'submitted') refuse('invoicing.bill.not-submitted', 'Only a credit note waiting for approval can be approved.', { status: 409 })
   await requireSecondPerson(actor, note)
   if (input.expectedTotalMinor !== note.totalMinor)
-    refuse('invoicing.bill.total-differs', `The total shown was ${await formatMoney(input.expectedTotalMinor, note.currency)} but the credit note comes to ${await formatMoney(note.totalMinor, note.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
+    refuse('invoicing.bill.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, note.currency)} but the credit note comes to ${await moneyInWords(note.totalMinor, note.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const bill = (await getBill(note.creditsId!))!
   const worked: Worked = { lines: await linesOf(note.id), netMinor: note.netMinor, taxMinor: note.taxMinor }
   const at = nowMs()

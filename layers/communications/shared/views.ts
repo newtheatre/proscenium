@@ -31,13 +31,16 @@ export interface ListPage {
   canManageSubscribers: boolean
   canExport: boolean
   wordings: Wording[]
+  /** The languages a wording may be in: the site's, and any a wording is in already. */
+  languages: string[]
 }
 
 /** A source's parameter, as the picker draws it. */
 export type SourceParameter
-  = | { kind: 'record', type: string, optional?: boolean }
-    | { kind: 'number', min: number, max: number, optional?: boolean }
-    | { kind: 'code', optional?: boolean }
+  = | { kind: 'record', type: string, optional?: boolean, label?: string }
+    | { kind: 'number', min: number, max: number, optional?: boolean, label?: string }
+    | { kind: 'ability', optional?: boolean, label?: string }
+    | { kind: 'code', optional?: boolean, label?: string }
 
 export interface SourceOption { key: string, label: string, side: Side | null, parameters: Record<string, SourceParameter>, notices: boolean }
 

@@ -3,6 +3,7 @@
 // row, at /files/<id>.
 import { all, createUnit, first, newId, nowMs, refuse, usePoint, useSetting, files as store } from '#kit'
 import type { Actor, UnitView } from '#kit'
+import type { SettingKey } from '#kit/registry-types'
 import type { FileAccess } from '../points/file-access'
 import { clean, MEDIA_TYPES, Rejected, sniff, type FileKind } from './inspect'
 
@@ -12,7 +13,7 @@ export interface FileSlot {
   ability: string
   many?: boolean
   accepts: FileKind[]
-  limit: string
+  limit: SettingKey
   access: 'public' | 'signed_in' | 'record'
   textClass: 'public' | 'internal' | 'personal'
   clean: boolean
@@ -46,7 +47,7 @@ export async function fileSlot(id: string): Promise<FileSlot | undefined> {
 
 /** The largest upload a slot takes, in bytes. */
 export async function slotLimit(slot: FileSlot): Promise<number> {
-  return (await useSetting(slot.limit as any) as number) * MEGABYTE
+  return (await useSetting(slot.limit) as number) * MEGABYTE
 }
 
 export async function fileRow(id: string): Promise<FileRow | null> {
@@ -134,6 +135,9 @@ export async function attachFile(unit: UnitView, fileId: string, target: { slot:
   return row
 }
 
+// Exactly the files read and announced are set aside, so two saves at once to a one-file slot cannot both land.
+const SLOT_CHANGED = { code: 'core.files.slot-changed', reason: 'Someone else changed this file at the same moment, so this change was not saved.', remedy: 'Reload the page and try again.' }
+
 async function setAsideOthers(unit: UnitView, row: FileRow, at: number) {
   const keep = await useSetting('core.files.deleted-retention') as number
   const others = await all<{ id: string }>("SELECT id FROM core_files WHERE owner_type = ? AND owner_id = ? AND slot = ? AND id != ? AND state = 'ready' AND attached_at IS NOT NULL", row.owner_type, row.owner_id, row.slot, row.id)
@@ -141,7 +145,7 @@ async function setAsideOthers(unit: UnitView, row: FileRow, at: number) {
   unit.add({
     sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?, purge_after = ? WHERE owner_type = ? AND owner_id = ? AND slot = ? AND id != ? AND state = 'ready' AND attached_at IS NOT NULL",
     params: [at, at + keep * 1000, row.owner_type, row.owner_id, row.slot, row.id], // not-policy: seconds to milliseconds
-  })
+  }).expect(others.length, SLOT_CHANGED)
 }
 
 /**
@@ -172,6 +176,28 @@ export async function detachFile(unit: UnitView, fileId: string): Promise<void> 
   unit.add({ sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?, purge_after = ? WHERE id = ? AND state IN ('ready', 'pending')", params: [at, at + keep * 1000, fileId] }) // not-policy: seconds to milliseconds
   unit.audit({ action: 'delete', record: ['core.file', fileId] })
   if (row) unit.announce('core.file.deleted', { fileId, slot: row.slot }, { record: ['core.file', fileId] })
+}
+
+export interface DiscardFiles {
+  ownerType: string
+  /** Selects owner ids, its parameters numbered from ?1; with `except`, every owner it does not select, so it must never select NULL. */
+  owners: { sql: string, params?: unknown[], except?: boolean }
+  slot?: string
+  id?: string
+  /** Only files never attached and uploaded before this time. */
+  unattachedBefore?: number
+}
+
+/** Removes a set of owners' files in one statement, with no restore period and no core.file.deleted events; the files sweep takes the bytes. */
+export function discardFiles(unit: UnitView, files: DiscardFiles): UnitView {
+  const params = [...files.owners.params ?? []]
+  const next = (value: unknown) => `?${params.push(value)}`
+  const at = next(nowMs())
+  const where = [`owner_type = ${next(files.ownerType)}`, "state IN ('pending', 'ready', 'rejected')", `owner_id ${files.owners.except ? 'NOT IN' : 'IN'} (${files.owners.sql})`]
+  if (files.slot) where.push(`slot = ${next(files.slot)}`)
+  if (files.id) where.push(`id = ${next(files.id)}`)
+  if (files.unattachedBefore !== undefined) where.push(`attached_at IS NULL AND created_at < ${next(files.unattachedBefore)}`)
+  return unit.add({ sql: `UPDATE core_files SET state = 'deleted', deleted_at = ${at}, purge_after = ${at} WHERE ${where.join(' AND ')}`, params })
 }
 
 /**

@@ -170,15 +170,17 @@ export async function useCode(unit: UnitView, event: H3Event, input: { address: 
   const rate = await countAgainstRate('sign-in-code', `address:${address}`)
   if (!rate.allowed) refuse('core.rate-limit.reached', 'Too many codes were tried for this address.', { status: 429, remedy: waitRemedy(rate.retryAfter) })
   const at = nowMs()
+  const browser = readCookie(event, BROWSER_COOKIE)
+  const mine = browser ? await digest('browser', browser) : null
+  // This browser's own token first, so a link asked for elsewhere cannot spoil its code (I2).
   const row = await first<TokenRow>(
-    'SELECT * FROM core_account_tokens WHERE purpose = \'sign_in\' AND address = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1',
-    address, at,
+    'SELECT * FROM core_account_tokens WHERE purpose = \'sign_in\' AND address = ?1 AND used_at IS NULL AND expires_at > ?2 ORDER BY coalesce(browser_hash = ?3, 0) DESC, created_at DESC LIMIT 1',
+    address, at, mine,
   )
   if (!row) refuse(WRONG.code, WRONG.reason, { status: 422, remedy: WRONG.remedy })
   const allowed = await useSetting('core.sign-in.code-attempts') as number
   if (row.attempts >= allowed) refuse('core.sign-in.code-spent', 'Too many wrong codes were tried.', { status: 422, remedy: 'Ask for a new email.' })
-  const browser = readCookie(event, BROWSER_COOKIE)
-  const browserOk = !!browser && !!row.browser_hash && sameText(await digest('browser', browser), row.browser_hash)
+  const browserOk = !!mine && !!row.browser_hash && sameText(mine, row.browser_hash)
   const codeOk = !!row.code_hash && sameText(await digest('code', `${row.id}:${input.code.trim()}`), row.code_hash)
   if (!browserOk || !codeOk) {
     // Saved now, outside the request's unit, which a refusal never commits.

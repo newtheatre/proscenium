@@ -31,10 +31,10 @@ const COLUMNS_MAX = 30 // not-policy: more columns than the catalogue holds
 const CODE_MAX = 50 // not-policy: the spec's bound on a code
 const LABEL_MAX = 80 // not-policy: the spec's bound on a code's name
 
-export const columnSchema = z.object({ key: z.enum(COLUMN_KEYS), header: z.string().trim().min(1).max(HEADER_MAX) }).strict()
+const columnSchema = z.object({ key: z.enum(COLUMN_KEYS), header: z.string().trim().min(1).max(HEADER_MAX) }).strict()
 
 /** Keys are a posting kind, or a kind and the module or account the posting is for: `sale`, `sale:bar`, `sale:box-office.pass-income`. */
-export const kindLabelsSchema = z.record(z.string().regex(/^[a-z_]+(:[a-z0-9.-]+)?$/).max(80), z.string().trim().min(1).max(LABEL_MAX)) // not-policy: a key's length
+const kindLabelsSchema = z.record(z.string().regex(/^[a-z_]+(:[a-z0-9.-]+)?$/).max(80), z.string().trim().min(1).max(LABEL_MAX)) // not-policy: a key's length
 
 export const profileFields = {
   name: z.string().trim().min(1).max(60), // not-policy: the spec's bound on a profile's name
@@ -94,14 +94,14 @@ export const STARTERS = ['journal', 'union'] as const
 export type Starter = typeof STARTERS[number]
 
 /** The old card-total line's wording (decision 0130 in the old system), now the union profile's total label. */
-export const UNION_TOTAL_LABEL = 'Card total, the same as the money dashboard\'s revenue'
+const UNION_TOTAL_LABEL = 'Card total, the same as the money dashboard\'s revenue'
 
 /**
  * The students' union return as old Proscenium made it (decision 0130, story I-108): its six leading
  * columns, under their old headings, never move; what traces a line follows. One row per entry,
  * credits positive so that sales read positive and refunds negative, and the money accounts' net last.
  */
-export const UNION_PROFILE: { name: string } & ProfileLayout = {
+const UNION_PROFILE: { name: string } & ProfileLayout = {
   name: 'Students\' union return',
   format: 'custom',
   granularity: 'entry',
@@ -137,7 +137,7 @@ export const UNION_PROFILE: { name: string } & ProfileLayout = {
   periodRule: 'finance-year',
 }
 
-export const JOURNAL_PROFILE: { name: string } & ProfileLayout = {
+const JOURNAL_PROFILE: { name: string } & ProfileLayout = {
   name: 'Journal',
   format: 'journal',
   granularity: 'entry',

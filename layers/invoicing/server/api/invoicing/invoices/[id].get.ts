@@ -20,7 +20,7 @@ export default defineRoute({
   const invoice = await requireInvoice(record!.id)
   const powers = await powersOn(actor, invoice)
   return {
-    invoice: { ...invoice, ...shownState(invoice, await today()) },
+    invoice: { ...invoice, remindersOn: invoice.remindersOn === 1, ...shownState(invoice, await today()) },
     lines: await linesOf(invoice.id),
     pdfUrl: await pdfOf(invoice.id),
     sends: await all('SELECT id, step, created_at AS at FROM invoicing_reminders WHERE invoice_id = ? ORDER BY created_at', invoice.id),

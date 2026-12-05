@@ -104,6 +104,27 @@ describe('FR-14: a gift chosen at checkout', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.donation' AND record_id = ? AND action = 'create'", gift!.id)).toHaveLength(1)
   })
 
+  it('covers the buyer\'s earlier gifts too, with an enduring declaration made at checkout (G1, G6)', async () => {
+    const before = buyer
+    buyer = newId('acc')
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Mary Somerville', 'self', ?)").bind(buyer, NOV_29).run()
+    try {
+      const first = await checkout(1000, [{ extra: 'fundraising', input: { amountMinor: 300 } }])
+      await pay(first.intentId)
+      const [earlier] = await gifts(first.orderId)
+      expect(earlier).toMatchObject({ state: 'received', gift_aid: 'ineligible' })
+      const giftAid = { firstName: 'Mary', lastName: 'Somerville', house: '3', postcode: 'NG7 2RD', scope: 'enduring', wordingVersion: version }
+      const declaring = await checkout(1000, [{ extra: 'fundraising', input: { amountMinor: 300, giftAid } }])
+      // Ruling 12: nothing is declared until the payment succeeds.
+      expect((await rows('SELECT gift_aid FROM fundraising_donations WHERE id = ?', earlier!.id))).toEqual([{ gift_aid: 'ineligible' }])
+      await pay(declaring.intentId)
+      expect((await rows('SELECT gift_aid FROM fundraising_donations WHERE id = ?', earlier!.id))).toEqual([{ gift_aid: 'eligible' }])
+    }
+    finally {
+      buyer = before
+    }
+  })
+
   it('adds no part for an empty card, takes a round-up below the smallest gift, and refuses other small amounts', async () => {
     const empty = await checkout(2500, [{ extra: 'fundraising', input: null }])
     expect(empty.amountMinor).toBe(2500)
@@ -112,6 +133,25 @@ describe('FR-14: a gift chosen at checkout', () => {
     expect(rounded.amountMinor).toBe(1300)
     await expect(checkout(1270, [{ extra: 'fundraising', input: { amountMinor: 50 } }])).rejects.toMatchObject({ code: 'fundraising.give.too-small' })
     await expect(checkout(1270, [{ extra: 'nobody', input: {} }])).rejects.toMatchObject({ code: 'payments.checkout-extra.gone' })
+  })
+
+  it('takes a signed-out buyer\'s Gift Aid as a guest declaration by the address typed, never on the account it matches (ruling 12)', async () => {
+    const member = newId('acc')
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Emmy Noether', 'self', ?)").bind(member, NOV_29).run()
+    const theirs = newId('gdc')
+    const versionId = (await inContext(() => currentPolicyVersion('gift-aid')))!.id
+    await env.DB.prepare("INSERT INTO fundraising_declarations (id, account_id, first_name, last_name, house, postcode, overseas, kind, covers_from, made_on, method, wording_version_id, created_at) VALUES (?, ?, 'Emmy', 'Noether', '1', 'NG7 2RD', 0, 'enduring', '2022-04-06', '2026-01-01', 'online', ?, ?)")
+      .bind(theirs, member, versionId, NOV_29).run()
+    const giftAid = { firstName: 'Someone', lastName: 'Else', house: '9', postcode: 'NG1 1AA', scope: 'enduring', wordingVersion: version }
+    const orderId = newId('tko')
+    const made = await commit(async (unit) => {
+      unit.add({ sql: "INSERT INTO tickets_orders (id, amount_minor, deferred_minor, performance_id, state) VALUES (?, 1000, 0, NULL, 'held')", params: [orderId] })
+      return collect(unit, { parts: [{ owner: { module: 'tickets', record: orderId }, amountMinor: 1000 }], currency: 'GBP', expiresAt: nowMs() + 900_000, extras: [{ extra: 'fundraising', input: { amountMinor: 500, giftAid } }], accountId: member, guestEmail: 'Emmy@Example.org' })
+    })
+    await pay(made.intentId)
+    expect(await rows('SELECT account_id, contact_email, gift_aid FROM fundraising_donations WHERE rode_with = ?', `tickets:${orderId}`)).toEqual([{ account_id: null, contact_email: 'emmy@example.org', gift_aid: 'eligible' }])
+    expect(await rows('SELECT 1 FROM fundraising_declaration_ends WHERE declaration_id = ?', theirs)).toEqual([])
+    expect(await rows("SELECT account_id, first_name FROM fundraising_declarations WHERE contact_email = 'emmy@example.org'")).toEqual([{ account_id: null, first_name: 'Someone' }])
   })
 
   it('abandons the gift when the payment is cancelled, and leaves the tickets as they were', async () => {

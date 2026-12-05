@@ -1,6 +1,7 @@
 // The audience sources (part 4): finding one, checking its parameters and paging a list of account
 // ids. A source that resolves to ids in memory pages them in id order, so a snapshot is stable.
 import { refuse, usePoint } from '#kit'
+import { useRegistry } from '#kit/registry'
 import type { AudienceParams, AudiencePage, AudienceSide, AudienceSource } from './points/audience-source'
 
 const PAGE = 500 // not-policy: subjects a page, under core.units.set-rows-limit's floor
@@ -36,7 +37,9 @@ export function checkParams(source: AudienceSource, params: AudienceParams): Aud
       if (!p.optional) refuse('communications.source.parameter', `"${name}" is needed.`, { status: 422 })
       continue
     }
-    const ok = p.kind === 'number' ? typeof value === 'number' && Number.isInteger(value) && value >= p.min && value <= p.max : typeof value === 'string'
+    const ok = p.kind === 'number'
+      ? typeof value === 'number' && Number.isInteger(value) && value >= p.min && value <= p.max
+      : typeof value === 'string' && (p.kind !== 'ability' || useRegistry().abilities.has(value))
     if (!ok) refuse('communications.source.parameter', `"${name}" is not right.`, { status: 422 })
     out[name] = value
   }

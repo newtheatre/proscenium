@@ -145,13 +145,13 @@ test('a buyer books from the show\'s page in a drawer, without leaving it', asyn
   await expect(drawer.getByText(/Booking reference: \S+/)).toBeVisible()
 })
 
-test('a link that opens no booking says so, and a used confirmation link explains itself', async ({ page }) => {
+test('a link that opens no booking says so, and a used confirmation link explains itself at once', async ({ page }) => {
   await visit(page, '/book/order/not-a-real-link')
   await expect(page.getByRole('heading', { name: 'This link does not open a booking' })).toBeVisible()
   await visit(page, '/book/confirm/not-a-real-link')
-  await noViolations(page)
-  await page.getByRole('button', { name: 'Confirm my reservation' }).click()
   await expect(page.getByText(/This link does not confirm a reservation/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm my reservation' })).toHaveCount(0)
+  await noViolations(page)
 })
 
 test('a production that is not published has no booking page', async ({ page }) => {

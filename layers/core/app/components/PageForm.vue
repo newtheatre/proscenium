@@ -209,12 +209,12 @@ async function onSubmit() {
   summary.value = []
   try {
     const result = await props.submit({ ...state }, version.value)
-    saved.value = true
+    saved.value = !panel.value
     discardDraft()
     if (props.done) offer(props.done, props.undo && (() => props.undo!(result)))
     else toast.add({ title: props.savedTitle ?? t('core.form.saved'), color: 'success', icon: 'i-lucide-circle-check' })
     emit('saved', result)
-    if (panel.value) emit('update:open', false)
+    if (panel.value) closePanel({ ...state })
     else await (props.returnTo ? navigateTo(props.returnTo) : router.back())
   }
   catch (error) {
@@ -254,12 +254,19 @@ function settleConflicts() {
 
 async function cancel() {
   if (dirty.value && !(await confirm({ verb: t('core.form.leave'), thing: t('core.form.leave-thing'), consequence: t('core.form.leave-consequence') }))) return
-  saved.value = true // asked once
   emit('cancel')
-  // A panel is kept by its list, so it opens clean the next time.
-  if (panel.value) Object.assign(state, base.value)
-  if (panel.value) emit('update:open', false)
-  else await (props.returnTo ? navigateTo(props.returnTo) : router.back())
+  if (panel.value) return closePanel(base.value)
+  saved.value = true // asked once
+  await (props.returnTo ? navigateTo(props.returnTo) : router.back())
+}
+
+// A panel is kept by its list: it closes clean from `start` and guards what is typed into it next.
+function closePanel(start: Record<string, unknown>) {
+  base.value = { ...Object.assign(state, start) }
+  refusal.value = null
+  summary.value = []
+  conflicts.value = []
+  emit('update:open', false)
 }
 
 // Leaving with unsaved changes asks once.
@@ -350,7 +357,7 @@ useLeaveGuard(() => dirty.value && !saved.value)
           ref="form"
           :schema="schema"
           :state="state"
-          :validate-on="['blur', 'change']"
+          :validate-on="['blur', 'change', 'input']"
           class="space-y-4"
           novalidate
           @submit="onSubmit"
