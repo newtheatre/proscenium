@@ -10,8 +10,8 @@ const props = defineProps<{ performances: Performance[], title: string, more: st
 const { t } = useT()
 const { dayBrief, time, dateTime } = useDates()
 
-const now = Date.now()
-const upcoming = computed(() => props.performances.filter(p => p.state === 'scheduled' && p.startsAt >= now))
+const now = useRenderedNow()
+const upcoming = computed(() => props.performances.filter(p => p.state === 'scheduled' && p.startsAt >= now.value))
 const dates = computed(() => upcoming.value.slice(0, props.shown ?? 4)) // not-policy: how many dates fit on one line
 const rest = computed(() => upcoming.value.length - dates.value.length)
 const bookable = (b: Booking | null) => !!b?.link && (b.state === 'available' || b.state === 'limited')
@@ -53,7 +53,7 @@ function book(event: MouseEvent, p: Performance) {
         </UButton>
         <span
           v-else
-          class="flex flex-col rounded-md px-2.5 py-1.5 text-sm ring ring-default ring-inset opacity-60"
+          class="flex flex-col rounded-md border border-dashed border-default px-2.5 py-1.5 text-sm text-toned"
         >
           <span class="font-semibold">{{ dayBrief(p.startsAt) }}</span>
           <span class="text-xs text-muted">{{ [time(p.startsAt), note(p.booking)].filter(Boolean).join(' · ') }}</span>

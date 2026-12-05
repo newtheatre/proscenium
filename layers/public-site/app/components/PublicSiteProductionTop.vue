@@ -38,8 +38,8 @@ const eyebrow = computed(() => !!(props.production.season || props.production.ca
 const dates = computed(() => props.production.performances)
 // On a phone the date buttons already book every date when there are few, so the jump button would be a third way in.
 const SHOWN = 4 // not-policy: how many date buttons the top shows
-const loadedAt = Date.now()
-const comingDates = computed(() => dates.value.filter(d => d.state === 'scheduled' && d.startsAt >= loadedAt).length)
+const now = useRenderedNow()
+const comingDates = computed(() => dates.value.filter(d => d.state === 'scheduled' && d.startsAt >= now.value).length)
 const allDatesShown = computed(() => comingDates.value > 0 && comingDates.value <= SHOWN)
 const only = computed(() => (dates.value.length === 1 && dates.value[0]!.state === 'scheduled' ? dates.value[0] : null))
 </script>
