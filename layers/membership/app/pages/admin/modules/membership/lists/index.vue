@@ -143,6 +143,7 @@ const membershipNewListForm = useFormRef('membershipNewListForm')
             />
           </UFormField>
           <UFormField
+            name="keyKind"
             :label="t('membership.screens.list.kind')"
             required
           >

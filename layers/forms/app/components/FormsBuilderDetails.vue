@@ -310,182 +310,186 @@ const TIPS = [{ key: 'tip-drag', icon: 'i-lucide-grip-vertical' }, { key: 'tip-s
         </template>
       </div>
 
-      <USeparator :label="t('forms.screens.details.logic')" />
-      <UFormField :label="t('forms.screens.details.required')">
-        <USelect
-          :model-value="requiredMode"
-          :items="(['never', 'always', 'when'] as const).map(m => ({ value: m, label: t(`forms.screens.details.required-${m}`) }))"
+      <FieldGroup :title="t('forms.screens.details.logic')">
+        <UFormField :label="t('forms.screens.details.required')">
+          <USelect
+            :model-value="requiredMode"
+            :items="(['never', 'always', 'when'] as const).map(m => ({ value: m, label: t(`forms.screens.details.required-${m}`) }))"
 
-          @update:model-value="setRequired($event as string)"
-        />
-        <FormsConditionEditor
-          v-if="requiredMode === 'when'"
-          class="mt-2"
-          :model-value="question.required as Condition"
-          :questions="before"
-          @update:model-value="setQ('required', $event ?? { all: [] })"
-        />
-      </UFormField>
-      <UFormField
-        :label="t('forms.screens.details.shown-when')"
-        :help="question.visibleWhen ? condition(question.visibleWhen) : t('forms.screens.details.always-shown')"
-      >
-        <FormsConditionEditor
-          :model-value="question.visibleWhen"
-          :questions="before"
-          @update:model-value="setQ('visibleWhen', $event)"
-        />
-      </UFormField>
+            @update:model-value="setRequired($event as string)"
+          />
+          <FormsConditionEditor
+            v-if="requiredMode === 'when'"
+            class="mt-2"
+            :model-value="question.required as Condition"
+            :questions="before"
+            @update:model-value="setQ('required', $event ?? { all: [] })"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('forms.screens.details.shown-when')"
+          :help="question.visibleWhen ? condition(question.visibleWhen) : t('forms.screens.details.always-shown')"
+        >
+          <FormsConditionEditor
+            :model-value="question.visibleWhen"
+            :questions="before"
+            @update:model-value="setQ('visibleWhen', $event)"
+          />
+        </UFormField>
+      </FieldGroup>
 
       <template v-if="markable">
-        <USeparator :label="t('forms.screens.answer-key.title')" />
-        <FormsAnswerKeyEditor
-          :question="question"
-          @update:answer="setAnswer"
-        />
+        <FieldGroup :title="t('forms.screens.answer-key.title')">
+          <FormsAnswerKeyEditor
+            :question="question"
+            @update:answer="setAnswer"
+          />
+        </FieldGroup>
       </template>
 
-      <USeparator :label="t('forms.screens.details.checks')" />
-      <div
-        v-for="(rule, i) in rules"
-        :key="rule.rule"
-        class="space-y-2 rounded-md border border-default p-2"
-      >
-        <div class="flex items-center gap-2">
-          <span class="min-w-0 flex-1 text-sm font-medium">{{ t(`forms.rules.${rule.rule}`) }}</span>
-          <UCheckboxGroup
-            v-if="rule.rule === 'fileTypes'"
-            orientation="horizontal"
-            size="sm"
-            :model-value="Array.isArray(rule.value) ? rule.value as string[] : []"
-            :items="FILE_KINDS"
-            :aria-label="t('forms.rules.fileTypes')"
-            @update:model-value="setRule(i, { value: $event as string[] })"
-          />
-          <UFieldGroup
-            v-else-if="rule.rule === 'maxFileSize'"
-            size="sm"
-          >
-            <FieldNumber
-              class="w-24"
-              :min="1"
-              :model-value="Math.max(1, Math.round((rule.value as number) / MEGABYTE))"
-              :aria-label="t('forms.rules.maxFileSize')"
-              @update:model-value="setRule(i, { value: ($event ?? 1) * MEGABYTE }, `rule:${rule.rule}`)"
-            />
-            <UBadge
-              color="neutral"
-              variant="outline"
-              :label="t('forms.screens.details.megabytes')"
-            />
-          </UFieldGroup>
-          <FieldNumber
-            v-else-if="typeof rule.value === 'number'"
-            class="w-28"
-            size="sm"
-            :model-value="rule.value"
-            :aria-label="t(`forms.rules.${rule.rule}`)"
-            @update:model-value="setRule(i, { value: $event ?? 0 }, `rule:${rule.rule}`)"
-          />
-          <USelect
-            v-else-if="rule.rule === 'pattern'"
-            size="sm"
-            :model-value="rule.value as string"
-            :items="patterns"
-            :aria-label="t(`forms.rules.${rule.rule}`)"
-            @update:model-value="setRule(i, { value: $event as string })"
-          />
-          <template v-else-if="rule.rule === 'minDate' || rule.rule === 'maxDate'">
-            <USelect
+      <FieldGroup :title="t('forms.screens.details.checks')">
+        <div
+          v-for="(rule, i) in rules"
+          :key="rule.rule"
+          class="space-y-2 rounded-md border border-default p-2"
+        >
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 flex-1 text-sm font-medium">{{ t(`forms.rules.${rule.rule}`) }}</span>
+            <UCheckboxGroup
+              v-if="rule.rule === 'fileTypes'"
+              orientation="horizontal"
               size="sm"
-              :model-value="typeof rule.value === 'string' ? 'date' : 'today'"
-              :items="[{ value: 'today', label: t('forms.screens.details.days-from-today') }, { value: 'date', label: t('forms.screens.logic.a-date') }]"
-              :aria-label="t('forms.screens.logic.compare-with')"
-              @update:model-value="setRule(i, { value: $event === 'today' ? { today: 0 } : '' })"
+              :model-value="Array.isArray(rule.value) ? rule.value as string[] : []"
+              :items="FILE_KINDS"
+              :aria-label="t('forms.rules.fileTypes')"
+              @update:model-value="setRule(i, { value: $event as string[] })"
             />
-            <FieldDate
-              v-if="typeof rule.value === 'string'"
+            <UFieldGroup
+              v-else-if="rule.rule === 'maxFileSize'"
+              size="sm"
+            >
+              <FieldNumber
+                class="w-24"
+                :min="1"
+                :model-value="Math.max(1, Math.round((rule.value as number) / MEGABYTE))"
+                :aria-label="t('forms.rules.maxFileSize')"
+                @update:model-value="setRule(i, { value: ($event ?? 1) * MEGABYTE }, `rule:${rule.rule}`)"
+              />
+              <UBadge
+                color="neutral"
+                variant="outline"
+                :label="t('forms.screens.details.megabytes')"
+              />
+            </UFieldGroup>
+            <FieldNumber
+              v-else-if="typeof rule.value === 'number'"
+              class="w-28"
+              size="sm"
               :model-value="rule.value"
-              @update:model-value="setRule(i, { value: $event ?? '' })"
+              :aria-label="t(`forms.rules.${rule.rule}`)"
+              @update:model-value="setRule(i, { value: $event ?? 0 }, `rule:${rule.rule}`)"
             />
-            <FieldNumber
-              v-else
-              class="w-24"
+            <USelect
+              v-else-if="rule.rule === 'pattern'"
               size="sm"
-              :model-value="(rule.value as { today: number }).today"
-              :aria-label="t('forms.screens.details.days-from-today')"
-              @update:model-value="setRule(i, { value: { today: $event ?? 0 } }, `rule:${rule.rule}`)"
+              :model-value="rule.value as string"
+              :items="patterns"
+              :aria-label="t(`forms.rules.${rule.rule}`)"
+              @update:model-value="setRule(i, { value: $event as string })"
             />
-          </template>
-          <IconButton
-            icon="i-lucide-x"
+            <template v-else-if="rule.rule === 'minDate' || rule.rule === 'maxDate'">
+              <USelect
+                size="sm"
+                :model-value="typeof rule.value === 'string' ? 'date' : 'today'"
+                :items="[{ value: 'today', label: t('forms.screens.details.days-from-today') }, { value: 'date', label: t('forms.screens.logic.a-date') }]"
+                :aria-label="t('forms.screens.logic.compare-with')"
+                @update:model-value="setRule(i, { value: $event === 'today' ? { today: 0 } : '' })"
+              />
+              <FieldDate
+                v-if="typeof rule.value === 'string'"
+                :model-value="rule.value"
+                @update:model-value="setRule(i, { value: $event ?? '' })"
+              />
+              <FieldNumber
+                v-else
+                class="w-24"
+                size="sm"
+                :model-value="(rule.value as { today: number }).today"
+                :aria-label="t('forms.screens.details.days-from-today')"
+                @update:model-value="setRule(i, { value: { today: $event ?? 0 } }, `rule:${rule.rule}`)"
+              />
+            </template>
+            <IconButton
+              icon="i-lucide-x"
+              size="sm"
+              :label="t('forms.screens.details.remove-check')"
+              @click="dropRule(i)"
+            />
+          </div>
+          <UInput
             size="sm"
-            :label="t('forms.screens.details.remove-check')"
-            @click="dropRule(i)"
+
+            :model-value="rule.message ?? ''"
+            :placeholder="t('forms.screens.details.check-message')"
+            :aria-label="t('forms.screens.details.check-message')"
+            @update:model-value="setRule(i, { message: text($event) }, `rule-message:${rule.rule}`)"
           />
         </div>
-        <UInput
-          size="sm"
+        <UDropdownMenu
+          v-if="rulesLeft.length"
+          :items="rulesLeft"
+        >
+          <UButton
+            :label="t('forms.screens.details.add-check')"
+            icon="i-lucide-plus"
+            size="sm"
+            color="neutral"
+            variant="soft"
+          />
+        </UDropdownMenu>
+        <p
+          v-else-if="!rules.length"
+          class="text-sm text-muted"
+        >
+          {{ t('forms.screens.details.no-checks') }}
+        </p>
+      </FieldGroup>
 
-          :model-value="rule.message ?? ''"
-          :placeholder="t('forms.screens.details.check-message')"
-          :aria-label="t('forms.screens.details.check-message')"
-          @update:model-value="setRule(i, { message: text($event) }, `rule-message:${rule.rule}`)"
-        />
-      </div>
-      <UDropdownMenu
-        v-if="rulesLeft.length"
-        :items="rulesLeft"
-      >
-        <UButton
-          :label="t('forms.screens.details.add-check')"
-          icon="i-lucide-plus"
-          size="sm"
-          color="neutral"
-          variant="soft"
-        />
-      </UDropdownMenu>
-      <p
-        v-else-if="!rules.length"
-        class="text-sm text-muted"
-      >
-        {{ t('forms.screens.details.no-checks') }}
-      </p>
-
-      <USeparator :label="t('forms.screens.details.data')" />
-      <UFormField
-        :label="t('forms.screens.details.class')"
-        :help="t(`forms.classes.${question.dataClass}.help`)"
-      >
-        <USelect
-          :model-value="question.dataClass"
-          :items="classes"
-          @update:model-value="setQ('dataClass', $event as Question['dataClass'])"
-        />
-      </UFormField>
-      <!-- What few authors need sits folded away, so the panel is the wording and the rules. -->
-      <UCollapsible v-model:open="advanced">
-        <UButton
-          color="neutral"
-          variant="link"
-          :icon="advanced ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
-          :label="t('forms.screens.details.advanced')"
-          class="px-0"
-        />
-        <template #content>
-          <UFormField
-            class="pt-3"
-            :label="t('forms.screens.details.key')"
-            :help="t('forms.screens.details.key-help')"
-          >
-            <UInput
-              :model-value="question.key"
-              class="font-mono"
-              @update:model-value="setQ('key', text($event).toLowerCase().replace(/[^a-z\d_]/g, '_'), true)"
-            />
-          </UFormField>
-        </template>
-      </UCollapsible>
+      <FieldGroup :title="t('forms.screens.details.data')">
+        <UFormField
+          :label="t('forms.screens.details.class')"
+          :help="t(`forms.classes.${question.dataClass}.help`)"
+        >
+          <USelect
+            :model-value="question.dataClass"
+            :items="classes"
+            @update:model-value="setQ('dataClass', $event as Question['dataClass'])"
+          />
+        </UFormField>
+        <!-- What few authors need sits folded away, so the panel is the wording and the rules. -->
+        <UCollapsible v-model:open="advanced">
+          <UButton
+            color="neutral"
+            variant="link"
+            :icon="advanced ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+            :label="t('forms.screens.details.advanced')"
+            class="px-0"
+          />
+          <template #content>
+            <UFormField
+              class="pt-3"
+              :label="t('forms.screens.details.key')"
+              :help="t('forms.screens.details.key-help')"
+            >
+              <UInput
+                :model-value="question.key"
+                class="font-mono"
+                @update:model-value="setQ('key', text($event).toLowerCase().replace(/[^a-z\d_]/g, '_'), true)"
+              />
+            </UFormField>
+          </template>
+        </UCollapsible>
+      </FieldGroup>
     </template>
 
     <!-- A repeating group -->
@@ -651,50 +655,51 @@ const TIPS = [{ key: 'tip-drag', icon: 'i-lucide-grip-vertical' }, { key: 'tip-s
           @update:model-value="edit<Page>((p) => { p.visibleWhen = $event })"
         />
       </UFormField>
-      <USeparator :label="t('forms.screens.routes.title')" />
-      <p class="text-sm text-muted">
-        {{ t(laterPages.length ? 'forms.screens.routes.help' : 'forms.screens.routes.help-last') }}
-      </p>
-      <div
-        v-for="(route, i) in page.routes ?? []"
-        :key="i"
-        class="space-y-2 rounded-md border border-default p-2"
-      >
-        <div class="flex items-center gap-2">
-          <span class="text-sm">{{ t('forms.screens.routes.go-to') }}</span>
-          <USelect
-            class="min-w-0 flex-1"
-            size="sm"
-            :model-value="targetOf(route)"
-            :items="targets"
-            :aria-label="t('forms.screens.routes.go-to')"
-            @update:model-value="setRoute(i, { to: toTarget($event as string) })"
-          />
-          <IconButton
-            icon="i-lucide-x"
-            size="sm"
-            :label="t('forms.screens.routes.remove')"
-            @click="setRoutes((page.routes ?? []).filter((_, j) => j !== i))"
+      <FieldGroup :title="t('forms.screens.routes.title')">
+        <p class="text-sm text-muted">
+          {{ t(laterPages.length ? 'forms.screens.routes.help' : 'forms.screens.routes.help-last') }}
+        </p>
+        <div
+          v-for="(route, i) in page.routes ?? []"
+          :key="i"
+          class="space-y-2 rounded-md border border-default p-2"
+        >
+          <div class="flex items-center gap-2">
+            <span class="text-sm">{{ t('forms.screens.routes.go-to') }}</span>
+            <USelect
+              class="min-w-0 flex-1"
+              size="sm"
+              :model-value="targetOf(route)"
+              :items="targets"
+              :aria-label="t('forms.screens.routes.go-to')"
+              @update:model-value="setRoute(i, { to: toTarget($event as string) })"
+            />
+            <IconButton
+              icon="i-lucide-x"
+              size="sm"
+              :label="t('forms.screens.routes.remove')"
+              @click="setRoutes((page.routes ?? []).filter((_, j) => j !== i))"
+            />
+          </div>
+          <p class="text-sm text-muted">
+            {{ t('forms.screens.routes.when') }}
+          </p>
+          <FormsConditionEditor
+            :model-value="route.when"
+            :questions="routeQuestions"
+            @update:model-value="setRoute(i, { when: $event ?? { all: [] } })"
           />
         </div>
-        <p class="text-sm text-muted">
-          {{ t('forms.screens.routes.when') }}
-        </p>
-        <FormsConditionEditor
-          :model-value="route.when"
-          :questions="routeQuestions"
-          @update:model-value="setRoute(i, { when: $event ?? { all: [] } })"
+        <UButton
+          v-if="targets.length"
+          :label="t('forms.screens.routes.add')"
+          icon="i-lucide-plus"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          @click="addRoute"
         />
-      </div>
-      <UButton
-        v-if="targets.length"
-        :label="t('forms.screens.routes.add')"
-        icon="i-lucide-plus"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        @click="addRoute"
-      />
+      </FieldGroup>
     </template>
 
     <!-- A calculation -->
@@ -746,35 +751,36 @@ const TIPS = [{ key: 'tip-drag', icon: 'i-lucide-grip-vertical' }, { key: 'tip-s
         />
       </UFormField>
       <template v-if="builder.canMark && !builder.record">
-        <USeparator :label="t('forms.screens.marking.title')" />
-        <USwitch
-          :model-value="!!def.marking"
-          :label="t('forms.screens.marking.on')"
-          :description="t('forms.screens.marking.on-help')"
-          @update:model-value="setMarking($event ? { show: 'score' } : undefined)"
-        />
-        <template v-if="def.marking">
-          <UFormField
-            :label="t('forms.screens.marking.pass-mark')"
-            :help="t('forms.screens.marking.pass-mark-help', { total })"
-            :hint="t('forms.screens.details.optional')"
-          >
-            <FieldNumber
-              :model-value="def.marking.passMark"
-              :min="0"
-              :max="total"
-              :step="1"
-              @update:model-value="setPassMark($event)"
-            />
-          </UFormField>
-          <UFormField :label="t('forms.screens.marking.show-label')">
-            <USelect
-              :model-value="def.marking.show"
-              :items="shows"
-              @update:model-value="setMarking({ ...def.marking!, show: $event as Marking['show'] }, 'show')"
-            />
-          </UFormField>
-        </template>
+        <FieldGroup :title="t('forms.screens.marking.title')">
+          <USwitch
+            :model-value="!!def.marking"
+            :label="t('forms.screens.marking.on')"
+            :description="t('forms.screens.marking.on-help')"
+            @update:model-value="setMarking($event ? { show: 'score' } : undefined)"
+          />
+          <template v-if="def.marking">
+            <UFormField
+              :label="t('forms.screens.marking.pass-mark')"
+              :help="t('forms.screens.marking.pass-mark-help', { total })"
+              :hint="t('forms.screens.details.optional')"
+            >
+              <FieldNumber
+                :model-value="def.marking.passMark"
+                :min="0"
+                :max="total"
+                :step="1"
+                @update:model-value="setPassMark($event)"
+              />
+            </UFormField>
+            <UFormField :label="t('forms.screens.marking.show-label')">
+              <USelect
+                :model-value="def.marking.show"
+                :items="shows"
+                @update:model-value="setMarking({ ...def.marking!, show: $event as Marking['show'] }, 'show')"
+              />
+            </UFormField>
+          </template>
+        </FieldGroup>
       </template>
     </template>
 

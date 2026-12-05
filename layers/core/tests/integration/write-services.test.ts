@@ -102,6 +102,23 @@ describe('schedulePerformances', () => {
     expect((await rows<{ first_starts_at: number }>('SELECT first_starts_at FROM core_productions WHERE id = ?', productionId))[0]!.first_starts_at).toBe(at('2031-06-01T19:00:00Z'))
   })
 
+  it('refuses the whole set, scheduling none, when one space is taken between the read and the write', async () => {
+    const v = await venue()
+    const { a, c, rival } = await inUnit(async (unit) => {
+      const productionId = await createProduction(unit, { title: 'Raced', kind: 'own' })
+      const make = (startsAt: string, spaceId = v.main) => createPerformance(unit, { productionId, made: {}, spaceId, startsAt: at(startsAt), endsAt: at(startsAt) + hours(2) })
+      return { a: await make('2031-07-01T19:00:00Z'), c: await make('2031-07-01T19:00:00Z', v.studio), rival: await make('2031-07-01T18:00:00Z') }
+    })
+    const refused = await inContext(async () => {
+      const unit = createUnit()
+      expect((await schedulePerformances(unit, [a, c])).scheduled).toEqual([a, c])
+      await env.DB.prepare("UPDATE core_performances SET state = 'scheduled' WHERE id = ?").bind(rival).run()
+      return unit.commit().then(() => null, (e: { code?: string }) => e.code)
+    }, admin)
+    expect(refused).toBe('core.performance.changed')
+    expect([await state(a), await state(c)]).toEqual(['draft', 'draft'])
+  })
+
   it('refuses a draft that has already started', async () => {
     const v = await venue()
     const id = await inUnit(async (unit) => {

@@ -121,7 +121,6 @@ const question = computed(() => {
       <template #default="{ data: loaded }">
         <PrintSheet
           :title="title"
-          :subtitle="question"
           :printed-at="printedAt"
           class="space-y-8 print:space-y-4"
         >

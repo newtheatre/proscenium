@@ -4,7 +4,7 @@
 // call the same functions underneath, so there is one path.
 import { first, refuse, siteOrigin, useContext } from '#kit'
 import type { UnitView } from '#kit'
-import { createProduction as createProductionAs, publishProduction as publishProductionAs, updateProduction, type ProductionInput } from './service'
+import { createProduction as createProductionAs, publishProduction as publishProductionAs, publishProductions as publishProductionsAs, updateProduction, type ProductionInput } from './service'
 import { createPerformance as createPerformanceAs, deletePerformance as deletePerformanceAs, type MadeProduction, type PerformanceInput } from './performances'
 import { movePerformance as movePerformanceAs } from './performances-update'
 import { joinCollections } from './collections'
@@ -60,6 +60,11 @@ export async function deletePerformance(unit: UnitView, id: string): Promise<voi
 /** Draft or withdrawn to published, refused with what it still needs (part 3). Its dates are not published by this. */
 export async function publishProduction(unit: UnitView, id: string): Promise<void> {
   await publishProductionAs(unit, id, useContext().actor)
+}
+
+/** Many productions published in one statement, each checked as publishProduction checks one (publishing a plan). */
+export async function publishProductions(unit: UnitView, ids: readonly string[]): Promise<void> {
+  await publishProductionsAs(unit, ids, useContext().actor)
 }
 
 /** Keeps a production's company name in step with the company linked to it (Companies). */

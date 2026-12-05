@@ -133,6 +133,7 @@ const fhTemplateForm = useFormRef('fhTemplateForm')
               :title="t('front-of-house.templates.empty.title')"
               :description="t('front-of-house.templates.empty.description')"
               icon="i-lucide-layout-list"
+              :action="{ label: t('front-of-house.templates.add-button'), icon: 'i-lucide-plus', onClick: add }"
             />
             <RecordList
               v-else

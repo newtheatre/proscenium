@@ -203,18 +203,18 @@ async function abandon() {
 const anyWeighable = computed(() => (data.value?.lines ?? []).some(l => l.weighable))
 const countColumns = computed(() => [
   { accessorKey: 'name', header: t('bar.screens.stocktakes.item') },
-  ...(data.value?.blind ? [] : [{ id: 'level', header: t('bar.screens.stocktakes.level') }]),
+  ...(data.value?.blind ? [] : [{ id: 'level', header: t('bar.screens.stocktakes.level'), meta: figureColumn }]),
   { id: 'count', header: t('bar.screens.stocktakes.count') },
   ...(anyWeighable.value ? [{ id: 'weighed', header: t('bar.screens.stocktakes.weighed') }] : []),
-  { id: 'total', header: t('bar.screens.stocktakes.total') },
+  { id: 'total', header: t('bar.screens.stocktakes.total'), meta: figureColumn },
   { id: 'remove' },
 ])
 const reviewColumns = computed(() => [
   { accessorKey: 'name', header: t('bar.screens.stocktakes.item') },
-  { id: 'expected', header: t('bar.screens.stocktakes.expected') },
-  { id: 'counted', header: t('bar.screens.stocktakes.counted') },
-  { id: 'difference', header: t('bar.screens.stocktakes.difference') },
-  { id: 'value', header: t('bar.screens.stocktakes.value') },
+  { id: 'expected', header: t('bar.screens.stocktakes.expected'), meta: figureColumn },
+  { id: 'counted', header: t('bar.screens.stocktakes.counted'), meta: figureColumn },
+  { id: 'difference', header: t('bar.screens.stocktakes.difference'), meta: figureColumn },
+  { id: 'value', header: t('bar.screens.stocktakes.value'), meta: figureColumn },
   ...(state.value === 'submitted' ? [{ id: 'reason', header: t('bar.screens.stocktakes.reason') }] : []),
 ])
 const reasonLabel = (termId: string | null) => data.value?.reasons.find(r => r.id === termId)?.label ?? ''
@@ -275,6 +275,7 @@ const facts = computed(() => {
                 :rows="d.lines"
                 :columns="countColumns"
                 :label="t('bar.screens.stocktakes.counting')"
+                flush
               >
                 <template #item="{ row: l }">
                   <RecordListItem
@@ -398,6 +399,7 @@ const facts = computed(() => {
               :rows="d.lines"
               :columns="reviewColumns"
               :label="t('bar.screens.stocktakes.review')"
+              flush
             >
               <template #item="{ row: l }">
                 <RecordListItem

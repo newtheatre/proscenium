@@ -1,8 +1,8 @@
 <!-- Record a gift (C4, FR-16): a cheque, a bank transfer or a gift made elsewhere. Who gave it, how much,
-     to which fund or campaign, how and when it came, where the money went and its reference. It is
-     received at once and thanked like any other gift. -->
+     to which fund or campaign, how and when it came, where the money went and its reference, and any
+     Gift Aid form signed with it. It is received at once and thanked like any other gift. -->
 <script setup lang="ts">
-interface Options { funds: { id: string, name: string }[], campaigns: { id: string, title: string, fund: string }[], accounts: { id: string, label: string }[], currency: string, canSearch: boolean }
+interface Options { funds: { id: string, name: string }[], campaigns: { id: string, title: string, fund: string }[], accounts: { id: string, label: string }[], currency: string, canSearch: boolean, giftAid: GiftAidOffer | null }
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ recorded: [donationId: string] }>()
@@ -20,11 +20,15 @@ const blank = () => ({
   howReceived: 'cheque', receivedOn: today(), providerAccountId: undefined as string | undefined, reference: '',
 })
 const form = reactive(blank())
+const { declaration, validate: validateDeclarant, body: declarantBody } = useGiftAidDeclaration()
+const madeOn = ref(today())
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 let idempotency = ''
 watch(open, (now) => {
   if (!now) return
   Object.assign(form, blank())
+  Object.assign(declaration, { adding: false, title: '', firstName: '', lastName: '', house: '', postcode: '', overseas: false })
+  madeOn.value = today()
   refusal.value = null
   idempotency = crypto.randomUUID()
 })
@@ -42,7 +46,7 @@ const byAccount = computed(() => form.by === 'account' && !!data.value?.canSearc
 function validate() {
   const donor = byAccount.value ? needs({ accountId: form.accountId }) : (form.name.trim() || form.organisation.trim() ? [] : [{ name: 'name', message: t('fundraising.record.donor-needed') }])
   const where = form.to === 'fund' ? needs({ fundId: form.fundId }) : needs({ campaignId: form.campaignId })
-  return [...donor, ...where, ...needs({ amountMinor: form.amountMinor, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim() })]
+  return [...donor, ...where, ...needs({ amountMinor: form.amountMinor, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim() }), ...validateDeclarant()]
 }
 
 function body() {
@@ -50,7 +54,14 @@ function body() {
     ? { accountId: form.accountId }
     : { name: form.name.trim() || undefined, organisation: form.organisation.trim() || undefined, email: form.email.trim() || undefined }
   const where = form.to === 'campaign' ? { campaignId: form.campaignId } : { fundId: form.fundId }
-  return { ...donor, ...where, acknowledgeAs: form.acknowledgeAs.trim() || undefined, amountMinor: form.amountMinor, howReceived: form.howReceived, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim() }
+  return { ...donor, ...where, acknowledgeAs: form.acknowledgeAs.trim() || undefined, amountMinor: form.amountMinor, howReceived: form.howReceived, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim(), declaration: paperForm() }
+}
+
+function paperForm() {
+  const signed = declarantBody(data.value?.giftAid ?? null)
+  if (!signed) return undefined
+  const { scope: _scope, ...fields } = signed
+  return { ...fields, madeOn: madeOn.value }
 }
 
 async function save() {
@@ -173,6 +184,13 @@ async function save() {
             />
           </UFormField>
         </FieldGroup>
+        <FundraisingRecordGiftAid
+          v-if="data?.giftAid"
+          v-model:declaration="declaration"
+          v-model:made-on="madeOn"
+          :offer="data.giftAid"
+          :latest="today()"
+        />
       </UForm>
     </template>
     <template

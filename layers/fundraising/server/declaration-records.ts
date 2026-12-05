@@ -1,14 +1,14 @@
 // Gift Aid declarations for staff (C9, C10, FR-24; rules G7, G8): the list, one declaration and the
 // gifts it covers, a paper form entered, and ending or superseding one. A declaration is never edited.
 import { z } from 'zod'
-import { all, dayInLanguage, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
+import { all, can, dayInLanguage, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { addDays } from '#kit/clock'
 import { addressDigest, fileUrl, notify, notifyAddress, verifiedAddressDigests } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
 import type { DonationLine } from './donations'
-import { refreshDonor, type Donor } from './gift-aid'
+import { refreshDonor, type Change, type Donor } from './gift-aid'
 import { attachScan } from './declaration-scans'
 
 const PAGE = 200 // not-policy: one screen of a list, searched for the rest
@@ -122,7 +122,12 @@ export const paperFields = declarant.extend({
 }).strict()
 
 async function paperDonor(input: z.infer<typeof paperFields>): Promise<Donor> {
-  if (!input.accountId) return { accountId: null, email: input.email?.toLowerCase() ?? null }
+  if (!input.accountId && !input.email) {
+    refuse('fundraising.declaration.no-donor', 'A form for someone with no account or email address covers no gift on its own.', {
+      status: 422, fields: { email: 'fundraising.declaration.no-donor' }, remedy: 'Take it with their gift on Record a gift, or add their email address.', // not-policy: HTTP status
+    })
+  }
+  if (!input.accountId) return { accountId: null, email: input.email!.toLowerCase() }
   const known = await first<{ id: string }>('SELECT id FROM core_accounts WHERE id = ? AND merged_into_id IS NULL AND anonymised_at IS NULL', input.accountId)
   if (!known) refuse('fundraising.record.unknown-account', 'There is no one with that account.', { status: 422, fields: { accountId: 'fundraising.record.unknown-account' } }) // not-policy: HTTP status
   return { accountId: known!.id, email: null }
@@ -138,9 +143,25 @@ async function refuseOwn(actor: Actor, donor: Donor): Promise<void> {
   if (byAccount || byAddress) refuse('core.access.own-record', 'You cannot enter a declaration of your own.', { status: 403, remedy: 'Ask another Gift Aid officer to enter it.' }) // not-policy: HTTP status
 }
 
+async function refuseSignedLater(madeOn: string): Promise<void> {
+  if (madeOn > await today()) refuse('fundraising.declaration.signed-later', 'A form cannot be signed after today.', { status: 422, fields: { madeOn: 'fundraising.declaration.signed-later' } }) // not-policy: HTTP status
+}
+
+export const paperWithGiftFields = declarant.extend({ madeOn: z.iso.date() }).strict()
+
+/** FR-16 with FR-24: a paper form handed in with a recorded gift covers that gift, whoever gave it. */
+export async function enterPaperWithGift(unit: UnitView, actor: Actor, gift: { id: string, donor: Donor }, input: z.infer<typeof paperWithGiftFields>): Promise<Change> {
+  const { id: donationId, donor } = gift
+  if (!(await can(actor, 'fundraising.declaration.manage')).allowed) refuse('core.access.denied', 'Only a Gift Aid officer may enter a declaration.', { status: 403 }) // not-policy: HTTP status
+  const { madeOn, ...fields } = input
+  await refuseSignedLater(madeOn)
+  await refuseOwn(actor, donor)
+  return (await declare(unit, { donor, fields: { ...fields, scope: 'single' }, donationId, method: 'paper', recordedBy: actor.accountId, madeOn })).change
+}
+
 /** FR-24: a signed paper form, enduring, dated the day it was signed, with its scan if uploaded; it supersedes the one in force. */
 export async function enterPaper(unit: UnitView, actor: Actor, input: z.infer<typeof paperFields>): Promise<{ declarationId: string }> {
-  if (input.madeOn > await today()) refuse('fundraising.declaration.signed-later', 'A form cannot be signed after today.', { status: 422, fields: { madeOn: 'fundraising.declaration.signed-later' } }) // not-policy: HTTP status
+  await refuseSignedLater(input.madeOn)
   const { accountId: _a, email: _e, madeOn, scan, ...fields } = input
   const donor = await paperDonor(input)
   await refuseOwn(actor, donor)
