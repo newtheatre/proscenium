@@ -11,7 +11,7 @@ const { t } = useT()
 const { time } = useDates()
 const { nameOf, listOf } = useModuleWords()
 const { confirm } = useConfirm()
-const { start } = usePracticeActions()
+const { remember, start } = usePracticeActions()
 const { data: list, status, refresh } = usePracticeList()
 onMounted(() => refresh())
 
@@ -37,6 +37,7 @@ async function begin(id: string, options: { again?: boolean } = {}) {
   }))) return
   busy.value = id
   try {
+    remember('/practice')
     await start(id, { ...options, replace: !!other })
   }
   finally {

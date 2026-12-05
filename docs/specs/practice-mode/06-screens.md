@@ -24,7 +24,7 @@ Practice is reached through Training (Matt, 24 November 2026). The main entry po
 - **The border** is a straight 4-pixel line in the theme's warning colour around the whole viewport, square to the screen edge. It is not a decorative accent bar: it exists so that a glance across a busy box office tells you which device is practising.
 - **The title** starts "Practice ·", so a practice tab is recognisable in the tab bar and the app switcher.
 - **Sound and haptics** on the door are unchanged: practice should feel like the real thing.
-- **Leaving** returns to `/live` (or to the lesson that opened it) and ends the session (S5).
+- **Leaving** ends the session (S5) and returns to where practice began: the lesson that opened it, or the practice list; otherwise `/live`. Someone learning may not open `/live` at all.
 
 ## Wireframe: the door in practice, and the panel
 

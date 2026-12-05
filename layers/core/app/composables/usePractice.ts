@@ -87,12 +87,13 @@ export function usePracticeSignals() {
 }
 
 const FROM = 'core.practice.from'
+const LIST_PAGE = '/practice'
 
-/** Where leaving goes: the page that opened practice (a lesson), or the Tonight hub. */
+/** Where leaving goes: the page that opened practice (a lesson or the practice list), or the Tonight hub. */
 function returnTo(): string {
   try {
     const from = sessionStorage.getItem(FROM)
-    if (from?.startsWith('/') && !from.startsWith('//') && !isPracticePath(from)) return from
+    if (from === LIST_PAGE || (from?.startsWith('/') && !from.startsWith('//') && !isPracticePath(from))) return from
   }
   catch {
     // Storage refused: the hub.

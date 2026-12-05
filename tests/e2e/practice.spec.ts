@@ -49,7 +49,7 @@ test.describe('an administrator checking a practice', () => {
     await page.getByRole('button', { name: 'Stay here' }).click()
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
-    // The panel lists the tasks and the outbox, and leaving ends practice and goes back to live mode.
+    // The panel lists the tasks and the outbox, and leaving ends practice and goes back to the list it began on.
     await page.getByRole('button', { name: 'Practice panel' }).click()
     const panel = page.getByRole('dialog', { name: 'Practise the sample door' })
     await expect(panel.getByText('Admit someone')).toBeVisible()
@@ -57,7 +57,7 @@ test.describe('an administrator checking a practice', () => {
     // The page behind is dimmed under the panel, so only the panel itself is checked here.
     await noViolations(page, '[role="dialog"]')
     await panel.getByRole('button', { name: 'Leave practice' }).click()
-    await expect(page).toHaveURL(/\/live$/)
+    await expect(page).toHaveURL(/\/practice$/)
     await expect(page.getByRole('status').filter({ hasText: 'Practice · not real' })).toHaveCount(0)
   })
 
