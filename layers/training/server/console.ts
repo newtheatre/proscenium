@@ -31,7 +31,9 @@ export async function courseRows(read: CourseRead, q: string) {
     preparing: sql<number>`EXISTS (SELECT 1 FROM training_course_versions v WHERE v.course_id = training_courses.id AND v.status = 'in-preparation')`,
     current: sql<number>`(SELECT count(DISTINCT r.account_id) FROM training_records r WHERE r.course_id = training_courses.id AND ${inForce(at)})`,
     lapsing: sql<number>`(SELECT count(DISTINCT r.account_id) FROM training_records r WHERE r.course_id = training_courses.id AND ${inForce(at)} AND r.expires_at <= ${until})`,
-    kinds: sql<string>`(SELECT json_group_array(DISTINCT s.kind) FROM training_course_steps s WHERE s.version_id = training_courses.live_version_id)`,
+    // A course not yet published shows the ways its version in preparation will teach.
+    kinds: sql<string>`(SELECT json_group_array(DISTINCT s.kind) FROM training_course_steps s WHERE s.version_id = coalesce(training_courses.live_version_id,
+      (SELECT v.id FROM training_course_versions v WHERE v.course_id = training_courses.id AND v.status = 'in-preparation')))`,
   }).from(courses).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
   const [{ n: total }] = await db.select({ n: count() }).from(courses).where(where) as [{ n: number }]
   return { rows: rows.map(({ kinds, ...r }) => ({ ...r, preparing: !!r.preparing, ways: waysToLearn(JSON.parse(kinds) as StepKind[]) })), total }

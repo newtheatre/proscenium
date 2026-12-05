@@ -25,21 +25,21 @@ export function useLesson(courseId: MaybeRefOrGetter<string>, stepId: MaybeRefOr
     if (sections.value[at]?.open) index.value = at
   }
 
-  /** Reaches the open section and moves on. Resolves true when that finished the lesson. */
-  async function next(): Promise<boolean> {
+  /** Reaches the open section and moves on. Resolves with the outcome when that finished the lesson, with any training record it completed. */
+  async function next(): Promise<{ recordId: string | null } | null> {
     const section = current.value
-    if (!section) return false
+    if (!section) return null
     refusal.value = null
     try {
-      const done = section.reached ? { done: lesson.data.value!.done } : await act<{ done: boolean }>(`${base.value}/sections/${encodeURIComponent(section.id)}/reached`, { method: 'POST', body: {} })
+      const done = section.reached ? { done: lesson.data.value!.done, recordId: null } : await act<{ done: boolean, recordId: string | null }>(`${base.value}/sections/${encodeURIComponent(section.id)}/reached`, { method: 'POST', body: {} })
       await lesson.refresh()
-      if (last.value) return done.done
+      if (last.value) return done.done ? { recordId: done.recordId } : null
       index.value += 1
-      return false
+      return null
     }
     catch (e) {
       refusal.value = toRefusal(e)
-      return false
+      return null
     }
   }
 

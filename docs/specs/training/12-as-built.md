@@ -349,3 +349,31 @@ From the documentation correctness pass. The specs (Training records and this on
   `training.evidence.waiting`.
 - **The queue (T4)** reads each piece's person and course in the one statement and each distinct step
   once, instead of three reads a row.
+
+
+## UI/UX pass (5 December 2026)
+
+- **One session per session step (S6, amended).** Attendance signs off the person's next session step
+  not yet met, rather than every session step at once. M3 gives the person's places to come to the
+  unmet session steps in date order, so each session step names the place that will count for it,
+  the first one without a place offers "Choose a session" with the next date, and the course's primary
+  action reads "Book session 2" when the course has several. Its Sessions tab marks the person's own
+  places.
+- **In progress** now also counts a lesson section reached, a quiz tried, or evidence waiting to be
+  checked, so an online course part-way through no longer says "Not started" on M2 and M3.
+- **M1** puts urgent news (lapsed, running out, not approved) first as alerts, then lists "Coming up"
+  (the person's places) and "Part-way through" (each course with how far, its next session and one
+  "Carry on" that opens the lesson in progress or the course), then "What you hold" with a link to M5.
+- **M2** says for a course not begun when it can be started: "Online, start any time", "Next session"
+  with the date, or "No sessions planned". The catalogue now answers `nextSession` and `needsSession`.
+- **M3** drops the "You" fact (the badge says it), shows "You hold this until ..." when held and "No
+  sessions are planned yet" when the next step needs one, and shows the Sessions tab only for a course
+  taught at sessions and What changed only once there is a second version.
+- **M10 and M11 lead on.** Finishing a lesson goes straight to the next lesson or quiz not yet done; a
+  passed quiz offers "Next: ..." the same way. When the step completes the course, the screen says
+  "You now hold ...".
+- **M4** tells someone who already holds the course so before they book; the session route answers
+  `held`.
+- **K1** shows the ways to learn of a course not yet published from its version in preparation. **K2**
+  shows the Sessions tab and the next session only for a course taught at sessions. **K4**'s course
+  fact links to the course.

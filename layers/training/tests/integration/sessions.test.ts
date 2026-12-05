@@ -206,6 +206,34 @@ describe('attendance (TR-12, TR-13; S6, P7)', () => {
     void courseId
   })
 
+  it('signs off one session step per attended session, in order, and awards after the last (S6)', async () => {
+    const trainer = await someone(MANAGER, 'Tess Trainer')
+    const { courseId, stepIds } = await liveCourse(trainer, [{ kind: 'session', title: 'Session 1' }, { kind: 'session', title: 'Session 2' }, { kind: 'session', title: 'Session 3' }])
+    const first = await session(trainer, {}, courseId)
+    const second = await session(trainer, { startsAt: START + DAY, endsAt: START + DAY + 2 * HOUR }, courseId)
+    const third = await session(trainer, { startsAt: START + 2 * DAY, endsAt: START + 2 * DAY + 2 * HOUR }, courseId)
+    const a = await learner()
+    const places = []
+    for (const { sessionId } of [first, second, third]) places.push((await req(a, 'POST', `/api/training/sessions/${sessionId}/places`, {})).body.placeId)
+    const seen = await req(a, 'GET', `/api/training/me/courses/${(await rows<{ slug: string }>('SELECT slug FROM training_courses WHERE id = ?', courseId))[0]!.slug}`)
+    expect(seen.body.steps.map((s: any) => s.action.place?.sessionId ?? null)).toEqual([first.sessionId, second.sessionId, third.sessionId])
+
+    const signed = async () => (await rows<{ step_id: string }>('SELECT step_id FROM training_sign_offs WHERE account_id = ? AND kind = \'attendance\' ORDER BY created_at', a.accountId)).map(r => r.step_id)
+    setClock(START + 3 * HOUR)
+    const one = await req(trainer, 'PUT', `/api/training/sessions/${first.sessionId}/attendance`, { marks: [{ placeId: places[0], state: 'attended' }] })
+    expect(one.body.awarded).toEqual([])
+    expect(await signed()).toEqual([stepIds[0]])
+
+    setClock(START + DAY + 3 * HOUR)
+    await req(trainer, 'PUT', `/api/training/sessions/${second.sessionId}/attendance`, { marks: [{ placeId: places[1], state: 'attended' }] })
+    expect(await signed()).toEqual([stepIds[0], stepIds[1]])
+
+    setClock(START + 2 * DAY + 3 * HOUR)
+    const last = await req(trainer, 'PUT', `/api/training/sessions/${third.sessionId}/attendance`, { marks: [{ placeId: places[2], state: 'attended' }] })
+    expect(last.body.awarded).toHaveLength(1)
+    expect(await signed()).toEqual(stepIds)
+  })
+
   it('adds a walk-in without an account, marked attended, and never lets a trainer mark themself', async () => {
     const trainer = await someone(MANAGER)
     const { sessionId } = await session(trainer)
