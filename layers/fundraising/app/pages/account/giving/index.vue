@@ -38,7 +38,10 @@ async function hideAmount(g: Gift) {
     :trail="[{ label: t('core.account.title'), to: '/account' }]"
     width="reading"
   >
-    <template #primary>
+    <template
+      v-if="data?.gifts.length"
+      #primary
+    >
       <UButton
         to="/support/give"
         icon="i-lucide-hand-heart"
