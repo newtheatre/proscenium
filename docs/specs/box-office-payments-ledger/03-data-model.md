@@ -416,6 +416,7 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `state` | text | `requested`, `approved`, `declined`, `issued`, `withdrawn` | Internal | keep |
 | `decided_by` | account (actor) | **CHECK (decided\_by IS NULL OR decided\_by <> requested\_by)** | Personal | keep reference |
 | `order_id` | ref | set when issued | Internal | keep |
+| `company_ref`, `company_name`, `company_allowance` | text, integer | the company a contact asked for, its name and its allowance per production then (Companies part 13); the company's allowance counts its rows for one production. `withdrawn` also covers issued tickets the company cancelled | Internal | keep |
 
 ## Box office: waiting list
 
