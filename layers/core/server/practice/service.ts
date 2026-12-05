@@ -1,6 +1,6 @@
 // What the practice screens read and do (Practice mode, part 5): the scenario list, starting and
 // leaving, and inside a store the panel's tasks, outbox and waiting card reader.
-import { createUnit, nowMs, refuse, useContext, usePoint, useSetting, type Actor } from '#kit'
+import { createUnit, isEnabled, nowMs, refuse, useContext, usePoint, useSetting, type Actor } from '#kit'
 import { bundleHash } from '#kit/migrations'
 import { answerPracticeCall } from '#kit/external'
 import { newId } from '#kit/ids'
@@ -44,10 +44,20 @@ export async function practiceList(actor: Actor) {
   return {
     enabled: await useSetting('core.practice.enabled') as boolean,
     checking: admin,
+    offeredBy: admin ? await switchedOffBringers() : [],
     scenarios: cards,
     active: session ? { scenarioId: session.scenario_id, startedAt: session.started_at } : null,
     ended: actor.accountId ? await lastEnded(actor.accountId) : null,
   }
+}
+
+/** For an administrator: the modules that bring practices but are switched off, so their practices are not listed. */
+async function switchedOffBringers(): Promise<string[]> {
+  const off: string[] = []
+  for (const entry of useRegistry().modules.values()) {
+    if (entry.manifest.contributes?.['core.practice-scenario']?.length && !(await isEnabled(entry.manifest.id))) off.push(entry.manifest.id)
+  }
+  return off
 }
 
 /** The live page a scenario opens, with its placeholders filled from the sample sets' named results. */

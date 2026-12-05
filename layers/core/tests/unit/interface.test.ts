@@ -153,10 +153,12 @@ describe('setting controls (UI-14)', () => {
     expect(fromControl('rate', { count: undefined, per: undefined })).toEqual({ count: null, per: null })
     const words = { on: 'on', off: 'off', rate: (count: number, per: string) => `${count} in ${per}` }
     expect(controlText('rate', { count: 10, per: 600 }, words)).toBe('10 in 600')
-    const spoken = { ...words, duration: (seconds: number) => `${seconds / 60} minutes`, money: (minor: number) => `£${minor / 100}` }
+    const spoken = { ...words, duration: (seconds: number) => `${seconds / 60} minutes`, money: (minor: number) => `£${minor / 100}`, date: (day: string) => `the day ${day}` }
     expect(controlText('rate', { count: 10, per: 600 }, spoken)).toBe('10 in 10 minutes')
     expect(controlText('duration', 1800, spoken)).toBe('30 minutes')
     expect(controlText('money', 1250, spoken)).toBe('£12.5')
+    expect(controlText('date', '2026-12-05', spoken)).toBe('the day 2026-12-05')
+    expect(controlText('date', '', spoken)).toBe('')
     expect(toControl({ kind: 'custom', value: '08-01' })).toBe('08-01')
     expect(fromControl('custom', '08-01', false, '08-01')).toBe('08-01')
     expect(fromControl('custom', '{"a":1}', false, { a: 0 })).toEqual({ a: 1 })

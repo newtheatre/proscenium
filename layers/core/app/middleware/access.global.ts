@@ -14,7 +14,7 @@ import type { RefusalView } from '../utils/refusal'
 import type { ShellNavigation } from '../composables/useNavigation'
 import type { Viewer } from '../composables/useViewer'
 
-type Answer = { decision: 'allow' | 'sign-in' | 'not-found' } | { decision: 'redirect', to: string } | { decision: 'refused', refusal: Pick<RefusalView, 'code' | 'reason' | 'remedy'> }
+type Answer = { decision: 'allow' | 'sign-in' | 'not-found' } | { decision: 'redirect', to: string } | { decision: 'refused', refusal: Pick<RefusalView, 'code' | 'reason' | 'remedy' | 'detail'> }
 
 const REFRESH_EVERY = 30_000 // not-policy: how often, at most, the menu is fetched again while moving about
 let refreshedAt = 0

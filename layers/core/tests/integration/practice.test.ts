@@ -22,7 +22,7 @@ import pretend from '../../server/api/core/practice/reassert.post'
 import sell from '../../../../tests/fixtures/modules/seats/server/api/seats/[id]/sell.post'
 import run from '../../server/api/core/practice/run.post'
 import { runs } from '../../../../tests/fixtures/modules/seats/server/tasks/count-seats'
-import { call, env, inContext, performance, person, rows, sent, server } from '../../../../tests/integration/helpers'
+import { call, env, inContext, performance, person, rows, sent, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
   'GET /api/core/practice': list,
@@ -131,6 +131,21 @@ describe('starting practice (PM-08, S1 to S4, S8)', () => {
     const listed = await call(handle, 'GET', '/api/core/practice', { actor: admin() }).then(r => r.json()) as any
     expect(listed.checking).toBe(true)
     expect(listed.scenarios.map((s: any) => s.id)).toEqual(expect.arrayContaining(['seats.door', 'seats.desk']))
+    expect(listed.offeredBy).not.toContain('seats')
+  })
+
+  it('tells an administrator which switched-off modules bring practices (practice review 4.6)', async () => {
+    await setModule('seats', false)
+    try {
+      const listed = await call(handle, 'GET', '/api/core/practice', { actor: admin() }).then(r => r.json()) as any
+      expect(listed.scenarios.map((s: any) => s.id)).not.toContain('seats.door')
+      expect(listed.offeredBy).toContain('seats')
+      const learner = await call(handle, 'GET', '/api/core/practice', { actor: person([]) }).then(r => r.json()) as any
+      expect(learner.offeredBy).toEqual([])
+    }
+    finally {
+      await setModule('seats', true)
+    }
   })
 })
 

@@ -545,6 +545,7 @@ for any other screen:
 
 - `integer`: a number box with steppers, kept inside the setting's `min` and `max`.
 - `money`: `FieldMoney`.
+- `date`: `FieldDate`, kept inside the setting's `min` and `max` (written like `2027-09-01`).
 - `duration`, and the period of a `rate`: the kit's `DurationInput`, a number and a unit from seconds
   to years. It takes and gives whole seconds and offers only the units the setting's limits allow, so
   nobody types `30m` by hand.
