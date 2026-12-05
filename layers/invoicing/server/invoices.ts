@@ -7,7 +7,8 @@ import { accountScopeSql } from '#kit/accounts'
 import { previousDate } from '#kit/clock'
 import { accountLabel } from '#modules/core'
 import { accountsOf, listTaxCodes } from '#modules/finance'
-import { draftFields, lineNet, lineTax, type DraftInput } from '../shared/invoices'
+import type { z } from 'zod'
+import { draftFields, lineNet, lineTax, type DraftInput, type issuedFields } from '../shared/invoices'
 import { contributed } from './contributed'
 import { invoices as invoicesTable, lines as lineTable } from './db/schema'
 import { partyTerms } from './parties'
@@ -42,6 +43,7 @@ export interface Invoice {
   state: InvoiceState
   notes: string
   internalNote: string
+  remindersOn: 0 | 1
   sourceModule: string | null
   sourceType: string | null
   sourceId: string | null
@@ -78,7 +80,7 @@ export const COLUMNS = `i.id, i.direction, i.kind, i.credits_id AS creditsId, i.
   i.party_id AS partyId, i.bill_to_name AS billToName, i.bill_to_address AS billToAddress, i.bill_to_email AS billToEmail,
   i.tax_number AS taxNumber, i.seller_tax_number AS sellerTaxNumber, i.reference, i.issue_on AS issueOn, i.due_on AS dueOn,
   i.supplied_on AS suppliedOn, i.currency, i.net_minor AS netMinor, i.tax_minor AS taxMinor, i.total_minor AS totalMinor,
-  i.allocated_minor AS allocatedMinor, i.state, i.notes, i.internal_note AS internalNote, i.source_module AS sourceModule,
+  i.allocated_minor AS allocatedMinor, i.state, i.notes, i.internal_note AS internalNote, i.reminders_on AS remindersOn, i.source_module AS sourceModule,
   i.source_type AS sourceType, i.source_id AS sourceId, i.posting_id AS postingId, i.version, i.created_by AS createdBy,
   i.issued_by AS issuedBy, i.issued_at AS issuedAt, i.created_at AS createdAt, i.returned_note AS returnedNote, i.pdf_file_id AS pdfFileId,
   (SELECT a.kind FROM invoicing_allocations a WHERE a.invoice_id = i.id AND a.kind <> 'reversal' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS settledBy`
@@ -211,15 +213,32 @@ export async function updateDraft(unit: UnitView, invoice: Invoice, raw: DraftIn
   const input = draftFields.parse(rest)
   const party = await partyOf(input)
   const worked = await work(input, party.taxCode)
+  // A new party brings its own reminders; the same party keeps what the draft had.
+  const reminders = party.module === invoice.partyModule && party.id === invoice.partyId ? invoice.remindersOn === 1 : (await partyTerms(party.module, party.id)).sendReminders
   unit.add({
     sql: `UPDATE invoicing_invoices SET party_module = ?, party_id = ?, party_account_id = ?, bill_to_name = ?, bill_to_address = ?, bill_to_email = ?, tax_number = ?,
-      reference = ?, supplied_on = ?, net_minor = ?, tax_minor = ?, total_minor = ?, notes = ?, internal_note = ?, version = version + 1, updated_at = ?
+      reference = ?, supplied_on = ?, net_minor = ?, tax_minor = ?, total_minor = ?, notes = ?, internal_note = ?, reminders_on = ?, version = version + 1, updated_at = ?
       WHERE id = ? AND state = 'draft' AND version = ?`,
     params: [party.module, party.id, party.accountId, party.name, party.address, party.email, input.taxNumber, input.reference, input.suppliedOn ?? null,
-      worked.netMinor, worked.taxMinor, worked.netMinor + worked.taxMinor, input.notes, input.internalNote, nowMs(), invoice.id, version],
+      worked.netMinor, worked.taxMinor, worked.netMinor + worked.taxMinor, input.notes, input.internalNote, reminders ? 1 : 0, nowMs(), invoice.id, version],
   }).expect(1, changed)
   writeLines(unit, invoice.id, worked)
   unit.audit({ action: 'update', record: ['invoicing.invoice', invoice.id], detail: { totalMinor: worked.netMinor + worked.taxMinor } })
+}
+
+/** I-15: once issued, only the email, the staff note and reminders change; the audit names which. */
+export function amendIssued(unit: UnitView, invoice: Invoice, input: z.infer<typeof issuedFields>): void {
+  if (invoice.state === 'draft') refuse('invoicing.invoice.draft', 'A draft is changed in its editor.', { status: 409 })
+  unit.add({
+    sql: `UPDATE invoicing_invoices SET bill_to_email = ?, internal_note = ?, reminders_on = ?, version = version + 1, updated_at = ?
+      WHERE id = ? AND state <> 'draft' AND version = ?`,
+    params: [input.billToEmail, input.internalNote, input.remindersOn ? 1 : 0, nowMs(), invoice.id, input.version],
+  }).expect(1, changed)
+  unit.audit({ action: 'update', record: ['invoicing.invoice', invoice.id], detail: {
+    ...(input.billToEmail !== invoice.billToEmail ? { email: input.billToEmail ? 'corrected' : 'removed' } : {}),
+    ...(input.internalNote !== invoice.internalNote ? { note: 'changed' } : {}),
+    ...(input.remindersOn !== (invoice.remindersOn === 1) ? { remindersOn: input.remindersOn } : {}),
+  } })
 }
 
 export function deleteDraft(unit: UnitView, invoice: Invoice, version: number): void {
@@ -294,6 +313,7 @@ export async function powersOn(actor: Actor, invoice: Invoice) {
   const on = { type: 'invoicing.invoice', id: invoice.id }
   return {
     canEdit: invoice.state === 'draft' && !invoice.sourceModule && (await can(actor, 'invoicing.invoice.draft')).allowed,
+    canAmend: invoice.state !== 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
     canDelete: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.draft')).allowed,
     canIssue: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
     canRecordPayment: invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,

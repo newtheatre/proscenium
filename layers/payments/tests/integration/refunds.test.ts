@@ -16,6 +16,8 @@ import listRoute from '../../server/api/payments/refunds.get'
 import reasonsRoute from '../../server/api/payments/refunds/decline-reasons.get'
 import handBackRoute from '../../server/api/payments/refunds/hand-back.get'
 import attentionRoute from '../../server/api/payments/attention.get'
+import retryRoute from '../../server/api/payments/refunds/[id]/retry.post'
+import paidOtherwiseRoute from '../../server/api/payments/refunds/[id]/paid-otherwise.post'
 import attentionCount from '../../server/contributions/core.count/attention'
 import waitingCount from '../../server/contributions/core.count/refunds-waiting'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
@@ -32,6 +34,8 @@ const handle = server({
   'GET /api/payments/refunds/decline-reasons': reasonsRoute,
   'GET /api/payments/refunds/hand-back': handBackRoute,
   'GET /api/payments/attention': attentionRoute,
+  'POST /api/payments/refunds/:id/retry': retryRoute,
+  'POST /api/payments/refunds/:id/paid-otherwise': paidOtherwiseRoute,
 })
 
 async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Promise<T> {
@@ -400,5 +404,47 @@ describe('the payer is told when a refund succeeds', () => {
       }
       else expect(told).toEqual([])
     }
+  })
+})
+
+describe('a refund the provider turned down (ruling 4)', () => {
+  const approver = () => person(['payments.refund.approve', 'payments.attempt.reconcile'], { reassertedAt: nowMs() })
+  const post = async (path: string, body: unknown) => {
+    const response = await call(handle, 'POST', path, { actor: approver(), body })
+    return { status: response.status, body: await response.json() as any }
+  }
+  const listed = async () => ((await (await call(handle, 'GET', '/api/payments/attention', { actor: approver() })).json()) as any).failedRefunds.map((r: { id: string }) => r.id)
+  async function failedRefund(amount: number): Promise<{ paid: Paid, refundId: string }> {
+    const paid = await paidByCard(amount)
+    world.refundAnswer = { state: 'failed', failureCode: 'expired_card' }
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: amount, requestedBy: 'acc_j' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_k'))
+    await deliver()
+    expect(await refundState(asked.refundId)).toBe('failed')
+    world.refundAnswer = { state: 'succeeded' }
+    return { paid, refundId: asked.refundId }
+  }
+
+  it('is tried again as a new refund pointing at it, once, and leaves Needs attention', async () => {
+    const { paid, refundId } = await failedRefund(1200)
+    expect(await listed()).toContain(refundId)
+    const retried = await post(`/api/payments/refunds/${refundId}/retry`, {})
+    expect(retried.status, JSON.stringify(retried.body)).toBe(200)
+    await deliver()
+    expect(await rows('SELECT state, retry_of, amount_minor, approved_by FROM payments_refunds WHERE id = ?', retried.body.refundId)).toEqual([{ state: 'succeeded', retry_of: refundId, amount_minor: 1200, approved_by: 'acc_k' }])
+    expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1200, attempt: 1200 })
+    expect(await listed()).not.toContain(refundId)
+    expect((await post(`/api/payments/refunds/${refundId}/retry`, {})).body.code).toBe('payments.refund.not-failed')
+  })
+
+  it('is paid another way, posting from the named method\'s account, and cannot then be tried again', async () => {
+    const { refundId } = await failedRefund(800)
+    expect((await post(`/api/payments/refunds/${refundId}/paid-otherwise`, { method: 'nonsense' })).status).toBe(422)
+    const paid = await post(`/api/payments/refunds/${refundId}/paid-otherwise`, { method: 'bank-transfer' })
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200)
+    expect(await rows('SELECT state, retry_of, paid_by FROM payments_refunds WHERE id = ?', paid.body.refundId)).toEqual([{ state: 'succeeded', retry_of: refundId, paid_by: 'bank-transfer' }])
+    expect(await entriesOf(`payments:refund:${paid.body.refundId}`)).toEqual([{ system_key: 'payments.bank', amount_minor: -800 }, { system_key: 'tickets.income', amount_minor: 800 }])
+    expect(await listed()).not.toContain(refundId)
+    expect((await post(`/api/payments/refunds/${refundId}/retry`, {})).body.code).toBe('payments.refund.not-failed')
   })
 })

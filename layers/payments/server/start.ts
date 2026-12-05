@@ -32,8 +32,8 @@ export interface StartInput {
   contactless?: boolean
 }
 
-/** A screen of this site's console or live mode a hand-off may return to: a plain path, never another site. */
-export const RETURN_PATH = /^\/(?:console|live)(?:\/[\w-]+)*$/
+/** A screen of this site's console or live mode, practised or not, a hand-off may return to: a plain path, never another site. */
+export const RETURN_PATH = /^\/(?:console|live|practice\/live)(?:\/[\w-]+)*$/
 
 export interface StartResult { attemptId: string, next: NextStep, state: string, settled: boolean, unfulfilled: boolean }
 

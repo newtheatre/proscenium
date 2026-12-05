@@ -11,6 +11,7 @@ import listPost from '../../server/api/invoicing/invoices/index.post'
 import newGet from '../../server/api/invoicing/invoices/new.get'
 import oneGet from '../../server/api/invoicing/invoices/[id].get'
 import onePut from '../../server/api/invoicing/invoices/[id].put'
+import onePatch from '../../server/api/invoicing/invoices/[id].patch'
 import oneDelete from '../../server/api/invoicing/invoices/[id].delete'
 import issuePost from '../../server/api/invoicing/invoices/[id]/issue.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
@@ -26,6 +27,7 @@ const handle = server({
   'GET /api/invoicing/invoices/new': newGet,
   'GET /api/invoicing/invoices/:id': oneGet,
   'PUT /api/invoicing/invoices/:id': onePut,
+  'PATCH /api/invoicing/invoices/:id': onePatch,
   'DELETE /api/invoicing/invoices/:id': oneDelete,
   'POST /api/invoicing/invoices/:id/issue': issuePost,
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
@@ -193,6 +195,43 @@ describe('issue', () => {
       { key: 'invoicing.other-income', amount: -1999, code: 'standard', tax: -400 },
     ])
     await set('finance.tax.registered', false)
+  })
+})
+
+describe('after issue (I-15)', () => {
+  it('corrects only the email, the staff note and reminders, each audited', async () => {
+    const { id } = await issued(oneOff({ billToEmail: 'lakesde@example.org' }))
+    const before = (await read(id)).invoice
+    expect(before).toMatchObject({ billToEmail: 'lakesde@example.org', remindersOn: true })
+    const amended = await send('PATCH', `/api/invoicing/invoices/${id}`, { billToEmail: 'lakeside@example.org', internalNote: 'Disputed by phone', remindersOn: false, version: before.version })
+    expect(amended.status, JSON.stringify(amended.body)).toBe(200)
+    const after = (await read(id)).invoice
+    expect(after).toMatchObject({ billToEmail: 'lakeside@example.org', internalNote: 'Disputed by phone', remindersOn: false, totalMinor: before.totalMinor, state: 'open' })
+    const [audit] = await rows<{ detail: string }>("SELECT detail FROM core_audit WHERE record_type = 'invoicing.invoice' AND record_id = ? AND action = 'update'", id)
+    expect(JSON.parse(audit!.detail)).toEqual({ email: 'corrected', note: 'changed', remindersOn: false })
+
+    const stale = await send('PATCH', `/api/invoicing/invoices/${id}`, { billToEmail: null, internalNote: '', remindersOn: true, version: before.version })
+    expect(stale).toMatchObject({ status: 409, body: { code: 'invoicing.invoice.changed' } })
+    expect((await send('PATCH', `/api/invoicing/invoices/${id}`, { billToEmail: null, internalNote: '', remindersOn: true, version: after.version }, viewer)).status).toBe(403)
+  })
+
+  it('leaves a draft to its editor', async () => {
+    const id = await draft()
+    const { invoice } = await read(id)
+    const refused = await send('PATCH', `/api/invoicing/invoices/${id}`, { billToEmail: null, internalNote: '', remindersOn: false, version: invoice.version })
+    expect(refused).toMatchObject({ status: 409, body: { code: 'invoicing.invoice.draft' } })
+  })
+
+  it('a draft moved to another party takes that party\'s reminders', async () => {
+    const quiet = `acc_${crypto.randomUUID()}`
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Quiet Hirer', 'staff', ?)").bind(quiet, NOV_24).run()
+    await env.DB.prepare("INSERT INTO invoicing_parties (id, party_module, party_id, account_id, send_reminders, created_at, updated_at) VALUES (?, 'core', ?, ?, 0, ?, ?)").bind(`ivp_${crypto.randomUUID()}`, quiet, quiet, NOV_24, NOV_24).run()
+    const id = await draft()
+    expect((await read(id)).invoice.remindersOn).toBe(true)
+    const { invoice } = await read(id)
+    const moved = await send('PUT', `/api/invoicing/invoices/${id}`, { ...oneOff({ party: { kind: 'account', accountId: quiet }, billToName: '' }), version: invoice.version })
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+    expect((await read(id)).invoice.remindersOn).toBe(false)
   })
 })
 

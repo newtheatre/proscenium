@@ -140,7 +140,8 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
 
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const sealedNames = Object.keys(type.variables).filter(name => type.variables[name] === 'sealed')
-  const record = options.record ? (Array.isArray(options.record) ? { type: options.record[0], id: options.record[1] ?? null } : { type: (options.record as any).type, id: (options.record as any).id ?? null }) : { type: null, id: null }
+  const ref = options.record
+  const record = !ref ? { type: null, id: null } : 'type' in ref ? { type: ref.type, id: ref.id ?? null } : { type: ref[0], id: ref[1] ?? null }
   const sealed = await Promise.all(fresh.map(r => (sealedNames.length ? sealSpecial(JSON.stringify(Object.fromEntries(Object.entries(r.values).filter(([k]) => sealedNames.includes(k))))) : Promise.resolve(null))))
   const actorId = useContext().actor.accountId ?? null
   const ids = unit.insertSet(notifications, fresh.map((r, i) => ({

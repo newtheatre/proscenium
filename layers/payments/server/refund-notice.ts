@@ -8,7 +8,15 @@ import catalogue from '../i18n/en-GB.json'
 
 const say = wordsFrom(catalogue)
 const CARD = 'payments.refund-sent.how.card'
-const HOW: Record<string, string> = { card_online: CARD, card_reader: CARD, card_attested: CARD, cash: 'payments.refund-sent.how.cash' }
+const HOW: Record<string, string> = {
+  'card_online': CARD,
+  'card_reader': CARD,
+  'card_attested': CARD,
+  'cash': 'payments.refund-sent.how.cash',
+  'bank-transfer': 'payments.refund-sent.how.bank-transfer',
+  'cheque': 'payments.refund-sent.how.cheque',
+  'petty-cash': 'payments.refund-sent.how.cash',
+}
 
 interface Refunded { refund: { id: string, attempt_id: string, amount_minor: number }, part: PartRow, currency: string, method: string }
 

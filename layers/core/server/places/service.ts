@@ -229,10 +229,10 @@ export async function setVenueArchived(unit: UnitView, id: string, archived: boo
 
 export async function addSpace(unit: UnitView, venueId: string, input: SpaceInput): Promise<string> {
   await venueRow(venueId)
-  if (await first('SELECT 1 FROM core_spaces WHERE venue_id = ? AND lower(name) = lower(?)', venueId, input.name)) refuse(SPACE_NAME_TAKEN.code, SPACE_NAME_TAKEN.reason, { remedy: SPACE_NAME_TAKEN.remedy })
   await refuseUnknownPreset(input.runPresetId)
   const id = newId('spc')
   const next = await first<{ sort: number }>('SELECT coalesce(max(sort), -1) + 1 AS sort FROM core_spaces WHERE venue_id = ?', venueId)
+  guardSpaceName(unit, venueId, input.name)
   unit.add(sql`INSERT INTO core_spaces (id, venue_id, slug, name, kind_term_id, default_capacity, performable, exclusive, description, access_info, managed, finding_it, doors_before_minutes, run_preset_id, state, sort, created_at)
     SELECT ${id}, ${venueId}, ${await spaceSlug(venueId, input.name)}, ${input.name}, ${input.kindTermId}, ${input.defaultCapacity ?? null}, ${input.performable === false ? 0 : 1}, ${input.exclusive === false ? 0 : 1},
       ${input.description ?? null}, ${input.accessInfo ?? null}, ${input.managed === false ? 0 : 1}, ${input.findingIt ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.runPresetId ?? null}, 'active', ${next?.sort ?? 0}, ${nowMs()}
@@ -246,10 +246,10 @@ export async function updateSpace(unit: UnitView, venueId: string, id: string, i
   const name = input.name ?? row.name
   const kind = input.kindTermId ?? row.kind_term_id
   const pick = <T>(value: T | undefined, current: T) => (value === undefined ? current : value)
-  if (await first('SELECT 1 FROM core_spaces WHERE venue_id = ? AND lower(name) = lower(?) AND id != ?', venueId, name, id)) refuse(SPACE_NAME_TAKEN.code, SPACE_NAME_TAKEN.reason, { remedy: SPACE_NAME_TAKEN.remedy })
   // A changed kind must be a live term; an unchanged one may since have been retired.
   await refuseUnknownPreset(input.runPresetId)
   const kindGuard = kind === row.kind_term_id ? sql`1` : assertTerm(kind, 'core.space-kind')
+  if (name !== row.name) guardSpaceName(unit, venueId, name, id)
   unit.add(sql`UPDATE core_spaces SET name = ${name}, kind_term_id = ${kind}, default_capacity = ${pick(input.defaultCapacity, row.default_capacity)},
     performable = ${pick(input.performable, !!row.performable) ? 1 : 0}, exclusive = ${pick(input.exclusive, !!row.exclusive) ? 1 : 0},
     description = ${pick(input.description, row.description)}, access_info = ${pick(input.accessInfo, row.access_info)},
@@ -269,6 +269,12 @@ export async function setSpaceArchived(unit: UnitView, venueId: string, id: stri
     .expect(1, FUTURE_PERFORMANCES)
   unit.audit({ action: 'state', record: ['core.space', id], detail: { archived, venueId } })
   if (archived) unit.announce('core.space.archived', { spaceId: id, venueId }, { record: ['core.space', id] })
+}
+
+// On the statement, so the loser of two saves at once is told the name is taken (core review 1.10).
+function guardSpaceName(unit: UnitView, venueId: string, name: string, except: string | null = null) {
+  unit.add(sql`UPDATE core_venues SET id = id WHERE id = ${venueId}
+    AND NOT EXISTS (SELECT 1 FROM core_spaces WHERE venue_id = ${venueId} AND lower(name) = lower(${name}) AND id IS NOT ${except})`).expect(1, SPACE_NAME_TAKEN)
 }
 
 /** Deletes a space, never the venue's last one (C-17). */
