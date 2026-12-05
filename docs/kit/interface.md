@@ -397,7 +397,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date
-  (`2027-09-01`) is never shifted. Do not call `Intl.DateTimeFormat` in a screen.
+  (`2027-09-01`) is never shifted. A local date and time stored with no zone (`2027-07-01T19:30`)
+  goes through `dateTimeLocal`, which shows it as written. Do not call `Intl.DateTimeFormat` in a screen.
+- **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
+  until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
+  default). Reading `Date.now()` in setup draws one time on the server and another in the browser.
 - **Fields**: `FieldDate` (takes and gives `2027-09-01`), `FieldDateRange` (`{ start, end }`),
   `FieldDateTime` (an instant in milliseconds, entered in the theatre's time zone, which the field
   names when the viewer is somewhere else) and `FieldMoney` (the currency's minor unit, typed in its
