@@ -65,8 +65,9 @@ describe('the console home cards', () => {
 
   it('shows a claim in progress to those who prepare claims, and not once it is paid or cancelled', async () => {
     expect(await count(claimsOpen, treasurer)).toBe(0)
-    const insert = (state: string, n: number) => env.DB.prepare("INSERT INTO fundraising_claims (id, number, state, up_to, rate_percent, currency, created_by, created_at, updated_at) VALUES (?, ?, ?, '2026-12-01', 25, 'GBP', ?, ?, ?)")
-      .bind(newId('gcl'), n, state, treasurer.accountId, DEC_5, DEC_5).run()
+    // A paid claim carries its submission and payment, as the table's checks require.
+    const insert = (state: string, n: number) => env.DB.prepare("INSERT INTO fundraising_claims (id, number, state, up_to, rate_percent, currency, hmrc_reference, submitted_on, paid_on, paid_minor, created_by, created_at, updated_at) VALUES (?, ?, ?, '2026-12-01', 25, 'GBP', ?, ?, ?, ?, ?, ?, ?)")
+      .bind(newId('gcl'), n, state, ...(state === 'paid' ? ['HMRC-1', '2026-11-01', '2026-11-20', 2500] : [null, null, null, null]), treasurer.accountId, DEC_5, DEC_5).run()
     await insert('paid', 1)
     await insert('cancelled', 2)
     expect(await count(claimsOpen, treasurer)).toBe(0)
