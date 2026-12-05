@@ -57,7 +57,7 @@ export async function readMembers(query: Record<string, string | string[] | unde
   const prefix = String(await useSetting('membership.numbers.prefix') ?? '').toLowerCase()
   const digits = typed.toLowerCase().replace(prefix, '').replace(/\s+/g, '')
   // A number held under an account since merged finds the membership through the scope (rule X2).
-  const byNumber = /^\d{1,9}$/.test(digits) ? sql`EXISTS (SELECT 1 FROM membership_members n WHERE n.number = ${Number(digits)} AND n.account_id IN (${accountScope(memberships.accountId)}))` : undefined // not-policy: the shape of a member number
+  const byNumber = /^\d{1,9}$/.test(digits) ? sql`EXISTS (SELECT 1 FROM membership_members n WHERE n.number = ${Number(digits)} AND n.account_id IN (${accountScope(sql`${memberships.accountId}`)}))` : undefined // not-policy: the shape of a member number
   const byPerson = words.length ? sql`${memberships.accountId} IN (${await findAccounts(unit, actor, typed, membersList.id)})` : undefined
   const where = and(read.where(), ne(memberships.state, 'pending'), inArray(memberships.state, ['active', 'ended']), byStatus, typed ? (or(byNumber, byPerson) ?? sql`0`) : undefined)
 
