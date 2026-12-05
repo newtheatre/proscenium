@@ -180,7 +180,7 @@ A first load that fails shows the reason and "Try again"; when the answer is one
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
-`reorder({ id, from, to })` and the page reorders its own array. Every slot of the item passes through, so a row
+`reorder({ id, from, to })` and the page reorders its own array. `flush` drops its frame when it fills a PageSection, as RecordList's does. Every slot of the item passes through, so a row
 can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
 the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
 
@@ -851,6 +851,9 @@ repeated in the empty state.
 - **Columns** ticks optional columns; the choice is kept on the device for each list
   (`core:list-columns:<id>`), is not in the address, and is cleared on sign-out. Below 1024 pixels the
   rows are cards, so the control is not drawn.
+- **Figures:** a column of amounts, counts or levels is marked `figure` (in `defineList` or a `ListColumn`)
+  and sits on the right edge in figures of one width. A `UTable` or `TableOrList` column takes the same
+  with `meta: figureColumn` (an auto-imported kit util); do not write the classes by hand.
 - **Cards** (below 1024 pixels) show the row's label as the title, then up to four columns marked
   `card`. A column whose text the title already says (a name, a reference) is left out, so the next
   one takes its place.
