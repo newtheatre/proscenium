@@ -39,7 +39,12 @@ contributors' own figures.
 **The range** opens on the last closed accounting period, else this month so far, and may be any days
 (a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range of whole
 periods reads the ledger by the period each posting was filed in (`ledgerRangeOf`), so a posting dated
-into a period already closed counts once, in the return for the period it was filed in. A range whose
+into a period already closed counts once, in the return for the period it was filed in. Invoices'
+own figures follow the same rule (cross-module ruling R1): over whole periods an invoice or credit note
+counts in the period its tax point was filed in when it was issued, and a payment in the period its
+received date was filed in when it was recorded (`filedWithinSql`, which repeats the posting's choice
+with the closes of that moment); so one backdated into a closed period counts in the next open one, and
+a filed return never changes. Other ranges count by date. A range whose
 last day is before its first is refused (`finance.vat.backwards`).
 
 ## What Invoices keeps
