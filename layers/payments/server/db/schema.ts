@@ -111,6 +111,8 @@ export const intentParts = defineTable('payments_intent_parts', {
   amountMinor: col.minor('amount_minor').notNull(),
   refundedMinor: col.minor('refunded_minor').notNull().default(0),
   settledAt: col.timestamp('settled_at'),
+  // Ruling R2: what the sale posted as VAT per code its owner named, JSON, set as it settles.
+  soldVat: col.internal(text('sold_vat')),
   createdAt: col.createdAt(),
 }, {
   id: 'pip',
@@ -361,30 +363,22 @@ export const disbursements = defineTable('payments_disbursements', {
   ],
 })
 
-/**
- * What a settled part's sale posted as VAT for each code its owner named, and each refund's share of it
- * (ruling R2), so a refund reverses the sale's own split whatever the registration or rates are by then.
- */
-export const partVat = defineTable('payments_part_vat', {
+/** Each refund's share of its part's sold VAT per code (ruling R2), JSON, so the last refund takes what is left. */
+export const refundVat = defineTable('payments_refund_vat', {
   id: col.id(),
+  refundId: col.ref('payments_refunds'),
   partId: col.ref('payments_intent_parts'),
-  // Null for the sale; a refund's share names the refund.
-  refundId: col.ref('payments_refunds', { nullable: true }),
-  ownerCode: col.internal(text('owner_code').notNull()),
-  // The code it was posted at: none while the theatre was not registered.
-  postedCode: col.internal(text('posted_code').notNull()),
-  grossMinor: col.minor('gross_minor').notNull(),
-  taxMinor: col.minor('tax_minor').notNull(),
+  shares: col.internal(text('shares').notNull()),
   createdAt: col.createdAt(),
 }, {
-  id: 'ppv',
+  id: 'prv',
   realm: 'operational',
   subject: 'none',
   appendOnly: true,
   extra: t => [
-    index('payments_part_vat_part').on(t.partId, t.ownerCode),
-    uniqueIndex('payments_part_vat_once').on(t.partId, sql`coalesce(${t.refundId}, '')`, t.ownerCode),
+    uniqueIndex('payments_refund_vat_refund').on(t.refundId),
+    index('payments_refund_vat_part').on(t.partId),
   ],
 })
 
-export const tables = { providerAccounts, readers, sessions, intents, intentParts, attempts, attemptEvents, refunds, webhookEvents, tillSplits, payees, disbursements, partVat }
+export const tables = { providerAccounts, readers, sessions, intents, intentParts, attempts, attemptEvents, refunds, webhookEvents, tillSplits, payees, disbursements, refundVat }

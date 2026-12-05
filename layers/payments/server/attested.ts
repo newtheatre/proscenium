@@ -2,7 +2,7 @@
 // received in the bank): the Other attempt marked succeeded, and the owner's entries posted against
 // that payment-method account's clearing, with the intent announced.
 import { newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
-import { postEntries, type EntryInput } from '#modules/finance'
+import { postEntries } from '#modules/finance'
 import { addAttempt } from './answers'
 import { createIntent } from './intents'
 import type { OwnerEntry } from './points/settlement'
@@ -46,7 +46,8 @@ export interface AttestedSale {
 export async function postAttested(unit: UnitView, sale: AttestedSale, own: OwnerEntry[]): Promise<void> {
   const total = own.reduce((sum, e) => sum + e.amountMinor, 0)
   if (total !== -sale.amountMinor) throw new Refusal('payments.settlement.part-mismatch', `${sale.owner.module}'s entries for this payment total ${-total}, not ${sale.amountMinor}.`, { status: 500 })
-  const entries: EntryInput[] = await soldEntries(unit, sale.partId, own, sale.owner.module)
+  const { entries, sold } = await soldEntries(own, sale.owner.module)
+  unit.add({ sql: 'UPDATE payments_intent_parts SET sold_vat = ? WHERE id = ?', params: [JSON.stringify(sold), sale.partId] }).expect(1)
   await postEntries(unit, {
     key: `payments:intent:${sale.intentId}:paid`,
     source: { module: 'payments', type: 'payments.intent', id: sale.intentId },
