@@ -387,6 +387,7 @@ async function retry(d: WebhookDelivery) {
           <template v-else>
             <TableOrList
               :rows="log.rows"
+              flush
               :columns="columns"
               :label="t('core.webhooks.log')"
             >

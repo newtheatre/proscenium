@@ -11,7 +11,8 @@ const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<{ currency: string | null, totals: Record<Band, number>, debtors: Debtor[], canSeeBills: boolean }>('/api/invoicing/debtors', { key: 'invoicing:debtors' })
 const tab = ref<'to-us' | 'we-owe'>('to-us')
 const tabs = computed(() => [{ value: 'to-us', label: t('invoicing.screens.owed.to-us') }, { value: 'we-owe', label: t('invoicing.screens.owed.we-owe') }])
-const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, data.value?.currency ?? theatreCurrency.value)
 const facts = computed(() => BANDS.map(b => ({ label: t(`invoicing.screens.owed.bands.${b}`), value: money(data.value?.totals[b] ?? 0) })))
 const describe = (d: Debtor) => [
   t('invoicing.screens.owed.count', { n: d.invoices.length }),

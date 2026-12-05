@@ -283,18 +283,7 @@ useHead({ noscript: [{ key: 'whats-on-filters', innerHTML: '<style>.whats-on-noj
       icon="i-lucide-calendar"
       :title="filtered ? t('public-site.whats-on.none-match') : t('public-site.whats-on.empty')"
       :description="filtered ? t('public-site.whats-on.none-match-description') : t('public-site.whats-on.empty-description')"
-    >
-      <template
-        v-if="filtered"
-        #actions
-      >
-        <UButton
-          to="/whats-on"
-          :label="t('public-site.whats-on.clear-filters')"
-          color="neutral"
-          variant="outline"
-        />
-      </template>
-    </EmptyState>
+      :action="filtered ? { label: t('public-site.whats-on.clear-filters'), to: '/whats-on' } : undefined"
+    />
   </PageFrame>
 </template>
