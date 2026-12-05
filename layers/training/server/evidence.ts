@@ -3,7 +3,7 @@
 // it; verifying writes the `evidence` sign-off and evaluates the award in the same unit (E1).
 import { all, can, createUnit, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { canonicalAccount, holdersOf, notify, stageUpload } from '#modules/core'
+import { attachFile, canonicalAccount, holdersOf, notify, stageUpload } from '#modules/core'
 import { addResponse, slotFormVersion, slotQuiz, slotResponseAnswers } from '#modules/forms'
 import { courseOrRefuse, getStep, type Step } from './courses'
 import { theatreDay } from './days'
@@ -184,7 +184,7 @@ export async function submitEvidence(unit: UnitView, actor: Actor, courseId: str
   const responseId = certificate ? null : await declarationAnswers(unit, actor, { courseId, step, input })
   const at = nowMs()
   insertEvidence(unit, { id, person, courseId, step, input, responseId, by: actor.accountId ?? null, at })
-  if (input.fileId) unit.add({ sql: 'UPDATE core_files SET attached_at = ? WHERE id = ? AND state = \'ready\' AND attached_at IS NULL', params: [at, input.fileId] }).expect(1)
+  if (input.fileId) await attachFile(unit, input.fileId, { slot: EVIDENCE_SLOT, ownerType: EVIDENCE_OWNER, ownerId: id })
   unit.announce('training.evidence.submitted', { evidenceId: id, courseId }, { record: ['training.evidence', id] })
   unit.audit({ action: 'create', record: ['training.evidence', id], detail: { kind: step.kind, step: step.id } })
   const course = await courseOrRefuse(courseId)

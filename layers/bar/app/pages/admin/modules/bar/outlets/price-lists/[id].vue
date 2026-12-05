@@ -21,6 +21,7 @@ const trail = computed(() => [{ label: t('bar.navigation.outlets.label'), to: '/
 
 // The mixer measure is priced by the Mixer choices, never on a list, so it is not shown.
 const sizeName = (p: Product, v: Variant) => p.variants.filter(x => !x.mixerMeasure).length === 1 && v.name === 'Each' ? p.name : `${p.name}, ${v.name}`
+const sold = (v: Variant) => (v.prices.find(x => x.listId === list.value?.id)?.amountMinor ?? null) !== null
 function here(v: Variant): string {
   const p = v.prices.find(x => x.listId === list.value?.id)
   if (!p || p.amountMinor === null) return t('bar.screens.product.not-sold')
@@ -124,8 +125,10 @@ function onStandard(v: Variant): string {
                 :key="v.id"
                 :to="`/admin/modules/bar/products/${p.id}`"
                 :name="sizeName(p, v)"
-                :description="list.standard ? here(v) : t('bar.screens.lists.beside-standard', { here: here(v), standard: onStandard(v) })"
-              />
+                :description="list.standard ? undefined : t('bar.screens.lists.standard-price', { standard: onStandard(v) })"
+              >
+                <span :class="['text-sm tabular-nums', sold(v) ? 'font-medium' : 'text-muted']">{{ here(v) }}</span>
+              </RecordListItem>
             </template>
           </RecordList>
         </PageSection>

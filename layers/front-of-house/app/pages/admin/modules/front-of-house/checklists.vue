@@ -42,6 +42,7 @@ const kinds = computed(() => (['tick', 'reading'] as const).map(value => ({ valu
 const venueItems = computed(() => [{ value: ANY, label: t('front-of-house.any-venue') }, ...(choices.value?.venues ?? []).map(v => ({ value: v.id, label: v.name }))])
 const dutyItems = computed(() => [{ value: ANY, label: t('front-of-house.checklists.any-duty') }, ...(choices.value?.duties ?? []).map(d => ({ value: d.id, label: d.name }))])
 const venueName = (id: string | null) => id ? choices.value?.venues.find(v => v.id === id)?.name ?? '' : t('front-of-house.any-venue')
+const describe = (list: Checklist) => [t(`front-of-house.checklists.moment.${list.moment}`), venueName(list.venueId), t('front-of-house.checklists.items', { count: list.items.length })].join(' · ')
 
 // A row's own key for dragging: its id once saved, made here until then.
 const blankItem = (): FormItem => ({ key: crypto.randomUUID(), label: '', help: null, kind: 'tick', unit: '', required: true })
@@ -156,6 +157,7 @@ const fhChecklistForm = useFormRef('fhChecklistForm')
               :title="t('front-of-house.checklists.empty.title')"
               :description="t('front-of-house.checklists.empty.description')"
               icon="i-lucide-list-checks"
+              :action="{ label: t('front-of-house.checklists.add-button'), icon: 'i-lucide-plus', onClick: add }"
             />
             <RecordList
               v-else
@@ -165,7 +167,7 @@ const fhChecklistForm = useFormRef('fhChecklistForm')
                 v-for="list in d.checklists"
                 :key="list.id"
                 :name="list.name"
-                :description="[t(`front-of-house.checklists.moment.${list.moment}`), venueName(list.venueId), t('front-of-house.checklists.items', { count: list.items.length })].join(' · ')"
+                :description="describe(list)"
               >
                 <RowActions
                   :items="actions(list)"
@@ -183,7 +185,7 @@ const fhChecklistForm = useFormRef('fhChecklistForm')
                   v-for="list in d.archived"
                   :key="list.id"
                   :name="list.name"
-                  :description="[t(`front-of-house.checklists.moment.${list.moment}`), venueName(list.venueId), t('front-of-house.checklists.items', { count: list.items.length })].join(' · ')"
+                  :description="describe(list)"
                   muted
                 >
                   <UButton

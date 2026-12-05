@@ -1,29 +1,24 @@
-<!-- The licensing export (BAR-44): a button that asks for the days, starting from those given, and
-     downloads the CSV file for them. -->
+<!-- The licensing export (BAR-44): a window that asks for the days, starting from those given, and
+     downloads the CSV file for them. The page opens it from its actions. -->
 <script setup lang="ts">
 const props = defineProps<{ days: { start: string, end: string } }>()
+const open = defineModel<boolean>('open', { default: false })
 const { t } = useT()
-const chosen = ref<{ start: string, end: string } | null>(null)
-const href = computed(() => chosen.value?.start && chosen.value.end ? `/api/bar/age-checks/export?from=${chosen.value.start}&to=${chosen.value.end}` : undefined)
+const chosen = ref<{ start: string, end: string }>({ start: '', end: '' })
+watch(open, (now) => {
+  if (now) chosen.value = { ...props.days }
+}, { immediate: true })
+const href = computed(() => chosen.value.start && chosen.value.end ? `/api/bar/age-checks/export?from=${chosen.value.start}&to=${chosen.value.end}` : undefined)
 </script>
 
 <template>
-  <UButton
-    icon="i-lucide-download"
-    color="neutral"
-    variant="outline"
-    :label="t('bar.screens.age-checks.export')"
-    @click="chosen = { ...props.days }"
-  />
   <UModal
-    :open="!!chosen"
+    v-model:open="open"
     :title="t('bar.screens.age-checks.export')"
     :description="t('bar.screens.age-checks.export-help')"
-    @update:open="v => { if (!v) chosen = null }"
   >
     <template #body>
       <UFormField
-        v-if="chosen"
         :label="t('bar.screens.age-checks.days-filter')"
         required
       >
@@ -38,7 +33,7 @@ const href = computed(() => chosen.value?.start && chosen.value.end ? `/api/bar/
         download
         icon="i-lucide-download"
         :label="t('bar.screens.age-checks.export-download')"
-        @click="chosen = null"
+        @click="open = false"
       />
     </template>
   </UModal>

@@ -43,29 +43,29 @@ const where = computed(() => location.value === ALL ? [{ accessorKey: 'location'
 const heldColumns = computed(() => [
   { accessorKey: 'name', header: t('bar.screens.stock-levels.item') },
   ...where.value,
-  { id: 'quantity', header: t('bar.screens.stock-reports.quantity') },
-  { id: 'value', header: t('bar.screens.stock-reports.value') },
+  { id: 'quantity', header: t('bar.screens.stock-reports.quantity'), meta: figureColumn },
+  { id: 'value', header: t('bar.screens.stock-reports.value'), meta: figureColumn },
 ])
 const MOVES = ['opening', 'delivered', 'sold', 'wasted', 'adjusted', 'moved', 'closing'] as const
 const movedColumns = computed(() => [
   { accessorKey: 'name', header: t('bar.screens.stock-levels.item') },
   ...where.value,
-  ...MOVES.map(m => ({ id: m, header: t(`bar.screens.stock-reports.moves.${m}`) })),
+  ...MOVES.map(m => ({ id: m, header: t(`bar.screens.stock-reports.moves.${m}`), meta: figureColumn })),
 ])
 // On a phone: only the kinds of movement there were, in a line under the item.
 const movedLine = (r: Moved) => MOVES.slice(1, -1).filter(m => r[m]).map(m => `${t(`bar.screens.stock-reports.moves.${m}`)} ${brief(r, r[m])}`).join(', ')
-const wastedColumns = [
+const wastedColumns = computed(() => [
   { accessorKey: 'reason', header: t('bar.screens.stock-reports.reason') },
   { accessorKey: 'name', header: t('bar.screens.stock-levels.item') },
-  { id: 'quantity', header: t('bar.screens.stock-reports.quantity') },
-  { id: 'value', header: t('bar.screens.stock-reports.value') },
-]
-const countColumns = [
+  { id: 'quantity', header: t('bar.screens.stock-reports.quantity'), meta: figureColumn },
+  { id: 'value', header: t('bar.screens.stock-reports.value'), meta: figureColumn },
+])
+const countColumns = computed(() => [
   { id: 'approved', header: t('bar.screens.stock-reports.approved') },
   { accessorKey: 'location', header: t('bar.screens.stock-reports.location') },
-  { id: 'items', header: t('bar.screens.stock-reports.items') },
-  { id: 'value', header: t('bar.screens.stock-reports.value') },
-]
+  { id: 'items', header: t('bar.screens.stock-reports.items'), meta: figureColumn },
+  { id: 'value', header: t('bar.screens.stock-reports.value'), meta: figureColumn },
+])
 const countTo = (c: Count) => `/console/bar/stock/stocktakes/${c.stocktakeId}`
 </script>
 

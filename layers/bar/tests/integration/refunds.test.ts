@@ -167,3 +167,22 @@ describe('refunding a bar sale', () => {
     await expect(env.DB.prepare('DELETE FROM bar_sale_reversals').run()).rejects.toThrow(/never deleted/)
   })
 })
+
+describe('refunding a discounted line by quantity (cross-module ruling R7)', () => {
+  it('gives back each unit\'s share of what was taken, so the whole line can be refunded unit by unit', async () => {
+    const discounter = person(['payments.session.open', 'payments.attempt.attest', 'bar.sale.sell', 'bar.sale.discount'], { reassertedAt: NOW })
+    await commit(unit => openSession(unit.view(), { accountId: discounter.accountId!, pointLabel: 'Bar', floatMinor: 0 }))
+    const complaint = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'bar.discount-reason' AND slug = 'complaint'"))[0]!.id
+    const lines = [{ variantId: stock.ale, quantity: 2, discount: { amountMinor: 200, reasonTermId: complaint } }]
+    const sold = await send('POST', '/api/payments/till/sale', { panels: [{ basket: 'bar', input: { outletId: stock.outlet, clientKey: 'refund-2-xxxxxxx', lines, expectedTotalMinor: 800 } }] }, discounter)
+    expect(sold.status, JSON.stringify(sold.body)).toBe(200)
+    await inContext(() => attest({ intentId: sold.body.intentId, providerAccountId: cash, method: 'cash' }), discounter)
+    const ref = (await rows<{ reference: string }>("SELECT reference FROM bar_sales WHERE client_key = 'refund-2-xxxxxxx'"))[0]!.reference
+    const lineId = (await send('GET', `/api/bar/sales/${ref}`, undefined)).body.sale.lines[0].id
+    const give = (expectedTotalMinor: number) => send('POST', `/api/bar/sales/${ref}/refund`, { reasonTermId: stock.reason, stockOutcome: 'returned', lines: [{ lineId, quantity: 1 }], expectedTotalMinor })
+    expect((await give(500)).body).toMatchObject({ code: 'bar.refund.total-changed', reason: 'The refund comes to £4.00, not £5.00.' })
+    expect((await give(400)).body).toMatchObject({ amountMinor: 400 })
+    expect((await give(400)).body).toMatchObject({ amountMinor: 400 })
+    expect(await rows('SELECT sum(amount_minor) AS total FROM bar_sale_reversals WHERE sale_line_id = ?', lineId)).toEqual([{ total: 800 }])
+  })
+})

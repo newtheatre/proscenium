@@ -78,7 +78,7 @@ useHead({ title: () => t('inventory.labels.title') })
         >
           <ul
             class="grid gap-3 print:gap-2"
-            :class="d.size === 'large' ? 'grid-cols-1 sm:grid-cols-2 print:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 print:grid-cols-4'"
+            :class="d.size === 'large' ? 'grid-cols-1 sm:grid-cols-2 print:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 print:grid-cols-3'"
             :aria-label="t('inventory.labels.title')"
           >
             <li
@@ -93,7 +93,7 @@ useHead({ title: () => t('inventory.labels.title') })
               />
               <div class="min-w-0 space-y-0.5">
                 <p
-                  class="font-mono font-semibold tracking-wide"
+                  class="font-mono font-semibold tracking-wide whitespace-nowrap"
                   :class="d.size === 'large' ? 'text-xl' : 'text-base'"
                 >
                   {{ label.tag }}

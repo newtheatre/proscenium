@@ -54,7 +54,7 @@ provideFormsUploads(slug, responseId, place)
 const answers = ref<Answers>(form.value.draft?.answers ?? {})
 const pageId = ref<string | null>(form.value.draft?.pageId ?? null)
 const challenge = ref('')
-const failure = ref<{ reason: string, remedy?: string } | null>(null)
+const failure = ref<ReturnType<typeof toRefusal> | null>(null)
 const reference = ref('')
 const marking = ref<ShownMarking | null>(null)
 
@@ -131,7 +131,7 @@ async function send(kept: Answers): Promise<boolean> {
   }
   catch (e) {
     const refusal = toRefusal(e)
-    failure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    failure.value = refusal
     // The form closed or filled while they were answering: show the page as it now stands.
     if (refusal.code.startsWith('forms.link.')) await refresh()
     return false
@@ -190,14 +190,7 @@ async function send(kept: Answers): Promise<boolean> {
           {{ t('forms.screens.answer.closes', { when: dateTime(form.closesAt) }) }}
         </template>
       </p>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :title="failure.reason"
-        :description="failure.remedy"
-      />
+      <RefusalNotice :refusal="failure" />
       <FormsFill
         v-model="answers"
         :definition="form.definition"

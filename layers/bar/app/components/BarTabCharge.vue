@@ -190,7 +190,6 @@ const closeEmpty = (tab: Tab) => run(async () => {
             color="neutral"
             variant="outline"
             :loading="busy"
-            :disabled="!name.trim()"
             :label="adding ? t('bar.tabs.new.open-and-add', { total: money(totalMinor) }) : t('bar.tabs.new.open')"
           />
         </UForm>

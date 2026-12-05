@@ -545,6 +545,7 @@ for any other screen:
 
 - `integer`: a number box with steppers, kept inside the setting's `min` and `max`.
 - `money`: `FieldMoney`.
+- `date`: `FieldDate`, kept inside the setting's `min` and `max` (written like `2027-09-01`).
 - `duration`, and the period of a `rate`: the kit's `DurationInput`, a number and a unit from seconds
   to years. It takes and gives whole seconds and offers only the units the setting's limits allow, so
   nobody types `30m` by hand.
@@ -626,8 +627,8 @@ const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number
 - **The head** (paper only): the theatre's logo in its light version (`BrandMark paper`), or its
   name; when it was printed; the title in the brand's heading font with an optional subtitle and a
   `#head` slot; and a rule in the brand's colour. The page's own on-screen heading and buttons take
-  `print:hidden`, so the title appears once. Inside `PageFrame`, the console's bar and toolbar leave
-  the paper by themselves.
+  `print:hidden`, so the title appears once. Everything outside the sheet (the shell's header and
+  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`.
 - **The foot**, on every page: the theatre and when it was printed on the left, "Page 1 of 3" on
   the right. Both are `@page` margin boxes (`app/utils/print.ts`), which replace the browser's own
   address and date.

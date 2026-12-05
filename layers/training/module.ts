@@ -172,6 +172,19 @@ export default defineModule({
     'core.practice-opener': [{ id: 'training' }],
     // C-70: sessions the person has a place on or trains, in their one calendar feed.
     'core.calendar-feed': [{ id: 'training.sessions', file: 'sessions', from: ['training_courses.title', 'core_spaces.name', 'core_venues.name'] }],
+    // A course's category, offered in the course dialog and as a filter on both course lists.
+    'core.vocabulary': [{
+      id: 'training.course-category',
+      label: 'Course categories',
+      description: 'Groups courses by area, such as safety or front of house, on the course lists.',
+      terms: [
+        { slug: 'safety', label: 'Safety' },
+        { slug: 'front-of-house', label: 'Front of house' },
+        { slug: 'technical', label: 'Technical' },
+        { slug: 'stage-management', label: 'Stage management' },
+        { slug: 'production', label: 'Production' },
+      ],
+    }],
     // TR-42: "Create a quiz" in the step editor starts from this template.
     'forms.template': [{ id: 'training.quiz', file: 'quiz' }],
     // A marked form on a course, for its quiz steps (Q1).

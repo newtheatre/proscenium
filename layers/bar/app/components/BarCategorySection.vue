@@ -92,6 +92,7 @@ const needsPrice = (p: Product) => p.active && p.variants.some(v => v.active && 
     </p>
     <RecordList
       v-else-if="searching"
+      flush
       :label="category.name"
     >
       <RecordListItem
