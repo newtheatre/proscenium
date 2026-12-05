@@ -48,6 +48,7 @@ async function created(id: string, name: string) {
         icon="i-lucide-mail"
         :title="t('communications.lists.empty')"
         :description="t('communications.lists.empty-help')"
+        :action="data?.canManage ? { label: t('communications.lists.new'), icon: 'i-lucide-plus', onClick: () => { adding = true } } : undefined"
       />
       <div
         v-else
