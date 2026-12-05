@@ -362,7 +362,7 @@ export const faults = defineTable('inventory_faults', {
   loanId: col.ref('inventory_loans', { nullable: true }),
   inspectionId: col.ref('inventory_inspections', { nullable: true }),
   productionId: col.ref('core_productions', { nullable: true }),
-  reportedBy: col.account('reported_by', { role: 'actor', nullable: true }),
+  reportedBy: col.account('reported_by', { role: 'subject', nullable: true }),
   resolution: col.freeText(text('resolution')),
   closedBy: col.account('closed_by', { role: 'actor', nullable: true }),
   closedAt: col.timestamp('closed_at'),
@@ -371,6 +371,7 @@ export const faults = defineTable('inventory_faults', {
 }, {
   id: 'kft',
   realm: 'operational',
+  subject: { account: 'reported_by', unlinked: 'staff' },
   retention: 'inventory.faults.keep-for',
   extra: t => [
     index('inventory_faults_item').on(t.itemId, t.state),

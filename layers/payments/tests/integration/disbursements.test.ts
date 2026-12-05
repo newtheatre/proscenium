@@ -154,6 +154,38 @@ describe('bank details', () => {
     expect(await inContext(() => bankCount.value(me), me)).toBe(0)
   })
 
+  describe('after a merge, where both accounts had saved details', () => {
+    const held = (accountId: string) => rows<{ last_digits: string | null }>('SELECT last_digits FROM payments_payees WHERE account_id = ? ORDER BY last_digits', accountId)
+    async function merged(): Promise<string> {
+      const survivor = person([])
+      const other = person([])
+      for (const a of [survivor, other]) await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Jo Bloggs', 'staff', ?)").bind(a.accountId, NOV_24).run()
+      await commit(unit => savePayee(unit.view(), { module: 'core', id: survivor.accountId! }, { accountName: 'Jo', sortCode: '333333', accountNumber: '33333333' }))
+      setClock(NOV_24 + DAY)
+      await commit(unit => savePayee(unit.view(), { module: 'core', id: other.accountId! }, { accountName: 'Jo', sortCode: '444444', accountNumber: '44444444' }))
+      // The end state of a merge: the other account points at the survivor and its row moved there.
+      await env.DB.batch([
+        env.DB.prepare('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?').bind(survivor.accountId, other.accountId),
+        env.DB.prepare('UPDATE payments_payees SET account_id = ? WHERE account_id = ?').bind(survivor.accountId, other.accountId),
+      ])
+      setClock(NOV_24)
+      return survivor.accountId!
+    }
+
+    it('removing them clears every set the person holds', async () => {
+      const survivor = await merged()
+      expect((await call(handle, 'DELETE', '/api/payments/payees/mine', { actor: person([], { accountId: survivor }) })).status).toBe(200)
+      expect(await held(survivor)).toEqual([{ last_digits: null }, { last_digits: null }])
+    })
+
+    it('saving new ones leaves only those held', async () => {
+      const survivor = await merged()
+      const res = await call(handle, 'PUT', '/api/payments/payees/mine', { actor: person([], { accountId: survivor }), body: { accountName: 'Jo', sortCode: '555555', accountNumber: '55555555' } })
+      expect(res.status).toBe(200)
+      expect(await held(survivor)).toEqual([{ last_digits: null }, { last_digits: '55' }])
+    })
+  })
+
   it('are cleared once unused for payments.payees.keep-for, counted from the last payment', async () => {
     const used = person([])
     const idle = person([])

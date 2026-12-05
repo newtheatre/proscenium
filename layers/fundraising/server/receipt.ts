@@ -53,7 +53,7 @@ export async function receive(unit: UnitView, part: Part): Promise<OwnerEntry[]>
     donationId: gift!.id, fundId: gift!.fund_id, campaignId: gift!.campaign_id, productionId: gift!.production_id,
     amountMinor: gift!.amount_minor, channel: gift!.channel,
   }, { record: ['fundraising.donation', gift!.id] })
-  const declared = await declareOnReceipt(unit, gift!)
+  const declared = recorded?.declared ?? await declareOnReceipt(unit, gift!)
   const giftAid = await settleGiftAid(unit, { ...gift!, received_on: receivedOn, gift_aid: 'none', gift_aid_reason: null }, receivedOn, declared)
   await settleSmallGift(unit, gift!, part, giftAid.covered)
   await thank(unit, gift!, receivedOn, giftAid)

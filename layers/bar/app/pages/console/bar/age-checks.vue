@@ -18,21 +18,16 @@ const { confirm } = useConfirm()
 const toast = useToast()
 
 // Filters live in the address.
-const ALL = 'all'
+const ALL = ALL_VALUES
+const param = useAddressFilter()
 const range = computed({
   get: () => ({ start: (route.query.from as string | undefined) ?? '', end: (route.query.to as string | undefined) ?? '' }),
   set: (v: { start: string, end: string }) => {
     if (v.start && v.end) void router.replace({ query: { ...route.query, from: v.start, to: v.end } })
   },
 })
-const outlet = computed({
-  get: () => (route.query.outlet as string | undefined) ?? ALL,
-  set: (v: string) => void router.replace({ query: { ...route.query, outlet: v === ALL ? undefined : v } }),
-})
-const outcome = computed({
-  get: () => (route.query.outcome as string | undefined) ?? ALL,
-  set: (v: string) => void router.replace({ query: { ...route.query, outcome: v === ALL ? undefined : v } }),
-})
+const outlet = param('outlet')
+const outcome = param('outcome')
 const query = computed(() => ({
   from: range.value.start || undefined,
   to: range.value.end || undefined,
@@ -85,6 +80,7 @@ const covered = ref<number | null>(null)
 // The signature that reaches latest, which the offered days follow on from.
 const lastSigned = computed(() => [...(data.value?.reviews ?? [])].sort((a, b) => b.toDay.localeCompare(a.toDay))[0])
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const signForm = useFormRef('signForm')
 function startSigning() {
   // The days not yet signed, up to today: the usual signature, and the dates can still be changed.
   const next = data.value?.nextReview
@@ -121,6 +117,11 @@ async function sign() {
 const days = (r: Review) => dayRange(r.fromDay, r.toDay)
 // The licensing export's days: the register's filter when one is set, else the days a check would cover next.
 const exportDays = computed(() => range.value.start ? range.value : { start: data.value?.nextReview.fromDay ?? '', end: data.value?.nextReview.toDay ?? '' })
+const exporting = ref(false)
+const pageActions = computed(() => [
+  ...(data.value?.canReview ? [{ label: t('bar.screens.age-checks.sign'), icon: 'i-lucide-signature', onSelect: startSigning }] : []),
+  ...(data.value?.canExport ? [{ label: t('bar.screens.age-checks.export'), icon: 'i-lucide-download', lesser: true, onSelect: () => { exporting.value = true } }] : []),
+])
 </script>
 
 <template>
@@ -129,16 +130,7 @@ const exportDays = computed(() => range.value.start ? range.value : { start: dat
     :description="t('bar.screens.age-checks.description-page')"
   >
     <template #primary>
-      <BarLicensingExport
-        v-if="data?.canExport"
-        :days="exportDays"
-      />
-      <UButton
-        v-if="data?.canReview"
-        icon="i-lucide-signature"
-        :label="t('bar.screens.age-checks.sign')"
-        @click="startSigning()"
-      />
+      <PageActions :actions="pageActions" />
     </template>
     <p
       v-if="data"
@@ -181,7 +173,10 @@ const exportDays = computed(() => range.value.start ? range.value : { start: dat
             v-if="d.reviews.length"
             :title="t('bar.screens.age-checks.signatures')"
           >
-            <RecordList :label="t('bar.screens.age-checks.signatures')">
+            <RecordList
+              flush
+              :label="t('bar.screens.age-checks.signatures')"
+            >
               <RecordListItem
                 v-for="r in d.reviews"
                 :key="r.id"
@@ -310,6 +305,7 @@ const exportDays = computed(() => range.value.start ? range.value : { start: dat
         <UForm
           v-if="signing"
           id="bar-sign"
+          ref="signForm"
           :state="signing"
           :validate="() => needs({ days: signing?.days.start && signing?.days.end })"
           class="space-y-4"
@@ -349,9 +345,15 @@ const exportDays = computed(() => range.value.start ? range.value : { start: dat
         <UButton
           type="submit"
           form="bar-sign"
+          :loading="signForm?.loading"
           :label="t('bar.screens.age-checks.sign-confirm')"
         />
       </template>
     </UModal>
+    <BarLicensingExport
+      v-if="data?.canExport"
+      v-model:open="exporting"
+      :days="exportDays"
+    />
   </PageFrame>
 </template>

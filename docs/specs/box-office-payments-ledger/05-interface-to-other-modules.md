@@ -24,6 +24,7 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `reversePosting(uow, postingId, reason)` | write | Adds the mirror-image posting with `reverses_id` set |
 | `accountFor(systemKey, scope?)` | read | The account id behind a system key, such as the clearing account of a provider account |
 | `balances(filter)` | read | Totals by account, period, production or performance. The only way another module reads the ledger |
+| `performanceBalances(filter, performances)` | read | The same totals by account and performance, for the performances a subquery selects, in one read, with when each last moved |
 | `isPeriodOpen(date)` | read | For screens that warn before a late posting |
 | `accountsOf(module, kind?)`, `incomeSources()`, `accountCodes(ids)` | read | Accounts given to a module; the system-keyed income accounts a budget line may read; account codes by id. Other modules read no `finance_` table |
 
