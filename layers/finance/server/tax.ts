@@ -188,6 +188,31 @@ export async function splitVat(entries: InclusiveEntry[], side: 'output' | 'inpu
   return out
 }
 
+/**
+ * Splits VAT-inclusive entries at VAT already worked out (ruling R2), keyed by each entry's code: each
+ * code's tax shared across its entries by amount, the rest on the largest, at the code given.
+ */
+export function splitVatGiven(entries: InclusiveEntry[], side: 'output' | 'input', given: Map<string, { code: string, taxMinor: number }>): EntryInput[] {
+  const out: EntryInput[] = entries.map(e => ({ ...e, taxCode: given.get(e.taxCode ?? 'none')?.code ?? 'none', taxMinor: 0 }))
+  const vat = new Map<string, number>()
+  for (const [owner, { code, taxMinor }] of given) {
+    const at = entries.flatMap((e, i) => ((e.taxCode ?? 'none') === owner ? [i] : []))
+    if (!taxMinor || !at.length) continue
+    const total = at.reduce((n, i) => n + entries[i]!.amountMinor, 0)
+    const largest = at.reduce((a, b) => (Math.abs(entries[b]!.amountMinor) > Math.abs(entries[a]!.amountMinor) ? b : a))
+    let left = taxMinor
+    for (const i of at.filter(i => i !== largest)) {
+      const share = total ? Math.round(taxMinor * entries[i]!.amountMinor / total) : 0
+      out[i] = { ...out[i]!, amountMinor: entries[i]!.amountMinor - share, taxMinor: share }
+      left -= share
+    }
+    out[largest] = { ...out[largest]!, amountMinor: entries[largest]!.amountMinor - left, taxMinor: left }
+    vat.set(code, (vat.get(code) ?? 0) + taxMinor)
+  }
+  for (const [code, amountMinor] of vat) out.push({ account: { key: `finance.vat-${side}` }, amountMinor, forModule: 'finance', taxCode: code, taxMinor: 0 })
+  return out
+}
+
 /** The tax code a price sells at when its product or ticket type names none (FIN-07). */
 export async function defaultTaxCode(): Promise<string> {
   return await useSetting('finance.tax.default-code') as string
