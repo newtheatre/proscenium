@@ -16,7 +16,7 @@ const editing = ref<TaxCode | null>(null)
 const open = ref(false)
 const form = reactive({ code: '', label: '', rate: 0, inScope: true, active: true, key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const codeForm = useFormRef('codeForm')
 function openAdd() {
   editing.value = null
   Object.assign(form, { code: '', label: '', rate: 0, inScope: true, active: true, key: crypto.randomUUID() })
@@ -30,7 +30,6 @@ function openEdit(c: TaxCode) {
   open.value = true
 }
 async function save() {
-  busy.value = true
   refusal.value = null
   const rateBasisPoints = Math.round(form.rate * 100)
   try {
@@ -52,9 +51,6 @@ async function save() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -117,6 +113,7 @@ async function save() {
       <template #body>
         <UForm
           id="tax-code"
+          ref="codeForm"
           :state="form"
           :validate="() => needs({ code: editing ? true : form.code, label: form.label })"
           class="space-y-4"
@@ -184,7 +181,7 @@ async function save() {
         <UButton
           type="submit"
           form="tax-code"
-          :loading="busy"
+          :loading="codeForm?.loading"
           :label="editing ? t('finance.screens.tax-codes.save') : t('finance.screens.tax-codes.add-button')"
         />
       </template>
