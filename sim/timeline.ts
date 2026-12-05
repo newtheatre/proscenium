@@ -47,6 +47,8 @@ function festival() {
   for (const p of people.filter(p => SIGN_UPS[p.role])) {
     const at = within(start, start + (end - start) * 0.4)
     put(lead, at, p, 'sign-in')
+    // The dry run leaves the festival's crew shifts alone; only its door shifts are taken.
+    if (process.env.NO_CREW) continue
     const [duty, count] = SIGN_UPS[p.role]!
     put(lead, at + 120_000 + random.int(0, 600) * 1000, p, 'crew-sign-up', { duty, count, venue: p.venue ? VENUE_OF[p.venue] ?? p.venue : '' })
   }

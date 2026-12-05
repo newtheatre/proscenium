@@ -277,8 +277,52 @@ const steps: Record<string, () => Promise<void>> = {
     save()
     for (let i = 0; i < perfs.length; i += 20) {
       const r = await api(client, 'POST', `/api/front-of-house/rota-templates/${state.doorTemplateId}/apply`, { performanceIds: perfs.slice(i, i + 20).map(p => p.id) })
-      console.log('applied', i, JSON.stringify(r).slice(0, 200))
+      const shiftIds = (r.added as { shiftIds: string[] }[]).flatMap(a => a.shiftIds)
+      if (shiftIds.length) await api(client, 'POST', '/api/front-of-house/shifts/publish', { shiftIds })
+      console.log('applied', i, 'published', shiftIds.length, 'skipped', JSON.stringify(r.skipped).slice(0, 200))
     }
+  },
+
+  // Two small productions on Tue 8 Dec for the dry run: a ticketed play twice in Spears and a walk-up
+  // gig on Wolf Stage, published outside the festival season so the board is untouched.
+  async dryrun() {
+    const day = process.env.DRY_DAY ?? '2026-12-08'
+    const shows = [
+      { title: 'Dry run: The Rehearsal', ticketed: true, perfs: [['Ramphal Building', 'Spears Theatre', '13:00', '14:00'], ['Ramphal Building', 'Spears Theatre', '19:00', '20:30']] },
+      { title: 'Dry run: Soundcheck Sessions', ticketed: false, perfs: [['Wolf Stage', 'Wolf Stage', '17:00', '18:00']] },
+    ]
+    state.dry ??= {}
+    const out: object[] = []
+    for (const show of shows) {
+      const id = state.dry[show.title] ??= (await api(client, 'POST', '/api/core/productions', { title: show.title, kind: 'event', summary: 'A dry run for the festival simulation.', capacity: 40, freeTurnUp: !show.ticketed, effectsConfirmedNone: true, advisoriesConfirmedNone: true })).id
+      save()
+      const ids: string[] = state.dry[`${show.title} perfs`] ??= []
+      for (const [venue, space, from, to] of show.perfs.slice(ids.length)) {
+        ids.push((await api(client, 'POST', `/api/core/productions/${id}/performances`, { venueId: state.venues[venue!], spaceId: state.spaces[space!], startsAt: `${day}T${from}`, endsAt: `${day}T${to}` })).id)
+        save()
+      }
+      if (show.ticketed && !state.dry[`${show.title} priced`]) {
+        const { bandId } = await api(client, 'POST', `/api/box-office/productions/${id}/bands`, { name: 'General admission' })
+        await api(client, 'POST', `/api/box-office/productions/${id}/prices`, { prices: [{ bandId, ticketTypeId: state.ticketTypeId, amountMinor: 0 }] })
+        state.dry[`${show.title} priced`] = true
+        save()
+      }
+      if (!state.dry[`${show.title} published`]) {
+        const terms = (await api<{ terms: { id: string, label: string }[] }>(client, 'GET', '/api/core/vocabularies/core.production-category')).terms
+        await api(client, 'PATCH', `/api/core/productions/${id}`, { categoryTermId: terms.find(t => t.label === (show.ticketed ? 'Theatre' : 'Music'))!.id })
+        await api(client, 'POST', `/api/core/productions/${id}/publish`, {})
+        state.dry[`${show.title} published`] = true
+        save()
+      }
+      show.perfs.forEach(([, space, from, to], i) => out.push({ id: ids[i], productionId: id, title: show.title, space, startsAt: Date.parse(`${day}T${from}:00Z`), endsAt: Date.parse(`${day}T${to}:00Z`), ticketed: show.ticketed, category: 'Theatre' }))
+    }
+    writeFileSync('sim/out/performances-dryrun.json', JSON.stringify(out, null, 1))
+    state.doorTemplateId ??= (await api(client, 'POST', '/api/front-of-house/rota-templates', { name: 'Festival door', lines: [{ dutyId: state.duties.Steward, places: 1 }] })).templateId
+    save()
+    const r = await api(client, 'POST', `/api/front-of-house/rota-templates/${state.doorTemplateId}/apply`, { performanceIds: out.map(p => (p as { id: string }).id) })
+    const shiftIds = (r.added as { shiftIds: string[] }[]).flatMap(a => a.shiftIds)
+    if (shiftIds.length) await api(client, 'POST', '/api/front-of-house/shifts/publish', { shiftIds })
+    console.log('door shifts published', shiftIds.length)
   },
 
   // Publishes the crew shifts and opens the crew call. SIZE tries a bigger batch (the route takes 200).

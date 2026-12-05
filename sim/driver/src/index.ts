@@ -4,6 +4,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { HANDLERS, type Action, type Ctx, type Outcome } from './actions'
 
+const NEEDS_SESSION = new Set(['crew-sign-up', 'door-sweep', 'headcount', 'plan-add'])
+
 interface Env { APP: Fetcher, STORE: R2Bucket, CLOCK: DurableObjectNamespace<Clock>, PERSON: DurableObjectNamespace<Person> }
 
 const minuteKey = (ms: number) => new Date(ms).toISOString().slice(0, 16)
@@ -123,6 +125,13 @@ export class Person extends DurableObject<Env> {
       setCookie: c => this.sql.exec('INSERT INTO state (k, v) VALUES (\'cookie\', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', c),
     }
     try {
+      // Staff actions need a session; an actor whose sign-in never ran signs in first.
+      const signed = () => this.sql.exec('SELECT v FROM state WHERE k = \'signed\'').toArray().length > 0
+      if (action.kind === 'sign-in' || (NEEDS_SESSION.has(action.kind) && !signed())) {
+        const s = await HANDLERS['sign-in']!(ctx, action)
+        if (s.status < 400) this.sql.exec('INSERT OR REPLACE INTO state (k, v) VALUES (\'signed\', \'1\')')
+        if (action.kind === 'sign-in') return { ...base, ok: s.status < 400, status: s.status, ms: s.ms, waited: (s as { waited?: number }).waited, detail: s.detail }
+      }
       const r = await handler(ctx, action)
       const wanted = action.expect ?? 'ok'
       const ok = wanted === 'ok' ? r.status >= 200 && r.status < 400 : r.status >= 400 && r.status < 500
