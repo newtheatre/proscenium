@@ -5,6 +5,7 @@ import { api, ownerClient } from './lib/client'
 
 const STATE = 'sim/out/seed-state.json'
 const state: Record<string, any> = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {}
+const festival = (): string => typeof state.festivalId === 'string' ? state.festivalId : state.festivalId.festivalId
 const save = () => writeFileSync(STATE, JSON.stringify(state, null, 1))
 const client = await ownerClient()
 
@@ -103,6 +104,51 @@ const steps: Record<string, () => Promise<void>> = {
     state.importId = preview.id
     save()
     console.log(JSON.stringify(preview, null, 1).slice(0, 4000))
+  },
+
+  // Moves an applied programme to new dates: undoes the import, then re-dates the season and festival days.
+  // Then run redate.ts, push, and the programme and mapping steps again with the new COMMIT.
+  async redate() {
+    const first = process.env.FIRST_DAY
+    if (!first) throw new Error('Set FIRST_DAY=YYYY-MM-DD')
+    const days = [0, 1, 2, 3].map(i => new Date(Date.parse(`${first}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10))
+    if (state.importId) {
+      const seen = await api(client, 'GET', `/api/core/imports/${state.importId}`)
+      if (seen.state === 'applied') console.log('undo', (await api(client, 'POST', `/api/core/imports/${state.importId}/undo`, {})))
+    }
+    await api(client, 'PATCH', `/api/core/seasons/${state.seasonId}`, { startsOn: days[0], endsOn: days[3] })
+    await api(client, 'PUT', `/api/festival/festivals/${festival()}/days`, { days: days.map(operatingDay => ({ operatingDay, label: null, gridFrom: null, gridUntil: null, note: null })) })
+  },
+
+  // Brings every imported show onto the programme board, marks walk-up shows free, prices the
+  // ticketed ones at nothing, publishes the season and then the board (WSAF: theatres and FAB ticketed).
+  async board() {
+    const plan = await api(client, 'POST', `/api/programme-planning/seasons/${state.seasonId}/plan`, {})
+    state.planId = plan.planId
+    save()
+    console.log('brought', (await api(client, 'POST', `/api/programme-planning/plans/${plan.planId}/bring-all`, {})).brought)
+    const { productions } = await api<{ productions: { id: string, title: string }[] }>(client, 'GET', `/api/programme-planning/plans/${plan.planId}/productions`)
+    state.ticketTypeId ??= (await api(client, 'POST', '/api/box-office/ticket-types', { name: 'Free ticket', kind: 'standard' })).ticketTypeId
+    save()
+    const ticketed = new Set([state.spaces['Spears Theatre'], state.spaces['Atlas Theatre'], state.spaces['FAB Terrace']])
+    state.ticketed ??= {}
+    for (const p of productions) {
+      const detail = await api(client, 'GET', `/api/core/productions/${p.id}/performances`)
+      const spaces = new Set<string>((detail.performances ?? []).map((d: { spaceId: string }) => d.spaceId))
+      const needsTickets = [...spaces].some(s => ticketed.has(s))
+      await api(client, 'PATCH', `/api/core/productions/${p.id}`, { effectsConfirmedNone: true, advisoriesConfirmedNone: true, freeTurnUp: !needsTickets })
+      if (needsTickets && !state.ticketed[p.id]) {
+        const { bandId } = await api(client, 'POST', `/api/box-office/productions/${p.id}/bands`, { name: 'General admission' })
+        await api(client, 'POST', `/api/box-office/productions/${p.id}/prices`, { prices: [{ bandId, ticketTypeId: state.ticketTypeId, amountMinor: 0 }] })
+        state.ticketed[p.id] = bandId
+        save()
+      }
+    }
+    await api(client, 'POST', `/api/core/seasons/${state.seasonId}/state`, { to: 'published' }).catch(e => console.log('season', e.message.slice(0, 200)))
+    const review = await api(client, 'GET', `/api/programme-planning/plans/${plan.planId}/publish`)
+    console.log(JSON.stringify(review).slice(0, 3000))
+    if (process.env.APPLY !== '1') return
+    console.log(await api(client, 'POST', `/api/programme-planning/plans/${plan.planId}/publish`, { version: review.version, count: review.count }))
   },
 
   // Maps the pretalx rooms to the venues' spaces, previews again, and applies with APPLY=1.
