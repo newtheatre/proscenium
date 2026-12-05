@@ -4,29 +4,8 @@
      someone, changes places, publishes, adds a shift or applies a template. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { rotaShiftName as shiftName, rotaShiftPath as shiftPath, type RotaPerson as Person, type RotaShift as Shift } from '../../../../utils/rota'
 
-interface Person {
-  assignmentId: string
-  accountId: string
-  name: string
-  state: string
-  // For someone who runs the rota only (FH-56 to FH-58).
-  underEighteen?: true
-  lateFinish?: string
-  alcohol?: true
-}
-interface Shift {
-  id: string
-  title: string | null
-  dutyName: string
-  places: number
-  placesTaken: number
-  callAt: number
-  endsAt: number
-  briefing: string | null
-  state: 'draft' | 'published' | 'completed' | 'cancelled'
-  people: Person[]
-}
 interface Rota {
   performance: { title: string, startsAt: number, venue: string | null } | null
   shifts: Shift[]
@@ -67,7 +46,6 @@ async function act(path: string, body: Record<string, unknown>, done: string, me
   }
 }
 const assignment = (p: Person, action: string) => `/api/front-of-house/assignments/${encodeURIComponent(p.assignmentId)}/${action}`
-const shiftPath = (s: Shift, action = '') => `/api/front-of-house/shifts/${encodeURIComponent(s.id)}${action}`
 
 async function remove(s: Shift, p: Person) {
   if (!await confirm({ verb: t('front-of-house.rota.remove.verb'), thing: t('front-of-house.rota.remove.thing', { name: p.name, duty: s.dutyName }), consequence: t('front-of-house.rota.remove.consequence'), button: t('front-of-house.rota.remove.button') })) return
@@ -81,91 +59,6 @@ const personActions = (s: Shift, p: Person): DropdownMenuItem[][] => {
   ])
   if (['confirmed', 'release_requested', 'checked_in'].includes(p.state)) groups.push([{ label: t('front-of-house.rota.remove.button'), icon: 'i-lucide-user-minus', color: 'error', onSelect: () => { void remove(s, p) } }])
   return groups
-}
-
-// Adding a person, with the override offered once the server says they are not eligible.
-const adding = ref<Shift | null>(null)
-const person = ref<string | undefined>()
-const needsOverride = ref(false)
-function startAdding(s: Shift) {
-  adding.value = s
-  person.value = undefined
-  needsOverride.value = false
-  refusal.value = null
-}
-async function add() {
-  refusal.value = null
-  try {
-    const done = await write<{ crewQuestions: { name: string } | null }>(shiftPath(adding.value!, '/assign'), { method: 'POST', body: { accountId: person.value, ...(needsOverride.value ? { override: true } : {}) } })
-    toast.add({ title: t('front-of-house.rota.added'), color: 'success' })
-    // A crew call's questions come first for volunteers; a manager is only told (CC1).
-    if (done.crewQuestions) toast.add({ title: t('front-of-house.crew-calls.assigned-unanswered', { call: done.crewQuestions.name }), color: 'warning', icon: 'i-lucide-clipboard-list' })
-    adding.value = null
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    needsOverride.value = refusal.value?.code === 'front-of-house.not-eligible'
-  }
-}
-
-// Changing a shift: its times, briefing and places, or cancelling it.
-const editing = ref<Shift | null>(null)
-const shiftForm = ref({ callAt: null as number | null, endsAt: null as number | null, briefing: '', places: 1 })
-const cancelReason = ref('')
-const editRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
-function startEditing(s: Shift) {
-  editing.value = s
-  shiftForm.value = { callAt: s.callAt, endsAt: s.endsAt, briefing: s.briefing ?? '', places: s.places }
-  cancelReason.value = ''
-  editRefusal.value = null
-}
-function validateShift() {
-  const errors: { name: string, message: string }[] = []
-  if (!shiftForm.value.callAt) errors.push({ name: 'callAt', message: t('front-of-house.rota.edit.call-needed') })
-  if (!shiftForm.value.endsAt) errors.push({ name: 'endsAt', message: t('front-of-house.rota.edit.end-needed') })
-  else if (shiftForm.value.callAt && shiftForm.value.endsAt <= shiftForm.value.callAt) errors.push({ name: 'endsAt', message: t('front-of-house.rota.edit.end-after') })
-  return errors
-}
-async function saveShift() {
-  const s = editing.value!
-  const f = shiftForm.value
-  const body: Record<string, unknown> = {}
-  if (f.callAt !== s.callAt) body.callAt = f.callAt
-  if (f.endsAt !== s.endsAt) body.endsAt = f.endsAt
-  if ((f.briefing.trim() || null) !== s.briefing) body.briefing = f.briefing.trim() || null
-  if (f.places !== s.places) body.places = f.places
-  if (!Object.keys(body).length) {
-    editing.value = null
-    return
-  }
-  editRefusal.value = null
-  try {
-    await write(shiftPath(s), { method: 'PATCH', body })
-    toast.add({ title: t('front-of-house.rota.edit.saved', { duty: shiftName(s) }), color: 'success' })
-    editing.value = null
-    await refresh()
-  }
-  catch (e) {
-    editRefusal.value = toRefusal(e)
-  }
-}
-const reasonError = ref<string | undefined>()
-async function cancelShift() {
-  const s = editing.value!
-  reasonError.value = cancelReason.value.trim() ? undefined : t('front-of-house.rota.edit.reason-needed')
-  if (reasonError.value) return
-  if (!await confirm({ verb: t('front-of-house.rota.edit.cancel-verb'), thing: t('front-of-house.rota.edit.cancel-thing', { duty: shiftName(s) }), consequence: t('front-of-house.rota.edit.cancel-consequence', { count: s.placesTaken }), button: t('front-of-house.rota.edit.cancel-button') })) return
-  editRefusal.value = null
-  try {
-    await write(shiftPath(s, '/cancel'), { method: 'POST', body: { reason: cancelReason.value.trim() } })
-    toast.add({ title: t('front-of-house.rota.edit.cancelled', { duty: shiftName(s) }), color: 'success' })
-    editing.value = null
-    await refresh()
-  }
-  catch (e) {
-    editRefusal.value = toRefusal(e)
-  }
 }
 
 // A new shift, or a template applied. The default template is chosen first.
@@ -195,6 +88,9 @@ async function applyTemplate() {
 const dutyItems = computed(() => (choices.value?.duties ?? []).map(d => ({ value: d.id, label: d.name })))
 const templateItems = computed(() => (data.value?.templates ?? []).map(x => ({ value: x.id, label: x.isDefault ? t('front-of-house.rota.default-template', { name: x.name }) : x.name })))
 const base = computed(() => `/api/front-of-house/performances/${encodeURIComponent(id.value)}/shifts`)
+// The dialogues open on the shift they are for.
+const adding = ref<Shift | null>(null)
+const editing = ref<Shift | null>(null)
 async function addShift() {
   if (!newShift.value.dutyId) {
     dutyError.value = true
@@ -204,9 +100,10 @@ async function addShift() {
 }
 
 const drafts = computed(() => (data.value?.shifts ?? []).filter(s => s.state === 'draft').length)
+// Add shift is the main button once the template has had its turn, unless Publish already is.
+const addLeads = (shifts: number) => !drafts.value && (shifts > 0 || !templateItems.value.length)
 const title = computed(() => data.value?.performance ? t('front-of-house.rota.title', { show: data.value.performance.title, when: dateTime(data.value.performance.startsAt) }) : t('front-of-house.navigation.rota.label'))
 const trail = computed(() => [{ label: t('front-of-house.navigation.rota.label'), to: '/console/front-of-house/rota' }])
-const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyName
 </script>
 
 <template>
@@ -264,7 +161,7 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
                   v-if="s.state === 'draft' || s.state === 'published'"
                   icon="i-lucide-pencil"
                   :label="t('front-of-house.rota.edit.open', { duty: shiftName(s) })"
-                  @click="startEditing(s)"
+                  @click="editing = s"
                 />
               </div>
             </template>
@@ -333,7 +230,7 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
                   color="neutral"
                   variant="outline"
                   :label="t('front-of-house.rota.add-person')"
-                  @click="startAdding(s)"
+                  @click="adding = s"
                 />
               </div>
             </div>
@@ -389,8 +286,8 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
                   />
                 </UFormField>
                 <UButton
-                  :color="d.shifts.length || !templateItems.length ? 'primary' : 'neutral'"
-                  :variant="d.shifts.length || !templateItems.length ? 'solid' : 'outline'"
+                  :color="addLeads(d.shifts.length) ? 'primary' : 'neutral'"
+                  :variant="addLeads(d.shifts.length) ? 'solid' : 'outline'"
                   :label="t('front-of-house.rota.add-shift-button')"
                   loading-auto
                   @click="addShift"
@@ -401,125 +298,14 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
         </div>
       </PageFrame>
 
-      <UModal
-        :open="adding !== null"
-        :title="adding ? t('front-of-house.rota.add-to', { duty: shiftName(adding) }) : ''"
-        @update:open="v => { if (!v) adding = null }"
-      >
-        <template #body>
-          <div class="space-y-4">
-            <RefusalNotice :refusal="refusal" />
-            <UFormField :label="t('front-of-house.rota.person')">
-              <PersonPicker
-                v-model="person"
-                :endpoint="adding ? `/api/front-of-house/shifts/${encodeURIComponent(adding.id)}/people` : undefined"
-                :exclude="adding?.people.map(p => p.accountId)"
-                @update:model-value="needsOverride = false"
-              />
-            </UFormField>
-          </div>
-        </template>
-        <template #footer>
-          <UButton
-            :label="needsOverride ? t('front-of-house.rota.add-anyway') : t('front-of-house.rota.add-person')"
-            :color="needsOverride ? 'warning' : 'primary'"
-            :disabled="!person"
-            loading-auto
-            @click="add"
-          />
-        </template>
-      </UModal>
-
-      <USlideover
-        :open="editing !== null"
-        :title="editing ? t('front-of-house.rota.edit.title', { duty: shiftName(editing) }) : ''"
-        @update:open="v => { if (!v) editing = null }"
-      >
-        <template #body>
-          <div
-            v-if="editing"
-            class="space-y-8"
-          >
-            <RefusalNotice :refusal="editRefusal" />
-            <UForm
-              class="space-y-4"
-              :state="shiftForm"
-              :validate="validateShift"
-              novalidate
-              @submit="saveShift"
-            >
-              <UFormField
-                name="callAt"
-                :label="t('front-of-house.rota.edit.call-at')"
-                :help="t('front-of-house.rota.edit.call-at-help')"
-                required
-              >
-                <FieldDateTime v-model="shiftForm.callAt" />
-              </UFormField>
-              <UFormField
-                name="endsAt"
-                :label="t('front-of-house.rota.edit.ends-at')"
-                required
-              >
-                <FieldDateTime v-model="shiftForm.endsAt" />
-              </UFormField>
-              <UFormField
-                name="places"
-                :label="t('front-of-house.templates.places')"
-                :help="t('front-of-house.rota.edit.places-help', { count: editing.placesTaken })"
-              >
-                <FieldNumber
-                  v-model="shiftForm.places"
-                  :min="Math.max(1, editing.placesTaken)"
-                  :max="50"
-                />
-              </UFormField>
-              <UFormField
-                name="briefing"
-                :label="t('front-of-house.rota.edit.briefing')"
-                :help="t('front-of-house.rota.edit.briefing-help')"
-              >
-                <UTextarea
-                  v-model="shiftForm.briefing"
-                  maxlength="1000"
-                  :rows="4"
-                />
-              </UFormField>
-              <UButton
-                type="submit"
-                :label="t('front-of-house.save')"
-                loading-auto
-              />
-            </UForm>
-            <PageSection
-              :title="t('front-of-house.rota.edit.cancel-title')"
-              :description="t('front-of-house.rota.edit.cancel-description')"
-            >
-              <div class="space-y-3">
-                <UFormField
-                  :label="t('front-of-house.rota.edit.reason')"
-                  :error="reasonError"
-                  required
-                >
-                  <UInput
-                    v-model="cancelReason"
-                    maxlength="200"
-                    @update:model-value="reasonError = undefined"
-                  />
-                </UFormField>
-                <UButton
-                  color="error"
-                  variant="outline"
-                  icon="i-lucide-calendar-x"
-                  :label="t('front-of-house.rota.edit.cancel-button')"
-                  loading-auto
-                  @click="cancelShift"
-                />
-              </div>
-            </PageSection>
-          </div>
-        </template>
-      </USlideover>
+      <FrontOfHouseRotaAddPerson
+        v-model:shift="adding"
+        @added="refresh()"
+      />
+      <FrontOfHouseRotaShiftPanel
+        v-model:shift="editing"
+        @changed="refresh()"
+      />
     </template>
   </DataBoundary>
 </template>
