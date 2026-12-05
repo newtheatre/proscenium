@@ -1,6 +1,6 @@
 // Erasure: someone else's inbox message or notification that names the person keeps its words, with
 // the name and addresses replaced (docs/kit/README.md, "The erasure scan").
-import { all, first, wordsFrom } from '#kit'
+import { all, wordsFrom } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import type { ErasureHandler } from '../../points/erasure-handler'
 import { redactJson, redactor } from '../../identity/mentions'
@@ -14,10 +14,11 @@ const MATCH = (column: string) => `EXISTS (SELECT 1 FROM json_each(?1) n WHERE i
 
 export default {
   async erase(unit, subject) {
-    const person = subject.accountId ? await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ? AND anonymised_at IS NULL', subject.accountId) : null
+    // Every name in the scope: an account merged away keeps its own until the undo window closes.
+    const names = subject.accountId ? (await all<{ name: string | null }>(`SELECT name FROM core_accounts WHERE id IN (${accountScopeSql('?1')}) AND anonymised_at IS NULL`, subject.accountId)).map(r => r.name?.trim()) : []
     // Every address on the account, verified or not: in someone else's message it can only point to them.
     const typed = subject.accountId ? (await all<{ address: string }>(`SELECT address FROM core_account_emails WHERE account_id IN (${accountScopeSql('?1')})`, subject.accountId)).map(r => r.address) : []
-    const needles = [...new Set([person?.name?.trim(), ...subject.emails, ...typed].filter((n): n is string => !!n))]
+    const needles = [...new Set([...names, ...subject.emails, ...typed].filter((n): n is string => !!n))]
     if (!needles.length) return
     const redact = redactor(needles, t('core.erasure.named-elsewhere'))
     const list = JSON.stringify(needles)

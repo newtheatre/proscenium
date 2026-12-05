@@ -83,7 +83,13 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const categoryEl = useFormRef('categoryEl')
 async function editCategory(c?: Category) {
   refusal.value = null
-  presets.value = (await $api<{ presets: { id: string, builtIn: boolean, name: string | null }[] }>('/api/bar/presets')).presets
+  try {
+    presets.value = (await $api<{ presets: { id: string, builtIn: boolean, name: string | null }[] }>('/api/bar/presets')).presets
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+    return
+  }
   category.value = c
     ? { id: c.id, name: c.name, colour: c.colour ?? 'none', parentId: c.parentId ?? 'none', ageRestricted: c.ageRestricted, usualPreset: c.usualPreset ?? 'none' }
     : { id: null, name: '', colour: 'none', parentId: 'none', ageRestricted: false, usualPreset: 'none' }

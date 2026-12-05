@@ -3,6 +3,8 @@
      refused naming who gave the first (HO1); one not yet earned goes ahead with a warning (HO2);
      Undo is on the toast and beside each handout. -->
 <script setup lang="ts">
+import { parseDate } from '@internationalized/date'
+
 interface Standing { id: string, item: 'tshirt' | 'meal', day: string | null, size: string | null, at: number }
 interface Person { accountId: string, name: string, shifts: number, answered: boolean, tshirt: boolean, size: string | null, mealDays: string[], handed: Standing[] }
 interface Handouts {
@@ -33,7 +35,7 @@ const days = computed(() => {
   const c = data.value?.call
   if (!c) return []
   const out: string[] = []
-  for (let d = new Date(`${c.startsOn}T12:00:00Z`); d.toISOString().slice(0, 10) <= c.endsOn; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10)) // not-policy: a date's length
+  for (let d = parseDate(c.startsOn); d.toString() <= c.endsOn; d = d.add({ days: 1 })) out.push(d.toString())
   return out
 })
 const day = ref<string | undefined>()

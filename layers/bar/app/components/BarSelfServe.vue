@@ -18,6 +18,8 @@ const list = ref<string | undefined>()
 const menu = ref<SelfMenu | null>(null)
 const counts = ref<Record<string, number>>({})
 const attested = ref(false)
+// Pressing Add without saying so asks for it beside the box, rather than a button that will not press.
+const attestAsked = ref(false)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const saving = ref(false)
 let clientKey = crypto.randomUUID()
@@ -41,6 +43,10 @@ const needsAge = computed(() => chosen.value.some(i => i.ageRestricted))
 const label = (i: Item) => i.variant === 'Each' ? i.product : `${i.product}, ${i.variant}`
 
 async function add() {
+  if (needsAge.value && !attested.value) {
+    attestAsked.value = true
+    return
+  }
   saving.value = true
   refusal.value = null
   try {
@@ -48,6 +54,7 @@ async function add() {
     const answer = await $api<{ totalMinor: number }>('/api/bar/my-tab/charge', { method: 'POST', body: { basket, attested: needsAge.value ? attested.value : undefined } })
     counts.value = {}
     attested.value = false
+    attestAsked.value = false
     clientKey = crypto.randomUUID()
     emit('added', answer.totalMinor)
   }
@@ -112,18 +119,22 @@ async function add() {
         />
       </div>
     </div>
-    <UCheckbox
+    <UFormField
       v-if="needsAge"
-      v-model="attested"
-      :label="t('bar.my-tab.attest', { age: menu?.minimumAge ?? 18 })"
-    />
+      :error="attestAsked && !attested ? t('bar.my-tab.attest-needed') : undefined"
+    >
+      <UCheckbox
+        v-model="attested"
+        :label="t('bar.my-tab.attest', { age: menu?.minimumAge ?? 18 })"
+      />
+    </UFormField>
     <UButton
       v-if="menu"
       block
       size="xl"
       icon="i-lucide-notebook-pen"
       :loading="saving"
-      :disabled="!total || (needsAge && !attested)"
+      :disabled="!total"
       :label="t('bar.my-tab.add', { total: money(total) })"
       @click="add"
     />

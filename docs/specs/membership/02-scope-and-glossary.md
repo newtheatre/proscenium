@@ -56,6 +56,7 @@ They are specified together because they ship together, as box office, payments 
 | The standing, the supporter fact, the scheme fact, the voting fact | Capped schemes and waiting lists |
 | The requirement source that member pricing reads, by account or by a reference typed at the checkout | Pro-rata fees for a part year; concession prices |
 | Fees: a price for each length of a scheme, paid online or at the desk, alone or with tickets, staff refunds, ledger postings | Self-service refund inside the cooling-off period |
+| Fees carry no VAT (the no-tax code), whether or not the theatre is registered | A VAT treatment setting for membership fees, for a VAT-registered theatre whose fees are taxable (ruling R4, 5 December 2026) |
 | My membership with a scannable card; members and applications lists | Reports: joiners, renewals, retention by year |
 
 ## The pain point this must fix

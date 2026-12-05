@@ -27,6 +27,14 @@ const paying = ref(false)
 const crediting = ref(false)
 const receiving = ref(false)
 const toast = useToast()
+// The list's row menu sends ?then=payment to open the payment dialog once the bill is here.
+function openAsked() {
+  if (!data.value || route.query.then !== 'payment') return
+  paying.value = !!data.value.pay
+  void navigateTo({ query: {} }, { replace: true })
+}
+onMounted(openAsked)
+watch(data, openAsked)
 
 async function deleteBill() {
   if (await confirm({ verb: t('invoicing.screens.draft.delete'), thing: title.value, consequence: t('invoicing.screens.bill.delete-consequence') })) await remove()

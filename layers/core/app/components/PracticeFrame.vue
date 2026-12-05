@@ -30,9 +30,13 @@ useHead({ htmlAttrs: { style: '--practice-banner: 3.5rem' } })
       name="i-lucide-graduation-cap"
       class="size-6 shrink-0"
     />
-    <p class="min-w-0 flex-1 truncate">
-      <strong class="font-semibold">{{ t('core.practice.banner') }}</strong>
-      <span v-if="tasks.length">
+    <!-- The count is what a trainee watches, so on a phone "not real" gives way first and the button keeps only its icon. -->
+    <p class="flex min-w-0 flex-1 items-baseline gap-1">
+      <strong class="min-w-0 truncate font-semibold">{{ t('core.practice.banner') }}</strong>
+      <span
+        v-if="tasks.length"
+        class="shrink-0"
+      >
         · {{ t('core.practice.tasks-done', { done, total: tasks.length }) }}
       </span>
     </p>
@@ -42,6 +46,8 @@ useHead({ htmlAttrs: { style: '--practice-banner: 3.5rem' } })
       size="xl"
       icon="i-lucide-list-checks"
       :label="t('core.practice.panel.open')"
+      :aria-label="t('core.practice.panel.open')"
+      :ui="{ label: 'hidden sm:inline' }"
       @click="open = true"
     />
   </div>

@@ -55,8 +55,8 @@ const columns = computed(() => [
   { id: 'kind', header: t('bar.screens.tabs.kind') },
   { id: 'outlet', header: t('bar.screens.tabs.outlet') },
   { id: 'opened', header: t('bar.screens.tabs.opened') },
-  { accessorKey: 'sales', header: t('bar.screens.tabs.sales') },
-  { id: 'total', header: t('bar.screens.tabs.total') },
+  { accessorKey: 'sales', header: t('bar.screens.tabs.sales'), meta: figureColumn },
+  { id: 'total', header: t('bar.screens.tabs.total'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.tabs.state-heading') },
 ])
 const link = (r: Row) => `/console/bar/tabs/${r.id}`
@@ -159,7 +159,7 @@ const link = (r: Row) => `/console/bar/tabs/${r.id}`
             {{ dateTime(row.original.openedAt) }}
           </template>
           <template #total-cell="{ row }">
-            <span class="tabular-nums">{{ money(row.original.totalMinor) }}</span>
+            {{ money(row.original.totalMinor) }}
           </template>
           <template #state-cell="{ row }">
             <StatusBadge

@@ -511,19 +511,37 @@ export async function publishingNeeds(id: string): Promise<PublishingNeed[]> {
 
 /** Draft or withdrawn to published (part 3). Does not publish its dates. */
 export async function publishProduction(unit: UnitView, id: string, actor: Actor): Promise<void> {
+  await publishProductions(unit, [id], actor)
+}
+
+/** A production about to be published, checked as part 3 says; null when it already is. */
+async function toPublish(id: string, actor: Actor): Promise<{ id: string, state: string } | null> {
   const row = await productionRow(id)
-  if (row.state === 'published') return
+  if (row.state === 'published') return null
   if (row.state === 'cancelled') refuse('core.production.cancelled', 'A cancelled production cannot be published.', { status: 409, remedy: 'Undo the cancellation first.' })
   const needs = await publishingNeeds(id)
   if (needs.length) refuse('core.production.not-ready', needs.length === 1 ? 'This production needs 1 more thing before it can be published.' : `This production needs ${needs.length} more things before it can be published.`, { status: 422, remedy: `Still to do: ${needs.map(n => n.sentence.charAt(0).toLowerCase() + n.sentence.slice(1)).join('; ')}.` })
   await runGuards({ record: { type: 'core.production', id }, kind: 'publish' }, actor)
+  return { id, state: row.state }
+}
+
+/** Many productions to published in one statement, each checked as one alone is, as publishing a plan does. */
+export async function publishProductions(unit: UnitView, ids: readonly string[], actor: Actor): Promise<void> {
+  const rows: { id: string, state: string }[] = []
+  for (const id of new Set(ids)) {
+    const row = await toPublish(id, actor)
+    if (row) rows.push(row)
+  }
+  if (!rows.length) return
+  const read = JSON.stringify(rows.map(r => [r.id, r.state]))
   unit.add(sql`UPDATE core_productions SET state = 'published', published_at = coalesce(published_at, ${nowMs()})
-    WHERE id = ${id} AND state = ${row.state} AND summary IS NOT NULL AND category_term_id IS NOT NULL
-      AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = ${id}))
-      AND (advisories_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_advisories WHERE production_id = ${id}))`)
-    .expect(1, { code: 'core.production.changed', reason: 'Someone else changed this production just now.', remedy: 'Refresh and try again.' })
-  unit.audit({ action: 'state', record: ['core.production', id], detail: { from: row.state, to: 'published' } })
-  unit.announce('core.production.published', { productionId: id }, { record: ['core.production', id] })
+    WHERE EXISTS (SELECT 1 FROM json_each(${read}) j WHERE j.value ->> 0 = core_productions.id AND j.value ->> 1 = core_productions.state)
+      AND summary IS NOT NULL AND category_term_id IS NOT NULL
+      AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = core_productions.id))
+      AND (advisories_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_advisories WHERE production_id = core_productions.id))`)
+    .expect(rows.length, { code: 'core.production.changed', reason: 'Someone else changed this production just now.', remedy: 'Refresh and try again.' })
+  unit.audit(rows.map(r => ({ action: 'state' as const, record: ['core.production', r.id] as const, detail: { from: r.state, to: 'published' } })))
+  unit.announce('core.production.published', rows.map(r => ({ payload: { productionId: r.id }, record: ['core.production', r.id] as const })))
 }
 
 /** Published to withdrawn: off the public site, its page and dates no longer answer. */

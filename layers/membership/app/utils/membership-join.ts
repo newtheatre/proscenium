@@ -21,6 +21,9 @@ export interface OfferedScheme {
   applicationForm?: boolean
 }
 
+/** What renewing a held membership asks, from GET /api/membership/mine. */
+export interface MembershipRenewAsks { options: { id: string, name: string, fee: MembershipFee | null }[], fee: MembershipFee | null, asksFor: string | null, endsByList: boolean, online: boolean }
+
 /** The words a scheme's terms are written with, already translated. */
 export interface TermsWords { money: (fee: MembershipFee) => string, free: string, noEnd: string }
 

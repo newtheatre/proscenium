@@ -34,7 +34,7 @@ provideFormsUploads(computed(() => own.value.form.slug), computed(() => own.valu
 
 const changing = ref(false)
 const answers = ref<Answers>({})
-const failure = ref<{ reason: string, remedy?: string } | null>(null)
+const failure = ref<ReturnType<typeof toRefusal> | null>(null)
 function start() {
   answers.value = JSON.parse(JSON.stringify(own.value.values ?? {})) as Answers
   failure.value = null
@@ -46,8 +46,7 @@ async function send(kept: Answers): Promise<boolean> {
     await $api(`/api/forms/mine/${encodeURIComponent(own.value.response.id)}` as string, { method: 'PUT', body: { answers: kept } })
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    failure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    failure.value = toRefusal(e)
     return false
   }
   toast.add({ title: t('forms.screens.mine.changes-sent'), color: 'success' })
@@ -57,15 +56,14 @@ async function send(kept: Answers): Promise<boolean> {
 }
 // Taking it back, where the form allows it: asked twice, because it cannot be undone.
 const withdrawing = ref(false)
-const withdrawFailure = ref<{ reason: string, remedy?: string } | null>(null)
+const withdrawFailure = ref<ReturnType<typeof toRefusal> | null>(null)
 async function withdraw() {
   withdrawFailure.value = null
   try {
     await $api(`/api/forms/mine/${encodeURIComponent(own.value.response.id)}/withdraw` as string, { method: 'POST', body: {} })
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    withdrawFailure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    withdrawFailure.value = toRefusal(e)
     return
   }
   toast.add({ title: t('forms.screens.mine.withdrawn', { reference: own.value.response.reference }), color: 'success' })
@@ -116,14 +114,7 @@ async function withdraw() {
           :title="t('forms.screens.mine.note')"
           :description="own.progress.note"
         />
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :title="failure.reason"
-          :description="failure.remedy"
-        />
+        <RefusalNotice :refusal="failure" />
         <FormsFill
           v-model="answers"
           :definition="own.definition"
@@ -206,13 +197,7 @@ async function withdraw() {
         v-if="withdrawFailure"
         #body
       >
-        <UAlert
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :title="withdrawFailure.reason"
-          :description="withdrawFailure.remedy"
-        />
+        <RefusalNotice :refusal="withdrawFailure" />
       </template>
       <template #footer>
         <UButton

@@ -91,7 +91,7 @@ Proscenium's inbox has no unread count and never marks a message read, by its ow
 | --- | --- | --- |
 | Venues | `core.venue.manage` | Venues with their spaces nested, a space the theatre does not run marked as such. Add, edit, archive. |
 | Venue | `core.venue.manage` | Address, public text, access text, photos, and its spaces. Each space has its capacity and kind, a switch for whether the theatre runs it (on by default), and a short note on finding it. There is no such switch on the venue |
-| Closures | `core.closure.manage` | A list and a small calendar. Add a closure for the theatre, a venue or a space. Public holidays shown, greyed, from the feed. |
+| Closures | `core.closure.manage` | A list and a small calendar. Add a closure for the theatre, a venue or a space. A blocking closure over performances already scheduled lists them and asks before it is saved; they are left as they are. Public holidays shown, greyed, from the feed. |
 
 ## Site and brand (Admin, except Files)
 
