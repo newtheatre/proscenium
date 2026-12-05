@@ -78,7 +78,7 @@ useHead({ title: () => t('inventory.labels.title') })
         >
           <ul
             class="grid gap-3 print:gap-2"
-            :class="d.size === 'large' ? 'grid-cols-1 sm:grid-cols-2 print:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 print:grid-cols-4'"
+            :class="d.size === 'large' ? 'grid-cols-1 sm:grid-cols-2 print:grid-cols-2' : 'grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 print:grid-cols-4'"
             :aria-label="t('inventory.labels.title')"
           >
             <li
