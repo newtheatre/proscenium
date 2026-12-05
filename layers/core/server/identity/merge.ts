@@ -8,29 +8,27 @@ import { endPractice } from '../practice/session'
 import { accountScopeSql } from '#kit/accounts'
 import { all, moveAccountColumn, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountById, verifiedAddressesOf } from './accounts'
-import { ERASING } from './erasure'
+import { ERASING, erasureAsked } from './erasure'
 import { LIVE, guardLastOwner, isOwner } from './grants'
 import { SETTLED_IN_STAGE_ONE, accountColumns, moveModules, startMergeMove } from './merge-move'
+import { settleOnce } from './merge-once'
 import { endSessionsOf } from './sessions'
 import { queueNotice } from './notices'
 
 /** What a merge does to one account column. `module-handler` is another module's merge handler, run by stage two. */
-export interface MergeStep { module: string, table: string, column: string, action: 'move' | 'move-unless-present' | 'alias' | 'delete' | 'end-sessions' | 'end-duplicate-grants' | 'module-handler' | 'none' }
+export interface MergeStep { module: string, table: string, column: string, action: 'move' | 'one-stands' | 'alias' | 'delete' | 'end-sessions' | 'end-duplicate-grants' | 'module-handler' | 'none' }
 
 /** The core's own `handler` columns, and what stage one does to each. */
 const HANDLERS: Record<string, MergeStep['action']> = {
   'core_recovery_codes.account_id': 'delete',
-  // The survivor's authenticator stands; the merged-away one moves only if the survivor has none.
-  'core_authenticators.account_id': 'move-unless-present',
+  // Where both accounts hold one, a rule in merge-once.ts picks the row that stands; the other is set aside.
+  'core_authenticators.account_id': 'one-stands',
   'core_account_tokens.account_id': 'delete',
   'core_passkey_challenges.account_id': 'delete',
   'core_sessions.account_id': 'end-sessions',
-  // A notification preference is keyed by account: where both accounts chose, the survivor's choice stands.
-  'core_notification_preferences.account_id': 'move-unless-present',
-  // The survivor's access application stands; the merged-away one moves only if the survivor has
-  // none. Sharing choices move, one row per purpose remaining.
-  'core_access_profiles.account_id': 'move-unless-present',
-  'core_access_shares.account_id': 'move-unless-present',
+  'core_notification_preferences.account_id': 'one-stands',
+  'core_access_profiles.account_id': 'one-stands',
+  'core_access_shares.account_id': 'one-stands',
 }
 
 /** Columns a merge must leave alone because they record the merge or the grant history itself. */
@@ -83,6 +81,7 @@ export async function mergeAccounts(unit: UnitView, actor: Actor, input: { survi
     if (account.disabled_reason === ERASING) refuse('core.merge.erasing', 'An account being erased cannot be merged.', { status: 409 })
     if (account.merged_into_id) refuse('core.merge.already-merged', 'This account has already been merged into another.', { status: 409, remedy: 'Merge with the account it went into instead.' })
   }
+  if (await erasureAsked(survivorId, mergedAccountId)) refuse('core.merge.erasure-asked', 'This person has asked for their account to be erased, so it cannot be merged.', { status: 409, remedy: 'Wait until the erasure is done, or until the person cancels it.' })
   const plan = mergePlan()
   const at = nowMs()
   const undo = await useSetting('core.merge.undo-window') as number
@@ -98,10 +97,8 @@ export async function mergeAccounts(unit: UnitView, actor: Actor, input: { survi
     if (step.action === 'move') {
       moveAccountColumn(unit, { mergeId, table: step.table, column: step.column, survivorId, mergedAccountId })
     }
-    else if (step.action === 'move-unless-present') {
-      // The row moves unless the survivor already has one with the same key; that one wins.
-      unit.add({ sql: `UPDATE OR IGNORE ${t} SET ${c} = ? WHERE ${c} = ?`, params: [survivorId, mergedAccountId] })
-      unit.add({ sql: `DELETE FROM ${t} WHERE ${c} = ?`, params: [mergedAccountId] })
+    else if (step.action === 'one-stands') {
+      settleOnce(unit, { mergeId, table: step.table, survivorId, mergedAccountId })
     }
     else if (step.action === 'delete') {
       unit.add({ sql: `DELETE FROM ${t} WHERE ${c} = ?`, params: [mergedAccountId] })

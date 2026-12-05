@@ -15,6 +15,7 @@ import { findOrCreateAccount } from './guests'
 import { holdersOf } from './holders'
 import { hasStanding } from './standings'
 import { z } from 'zod'
+import { notSetAsideSql } from '#kit/accounts'
 import { DERIVED, WHEELCHAIR } from '../../shared/access-scheme'
 import type { VERIFIED_METHODS } from '../db/identity'
 
@@ -458,7 +459,7 @@ export async function reviewQueue() {
   const rows = await all<{ account_id: string, status: string, submitted_at: number, submitted_via: string, name: string | null }>(
     `SELECT p.account_id, p.status, p.submitted_at, p.submitted_via, a.name AS name
        FROM core_access_profiles p JOIN core_accounts a ON a.id = p.account_id
-      WHERE p.status = 'submitted' OR (p.status = 'accepted' AND p.pending IS NOT NULL)
+      WHERE (p.status = 'submitted' OR (p.status = 'accepted' AND p.pending IS NOT NULL)) AND ${notSetAsideSql('core_access_profiles', 'p.rowid')}
       ORDER BY p.submitted_at`,
   )
   return rows.map(r => ({
@@ -574,7 +575,7 @@ export async function sweepAccessScheme(unit: UnitView): Promise<void> {
   const keepRejected = await useSetting('core.access-scheme.keep-rejected') as number
   const gap = await useSetting('core.access-scheme.reply-within') as number
   unit.add({ sql: 'DELETE FROM core_access_profiles WHERE status = \'rejected\' AND decided_at <= ?', params: [at - keepRejected * 1000] }) // not-policy: seconds to milliseconds
-  const due = await all<ProfileRow>('SELECT * FROM core_access_profiles WHERE status = \'accepted\' AND pending IS NULL AND review_due <= ? ORDER BY review_due LIMIT 20', at) // not-policy: a batch per run
+  const due = await all<ProfileRow>(`SELECT * FROM core_access_profiles p WHERE status = 'accepted' AND pending IS NULL AND review_due <= ? AND ${notSetAsideSql('core_access_profiles', 'p.rowid')} ORDER BY review_due LIMIT 20`, at) // not-policy: a batch per run
   const scheme = await schemeName()
   for (const row of due) {
     if (row.reminders >= 2) { // not-policy: the specification's two reminders
@@ -593,8 +594,9 @@ export async function sweepAccessScheme(unit: UnitView): Promise<void> {
  */
 async function flagWaiting(unit: UnitView, at: number, replyWithin: number, scheme: string): Promise<void> {
   const late = await all<{ account_id: string }>(
-    `SELECT account_id FROM core_access_profiles
-      WHERE flagged_at IS NULL AND pending IS NOT NULL AND (status = 'submitted' OR status = 'accepted') AND submitted_at <= ?`,
+    `SELECT account_id FROM core_access_profiles p
+      WHERE flagged_at IS NULL AND pending IS NOT NULL AND (status = 'submitted' OR status = 'accepted') AND submitted_at <= ?
+        AND ${notSetAsideSql('core_access_profiles', 'p.rowid')}`,
     at - replyWithin * 1000, // not-policy: seconds to milliseconds
   )
   if (!late.length) return

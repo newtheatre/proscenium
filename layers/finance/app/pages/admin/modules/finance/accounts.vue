@@ -23,7 +23,7 @@ const editing = ref<Account | null>(null)
 const open = ref(false)
 const form = reactive({ code: '', name: '', kind: 'income' as Kind, module: '', active: true, key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const accountForm = useFormRef('accountForm')
 function openAdd() {
   editing.value = null
   Object.assign(form, { code: '', name: '', kind: 'income', module: '', active: true, key: crypto.randomUUID() })
@@ -37,7 +37,6 @@ function openEdit(a: Account) {
   open.value = true
 }
 async function save() {
-  busy.value = true
   refusal.value = null
   try {
     if (editing.value) {
@@ -52,9 +51,6 @@ async function save() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -83,7 +79,10 @@ async function save() {
           :key="g.kind"
           :title="t(`finance.screens.accounts.kinds.${g.kind}`)"
         >
-          <RecordList :label="t(`finance.screens.accounts.kinds.${g.kind}`)">
+          <RecordList
+            :label="t(`finance.screens.accounts.kinds.${g.kind}`)"
+            flush
+          >
             <RecordListItem
               v-for="a in g.accounts"
               :key="a.id"
@@ -128,6 +127,7 @@ async function save() {
       <template #body>
         <UForm
           id="ledger-account"
+          ref="accountForm"
           :state="form"
           :validate="() => needs({ code: form.code, name: form.name, module: editing ? true : form.module })"
           class="space-y-4"
@@ -163,6 +163,7 @@ async function save() {
           </div>
           <template v-if="!editing">
             <UFormField
+              name="kind"
               :label="t('finance.screens.accounts.kind')"
               required
             >
@@ -202,7 +203,7 @@ async function save() {
         <UButton
           type="submit"
           form="ledger-account"
-          :loading="busy"
+          :loading="accountForm?.loading"
           :label="editing ? t('finance.screens.accounts.save') : t('finance.screens.accounts.add-button')"
         />
       </template>

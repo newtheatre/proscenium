@@ -155,6 +155,16 @@ describe('settings', () => {
     expect(validateSettingValue(start, '08:01')).toMatchObject({ ok: false, limit: 'max' })
     expect(() => defineSettings('x', { 'a.b': setting.time({ default: '04:00', max: '8am', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
   })
+  it('keep a date a real day within its limits, and read it as one', () => {
+    const { 'x.archive.from': from } = defineSettings('x', { 'archive.from': setting.date({ unset: true, min: '1800-01-01', change: 'x.settings.manage' }) })
+    expect(validateSettingValue(from, '2026-12-05')).toEqual({ ok: true, value: '2026-12-05' })
+    expect(validateSettingValue(from, null)).toEqual({ ok: true, value: null })
+    expect(validateSettingValue(from, '1799-12-31')).toMatchObject({ ok: false, limit: 'min' })
+    expect(validateSettingValue(from, '2027-02-30')).toMatchObject({ ok: false })
+    expect(validateSettingValue(from, 2000)).toMatchObject({ ok: false })
+    expect(formatSetting(from, '2026-12-05')).toBe('5 December 2026')
+    expect(() => defineSettings('x', { 'a.b': setting.date({ unset: true, min: '1 Jan 2000', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
+  })
   it('refuse text shorter than its least length', () => {
     const { 'x.site.name': name } = defineSettings('x', { 'site.name': setting.text({ unset: true, minLength: 1, maxLength: 80, change: 'x.settings.manage' }) })
     expect(validateSettingValue(name, '')).toMatchObject({ ok: false, limit: 'minLength' })

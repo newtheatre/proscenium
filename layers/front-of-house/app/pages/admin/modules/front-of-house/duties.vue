@@ -85,6 +85,13 @@ const actions = (duty: Duty): DropdownMenuItem[][] => [
   [{ label: t('front-of-house.archive.button'), icon: 'i-lucide-archive', color: 'error', onSelect: () => { void setArchived(duty, true) } }],
 ]
 const minutes = (n: number) => t('front-of-house.minutes', { count: n })
+const describe = (duty: Duty) => [
+  duty.isLead ? t('front-of-house.duties.leads') : null,
+  duty.sellsAlcohol ? t('front-of-house.duties.sells-alcohol-short') : null,
+  t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }),
+  duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null,
+  duty.description,
+].filter(Boolean).join(' · ')
 const fhDutyForm = useFormRef('fhDutyForm')
 </script>
 
@@ -118,6 +125,7 @@ const fhDutyForm = useFormRef('fhDutyForm')
               :title="t('front-of-house.duties.empty.title')"
               :description="t('front-of-house.duties.empty.description')"
               icon="i-lucide-badge-check"
+              :action="{ label: t('front-of-house.duties.add-button'), icon: 'i-lucide-plus', onClick: add }"
             />
             <RecordList
               v-else
@@ -127,7 +135,7 @@ const fhDutyForm = useFormRef('fhDutyForm')
                 v-for="duty in d.duties"
                 :key="duty.id"
                 :name="duty.name"
-                :description="[duty.isLead ? t('front-of-house.duties.leads') : null, duty.sellsAlcohol ? t('front-of-house.duties.sells-alcohol-short') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
+                :description="describe(duty)"
               >
                 <RowActions
                   :items="actions(duty)"
@@ -145,7 +153,7 @@ const fhDutyForm = useFormRef('fhDutyForm')
                   v-for="duty in d.archived"
                   :key="duty.id"
                   :name="duty.name"
-                  :description="[duty.isLead ? t('front-of-house.duties.leads') : null, duty.sellsAlcohol ? t('front-of-house.duties.sells-alcohol-short') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
+                  :description="describe(duty)"
                   muted
                 >
                   <UButton

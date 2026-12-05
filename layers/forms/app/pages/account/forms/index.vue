@@ -33,16 +33,16 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
       />
       <div
         v-else
-        class="space-y-8"
+        class="space-y-6"
       >
-        <section
+        <PageSection
           v-if="data.reviews.length"
-          class="space-y-2"
+          :title="t('forms.screens.mine.reviews')"
         >
-          <h2 class="font-medium">
-            {{ t('forms.screens.mine.reviews') }}
-          </h2>
-          <RecordList :label="t('forms.screens.mine.reviews')">
+          <RecordList
+            :label="t('forms.screens.mine.reviews')"
+            flush
+          >
             <RecordListItem
               v-for="r in data.reviews"
               :key="r.assignmentId"
@@ -56,15 +56,15 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
               />
             </RecordListItem>
           </RecordList>
-        </section>
-        <section
+        </PageSection>
+        <PageSection
           v-if="data.drafts.length"
-          class="space-y-2"
+          :title="t('forms.screens.mine.drafts')"
         >
-          <h2 class="font-medium">
-            {{ t('forms.screens.mine.drafts') }}
-          </h2>
-          <RecordList :label="t('forms.screens.mine.drafts')">
+          <RecordList
+            :label="t('forms.screens.mine.drafts')"
+            flush
+          >
             <RecordListItem
               v-for="d in data.drafts"
               :key="d.responseId"
@@ -78,15 +78,15 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
               />
             </RecordListItem>
           </RecordList>
-        </section>
-        <section
+        </PageSection>
+        <PageSection
           v-if="data.sent.length"
-          class="space-y-2"
+          :title="t('forms.screens.mine.sent')"
         >
-          <h2 class="font-medium">
-            {{ t('forms.screens.mine.sent') }}
-          </h2>
-          <RecordList :label="t('forms.screens.mine.sent')">
+          <RecordList
+            :label="t('forms.screens.mine.sent')"
+            flush
+          >
             <RecordListItem
               v-for="s in data.sent"
               :key="s.responseId"
@@ -101,7 +101,7 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
               />
             </RecordListItem>
           </RecordList>
-        </section>
+        </PageSection>
       </div>
     </DataBoundary>
   </PageFrame>
