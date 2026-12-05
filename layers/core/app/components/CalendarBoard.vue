@@ -44,7 +44,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ day: [day: string], move: [move: { id: string, day: string }] }>()
 /** `day-note`: a line under each day's heading in the week and list views, such as who is away. */
-defineSlots<{ 'day-note'?: (props: { day: string }) => unknown }>()
+/** `column-note`: under a column's heading in the day view, such as a link to book that room on that day. */
+defineSlots<{ 'day-note'?: (props: { day: string }) => unknown, 'column-note'?: (props: { column: string, day: string }) => unknown }>()
 const dates = useDates()
 
 // An item belongs to every day from its day to its last one.
@@ -224,6 +225,11 @@ watch(() => props.columns, (cols) => {
           <h3 class="mb-2 text-sm font-semibold">
             {{ c.label }}
           </h3>
+          <slot
+            name="column-note"
+            :column="c.id"
+            :day="day"
+          />
           <p
             v-if="!on(day).some(i => i.column === c.id)"
             class="text-sm text-muted"

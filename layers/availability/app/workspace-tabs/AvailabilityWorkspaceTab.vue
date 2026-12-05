@@ -29,7 +29,10 @@ const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p
           v-if="d.requests.length"
           :title="t('availability.production-tab.asked')"
         >
-          <RecordList :label="t('availability.production-tab.asked')">
+          <RecordList
+            :label="t('availability.production-tab.asked')"
+            flush
+          >
             <RecordListItem
               v-for="r in d.requests"
               :key="r.id"
@@ -67,6 +70,7 @@ const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p
           <RecordList
             v-else
             :label="t('availability.production-tab.mine')"
+            flush
           >
             <RecordListItem
               v-for="day in d.days"

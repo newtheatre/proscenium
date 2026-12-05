@@ -7,7 +7,6 @@ import type { PollSlot, PollView } from '../../../composables/usePolls'
 
 const route = useRoute()
 const { t } = useT()
-const dates = useDates()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const { toRefusal, phrase } = useRefusal()
@@ -67,7 +66,7 @@ async function abandon() {
 <template>
   <PageFrame
     :title="p?.title ?? t('availability.poll.title')"
-    :description="p ? t('availability.poll.answers-by', { due: dates.dateTime(p.answersBy) }) : undefined"
+    :description="p ? t('availability.poll.answers-by', { due: words.due(p.answersBy) }) : undefined"
     :trail="[{ label: t('availability.find.title'), to: '/members/find-a-time' }]"
   >
     <template

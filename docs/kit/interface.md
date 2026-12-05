@@ -511,7 +511,8 @@ It emits `day` when a day is chosen, to open the day view, and `move` (`{ id, da
 item is dropped on another day of the week; the page does the moving and must offer an equal way that
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
-who is away.
+who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
+heading in the day view, such as Room bookings' link to book that room on that day.
 
 Four rules:
 

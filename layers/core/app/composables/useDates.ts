@@ -60,10 +60,12 @@ export function useDates() {
   const dayAxis = (value: DateInput) => format('dayAxis', value)
   const monthBrief = (value: DateInput) => format('monthBrief', value)
   const time = (value: number | Date) => format('time', value)
-  /** "1 Sept 2027 to 4 Sept 2027", or one day when both ends fall on the same one. */
+  /** "1 Sept 2027 to 4 Sept 2027", or one day when both ends fall on the same one; times on one day name it once. */
   function range(from: DateInput, to: DateInput, shape: 'day' | 'dayLong' | 'dayNamed' | 'dateTime' = 'day'): string {
     const [first, last] = [format(shape, from), format(shape, to)]
-    return first === last ? first : t('core.dates.range', { from: first, to: last })
+    if (first === last) return first
+    const oneDay = shape === 'dateTime' && typeof to !== 'string' && format('day', from) === format('day', to)
+    return t('core.dates.range', { from: first, to: oneDay ? format('time', to) : last })
   }
 
   /** "2–6 Mar 2027": a span of days as short as the language writes it, sharing the month and year where it can. */
