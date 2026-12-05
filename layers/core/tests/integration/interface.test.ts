@@ -49,7 +49,7 @@ beforeAll(() => setModule('gallery', true))
 afterAll(() => setModule('gallery', false))
 afterEach(() => resetRateLimits())
 
-const decide = async (path: string, actor?: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/access?path=${encodeURIComponent(path)}`, { actor })).json()) as { decision: string, refusal?: { code: string, remedy?: string } }
+const decide = async (path: string, actor?: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/access?path=${encodeURIComponent(path)}`, { actor })).json()) as { decision: string, refusal?: { code: string, remedy?: string, detail?: Record<string, string> } }
 
 describe('the guard for addresses under a shell (UI-07, UI-08)', () => {
   it('lets anyone open a page outside the shells', async () => {
@@ -78,6 +78,8 @@ describe('the guard for addresses under a shell (UI-07, UI-08)', () => {
     expect(result.decision).toBe('refused')
     expect(result.refusal?.code).toBe('core.access.denied')
     expect(result.refusal?.remedy).toBeTruthy()
+    // The screen draws the refusal in the shell, naming the permission that would open it (interface review 3.2).
+    expect(result.refusal?.detail).toEqual({ ability: 'gallery.abilities.sample.admin.label' })
   })
 
   it('treats an address no entry covers as not found, even for staff', async () => {
