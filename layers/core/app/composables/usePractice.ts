@@ -21,6 +21,8 @@ export interface PracticePanelData {
 export interface PracticeList {
   enabled: boolean
   checking: boolean
+  /** For an administrator: switched-off modules that bring practices. */
+  offeredBy: string[]
   scenarios: { id: string, label: string, summary: string, minutes: number, routes: string[], unavailable: { code: string, module?: string } | null, openedBy: { course: string, lesson: number } | null }[]
   active: { scenarioId: string, startedAt: number } | null
   ended: { reason: string, scenarioId: string } | null
