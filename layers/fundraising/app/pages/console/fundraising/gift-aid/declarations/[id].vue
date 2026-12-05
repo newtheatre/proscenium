@@ -75,7 +75,15 @@ const facts = computed<Detail[]>(() => {
         :label="t('fundraising.declaration.supersede')"
         @click="replacing = true"
       />
+      <RowActions
+        v-if="d.kind === 'enduring' && data?.offer"
+        :items="[{ label: t('fundraising.declaration.end'), icon: 'i-lucide-circle-stop', onSelect: () => { ending = true } }]"
+        :label="t('fundraising.declaration.more')"
+        size="md"
+        variant="outline"
+      />
       <UButton
+        v-else
         icon="i-lucide-circle-stop"
         color="neutral"
         variant="outline"

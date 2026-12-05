@@ -21,9 +21,7 @@ const handingBack = ref(false)
 const moving = ref(false)
 const received = computed(() => gift.value?.state === 'received')
 
-const giftAid = (g: Donation) => g.giftAid === 'none'
-  ? t('fundraising.gift-aid.status.none')
-  : t(`fundraising.gift-aid.status.${g.giftAid}`) + (g.giftAidReason ? `: ${t(`fundraising.gift-aid.reason.${g.giftAidReason}`)}` : '')
+const giftAid = (g: Donation) => `${t(`fundraising.gift-aid.status.${g.giftAid}`)}: ${t(`fundraising.gift-aid.reason.${g.giftAidReason}`)}`
 const summary = computed(() => gift.value
   ? [
       { label: t('fundraising.donation.amount'), value: text.money(gift.value.amountMinor, gift.value.currency) },
@@ -42,7 +40,7 @@ const details = computed<Detail[]>(() => {
     { label: t('fundraising.donation.acknowledge'), value: g.acknowledgeAs ?? t('fundraising.donation.anonymous') },
     { label: t('fundraising.donation.channel'), value: t(`fundraising.channels.${g.channel}`) },
     ...(g.howReceived ? [{ label: t('fundraising.donation.how'), value: t(`fundraising.how.${g.howReceived}`) }] : []),
-    ...(g.giftAid !== 'none' ? [{ label: t('fundraising.donation.gift-aid'), value: giftAid(g) }] : []),
+    ...(g.giftAid !== 'none' && g.giftAidReason ? [{ label: t('fundraising.donation.gift-aid'), value: giftAid(g) }] : []),
     ...(g.refundedMinor ? [{ label: t('fundraising.donation.refunded'), value: text.money(g.refundedMinor, g.currency) }] : []),
   ]
 })
