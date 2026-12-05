@@ -3,7 +3,6 @@
 import { all, first, newId, nowMs, type Actor, type UnitView } from '#kit'
 import { reversePosting, type EntryInput } from '#modules/finance'
 import { markPaid, requireSettlement } from './settlements'
-import { moneyWords } from './figures'
 
 const SYSTEM: Actor = { kind: 'system' }
 
@@ -17,10 +16,10 @@ const head = (id: string) => first<Head>(`SELECT e.company_id AS companyId, e.ti
 export const invoicedLines = (settlementId: string) => all<Owned>(`SELECT id, kind, label, amount_minor AS amountMinor FROM companies_settlement_lines
   WHERE settlement_id = ? AND posts = 1 AND amount_minor <> 0 AND kind <> 'deposit-kept' ORDER BY sort, id`, settlementId)
 
+// Documents raised before ruling R6 carry one netted line under this key; credits still ask for its entries.
 const NET = 'net'
-const DESCRIPTION = 300 // not-policy: Invoices' longest line description
 
-/** invoicing.line-owner: an approved settlement's lines; with lines both ways, one line for the net, since a line is never negative. */
+/** invoicing.line-owner: an approved settlement's lines, one each (ruling R6), a line against the total shown as a deduction. */
 export async function settlementLines(sourceType: string, id: string) {
   const s = sourceType === 'settlement' ? await head(id) : null
   if (!s) return null
@@ -28,15 +27,11 @@ export async function settlementLines(sourceType: string, id: string) {
   const total = lines.reduce((n, l) => n + l.amountMinor, 0)
   if (!total) return null
   const sign = total > 0 ? 1 : -1
-  const mixed = lines.some(l => sign * l.amountMinor < 0)
-  const one = (key: string, description: string, amountMinor: number) => ({ key, description, quantityMilli: 1000, unitMinor: sign * amountMinor, productionId: s.productionId }) // not-policy: one of it
   return {
     counterparty: { module: 'companies', id: s.companyId },
     direction: total > 0 ? 'in' as const : 'out' as const,
     reference: `${s.title}, settlement ${s.version}`,
-    lines: mixed
-      ? [one(NET, lines.map(l => `${l.label} ${moneyWords(l.amountMinor, s.currency)}`).join('; ').slice(0, DESCRIPTION), total)]
-      : lines.map(l => one(l.id, l.label, l.amountMinor)),
+    lines: lines.map(l => ({ key: l.id, description: l.label, quantityMilli: 1000, unitMinor: sign * l.amountMinor, productionId: s.productionId, taxCode: taxCodeOf(l) })), // not-policy: one of it
   }
 }
 
@@ -46,6 +41,9 @@ function accountFor(line: Owned): string {
   if (line.kind === 'adjustment') return line.amountMinor > 0 ? 'companies.company-share' : 'companies.other-income'
   return 'companies.hire-income'
 }
+
+/** Ruling R6's default: the company share and its top-up are the company's own supply, outside the theatre's VAT; the rest takes the usual code. */
+const taxCodeOf = (line: Owned): string | null => accountFor(line) === 'companies.company-share' ? 'none' : null
 
 /** Shares `amountMinor` across the lines in proportion to each, the rounding left on the first. */
 function spread(lines: Owned[], amountMinor: number): number[] {

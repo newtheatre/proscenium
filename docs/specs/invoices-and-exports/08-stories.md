@@ -340,9 +340,18 @@ Where the build differs from the parts above:
   bill when the company is owed (the balance is positive), an invoice when it owes. A raised bill has no
   series and no reminders, is dated the day it is raised, and takes the settlement's reference
   ("Medea, settlement 1") as its supplier's number.
-- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2). A line is never
-  negative, so a settlement with lines both ways (a share less a bar tab) is one line for the net, whose
-  description lists each line; Companies splits its entries back by line, in proportion on a part credit.
+- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2), each with its
+  own tax code (cross-module ruling R6, 5 December 2026). A line that runs against the document's total
+  (a company share on an invoice for a hire fee, a bar tab on a bill for a share) is a deduction: a
+  negative line, which only an owner's line may be (`invoicing_lines_amounts`). The company share and its
+  top-up are coded `none` by default, as the company's own supply outside the theatre's VAT; every other
+  line takes the usual code. So the document's net equals the settlement's figure, VAT is charged only on
+  what the theatre supplies, and a `none` line never counts as a standard sale in the VAT return. A
+  document raised before the ruling keeps its one netted line, which Companies still splits back by line,
+  in proportion on a part credit.
+- **Credited.** A deduction line is credited whole, alongside the lines it was taken from: a credit note
+  that would come to nothing or less is refused (`invoicing.credit.deduction-alone`), and a deduction's
+  credits are held within its size as any line's are.
 - **Locked.** Neither the invoice nor the bill can be edited (`invoicing.invoice.owned`), and a supplier's
   credit note cannot be logged against a raised bill (`invoicing.credit.owned`). A raised bill needs no
   supplier's file or number to submit; whoever submits it stands as its logger, so someone else approves it.

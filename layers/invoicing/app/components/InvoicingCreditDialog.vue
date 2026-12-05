@@ -1,7 +1,8 @@
 <!-- Making a credit note (IE-15): tick the lines to credit, each for its whole amount or part of it.
      VAT comes off at the rate the line was charged at, worked as the server works it. The total is
      sent back, so a change meanwhile is refused rather than credited. A supplier's credit note
-     against a bill also takes the supplier's own number and date, and waits for approval. -->
+     against a bill also takes the supplier's own number and date, and waits for approval. A deduction
+     line (ruling R6) is credited whole, alongside the lines it was taken from. -->
 <script setup lang="ts">
 import { lineTax } from '../../shared/invoices'
 
@@ -35,8 +36,9 @@ const total = computed(() => chosen.value.reduce((n, c) => n + c.netMinor + taxO
 const money = (minor: number) => text.money(minor, props.currency)
 
 function validate() {
-  const errors = form.lines.flatMap((f, i) => f.on && (!f.netMinor || f.netMinor > props.lines[i]!.netMinor) ? [{ name: `lines.${i}.netMinor`, message: t('invoicing.screens.credit.line-over', { amount: money(props.lines[i]!.netMinor) }) }] : [])
+  const errors = form.lines.flatMap((f, i) => f.on && props.lines[i]!.netMinor > 0 && (!f.netMinor || f.netMinor > props.lines[i]!.netMinor) ? [{ name: `lines.${i}.netMinor`, message: t('invoicing.screens.credit.line-over', { amount: money(props.lines[i]!.netMinor) }) }] : [])
   if (!chosen.value.length) errors.push({ name: 'lines', message: t('invoicing.screens.credit.none') })
+  else if (total.value < 1) errors.push({ name: 'lines', message: t('invoicing.screens.credit.deduction-alone') })
   else if (total.value > props.creditableMinor) errors.push({ name: 'lines', message: t('invoicing.screens.credit.over', { amount: money(props.creditableMinor) }) })
   return props.supplier ? [...errors, ...needs({ number: form.number, issueOn: form.issueOn })] : errors
 }
@@ -114,7 +116,7 @@ async function save() {
                 :description="money(line.netMinor)"
               />
               <UFormField
-                v-if="form.lines[i]?.on"
+                v-if="form.lines[i]?.on && line.netMinor > 0"
                 :name="`lines.${i}.netMinor`"
                 :label="t('invoicing.screens.credit.amount')"
               >

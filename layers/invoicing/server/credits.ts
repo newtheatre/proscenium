@@ -21,7 +21,7 @@ const changed = { code: 'invoicing.invoice.changed', reason: 'Someone else chang
 
 const lineOver = { code: 'invoicing.credit.line-over', reason: 'A line cannot be credited for more than it was, counting earlier credit notes.', remedy: 'Credit less of that line.' }
 
-export const creditLineFields = z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().min(1) }).strict()).min(1).max(200) // not-policy: lines an invoice or bill holds
+export const creditLineFields = z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().refine(n => n !== 0, 'Credit some of the line.') }).strict()).min(1).max(200) // not-policy: lines an invoice or bill holds
   .refine(lines => new Set(lines.map(l => l.lineId)).size === lines.length, { message: 'Name each line once.' })
 
 export const creditFields = z.object({
@@ -54,6 +54,8 @@ export async function creditable(invoice: Invoice): Promise<number> {
 export async function checkedCredit(original: Invoice, worked: Worked, expectedTotalMinor: number, what: 'invoice' | 'bill') {
   const total = worked.netMinor + worked.taxMinor
   const money = (minor: number) => moneyInWords(minor, original.currency)
+  if (total < 1)
+    refuse('invoicing.credit.deduction-alone', 'A deduction is credited with the lines it was taken from.', { status: 422, remedy: 'Credit the other lines too.' })
   if (total !== expectedTotalMinor)
     refuse('invoicing.credit.total-differs', `The credit shown was ${await money(expectedTotalMinor)} but it comes to ${await money(total)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const left = await creditable(original)
@@ -68,7 +70,7 @@ export async function creditLines(invoice: Invoice, asked: z.infer<typeof credit
   const lines = asked.map((a, position) => {
     const line = originals.get(a.lineId)
     if (!line) refuse('invoicing.credit.line', 'That line is not on this invoice.', { status: 422 })
-    if (a.netMinor > line!.netMinor) refuse('invoicing.credit.line-over', 'A line cannot be credited for more than it was.', { status: 422, fields: { [`lines.${position}.netMinor`]: 'invoicing.credit.line-over' } })
+    if (Math.sign(a.netMinor) !== Math.sign(line!.netMinor) || Math.abs(a.netMinor) > Math.abs(line!.netMinor)) refuse('invoicing.credit.line-over', 'A line cannot be credited for more than it was.', { status: 422, fields: { [`lines.${position}.netMinor`]: 'invoicing.credit.line-over' } })
     const whole = a.netMinor === line!.netMinor
     return {
       position,
@@ -139,12 +141,13 @@ export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, ov
       AND o.total_minor - (SELECT coalesce(sum(n.total_minor), 0) FROM invoicing_invoices n WHERE n.credits_id = o.id AND n.kind = 'credit_note') >= ${total}`).expect(1, over)
   writeLines(unit, c.id, c.worked)
   // Lines have no link to the line they credit, so lines alike in every column the books and the reader see count as one.
+  // A deduction line (ruling R6) is negative, its credits too, so the sizes compare.
   unit.add(sql`UPDATE invoicing_invoices SET updated_at = updated_at WHERE id = ${c.id} AND NOT EXISTS (
     SELECT 1 FROM invoicing_lines o WHERE o.invoice_id = ${original.id}
     GROUP BY o.description, o.account_id, o.owner_key, o.tax_code, o.tax_rate_bp, o.production_id, o.budget_line_id
-    HAVING sum(o.net_minor) < (SELECT coalesce(sum(l.net_minor), 0) FROM invoicing_lines l JOIN invoicing_invoices n ON n.id = l.invoice_id
+    HAVING abs(sum(o.net_minor)) < abs((SELECT coalesce(sum(l.net_minor), 0) FROM invoicing_lines l JOIN invoicing_invoices n ON n.id = l.invoice_id
       WHERE n.credits_id = ${original.id} AND n.kind = 'credit_note' AND l.description = o.description AND l.account_id IS o.account_id AND l.owner_key IS o.owner_key
-        AND l.tax_code = o.tax_code AND l.tax_rate_bp = o.tax_rate_bp AND l.production_id IS o.production_id AND l.budget_line_id IS o.budget_line_id))`).expect(1, lineOver)
+        AND l.tax_code = o.tax_code AND l.tax_rate_bp = o.tax_rate_bp AND l.production_id IS o.production_id AND l.budget_line_id IS o.budget_line_id)))`).expect(1, lineOver)
 }
 
 /** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT, Cr Debtors. */

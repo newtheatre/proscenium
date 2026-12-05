@@ -399,6 +399,7 @@
   "invoicing.screens.credit.line-over": "Up to {amount} on this line.",
   "invoicing.screens.credit.none": "Tick at least one line to credit.",
   "invoicing.screens.credit.over": "Only {amount} is left to credit.",
+  "invoicing.screens.credit.deduction-alone": "A deduction is credited with the lines it was taken from.",
   "invoicing.screens.credit.button": "Credit {amount}",
   "invoicing.screens.credit.done": "Credit note {number} made",
   "invoicing.screens.credit.numbered": "Credit note {number}",

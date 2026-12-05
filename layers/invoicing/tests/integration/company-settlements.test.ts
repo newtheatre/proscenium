@@ -3,7 +3,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock, type Actor } from '#kit'
-import { ensureSystemAccounts } from '#modules/finance'
+import { ensureSystemAccounts, vatReport } from '#modules/finance'
 import { call, deliver, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import starter from '../../server/listeners/starter-profile'
 import withdrawn from '../../server/listeners/withdraw-settlement'
@@ -92,7 +92,7 @@ describe('a settlement owed to the company becomes a bill (IE-25)', () => {
     billId = doc.id
     const shown = (await req('GET', `/api/invoicing/bills/${billId}`, undefined, second)).body
     expect(shown.bill).toMatchObject({ state: 'draft', billToName: 'Tin Can Theatre Ltd', number: 'Medea, settlement 1', totalMinor: 6500, sourceModule: 'companies' })
-    expect(shown.lines).toMatchObject([{ description: 'Company share, 70% £70.00; Bar tab -£5.00', netMinor: 6500, accountId: null, ownerKey: 'net' }])
+    expect(shown.lines).toMatchObject([{ description: 'Company share, 70%', netMinor: 7000, accountId: null }, { description: 'Bar tab', netMinor: -500, accountId: null }])
     expect(shown.canEdit).toBe(false)
     const put = await req('PUT', `/api/invoicing/bills/${billId}`, { version: shown.bill.version, party: { kind: 'one-off' }, billToName: 'Tin Can', lines: [] })
     expect(put.body.code).toBe('invoicing.invoice.owned')
@@ -191,21 +191,37 @@ describe('a settlement Companies withdraws (Companies part 5)', () => {
   })
 })
 
-describe('a settlement whose lines run both ways, on a theatre registered for VAT (I-36)', () => {
-  it.skipIf(keptOff('companies'))('issues, carrying the line\'s VAT on an entry signed like the net', async () => {
+describe('a settlement with lines both ways, on a VAT-registered theatre (ruling R6)', () => {
+  it.skipIf(keptOff('companies'))('invoices each line on its own with its own code, the company share shown as a deduction outside the scope', async () => {
     const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
     await set('finance.tax.number', 'GB123456789')
     await set('finance.tax.registered', true)
     try {
-      const id = await settlement([{ kind: 'company-share', label: 'Company share, 70%', amountMinor: 2000 }, { kind: 'adjustment', label: 'Technician', amountMinor: -5000 }])
+      const id = await settlement([{ kind: 'company-share', label: 'Company share', amountMinor: 2000 }, { kind: 'hire-fee', label: 'Hire fee', amountMinor: -5000 }])
       const doc = (await raised(id))!
+      expect(doc.direction).toBe('out')
       const { invoice, lines } = (await req('GET', `/api/invoicing/invoices/${doc.id}`)).body
-      expect(lines).toMatchObject([{ netMinor: 3000, taxMinor: 600 }])
-      const issued = await req('POST', `/api/invoicing/invoices/${doc.id}/issue`, { version: invoice.version, expectedTotalMinor: invoice.totalMinor, send: false })
+      expect(lines).toMatchObject([
+        { description: 'Company share', netMinor: -2000, taxCode: 'none', taxMinor: 0 },
+        { description: 'Hire fee', netMinor: 5000, taxCode: 'standard', taxMinor: 1000 },
+      ])
+      expect(invoice).toMatchObject({ netMinor: 3000, taxMinor: 1000, totalMinor: 4000 })
+      const differs = await req('POST', `/api/invoicing/invoices/${doc.id}/issue`, { version: invoice.version, expectedTotalMinor: 3000, send: false })
+      expect(differs.body).toMatchObject({ code: 'invoicing.invoice.total-differs', reason: expect.stringMatching(/£30\.00.*£40\.00/) })
+      const before = await Promise.all(['companies.company-share', 'companies.hire-income', 'finance.vat-output'].map(balance))
+      const issued = await req('POST', `/api/invoicing/invoices/${doc.id}/issue`, { version: invoice.version, expectedTotalMinor: 4000, send: false })
       expect(issued.status, JSON.stringify(issued.body)).toBe(200)
-      const taxed = await rows<{ amount: number, tax: number }>(`SELECT e.amount_minor AS amount, e.tax_minor AS tax FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id
-        WHERE p.source_id = ? AND e.tax_minor <> 0`, doc.id)
-      expect(taxed).toEqual([{ amount: -5000, tax: -600 }])
+      const after = await Promise.all(['companies.company-share', 'companies.hire-income', 'finance.vat-output'].map(balance))
+      expect(after.map((v, i) => v - before[i]!)).toEqual([2000, -5000, -1000])
+      const report = await inContext(() => vatReport('2026-11-30', '2026-11-30'))
+      expect(report.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
+      const [share, fee] = lines as { id: string }[]
+      const alone = await req('POST', `/api/invoicing/invoices/${doc.id}/credit`, { lines: [{ lineId: share!.id, netMinor: -2000 }], expectedTotalMinor: 1 }, second)
+      expect([alone.status, alone.body.code]).toEqual([422, 'invoicing.credit.deduction-alone'])
+      const credit = await req('POST', `/api/invoicing/invoices/${doc.id}/credit`, { lines: [{ lineId: share!.id, netMinor: -2000 }, { lineId: fee!.id, netMinor: 5000 }], expectedTotalMinor: 4000 }, second)
+      expect(credit.status, JSON.stringify(credit.body)).toBe(200)
+      const credited = await Promise.all(['companies.company-share', 'companies.hire-income', 'finance.vat-output'].map(balance))
+      expect(credited).toEqual(before)
     }
     finally {
       await set('finance.tax.registered', false)
