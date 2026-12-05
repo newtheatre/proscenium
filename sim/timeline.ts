@@ -27,7 +27,7 @@ const phases: Record<string, () => void> = {
 // The festival proper: one file for the lead-up and one per festival day, from the same choices,
 // so the people who book in the lead-up are the ones who turn up (or not) on the day.
 // bun sim/timeline.ts festival <lead-up start ISO> [seed] [lead-up hours] [share of people]
-type Perf = { id: string, title: string, space: string, startsAt: number, endsAt: number, ticketed: boolean, category: string }
+type Perf = { id: string, productionId: string, title: string, space: string, startsAt: number, endsAt: number, ticketed: boolean, category: string }
 const VENUE_OF: Record<string, string> = { 'Main Stage': 'Wolf Stage', 'Ramphal Theatre 1': 'Spears Theatre', 'Ramphal Theatre 2': 'Atlas Theatre', 'FAB Terrace': 'FAB Terrace', 'Gallery': 'Gallery', 'Cinema': 'Cinema (R0.21)' }
 const CAPACITY: Record<string, number> = { 'Wolf Stage': 200, 'Spears Theatre': 65, 'Atlas Theatre': 46, 'FAB Terrace': 50, 'The Graduate': 60 }
 const SIGN_UPS: Record<string, [string, number]> = { 'exec': ['Event control', 3], 'venue-manager': ['Venue manager', 4], 'venue-tech': ['Venue technician', 4], 'steward': ['Steward', 3], 'tech': ['Tech crew', 3], 'streaming': ['Streaming', 2], 'photography': ['Photography', 2], 'catering': ['Catering', 3], 'liaison': ['Artist liaison', 2], 'welfare': ['Welfare', 2] }
@@ -83,11 +83,16 @@ function festival() {
   files.leadup = lead
   // Each festival day: arrivals and door scanning at ticketed shows, tally counts at walk-up ones.
   const stewards = (space: string) => cast.people.filter(p => (p.role === 'steward' || p.role === 'venue-manager') && (p.venue ? VENUE_OF[p.venue] ?? p.venue : '') === space && !p.silentDropout)
+  const busy = new Map<string, [number, number][]>()
   for (const day of days) {
     const list: typeof actions = []
     for (const perf of perfs.filter(x => new Date(x.startsAt).toISOString().slice(0, 10) === day)) {
-      const crew = stewards(perf.space)
-      const door = crew.length ? random.pick(crew) : random.pick(cast.people.filter(p => p.role === 'steward'))
+      // The door steward takes the show's door shift in the lead-up; nobody is given two shows that overlap.
+      const free = (p: Person) => !(busy.get(p.key) ?? []).some(([a, b]) => a < perf.endsAt + 15 * 60_000 && b > perf.startsAt - 45 * 60_000)
+      const crew = stewards(perf.space).filter(free)
+      const door = crew.length ? random.pick(crew) : random.pick(cast.people.filter(p => p.role === 'steward' && !p.silentDropout && free(p)))
+      busy.set(door.key, [...(busy.get(door.key) ?? []), [perf.startsAt - 45 * 60_000, perf.endsAt + 15 * 60_000]])
+      put(lead, within(start, start + (end - start) * 0.6), door, 'crew-sign-up', { performanceId: perf.id, productionId: perf.productionId, count: 1 })
       if (perf.ticketed) {
         for (let t = perf.startsAt - 30 * 60_000; t <= perf.startsAt + 15 * 60_000; t += 2 * 60_000) put(list, t, door, 'door-sweep', { performanceId: perf.id, device: `${perf.space} door` })
         for (const b of booked.get(perf.id) ?? []) if (!random.chance(b.p.flake)) put(list, within(perf.startsAt - 25 * 60_000, perf.startsAt + 5 * 60_000), b.p, 'arrive', { performanceId: perf.id })

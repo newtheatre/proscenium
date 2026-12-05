@@ -157,12 +157,12 @@ export const HANDLERS: Record<string, Handler> = {
   },
   // Takes up to `count` open shifts, preferring the person's own venue and duty.
   'crew-sign-up': async (ctx, a) => {
-    const open = await call(ctx, 'GET', '/api/front-of-house/open-shifts')
+    const open = await call(ctx, 'GET', `/api/front-of-house/open-shifts${a.args?.productionId ? `?productionId=${a.args.productionId}` : ''}`)
     if (open.status >= 300) return { status: open.status, ms: open.ms, detail: `open ${fail(open)}` }
     const want = String(a.args?.duty ?? '')
     const venue = String(a.args?.venue ?? '')
     const shifts = (open.json?.shifts ?? []) as any[]
-    const free = shifts.filter(s => s.eligible && !s.overlaps && s.placesFree > 0)
+    const free = shifts.filter(s => s.eligible && !s.overlaps && s.placesFree > 0 && (!a.args?.performanceId || s.performanceId === a.args.performanceId))
     const score = (s: any) => (s.dutyName === want ? 2 : 0) + (venue && String(s.title).startsWith(venue) ? 1 : 0) + Math.random()
     let ms = open.ms
     let taken = 0

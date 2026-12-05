@@ -206,7 +206,7 @@ const steps: Record<string, () => Promise<void>> = {
     const cast = JSON.parse(readFileSync('sim/out/cast.json', 'utf8')) as { people: { key: string, name: string, email: string, role: string, venue?: string }[] }
     const roles = (await api<{ roles: { id: string, key: string }[] }>(client, 'GET', '/api/core/roles')).roles
     const role = (key: string) => roles.find(r => r.key === key)!.id
-    const rolesFor: Record<string, string[]> = { 'exec': ['committee-member', 'front-of-house-manager', 'programmer'], 'venue-manager': ['front-of-house-manager'], 'venue-tech': ['technical-manager'] }
+    const rolesFor: Record<string, string[]> = { 'exec': ['committee-member', 'front-of-house-manager', 'programmer', 'volunteer'], 'venue-manager': ['front-of-house-manager', 'volunteer'], 'venue-tech': ['technical-manager', 'volunteer'] }
     state.invited ??= {}
     for (const p of cast.people.filter(p => p.role !== 'audience' && p.role !== 'performer')) {
       for (const key of rolesFor[p.role] ?? ['volunteer']) {
