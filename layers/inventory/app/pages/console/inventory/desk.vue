@@ -12,7 +12,7 @@ const { mode, code, loan, collector, overrideReason, choices, refusal, busy, wai
 const route = useRoute()
 // The loan page and the item page send people here with the loan or the tag to open.
 onMounted(() => {
-  const asked = [route.query.code, route.query.loan].find(v => typeof v === 'string')
+  const asked = [route.query.code, route.query.loan].find((v): v is string => typeof v === 'string')
   if (asked) void scanned(asked)
 })
 // The camera stays open for a run of labels, saying what each one did under the picture.
