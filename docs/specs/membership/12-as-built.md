@@ -39,3 +39,7 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 
 - **Paying a fee.** The pay page shows the day its link lasts until in the theatre's time zone (it was the UTC date, a day early just after midnight in summer), and its state (to pay, checking, paid, closed) as a badge beside the scheme's name.
 - **At the desk.** The fee being paid is a one-row list with Remove; the Add buttons in the results are outline.
+
+## Cross-module review correction (5 December 2026)
+
+- **The members list reads the number through the account scope** (rule X2). The member number, the joined date and the search by number now read every account in the scope, as `memberNumber()` does, so a membership the merge moved to the survivor still shows, finds and exports its number while the number row stays with the merged-away account.

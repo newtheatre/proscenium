@@ -209,7 +209,7 @@ With the four data points further down, that is thirteen points. An earlier draf
 | `core.health-check` | Sending domain verified. Email outcomes subscription made. Mail sent for a day with no outcome received. "Drop suppressed recipients" left off. Stuck deliveries. Paused webhooks. Orphaned files. |
 | `core.record-resolver` | Core's eight record types |
 | `core.erasure-handler` | Files |
-| `core.merge-handler` | Notification preferences: where both accounts have a row for the same topic and channel, the survivor's wins |
+| `core.merge-handler` | Notification preferences: where both accounts have a row for the same topic and channel, the survivor's stands, switched off if either had switched it off; the other is set aside so an undo gives it back |
 | `core.account-section` | Inbox and Notification preferences, one of each for each side. The content is core's and the frame is the interface's. |
 
 ### `core.public-component`

@@ -224,7 +224,8 @@ tab. Where the build differs from the parts above:
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
 - `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
-  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  give back, and Creditors with open bills, quoting a difference in the theatre's currency through the
+  kit's `moneyFormatter` ("£12.50"); `invoicing.unmapped-accounts` runs each unarchived
   profile's coverage over the whole ledger.
 - `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
   `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
@@ -324,6 +325,14 @@ Where the build differs from the parts above:
   up within the hour rather than by listening to `finance.period.closed`. The slot is claimed by a
   conditional write on `next_due_at`, which moves to the slot after the one sent, so a range that
   waited a month is still sent before the next one.
+- What a run takes (cross-module ruling R3, 5 December 2026). A range of whole periods is read by the
+  period each posting was filed in, as any export is (ruling 1). Any other range, such as a week or a
+  month on quarterly periods, takes what was posted since the schedule's last run, whatever its date:
+  each run takes the postings dated from the schedule's first range up to the end of its own range and
+  posted by the run, less those an earlier run already took. So a refund or invoice dated into a week
+  already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
+  minute before a run is left to the next one, so one still committing is never missed (the run's
+  `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring

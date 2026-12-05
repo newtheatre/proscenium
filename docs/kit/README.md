@@ -277,8 +277,10 @@ Any module may import core's services without listing core: `import { notifyAddr
   production's running time when it was made earlier in the same unit; the statement checks it
   exists); `movePerformance(unit, id, { spaceId, startsAt, endsAt })`; `schedulePerformances(unit,
   ids)` answers `{ scheduled, refused: { id, reason }[] }`, reason `space-taken`, `closed`,
-  `not-draft` or `started`, and catches drafts that clash with each other;
-  `setProductionCompanyName(unit, productionId, name)`; `listCredits(productionId)`,
+  `not-draft` or `started`, and catches drafts that clash with each other; `publishProduction(unit,
+  id)` and `publishProductions(unit, ids)` refuse a production that is not ready, as its page does.
+  Scheduling and publishing many are one statement each, whatever the count, so a festival-sized plan
+  publishes in one unit; `setProductionCompanyName(unit, productionId, name)`; `listCredits(productionId)`,
   `addCredit(unit, { productionId, creditedName, role, sectionTermId, accountId?, visibility? })`,
   `updateCredit(unit, creditId, patch)` (never visibility) and `removeCredit(unit, creditId)`.
 - `isSpaceFree(spaceId, from, to, { except? })`: no scheduled performance or blocking closure, and
@@ -764,6 +766,8 @@ cannot be saved, and a stored value an update has since narrowed reads as the de
 check `core.settings` names it). A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
+The settings screens also ask before saving a quotable setting, stating the change and that public
+pages will show the new value (journey 10); the server asks this only of `onChange: 'confirm'`.
 A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
 seconds for a duration) and answering `{ notes: { [value]: sentence } }`: the confirmation adds the
 sentence for the value chosen, such as what the public will then see or how many records a shorter

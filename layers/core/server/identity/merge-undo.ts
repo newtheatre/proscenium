@@ -14,6 +14,7 @@
 import { NOT_YET, all, first, newId, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { verifiedAddressesOf } from './accounts'
 import { queueNotice } from './notices'
+import { unsettleOnceAfter, unsettleOnceBefore } from './merge-once'
 import { SETTLED_IN_STAGE_ONE, accountColumns, moveModules, stuckMerges, type MergeMovePayload } from './merge-move'
 
 interface MergeRow {
@@ -115,10 +116,12 @@ const ALL_BACK = 'Each has back what it had before they were joined.'
 /** The last unit of an undo: the core's own rows, grants given back, the alias cleared. */
 async function finishUndo(unit: UnitView, merge: MergeRow): Promise<void> {
   const at = nowMs()
+  unsettleOnceBefore(unit, merge)
   for (const { table, column } of listedColumns(SETTLED_IN_STAGE_ONE)) {
     if (table === 'core_grants') continue
     putBack(unit, merge, table, column)
   }
+  unsettleOnceAfter(unit, merge)
   // Accounts this one had absorbed were re-pointed at the survivor: they point at this one again.
   putBack(unit, merge, 'core_accounts', 'merged_into_id')
   // A grant the merge ended as a duplicate is given back, to the account it was given to, as a new

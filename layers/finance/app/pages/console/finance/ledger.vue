@@ -167,19 +167,19 @@ const rowActions = (p: Row): DropdownMenuItem[] => (p.canReverse
           <tr>
             <th
               scope="col"
-              class="pb-1 text-left font-normal"
+              class="pb-1 text-start font-normal"
             >
               {{ t('finance.screens.ledger.account') }}
             </th>
             <th
               scope="col"
-              class="pb-1 text-right font-normal"
+              class="pb-1 text-end font-normal"
             >
               {{ t('finance.screens.ledger.debit') }}
             </th>
             <th
               scope="col"
-              class="pb-1 text-right font-normal"
+              class="pb-1 text-end font-normal"
             >
               {{ t('finance.screens.ledger.credit') }}
             </th>
@@ -198,10 +198,10 @@ const rowActions = (p: Row): DropdownMenuItem[] => (p.canReverse
                 {{ entry.name }}
               </ULink>
             </td>
-            <td class="w-24 py-1 text-right tabular-nums sm:w-32">
+            <td class="w-24 py-1 text-end tabular-nums sm:w-32">
               {{ entry.amountMinor > 0 ? money(entry.amountMinor, entry.currency) : '' }}
             </td>
-            <td class="w-24 py-1 text-right tabular-nums sm:w-32">
+            <td class="w-24 py-1 text-end tabular-nums sm:w-32">
               {{ entry.amountMinor < 0 ? money(-entry.amountMinor, entry.currency) : '' }}
             </td>
           </tr>

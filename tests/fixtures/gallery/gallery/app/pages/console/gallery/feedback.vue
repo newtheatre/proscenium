@@ -35,6 +35,22 @@ async function cancel() {
           {{ answer }}
         </p>
       </div>
+      <PageSection title="Sample choices">
+        <FactStrip :facts="[{ label: 'Seats left', value: 12 }, { label: 'Unpaid', value: 3, tone: 'warning' }]" />
+        <p data-testid="above-list">
+          Choose who holds the pass.
+        </p>
+        <RecordList
+          flush
+          label="Pass holders"
+        >
+          <RecordListItem
+            name="Rosa Diaz"
+            description="Member since 2024"
+            @select="answer = 'picked Rosa'"
+          />
+        </RecordList>
+      </PageSection>
       <DataBoundary
         :data="broken.data.value"
         :status="broken.status.value"

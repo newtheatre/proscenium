@@ -44,7 +44,7 @@ function validate() {
   if (asked.value.mode === 'vote') return state.vote ? [] : [{ name: 'vote', message: t('forms.screens.review.choose-vote') }]
   return asked.value.criteria.filter(c => typeof state.marks[c.id] !== 'number').map(c => ({ name: `marks.${c.id}`, message: t('forms.screens.review.give-mark', { max: c.max }) }))
 }
-const failure = ref<{ reason: string, remedy?: string } | null>(null)
+const failure = ref<ReturnType<typeof toRefusal> | null>(null)
 const votes = computed(() => VOTES.map(value => ({ value, label: t(`forms.screens.review.vote.${value}`) })))
 
 async function save() {
@@ -60,8 +60,7 @@ async function save() {
     })
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    failure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    failure.value = toRefusal(e)
   }
 }
 
@@ -74,8 +73,7 @@ async function conflict() {
     await navigateTo('/account/forms')
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    failure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    failure.value = toRefusal(e)
   }
 }
 </script>
@@ -87,11 +85,8 @@ async function conflict() {
     :trail="[{ label: t('forms.navigation.mine.label'), to: '/account/forms' }]"
     width="reading"
   >
-    <div class="space-y-8">
-      <section class="space-y-3">
-        <h2 class="font-medium">
-          {{ t('forms.screens.review.what-was-sent') }}
-        </h2>
+    <div class="space-y-6">
+      <PageSection :title="t('forms.screens.review.what-was-sent')">
         <p
           v-if="asked.about?.name"
           class="text-sm"
@@ -109,12 +104,9 @@ async function conflict() {
           :answers="asked.answers"
           :calculated="asked.calculated"
         />
-      </section>
+      </PageSection>
 
-      <section class="space-y-4">
-        <h2 class="font-medium">
-          {{ t(asked.mode === 'vote' ? 'forms.screens.review.your-vote' : 'forms.screens.review.your-marks') }}
-        </h2>
+      <PageSection :title="t(asked.mode === 'vote' ? 'forms.screens.review.your-vote' : 'forms.screens.review.your-marks')">
         <UAlert
           v-if="!canChange"
           color="neutral"
@@ -122,14 +114,7 @@ async function conflict() {
           icon="i-lucide-lock"
           :title="t(asked.open ? 'forms.screens.review.locked-released' : 'forms.screens.review.locked-moved')"
         />
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :title="failure.reason"
-          :description="failure.remedy"
-        />
+        <RefusalNotice :refusal="failure" />
         <UForm
           :state="state"
           :validate="validate"
@@ -167,6 +152,7 @@ async function conflict() {
             </UFormField>
           </template>
           <UFormField
+            name="comment"
             :label="t('forms.screens.review.comment')"
             :help="t('forms.screens.review.comment-help')"
             :hint="t('forms.screens.details.optional')"
@@ -203,21 +189,18 @@ async function conflict() {
             :to="`/account/forms/review/${asked.next}`"
           />
         </UForm>
-      </section>
+      </PageSection>
 
-      <section
+      <PageSection
         v-if="asked.result"
-        class="space-y-3"
+        :title="t('forms.screens.review.panel')"
       >
-        <h2 class="font-medium">
-          {{ t('forms.screens.review.panel') }}
-        </h2>
         <FormsReviewResult
           :result="asked.result"
           :mode="asked.mode"
           :released="asked.released"
         />
-      </section>
+      </PageSection>
     </div>
   </PageFrame>
 </template>

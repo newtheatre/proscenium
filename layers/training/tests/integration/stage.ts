@@ -5,6 +5,7 @@ import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import listCourses from '../../server/api/training/courses/index.get'
+import courseCategories from '../../server/api/training/course-categories.get'
 import createCourse from '../../server/api/training/courses/index.post'
 import getCourse from '../../server/api/training/courses/[id]/index.get'
 import patchCourse from '../../server/api/training/courses/[id]/index.patch'
@@ -94,6 +95,7 @@ import personTraining from '../../server/api/training/people/[id]/training.get'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
+  'GET /api/training/course-categories': courseCategories,
   'POST /api/training/courses': createCourse,
   'GET /api/training/courses/:id': getCourse,
   'PATCH /api/training/courses/:id': patchCourse,
