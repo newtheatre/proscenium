@@ -86,6 +86,7 @@ async function publish() {
         :record-id="d.election.id"
         :tabs="tabs"
         :trail="trail"
+        aside-below
         @primary="publish"
       >
         <template #aside>

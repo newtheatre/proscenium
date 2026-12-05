@@ -15,7 +15,7 @@ const { toRefusal, fieldErrors } = useRefusal()
 const { dateTime } = useDates()
 const toast = useToast()
 const { offer } = useUndo()
-const askForm = useTemplateRef('askForm')
+const askForm = useFormRef('askForm')
 
 const { data: reasons } = await useAPI<{ terms: { id: string, label: string }[] }>('/api/core/vocabularies/box-office.comp-reason/terms', { key: 'box-office:comp-reasons', default: () => ({ terms: [] }) })
 
@@ -155,6 +155,7 @@ async function ask() {
       <UButton
         type="submit"
         form="comps-ask-form"
+        :loading="askForm?.loading"
         :label="words('button')"
       />
     </template>

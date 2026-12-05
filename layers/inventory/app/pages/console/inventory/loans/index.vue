@@ -9,7 +9,8 @@ const { t } = useT()
 const { range } = useDates()
 const { data, status, error, refresh } = await useAPI<Loans>('/api/inventory/loans', { key: 'inventory:loans' })
 const loans = computed(() => data.value?.loans)
-const { tab, counts, shown, finished, overdue } = useLoanList(loans)
+const { tab, q, counts, shown, finished, overdue } = useLoanList(loans)
+const searching = ref(false)
 const tabs = computed(() => LOAN_TABS.map(k => ({ value: k, label: t(`inventory.loans.tab.${k}`), badge: counts.value[k] || undefined })))
 const actions = computed(() => data.value?.lending.length ? [{ label: t('inventory.loans.lend'), icon: 'i-lucide-plus', to: '/console/inventory/loans/new' }] : [])
 const describe = (l: LoanRow) => [l.department, range(l.startsAt, l.dueBackOn), t('inventory.loans.lines', { count: l.lines })].join(' · ')
@@ -18,6 +19,11 @@ const describe = (l: LoanRow) => [l.department, range(l.startsAt, l.dueBackOn), 
 <template>
   <PageFrame :title="t('inventory.navigation.loans.label')">
     <template #primary>
+      <SearchToggle
+        v-model="q"
+        v-model:open="searching"
+        :label="t('inventory.loans.search')"
+      />
       <PageActions
         v-if="actions.length"
         :actions="actions"

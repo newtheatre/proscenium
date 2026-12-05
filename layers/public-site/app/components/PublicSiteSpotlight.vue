@@ -28,12 +28,13 @@ interface Production {
 const props = defineProps<{ show: Listing }>()
 const { t } = useT()
 const { span, toLocal } = useDates()
+const now = useRenderedNow()
 // The same request, and so the same cached answer, as the production's own page.
 const { data } = await useAPI<Production | { moved: string }>(() => `/api/public-site/productions/${encodeURIComponent(props.show.slug)}`, { key: `public-site:production:${props.show.slug}` })
 const production = computed(() => (data.value && !('moved' in data.value) ? data.value : null))
 
 const to = computed(() => `/whats-on/${props.show.slug}`)
-const tonight = computed(() => toLocal(props.show.nextStartsAt).slice(0, 10) === toLocal(Date.now()).slice(0, 10)) // not-policy: the date part of a local date and time
+const tonight = computed(() => toLocal(props.show.nextStartsAt).slice(0, 10) === toLocal(now.value).slice(0, 10)) // not-policy: the date part of a local date and time
 const eyebrow = computed(() => [tonight.value ? t('public-site.whats-on.tonight') : t('public-site.whats-on.next-up'), props.show.category?.label].filter(Boolean).join(' · '))
 const facts = computed(() => [span(props.show.nextStartsAt, props.show.lastStartsAt), props.show.venues.join(', ')].filter(Boolean).join(' · '))
 const priceLine = computed(() => (props.show.price ? priceSummary(props.show.price, t) : ''))

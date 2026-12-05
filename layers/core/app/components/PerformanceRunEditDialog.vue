@@ -24,6 +24,7 @@ const props = defineProps<{ productionId: string, run: EditableRun | null, space
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
@@ -57,13 +58,12 @@ const moves = computed(() => (change.value?.move ?? []).filter(m => !m.problem))
 // What cannot be done, as one list: a new date that clashes, or a move that would.
 const blocked = computed(() => [
   ...(change.value?.add ?? []).filter(p => p.problem).map(p => ({ key: `add-${p.startsAt}`, at: p.startsAt, description: p.reason ?? undefined })),
-  ...(change.value?.move ?? []).filter(m => m.problem).map(m => ({ key: m.performanceId, at: m.toStartsAt, description: `Stays at ${dates.dateTime(m.startsAt)}: ${m.reason}` })),
+  ...(change.value?.move ?? []).filter(m => m.problem).map(m => ({ key: m.performanceId, at: m.toStartsAt, description: t('core.run-edit.stays', { at: dates.dateTime(m.startsAt), reason: m.reason ?? '' }) })),
 ])
 // Held by something no answer here can settle.
 const stuck = computed(() => !!change.value?.refusal && !change.value.refusal.question)
 const heldAnswer = ref<string | undefined>(undefined)
 const nothing = computed(() => !!change.value && !adds.value.length && !moves.value.length && !change.value.remove.length)
-const counted = (n: number) => n === 1 ? '1 performance' : `${n} performances`
 
 async function preview() {
   if (!props.run) return
@@ -86,7 +86,7 @@ async function apply() {
   refusal.value = null
   // A module's question, such as what happens to the bookings, is answered before the run changes.
   if (change.value.refusal?.question && !heldAnswer.value) {
-    refusal.value = { code: 'core.form.invalid', reason: `Choose an answer to "${change.value.refusal.question.label}" first.` } as ReturnType<typeof toRefusal>
+    refusal.value = { code: 'core.form.invalid', reason: t('core.run-edit.answer-first', { question: change.value.refusal.question.label }) } as ReturnType<typeof toRefusal>
     return
   }
   busy.value = true
@@ -102,7 +102,7 @@ async function apply() {
     })
     open.value = false
     emit('changed')
-    offer('Run changed', async () => {
+    offer(t('core.run-edit.changed'), async () => {
       await $api<unknown>(`/api/core/productions/${props.productionId}/runs/${run.id}/undo-edit` as string, { method: 'POST', body: answer })
       emit('changed')
     })
@@ -119,8 +119,8 @@ async function apply() {
 <template>
   <UModal
     v-model:open="open"
-    title="Edit the run"
-    :description="run ? `${counted(run.count)} to come, made from ${slotsInWords(run.pattern.slots)}. You will see what changes before anything does.` : undefined"
+    :title="t('core.run-edit.title')"
+    :description="run ? t('core.run-edit.description', { count: run.count, pattern: slotsInWords(run.pattern.slots) }) : undefined"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
     <template #body>
@@ -135,7 +135,7 @@ async function apply() {
         <RefusalNotice :refusal="refusal" />
         <template v-if="!change">
           <UFormField
-            label="Space"
+            :label="t('core.run.space')"
             name="spaceId"
             required
           >
@@ -146,15 +146,15 @@ async function apply() {
             />
           </UFormField>
           <UFormField
-            label="First and last date"
+            :label="t('core.run.dates')"
             name="dates"
             required
           >
             <FieldDateRange v-model="form.dates" />
           </UFormField>
           <UFormField
-            label="Performances"
-            help="One line for each start time, with the days it runs on. The running time and doors stay as they are."
+            :label="t('core.run.performances')"
+            :help="t('core.run-edit.performances-help')"
             name="slots"
             required
           >
@@ -171,12 +171,10 @@ async function apply() {
             :refusal="change.refusal"
           />
           <p v-if="nothing">
-            The new pattern changes nothing.
+            {{ t('core.run-edit.nothing') }}
           </p>
           <p v-else>
-            {{ adds.length }} to add, {{ moves.length }} to move, {{ change.remove.length }} to remove<template v-if="change.keep">
-              and {{ change.keep }} left as they are
-            </template>.
+            {{ t(change.keep ? 'core.run-edit.summary-keep' : 'core.run-edit.summary', { add: adds.length, move: moves.length, remove: change.remove.length, keep: change.keep }) }}
           </p>
           <ul
             v-if="change.lines.length"
@@ -192,43 +190,43 @@ async function apply() {
           <div class="max-h-96 space-y-4 overflow-y-auto">
             <RecordList
               v-if="adds.length"
-              label="Added"
+              :label="t('core.run-edit.added')"
             >
               <RecordListItem
                 v-for="p in adds"
                 :key="p.startsAt"
                 icon="i-lucide-plus"
                 :name="dates.dateTime(p.startsAt)"
-                description="Added"
+                :description="t('core.run-edit.added')"
               />
             </RecordList>
             <RecordList
               v-if="moves.length"
-              label="Moved"
+              :label="t('core.run-edit.moved')"
             >
               <RecordListItem
                 v-for="m in moves"
                 :key="m.performanceId"
                 icon="i-lucide-arrow-right"
                 :name="dates.dateTime(m.toStartsAt)"
-                :description="`Moved from ${dates.dateTime(m.startsAt)}`"
+                :description="t('core.run-edit.moved-from', { at: dates.dateTime(m.startsAt) })"
               />
             </RecordList>
             <RecordList
               v-if="change.remove.length"
-              label="Removed"
+              :label="t('core.run-edit.removed')"
             >
               <RecordListItem
                 v-for="x in change.remove"
                 :key="x.performanceId"
                 icon="i-lucide-x"
                 :name="dates.dateTime(x.startsAt)"
-                :description="x.state === 'scheduled' ? 'Cancelled' : 'Draft deleted'"
+                :description="x.state === 'scheduled' ? t('core.run-edit.cancelled') : t('core.run-edit.draft-deleted')"
               />
             </RecordList>
             <RecordList
               v-if="blocked.length"
-              label="Left out"
+              :label="t('core.run-edit.left-out')"
             >
               <RecordListItem
                 v-for="b in blocked"
@@ -249,12 +247,12 @@ async function apply() {
           v-if="!change"
           type="submit"
           form="performance-run-edit"
-          label="Show the changes"
+          :label="t('core.run-edit.show-changes')"
           :loading="busy"
         />
         <template v-else>
           <UButton
-            label="Change the pattern"
+            :label="t('core.run.change-pattern')"
             :color="nothing || stuck ? undefined : 'neutral'"
             :variant="nothing || stuck ? 'solid' : 'outline'"
             @click="change = null"
@@ -263,7 +261,7 @@ async function apply() {
             v-if="!nothing && !stuck"
             type="submit"
             form="performance-run-edit"
-            label="Apply the changes"
+            :label="t('core.run-edit.apply')"
             :loading="busy"
           />
         </template>

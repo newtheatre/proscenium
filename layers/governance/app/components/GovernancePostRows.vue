@@ -14,8 +14,7 @@ const postTo = (p: PostRow) => `/console/governance/posts/${encodeURIComponent(p
 const holderLine = (h: Holder) => h.lastDay ? t('governance.committee.holder-until', { name: h.name, date: day(h.lastDay) }) : h.name
 function describe(row: CommitteePost): string {
   const held = row.holders.map(holderLine)
-  if (row.vacancies) held.push(row.vacancies === row.post.seats ? t('governance.committee.vacant') : t('governance.committee.seats-free', { count: row.vacancies }))
-  return held.join(' · ')
+  return held.join(' · ') || t('governance.committee.nobody')
 }
 const recordable = (row: CommitteePost) => props.mayManageTerms && props.takesTerms && !row.post.archived && row.vacancies > 0
 const hidden = (row: CommitteePost) => row.holders.some(h => !h.showName)
@@ -51,7 +50,7 @@ function actionsOf(row: CommitteePost) {
       <StatusBadge
         v-else-if="row.vacancies"
         tone="warning"
-        :label="t('governance.committee.vacant')"
+        :label="row.vacancies === row.post.seats ? t('governance.committee.vacant') : t('governance.committee.seats-free', { count: row.vacancies })"
       />
       <StatusBadge
         v-else-if="hidden(row)"

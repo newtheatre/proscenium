@@ -59,6 +59,7 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
         <NuxtLink
           to="/console"
           class="flex min-w-0 items-center font-semibold"
+          :aria-label="collapsed ? t('core.menu.console') : undefined"
         >
           <BrandMark
             v-if="!collapsed"
