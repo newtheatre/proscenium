@@ -42,11 +42,23 @@ export function cleanDetails(input: PayeeDetails): PayeeDetails {
   return { accountName, sortCode, accountNumber }
 }
 
+// After a merge a person's scope can hold more than one row; the newest is the one shown.
+function scopeOf(party: Party): string {
+  return party.module === 'core' ? `party_module = ?1 AND account_id IN (${accountScopeSql('?2')})` : 'party_module = ?1 AND party_id = ?2'
+}
+
 async function rowFor(party: Party): Promise<Row | null> {
-  if (party.module === 'core') {
-    return first<Row>(`SELECT * FROM payments_payees WHERE party_module = 'core' AND account_id IN (${accountScopeSql('?1')}) ORDER BY updated_at DESC LIMIT 1`, party.id)
-  }
-  return first<Row>('SELECT * FROM payments_payees WHERE party_module = ? AND party_id = ?', party.module, party.id)
+  return first<Row>(`SELECT * FROM payments_payees WHERE ${scopeOf(party)} ORDER BY updated_at DESC LIMIT 1`, party.module, party.id)
+}
+
+/** Clears every set of details held in the party's scope but `except`, so a person holds one set at most. */
+async function clearHeld(unit: UnitView, party: Party, except = ''): Promise<number> {
+  const where = `${scopeOf(party)} AND last_digits IS NOT NULL AND id <> ?3`
+  const held = await all<{ id: string }>(`SELECT id FROM payments_payees WHERE ${where}`, party.module, party.id, except)
+  if (!held.length) return 0
+  unit.add({ sql: `UPDATE payments_payees SET account_name = NULL, sort_code = NULL, account_number = NULL, last_digits = NULL, updated_at = ?4 WHERE ${where}`, params: [party.module, party.id, except, nowMs()] }).expect(held.length)
+  for (const row of held) unit.audit({ action: 'update', record: ['payments.payee', row.id], detail: { cleared: true } })
+  return held.length
 }
 
 /**
@@ -61,6 +73,7 @@ export async function savePayee(unit: UnitView, party: Party, details: PayeeDeta
   if (existing) {
     unit.add({ sql: 'UPDATE payments_payees SET account_name = ?, sort_code = ?, account_number = ?, last_digits = ?, updated_at = ? WHERE id = ?', params: [...sealed, at, existing.id] }).expect(1)
     unit.audit({ action: 'update', record: ['payments.payee', existing.id] })
+    await clearHeld(unit, party, existing.id)
     return existing.id
   }
   const id = newId('ppy')
@@ -69,16 +82,13 @@ export async function savePayee(unit: UnitView, party: Party, details: PayeeDeta
     params: [id, party.module, party.id, party.module === 'core' ? party.id : null, ...sealed, at, at],
   })
   unit.audit({ action: 'create', record: ['payments.payee', id] })
+  await clearHeld(unit, party, id)
   return id
 }
 
-/** Clears a party's details, keeping the row so payments made to it still name it. */
+/** Clears a party's details, every set a merge left included, keeping the rows so payments made to them still name them. */
 export async function clearPayee(unit: UnitView, party: Party): Promise<boolean> {
-  const existing = await rowFor(party)
-  if (!existing || existing.last_digits === null) return false
-  unit.add({ sql: 'UPDATE payments_payees SET account_name = NULL, sort_code = NULL, account_number = NULL, last_digits = NULL, updated_at = ? WHERE id = ?', params: [nowMs(), existing.id] }).expect(1)
-  unit.audit({ action: 'update', record: ['payments.payee', existing.id], detail: { cleared: true } })
-  return true
+  return await clearHeld(unit, party) > 0
 }
 
 /** A party's details, masked. Null when none were ever saved. */
