@@ -38,6 +38,13 @@ async function hideAmount(g: Gift) {
     :trail="[{ label: t('core.account.title'), to: '/account' }]"
     width="reading"
   >
+    <template #primary>
+      <UButton
+        to="/support/give"
+        icon="i-lucide-hand-heart"
+        :label="t('fundraising.mine.give')"
+      />
+    </template>
     <DataBoundary
       :data="data"
       :status="status"
@@ -86,6 +93,8 @@ async function hideAmount(g: Gift) {
               v-if="!giving.gifts.length"
               icon="i-lucide-hand-heart"
               :title="t('fundraising.mine.no-gifts')"
+              :description="t('fundraising.mine.no-gifts-help')"
+              :action="{ label: t('fundraising.mine.give'), to: '/support' }"
             />
             <RecordList
               v-else

@@ -19,6 +19,11 @@ export async function useGive() {
   const purpose = computed(() => options.data.value?.funds.find(f => f.id === fund.value?.id)?.purpose ?? null)
   // K3: the amount may show beside a name only on a campaign that shows amounts.
   const mayShowAmount = computed(() => !!campaign.value?.listNames && campaign.value.listAmounts !== 'none' && !!form.acknowledgeAs.trim())
+  // A public name is only ever shown on a campaign that lists its donors, so it is asked for only there.
+  const thanksInPublic = computed(() => !!campaign.value?.listNames)
+  // A signed-in donor whose enduring declaration is in force has Gift Aid on this gift already.
+  const mine = await useAPI<{ declarations: { kind: string, endsOn: string | null }[], today: string }>('/api/fundraising/mine', { key: 'fundraising:mine', immediate: viewer.value.signedIn })
+  const giftAidCovered = computed(() => viewer.value.signedIn && (mine.data.value?.declarations ?? []).some(d => d.kind === 'enduring' && (!d.endsOn || d.endsOn > mine.data.value!.today)))
 
   const form = reactive({ amountMinor: null as number | null, other: false, fundId: param('fund'), name: '', email: '', acknowledgeAs: '', message: '', showAmount: false })
   const giftAid = useGiftAidDeclaration()
@@ -39,7 +44,7 @@ export async function useGive() {
     if (!form.amountMinor) errors.push({ name: 'amountMinor', message: t('fundraising.give.amount-needed') })
     else if (o && (form.amountMinor < o.minMinor || form.amountMinor > o.maxMinor)) errors.push({ name: 'amountMinor', message: t('fundraising.give.amount-range') })
     if (!viewer.value.signedIn && !form.email.trim()) errors.push({ name: 'email', message: t('fundraising.give.email-needed') })
-    return [...errors, ...giftAid.validate()]
+    return [...errors, ...(giftAidCovered.value ? [] : giftAid.validate())]
   }
 
   async function begin(): Promise<string> {
@@ -54,9 +59,9 @@ export async function useGive() {
         showAmount: mayShowAmount.value && form.showAmount ? true : undefined,
         name: form.name.trim() || undefined,
         email: viewer.value.signedIn ? undefined : form.email.trim(),
-        acknowledgeAs: form.acknowledgeAs.trim() || undefined,
+        acknowledgeAs: thanksInPublic.value ? form.acknowledgeAs.trim() || undefined : undefined,
         message: form.message.trim() || undefined,
-        giftAid: giftAid.body(options.data.value?.giftAid ?? null),
+        giftAid: giftAidCovered.value ? undefined : giftAid.body(options.data.value?.giftAid ?? null),
       },
     })
     token.value = started.token
@@ -80,5 +85,5 @@ export async function useGive() {
     }
   }
 
-  return { options, campaign, mayShowAmount, fund, purpose, form, declaration: giftAid.declaration, challenge, refusal, card, token, choose, validate, give, signedIn: computed(() => viewer.value.signedIn) }
+  return { options, campaign, mayShowAmount, thanksInPublic, giftAidCovered, fund, purpose, form, declaration: giftAid.declaration, challenge, refusal, card, token, choose, validate, give, signedIn: computed(() => viewer.value.signedIn) }
 }

@@ -10,7 +10,7 @@ const { data: body } = await useAsyncData('fundraising:gift-aid-wording', () => 
 </script>
 
 <template>
-  <div class="space-y-2 text-sm">
+  <div class="space-y-2 text-sm [&_p]:my-2 [&_p]:leading-normal">
     <ContentRenderer
       v-if="body"
       :value="body"

@@ -44,8 +44,10 @@ async function forCheckout(use: boolean) {
   }
 }
 
-const NEXT: Partial<Record<Campaign['state'], Step>> = { draft: 'publish', open: 'close', closed: 'reopen', archived: 'restore' }
+// A running campaign's likeliest next step is to look at, or share, its page; closing it is in the menu.
+const NEXT: Partial<Record<Campaign['state'], Step>> = { draft: 'publish', closed: 'reopen', archived: 'restore' }
 const primary = computed(() => {
+  if (c.value?.state === 'open') return { label: t('fundraising.campaign.view-page'), icon: 'i-lucide-external-link', to: `/support/${c.value.slug}`, step: undefined }
   const step = c.value && !(c.value.state === 'draft' && c.value.publishedAt) ? NEXT[c.value.state] : undefined
   return step ? { label: t(`fundraising.campaign.step.${step}`), step } : undefined
 })
@@ -53,13 +55,14 @@ const actions = computed<DropdownMenuItem[][]>(() => {
   if (!c.value) return []
   const groups: DropdownMenuItem[][] = []
   if (c.value.state !== 'archived') groups.push([{ label: t('fundraising.campaign.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = c.value } }])
-  if (c.value.state === 'open' || c.value.state === 'closed') groups.push([{ label: t('fundraising.campaign.view-page'), icon: 'i-lucide-external-link', to: `/support/${c.value.slug}`, target: '_blank' }])
+  if (c.value.state === 'closed') groups.push([{ label: t('fundraising.campaign.view-page'), icon: 'i-lucide-external-link', to: `/support/${c.value.slug}`, target: '_blank' }])
   const checkout = data.value?.checkout
   if (checkout?.canChoose && (checkout.chosen || c.value.state === 'open')) {
     groups.push([checkout.chosen
       ? { label: t('fundraising.campaign.checkout.stop'), icon: 'i-lucide-shopping-cart', onSelect: () => { void forCheckout(false) } }
       : { label: t('fundraising.campaign.checkout.choose'), icon: 'i-lucide-shopping-cart', onSelect: () => { void forCheckout(true) } }])
   }
+  if (c.value.state === 'open') groups.push([{ label: t('fundraising.campaign.step.close'), icon: 'i-lucide-circle-stop', onSelect: () => { void move('close') } }])
   if (c.value.state === 'closed' || c.value.state === 'draft') groups.push([{ label: t('fundraising.campaign.step.archive'), icon: 'i-lucide-archive', onSelect: () => { void move('archive') } }])
   return groups
 })
@@ -94,7 +97,7 @@ const tabs = computed(() => [{ id: 'page', label: t('fundraising.campaign.page')
       :record-id="c.id"
       :tabs="tabs"
       :trail="[{ label: t('fundraising.navigation.campaigns.label'), to: '/console/fundraising/campaigns' }]"
-      @primary="primary && move(primary.step)"
+      @primary="primary?.step && move(primary.step)"
     >
       <template #tab-page>
         <div class="space-y-8">

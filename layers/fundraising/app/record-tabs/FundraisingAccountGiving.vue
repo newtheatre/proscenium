@@ -6,7 +6,15 @@ import type { DeclarationLine } from '../components/FundraisingDeclarationList.v
 
 const props = defineProps<{ recordId: string }>()
 const { t } = useT()
+const { money } = useMoneyText()
 const { data, status, error, refresh } = await useAPI<{ gifts: DonationLine[], declarations: DeclarationLine[] | null }>(() => `/api/fundraising/accounts/${props.recordId}/giving`, { key: `fundraising:account-giving:${props.recordId}` })
+// What they have given, net of refunds, in gifts received; nothing is summed across currencies.
+const total = computed(() => {
+  const kept = (data.value?.gifts ?? []).filter(g => g.state === 'received' || g.state === 'refunded')
+  const currency = kept[0]?.currency
+  if (!currency || kept.some(g => g.currency !== currency)) return undefined
+  return t('fundraising.account-giving.total', { amount: money(kept.reduce((sum, g) => sum + g.amountMinor - g.refundedMinor, 0), currency) })
+})
 </script>
 
 <template>
@@ -25,16 +33,26 @@ const { data, status, error, refresh } = await useAPI<{ gifts: DonationLine[], d
       v-else
       class="space-y-6"
     >
-      <FundraisingDonationList
+      <PageSection
         v-if="data.gifts.length"
-        :donations="data.gifts"
-        :label="t('fundraising.navigation.donations.label')"
-      />
-      <FundraisingDeclarationList
+        :title="t('fundraising.account-giving.gifts')"
+        :description="total"
+      >
+        <FundraisingDonationList
+          :donations="data.gifts"
+          :label="t('fundraising.account-giving.gifts')"
+          by-reference
+        />
+      </PageSection>
+      <PageSection
         v-if="data.declarations?.length"
-        :declarations="data.declarations"
-        :label="t('fundraising.account-giving.declarations')"
-      />
+        :title="t('fundraising.account-giving.declarations')"
+      >
+        <FundraisingDeclarationList
+          :declarations="data.declarations"
+          :label="t('fundraising.account-giving.declarations')"
+        />
+      </PageSection>
     </div>
   </DataBoundary>
 </template>
