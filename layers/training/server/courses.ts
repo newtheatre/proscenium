@@ -171,6 +171,19 @@ export async function updateCourse(unit: UnitView, id: string, change: CourseCha
   unit.audit({ action: 'update', record: ['training.course', id], detail: { fields: Object.keys(change) } })
 }
 
+/** How to run a course, for its trainers and managers. Never part of what a learner reads. */
+export async function trainerNotesOf(id: string): Promise<string | null> {
+  const row = await first<{ notes: string | null }>('SELECT trainer_notes AS notes FROM training_courses WHERE id = ?', id)
+  return row ? row.notes : refuse('training.course.not-found', 'There is no such course.', { status: 404 })
+}
+
+/** Replaces the notes for trainers. They are not versioned: trainers see the latest. */
+export async function saveTrainerNotes(unit: UnitView, id: string, notes: string | null): Promise<void> {
+  await courseOrRefuse(id)
+  unit.add({ sql: 'UPDATE training_courses SET trainer_notes = ?, updated_at = ? WHERE id = ?', params: [notes, nowMs(), id] }).expect(1)
+  unit.audit({ action: 'update', record: ['training.course', id], detail: { fields: ['trainerNotes'] } })
+}
+
 /**
  * Replaces the steps of the version in preparation (V1, V3). A step given with the id of one already
  * there keeps what it carries from unless its kind or times required changed or the author says it
