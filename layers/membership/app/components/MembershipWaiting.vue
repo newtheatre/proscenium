@@ -54,7 +54,7 @@ async function decide() {
 // Which scheme and when, then why it waits: the second line is what staff act on.
 const describe = (a: Application) => [
   a.schemeName,
-  t('membership.screens.applications.applied', { date: day(new Date(a.appliedAt)) }),
+  t('membership.screens.applications.applied', { date: day(a.appliedAt) }),
 ].join(' · ')
 const waitsFor = (a: Application) => a.waitsFor === 'approval'
   ? t('membership.screens.applications.reasons.approval')
@@ -94,6 +94,7 @@ const membershipDecideForm = useFormRef('membershipDecideForm')
         >
           <UButton
             size="sm"
+            variant="soft"
             :label="t('membership.screens.applications.pass')"
             @click="open(a, 'pass')"
           />
@@ -180,6 +181,7 @@ const membershipDecideForm = useFormRef('membershipDecideForm')
             />
           </UFormField>
           <UFormField
+            name="note"
             :label="t('membership.screens.applications.note')"
             :help="t('membership.screens.applications.note-help')"
           >
