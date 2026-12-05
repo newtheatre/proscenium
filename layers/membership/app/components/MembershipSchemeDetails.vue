@@ -247,10 +247,10 @@ async function save() {
           name="needsApproval"
           :error="refusal?.fields?.needsApproval ? refusal.reason : undefined"
         >
-          Switch
-          v-model="details.needsApproval"
-          :label="t('membership.screens.scheme.needs-approval')"
-          :description="t('membership.screens.scheme.needs-approval-help')"
+          <USwitch
+            v-model="details.needsApproval"
+            :label="t('membership.screens.scheme.needs-approval')"
+            :description="t('membership.screens.scheme.needs-approval-help')"
           />
         </UFormField>
       </FieldGroup>
