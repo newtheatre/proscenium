@@ -150,6 +150,7 @@ const steps: Record<string, () => Promise<void>> = {
     const ticketed = new Set([state.spaces['Spears Theatre'], state.spaces['Atlas Theatre'], state.spaces['FAB Terrace']])
     state.ticketed ??= {}
     for (const p of productions) {
+      if (p.title.startsWith('Dry run')) continue
       const detail = await api(client, 'GET', `/api/core/productions/${p.id}/performances`)
       const spaces = new Set<string>((detail.performances ?? []).map((d: { spaceId: string }) => d.spaceId))
       const needsTickets = [...spaces].some(s => ticketed.has(s))
