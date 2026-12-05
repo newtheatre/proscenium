@@ -4,7 +4,6 @@
      who may open it asks to, and each time is recorded. -->
 <script setup lang="ts">
 import { parseDate, toZoned } from '@internationalized/date'
-import { UDrawer, UPopover } from '#components'
 import type { ReviewResult } from '../../../../components/FormsReviewResult.vue'
 import type { CalculationType, Definition } from '../../../../../shared/engine'
 import type { Figure } from '../../../../../shared/figures'
@@ -79,7 +78,6 @@ const from = computed({ get: () => view.value.from ?? '', set: (day: string | nu
 const to = computed({ get: () => view.value.to ?? '', set: (day: string | null) => show({ to: day || undefined }) })
 const filtered = computed(() => !!(view.value.from || view.value.to || view.value.question || view.value.stage))
 const filterCount = computed(() => [view.value.from, view.value.to, view.value.question, view.value.stage].filter(Boolean).length)
-// The filters open from one button: a popover on a laptop, a drawer from the bottom on a phone.
 const filtering = ref(false)
 const phone = useScreenQuery('(max-width: 639px)')
 // The bar stays once there has been something to filter, so it does not come and go as a view loads.
@@ -348,75 +346,47 @@ const panel = computed({ get: () => !!openId.value, set: (v: boolean) => { if (!
           v-if="hasAny"
           class="flex min-w-0 flex-wrap items-center gap-2"
         >
-          <component
-            :is="phone ? UDrawer : UPopover"
+          <FilterPanel
             v-model:open="filtering"
-            v-bind="phone ? { direction: 'bottom', title: t('core.list.filters'), description: t('core.list.filters-description') } : { content: { align: 'start' } }"
+            :count="filterCount"
+            @clear="router.replace({ query: {} })"
           >
-            <UButton
-              :label="filterCount ? t('core.list.filters-on', { count: filterCount }) : t('core.list.filters')"
-              icon="i-lucide-sliders-horizontal"
-              color="neutral"
-              variant="outline"
-              aria-haspopup="dialog"
-            />
-            <template #content>
-              <div
-                class="w-full space-y-4 p-4 sm:w-96"
-                role="group"
-                :aria-label="t('core.list.filters')"
-              >
-                <div class="grid grid-cols-2 gap-3">
-                  <UFormField :label="t('forms.screens.responses.from-date')">
-                    <FieldDate v-model="from" />
-                  </UFormField>
-                  <UFormField :label="t('forms.screens.responses.to-date')">
-                    <FieldDate v-model="to" />
-                  </UFormField>
-                </div>
-                <UFormField
-                  v-if="stageItems.length"
-                  :label="t('forms.screens.responses.stage')"
-                >
-                  <USelect
-                    v-model="stage"
-                    :items="stageItems"
-                    :placeholder="t('forms.screens.responses.any-stage')"
-                  />
-                </UFormField>
-                <UFormField :label="t('forms.screens.responses.where')">
-                  <USelect
-                    v-model="question"
-                    :items="questionItems"
-                    :placeholder="t('forms.screens.responses.any-answer')"
-                  />
-                </UFormField>
-                <UFormField
-                  v-if="view.question"
-                  :label="t('forms.screens.responses.is')"
-                  :help="t('forms.screens.responses.is-help')"
-                >
-                  <UInput
-                    v-model="typed"
-                    @change="show({ value: typed.trim() || undefined })"
-                  />
-                </UFormField>
-                <div class="flex items-center justify-between gap-2 border-t border-default pt-3">
-                  <UButton
-                    color="neutral"
-                    variant="link"
-                    :label="t('core.list.clear-all')"
-                    :disabled="!filtered"
-                    @click="router.replace({ query: {} })"
-                  />
-                  <UButton
-                    :label="t('core.list.done')"
-                    @click="filtering = false"
-                  />
-                </div>
-              </div>
-            </template>
-          </component>
+            <div class="grid grid-cols-2 gap-3">
+              <UFormField :label="t('forms.screens.responses.from-date')">
+                <FieldDate v-model="from" />
+              </UFormField>
+              <UFormField :label="t('forms.screens.responses.to-date')">
+                <FieldDate v-model="to" />
+              </UFormField>
+            </div>
+            <UFormField
+              v-if="stageItems.length"
+              :label="t('forms.screens.responses.stage')"
+            >
+              <USelect
+                v-model="stage"
+                :items="stageItems"
+                :placeholder="t('forms.screens.responses.any-stage')"
+              />
+            </UFormField>
+            <UFormField :label="t('forms.screens.responses.where')">
+              <USelect
+                v-model="question"
+                :items="questionItems"
+                :placeholder="t('forms.screens.responses.any-answer')"
+              />
+            </UFormField>
+            <UFormField
+              v-if="view.question"
+              :label="t('forms.screens.responses.is')"
+              :help="t('forms.screens.responses.is-help')"
+            >
+              <UInput
+                v-model="typed"
+                @change="show({ value: typed.trim() || undefined })"
+              />
+            </UFormField>
+          </FilterPanel>
           <UDropdownMenu
             v-if="columnItems.length > 1 && !phone"
             :items="columnItems"
@@ -452,20 +422,8 @@ const panel = computed({ get: () => !!openId.value, set: (v: boolean) => { if (!
         icon="i-lucide-inbox"
         :title="filtered ? t('forms.screens.responses.none-match') : t('forms.screens.responses.none')"
         :description="filtered ? undefined : t(data?.form.status === 'draft' ? 'forms.screens.responses.none-draft' : 'forms.screens.responses.none-help')"
-      >
-        <template
-          v-if="!filtered && data?.form.status === 'draft' && data.form.canEdit"
-          #actions
-        >
-          <UButton
-            :label="t('forms.screens.responses.to-builder')"
-            icon="i-lucide-pencil-ruler"
-            color="neutral"
-            variant="outline"
-            :to="`/console/forms/${formId}`"
-          />
-        </template>
-      </EmptyState>
+        :action="!filtered && data?.form.status === 'draft' && data.form.canEdit ? { label: t('forms.screens.responses.to-builder'), icon: 'i-lucide-pencil-ruler', to: `/console/forms/${formId}` } : undefined"
+      />
       <div
         v-else
         class="space-y-4"
