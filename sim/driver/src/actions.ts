@@ -92,7 +92,88 @@ async function signIn(ctx: Ctx, email: string): Promise<{ status: number, ms: nu
 
 type Handler = (ctx: Ctx, action: Action) => Promise<{ status: number, ms: number, detail?: string }>
 
+const fail = (r: { status: number, json: any }) => JSON.stringify(r.json).slice(0, 300)
+const randomId = (prefix: string) => `${prefix}_${Array.from({ length: 26 }, () => 'abcdefghijklmnopqrstuvwxyz234567'[Math.floor(Math.random() * 32)]).join('')}`
+
+// A free ticket for one performance, kept in the bucket for the person's arrival at the door.
+async function book(ctx: Ctx, a: Action): Promise<{ status: number, ms: number, detail?: string }> {
+  const perf = String(a.args?.performanceId)
+  const quantity = Number(a.args?.quantity ?? 1)
+  const page = await call(ctx, 'GET', `/api/box-office/book/performances/${perf}`)
+  if (page.status >= 300) return { status: page.status, ms: page.ms, detail: `page ${fail(page)}` }
+  const band = (page.json?.bands ?? []).find((b: any) => b.kind !== 'wheelchair' && b.types?.length) ?? page.json?.bands?.[0]
+  const type = band?.types?.[0]
+  if (!band || !type) return { status: 409, ms: page.ms, detail: `nothing to book ${JSON.stringify(page.json).slice(0, 200)}` }
+  const basket = await call(ctx, 'POST', '/api/box-office/baskets', { performanceId: perf, lines: [{ bandId: band.bandId, ticketTypeId: type.ticketTypeId, quantity }] }, { 'cf-turnstile-response': TEST_TOKEN, 'idempotency-key': crypto.randomUUID() })
+  if (basket.status >= 300) return { status: basket.status, ms: page.ms + basket.ms, detail: `basket ${fail(basket)}` }
+  const done = await call(ctx, 'POST', `/api/box-office/baskets/${basket.json.orderId}/checkout`, { expectedTotalMinor: basket.json.totalMinor, email: a.email, name: String(a.args?.name ?? 'Guest') }, { 'x-basket-token': basket.json.token, 'idempotency-key': crypto.randomUUID() })
+  const ms = page.ms + basket.ms + done.ms
+  if (done.status >= 300 || done.json?.state !== 'confirmed') return { status: done.status >= 300 ? done.status : 422, ms, detail: `checkout ${fail(done)}` }
+  await ctx.store.put(`sim/tickets/${perf}/${a.person}.json`, JSON.stringify({ reference: done.json.reference, codes: done.json.doorCodes, quantity }))
+  return { status: done.status, ms }
+}
+
+// Turning up: a ticket holder joins the queue the steward scans from.
+async function arrive(ctx: Ctx, a: Action): Promise<{ status: number, ms: number, detail?: string }> {
+  const perf = String(a.args?.performanceId)
+  const ticket = await ctx.store.get(`sim/tickets/${perf}/${a.person}.json`).then(o => o?.json<{ codes: string[] }>())
+  if (!ticket) return { status: 204, ms: 0, detail: 'no ticket' }
+  for (const code of ticket.codes) await ctx.store.put(`sim/arrivals/${perf}/${Date.now()}-${a.person}-${code.slice(-6)}.json`, JSON.stringify({ code, person: a.person }))
+  return { status: 200, ms: 0 }
+}
+
+// A steward scans everyone queuing since the last sweep, as the door phone would.
+async function doorSweep(ctx: Ctx, a: Action): Promise<{ status: number, ms: number, detail?: string }> {
+  const perf = String(a.args?.performanceId)
+  const listed = await ctx.store.list({ prefix: `sim/arrivals/${perf}/` })
+  let ms = 0
+  const results: Record<string, number> = {}
+  for (const o of listed.objects) {
+    const arrival = await ctx.store.get(o.key).then(x => x?.json<{ code: string }>())
+    if (!arrival) continue
+    const r = await call(ctx, 'POST', `/api/box-office/performances/${perf}/scan`, { code: arrival.code, deviceLabel: String(a.args?.device ?? 'Door') }, { 'idempotency-key': crypto.randomUUID() })
+    ms += r.ms
+    const outcome = r.status >= 300 ? `http-${r.status}` : String(r.json?.result ?? r.json?.outcome ?? 'ok')
+    results[outcome] = (results[outcome] ?? 0) + 1
+    if (r.status >= 300) return { status: r.status, ms, detail: `scan ${fail(r)}` }
+    await ctx.store.put(`sim/scanned/${perf}/${o.key.split('/').at(-1)}`, JSON.stringify({ ...arrival, result: r.json }))
+    await ctx.store.delete(o.key)
+  }
+  return { status: 200, ms, detail: Object.keys(results).length ? JSON.stringify(results) : undefined }
+}
+
 export const HANDLERS: Record<string, Handler> = {
+  'book': book,
+  'arrive': arrive,
+  'door-sweep': doorSweep,
+  // A tally counter at a walk-up venue, sent as the door app sends its taps.
+  'headcount': async (ctx, a) => {
+    const r = await call(ctx, 'POST', `/api/box-office/performances/${a.args?.performanceId}/headcount/taps`, { deviceLabel: String(a.args?.device ?? 'Tally'), items: [{ kind: String(a.args?.direction ?? 'in'), id: randomId('hct'), quantity: Number(a.args?.quantity ?? 1), at: Date.now() }] }, { 'idempotency-key': crypto.randomUUID() })
+    return { status: r.status, ms: r.ms, detail: r.status >= 300 ? fail(r) : undefined }
+  },
+  'plan-add': async (ctx, a) => {
+    const r = await call(ctx, 'PUT', `/api/festival/plan/${a.args?.performanceId}`, {}, { 'idempotency-key': crypto.randomUUID() })
+    return { status: r.status, ms: r.ms, detail: r.status >= 300 ? fail(r) : undefined }
+  },
+  // Takes up to `count` open shifts, preferring the person's own venue and duty.
+  'crew-sign-up': async (ctx, a) => {
+    const open = await call(ctx, 'GET', '/api/front-of-house/open-shifts')
+    if (open.status >= 300) return { status: open.status, ms: open.ms, detail: `open ${fail(open)}` }
+    const want = String(a.args?.duty ?? '')
+    const venue = String(a.args?.venue ?? '')
+    const shifts = (open.json?.shifts ?? []) as any[]
+    const free = shifts.filter(s => s.eligible && !s.overlaps && s.placesFree > 0)
+    const score = (s: any) => (s.dutyName === want ? 2 : 0) + (venue && String(s.title).startsWith(venue) ? 1 : 0) + Math.random()
+    let ms = open.ms
+    let taken = 0
+    for (const s of free.sort((x, y) => score(y) - score(x)).slice(0, Number(a.args?.count ?? 2) * 2)) {
+      if (taken >= Number(a.args?.count ?? 2)) break
+      const r = await call(ctx, 'POST', `/api/front-of-house/shifts/${s.id}/sign-up`, {}, { 'idempotency-key': crypto.randomUUID() })
+      ms += r.ms
+      if (r.status < 300) taken++
+    }
+    return { status: taken ? 200 : 409, ms, detail: `took ${taken} of ${free.length} open` }
+  },
   'sign-in': (ctx, a) => signIn(ctx, a.email),
   'browse': async (ctx, a) => {
     const r = await call(ctx, 'GET', String(a.args?.path ?? '/'))

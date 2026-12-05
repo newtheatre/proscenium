@@ -198,6 +198,97 @@ const steps: Record<string, () => Promise<void>> = {
     console.log('hard left', (await review()).drafts.flatMap(d => d.warnings.filter(w => w.hard).map(w => `${d.title}: ${w.kind}`)))
   },
 
+  // The festival's people and rota: duties, roles invited by address (each waits for its first sign-in),
+  // a crew call, and open shifts for every staffed venue and festival-wide job on each day.
+  async crew() {
+    const first = process.env.FIRST_DAY
+    if (!first) throw new Error('Set FIRST_DAY=YYYY-MM-DD')
+    const cast = JSON.parse(readFileSync('sim/out/cast.json', 'utf8')) as { people: { key: string, name: string, email: string, role: string, venue?: string }[] }
+    const roles = (await api<{ roles: { id: string, key: string }[] }>(client, 'GET', '/api/core/roles')).roles
+    const role = (key: string) => roles.find(r => r.key === key)!.id
+    const rolesFor: Record<string, string[]> = { 'exec': ['committee-member', 'front-of-house-manager', 'programmer'], 'venue-manager': ['front-of-house-manager'], 'venue-tech': ['technical-manager'] }
+    state.invited ??= {}
+    for (const p of cast.people.filter(p => p.role !== 'audience' && p.role !== 'performer')) {
+      for (const key of rolesFor[p.role] ?? ['volunteer']) {
+        if (state.invited[`${p.key}:${key}`]) continue
+        await api(client, 'POST', '/api/core/grants', { person: { address: p.email, name: p.name }, roleId: role(key) })
+        state.invited[`${p.key}:${key}`] = true
+      }
+      save()
+    }
+    const duties: Record<string, { callBeforeMinutes: number, stayAfterMinutes: number, isLead?: boolean, description: string }> = {
+      'Venue manager': { callBeforeMinutes: 30, stayAfterMinutes: 30, isLead: true, description: 'Runs the venue for the session.' },
+      'Venue technician': { callBeforeMinutes: 30, stayAfterMinutes: 30, description: 'Sound, light and changeovers.' },
+      'Steward': { callBeforeMinutes: 15, stayAfterMinutes: 15, description: 'Doors, tickets, tally counts and seating.' },
+      'Tech crew': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'Tech Crew members only.' },
+      'Event control': { callBeforeMinutes: 0, stayAfterMinutes: 0, isLead: true, description: 'The 24-hour office and radio control.' },
+      'Streaming': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'Stream room and cameras.' },
+      'Photography': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'Photographs across the venues.' },
+      'Catering': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'Crew breakfast, lunch platters and dinner vouchers.' },
+      'Artist liaison': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'Meets acts and keeps them to time.' },
+      'Welfare': { callBeforeMinutes: 0, stayAfterMinutes: 0, description: 'The welfare space and its escalation route.' },
+    }
+    const existing = (await api<{ rows?: { id: string, name: string }[], duties?: { id: string, name: string }[] }>(client, 'GET', '/api/front-of-house/duties'))
+    const known = existing.rows ?? existing.duties ?? []
+    state.duties ??= {}
+    for (const [name, d] of Object.entries(duties)) {
+      state.duties[name] ??= known.find(k => k.name === name)?.id ?? (await api(client, 'POST', '/api/front-of-house/duties', { name, ...d })).dutyId
+    }
+    save()
+    const days = [0, 1, 2, 3].map(i => new Date(Date.parse(`${first}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10))
+    state.crewCallId ??= (await api(client, 'POST', '/api/front-of-house/crew-calls', { name: 'WSAF 2026 crew', seasonId: state.seasonId, startsOn: days[0], endsOn: days[3], tshirtMinShifts: 2, mealMinMinutes: 240 })).crewCallId
+    save()
+    // London is on GMT in December, so wall-clock hours are UTC hours.
+    const at = (day: string, h: number, m = 0) => Date.parse(`${day}T00:00:00Z`) + (h * 60 + m) * 60_000
+    const slots: [number, number, number, number][] = [[9, 30, 14, 0], [13, 45, 18, 15], [18, 0, 22, 45]]
+    const venueOf = (space: string) => Object.entries({ 'Wolf Stage': 'Wolf Stage', 'Spears Theatre': 'Ramphal Building', 'Atlas Theatre': 'Ramphal Building', 'Gallery': 'Ramphal Building', 'Cinema (R0.21)': 'Ramphal Building', 'FAB Terrace': 'Faculty of Arts' }).find(([k]) => k === space)![1]
+    const plan: { title: string, venue: string | null, duty: string, places: number }[] = []
+    for (const space of ['Wolf Stage', 'Spears Theatre', 'Atlas Theatre', 'FAB Terrace', 'Gallery', 'Cinema (R0.21)']) {
+      const big = space === 'Wolf Stage'
+      plan.push({ title: `${space}: venue manager`, venue: venueOf(space), duty: 'Venue manager', places: 1 })
+      plan.push({ title: `${space}: stewards`, venue: venueOf(space), duty: 'Steward', places: big ? 4 : space === 'Gallery' || space === 'Cinema (R0.21)' ? 1 : 2 })
+      if (space !== 'Gallery') plan.push({ title: `${space}: technician`, venue: venueOf(space), duty: 'Venue technician', places: big ? 2 : 1 })
+    }
+    for (const [duty, places] of [['Tech crew', 3], ['Event control', 2], ['Streaming', 2], ['Photography', 1], ['Catering', 2], ['Artist liaison', 1], ['Welfare', 1]] as const) plan.push({ title: duty, venue: null, duty, places })
+    state.shifts ??= {}
+    for (const day of days) {
+      for (const [h1, m1, h2, m2] of slots) {
+        for (const s of plan) {
+          const key = `${day} ${h1}:${m1} ${s.title}`
+          if (state.shifts[key]) continue
+          state.shifts[key] = (await api(client, 'POST', '/api/front-of-house/shifts', { title: s.title, venueId: s.venue ? state.venues[s.venue] : null, dutyId: state.duties[s.duty], places: s.places, callAt: at(day, h1, m1), endsAt: at(day, h2, m2), signUp: true, crewCallId: state.crewCallId })).shiftId
+          save()
+        }
+      }
+    }
+    console.log('shifts', Object.keys(state.shifts).length)
+  },
+
+  // Being on shift at a performance lets a steward scan tickets and count heads there (the theatre's choice, ID-22).
+  async facts() {
+    await api(client, 'PUT', '/api/core/facts/front-of-house.on-shift', { abilities: ['front-of-house.shift.view', 'front-of-house.checklist.complete', 'front-of-house.incident.report', 'box-office.ticket.admit'], confirmPrivileged: true })
+  },
+
+  // After the board is published: a door steward on every performance, from a rota template, so the
+  // stewards' venue shifts are matched by a place on each show they work (finding 9).
+  async doors() {
+    const perfs = JSON.parse(readFileSync('sim/out/performances.json', 'utf8')) as { id: string }[]
+    state.doorTemplateId ??= (await api(client, 'POST', '/api/front-of-house/rota-templates', { name: 'Festival door', lines: [{ dutyId: state.duties.Steward, places: 1 }] })).templateId
+    save()
+    for (let i = 0; i < perfs.length; i += 20) {
+      const r = await api(client, 'POST', `/api/front-of-house/rota-templates/${state.doorTemplateId}/apply`, { performanceIds: perfs.slice(i, i + 20).map(p => p.id) })
+      console.log('applied', i, JSON.stringify(r).slice(0, 200))
+    }
+  },
+
+  // Publishes the crew shifts and opens the crew call. SIZE tries a bigger batch (the route takes 200).
+  async 'open-crew'() {
+    const ids = Object.values(state.shifts as Record<string, string>)
+    const size = Number(process.env.SIZE ?? 200)
+    for (let i = 0; i < ids.length; i += size) console.log('published', JSON.stringify(await api(client, 'POST', '/api/front-of-house/shifts/publish', { shiftIds: ids.slice(i, i + size) }).catch(e => e.message.slice(0, 300))))
+    await api(client, 'POST', `/api/front-of-house/crew-calls/${state.crewCallId}/state`, { to: 'open' })
+  },
+
   // Maps the pretalx rooms to the venues' spaces, previews again, and applies with APPLY=1.
   async mapping() {
     const rooms = { 'Main Stage': state.spaces['Wolf Stage'], 'Ramphal Theatre 1': state.spaces['Spears Theatre'], 'Ramphal Theatre 2': state.spaces['Atlas Theatre'], 'FAB Terrace': state.spaces['FAB Terrace'], 'The Graduate': state.spaces['The Graduate'] }
