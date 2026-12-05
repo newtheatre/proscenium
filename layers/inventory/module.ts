@@ -160,9 +160,9 @@ export default defineModule({
       'inventory.item.withdrawn': event({ version: 1, payload: item.extend({ reason: z.enum(['out-of-service', 'missing', 'disposed']) }) }),
       'inventory.item.restored': event({ version: 1, payload: item }),
       'inventory.inspection.recorded': event({ version: 1, payload: item.extend({ inspectionId: z.string(), kindId: z.string(), result: z.enum(['pass', 'fail']) }) }),
-      'inventory.fault.reported': event({ version: 1, payload: item.extend({ faultId: z.string() }) }),
+      'inventory.fault.reported': event({ version: 1, payload: item.extend({ faultId: z.string() }), internal: false }),
       'inventory.disposal.done': event({ version: 1, payload: item.extend({ disposalId: z.string(), method: z.enum(DISPOSAL_METHODS) }) }),
-      'inventory.fault.closed': event({ version: 1, payload: item.extend({ faultId: z.string(), outcome: z.enum(['repaired', 'written-off']) }) }),
+      'inventory.fault.closed': event({ version: 1, payload: item.extend({ faultId: z.string(), outcome: z.enum(['repaired', 'written-off']) }), internal: false }),
     },
     // Messages about a loan go once its change has committed; production loans follow the production (L9),
     // and due instants follow a change to the day (L8).

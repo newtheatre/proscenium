@@ -2,7 +2,7 @@
 // core's job, sent only once checked, read by whoever may read the response, exported with their
 // address, and removed with the answer that holds them at retention, at erasure, or if never sent.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createUnit, newId, nowMs } from '#kit'
+import { createUnit, newId, nowMs, type UnitView } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, deliver, inContext, person, rows, sent, server } from '../../../../tests/integration/helpers'
 import { eraseAccount } from '../../../core/server/identity/erasure'
@@ -116,9 +116,9 @@ describe('answering with a file', () => {
 })
 
 describe('when files go', () => {
-  const sweep = (fn: typeof sweepRetention | typeof sweepAbandonedFiles) => inContext(async () => {
+  const sweep = (fn: (unit: UnitView, at: number) => unknown) => inContext(async () => {
     const unit = createUnit()
-    await fn(unit.view(), nowMs(), 200)
+    await fn(unit.view(), nowMs())
     await unit.commit()
   })
 
@@ -157,9 +157,11 @@ describe('when files go', () => {
   it('a file uploaded for answers never sent goes after a week', async () => {
     const { slug } = await offered(withFiles())
     const up = await upload(slug, newId('fres'), PDF)
+    const recent = await upload(slug, newId('fres'), PDF)
     await deliver()
     await rows('UPDATE core_files SET created_at = ? WHERE id = ? RETURNING id', nowMs() - 8 * 86_400_000, up.body.id)
     await sweep(sweepAbandonedFiles)
     expect(await rows('SELECT state FROM core_files WHERE id = ?', up.body.id)).toEqual([{ state: 'deleted' }])
+    expect(await rows('SELECT state FROM core_files WHERE id = ?', recent.body.id)).toEqual([{ state: 'ready' }])
   })
 })
