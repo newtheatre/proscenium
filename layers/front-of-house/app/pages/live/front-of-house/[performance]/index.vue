@@ -5,19 +5,21 @@
      tonight" and the night report. It reads again every half minute. -->
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
+import type { BoardChecklist } from '../../../../components/FrontOfHouseBoardChecklists.vue'
+import type { BoardFigure } from '../../../../components/FrontOfHouseBoardFigures.vue'
+import type { BoardNeed } from '../../../../components/FrontOfHouseBoardNeeds.vue'
 
 interface Person { assignmentId: string, name: string, state: string, checkedInAt: number | null, notArrived: boolean }
-interface Need { name: string, seat: string | null, needs: { key: string, label: string }[], companions: number }
 interface Board {
   performance: { id: string, title: string, startsAt: number, endsAt: number, venueId: string, venueName: string, spaceName: string }
   windowClosesAt: number | null
   shifts: { id: string, dutyName: string, isLead: boolean, callAt: number, places: number, people: Person[] }[]
   timings: { kind: string, at: number }[]
-  checklists: { checklistId: string, name: string, moment: string, runId: string | null, state: string, entered: number, required: number, exceptions: number }[]
-  figures: { id: string, label: string, value: string | number | null, state: 'ok' | 'attention' | 'unavailable', to?: string, unit?: string }[]
+  checklists: BoardChecklist[]
+  figures: BoardFigure[]
   mine: string | null
   openIncidents: number | null
-  needs: Need[] | null
+  needs: BoardNeed[] | null
   can: { lead: boolean, checklists: boolean, report: boolean, incident: boolean, emergency: boolean }
 }
 
@@ -31,7 +33,6 @@ const { confirm } = useConfirm()
 const toast = useToast()
 const undo = useUndo()
 const { time } = useDates()
-const figure = useFigureValue()
 const route = useRoute()
 const id = computed(() => String(route.params.performance))
 const base = computed(() => `/api/front-of-house/performances/${encodeURIComponent(id.value)}`)
@@ -121,25 +122,7 @@ async function record(kind: string) {
   )
 }
 // The lead corrects a timing already recorded, or takes it back (NI-2).
-const editing = ref<{ kind: string, at: number | null } | null>(null)
-const recordedItems = computed(() => (data.value?.timings ?? []).map(x => ({ value: x.kind, label: t(`front-of-house.timings.${x.kind}`) })))
-function editTimings() {
-  const first = data.value?.timings[data.value.timings.length - 1]
-  editing.value = first ? { kind: first.kind, at: first.at } : null
-}
-watch(() => editing.value?.kind, (kind) => {
-  if (editing.value && kind) editing.value.at = recorded(kind)?.at ?? null
-})
-async function saveTiming() {
-  const e = editing.value!
-  await act(() => write(`${base.value}/timings`, { method: 'POST', body: { kind: e.kind, at: e.at } }), t('front-of-house.live.recorded', { timing: t(`front-of-house.timings.${e.kind}`) }))
-  if (!refusal.value) editing.value = null
-}
-async function removeTiming() {
-  const e = editing.value!
-  await act(() => write(`${base.value}/timings/${e.kind}`, { method: 'DELETE', body: {} }), t('front-of-house.live.timing-removed', { timing: t(`front-of-house.timings.${e.kind}`) }))
-  if (!refusal.value) editing.value = null
-}
+const editingTimings = ref(false)
 const checkIn = () => act(() => write(`/api/front-of-house/assignments/${encodeURIComponent(data.value!.mine!)}/check-in`, { method: 'POST', body: {} }), t('front-of-house.live.checked-in'))
 async function extend() {
   if (!(await confirm({ verb: t('front-of-house.live.extend-verb'), thing: t('front-of-house.live.tonight'), consequence: t('front-of-house.live.extend-consequence'), button: t('front-of-house.live.extend') }))) return
@@ -155,11 +138,6 @@ const context = computed(() => {
   if (!p) return undefined
   return [p.title, time(p.startsAt), p.venueName, p.spaceName !== p.venueName ? p.spaceName : null].filter(Boolean).join(' · ')
 })
-const checklistLine = (c: Board['checklists'][number]) => c.state.startsWith('complete')
-  ? t('core.states.completed')
-  : c.exceptions
-    ? t('front-of-house.live.done-problems', { done: c.entered - c.exceptions, total: c.required, problems: c.exceptions })
-    : t('front-of-house.live.done-of', { done: c.entered, total: c.required })
 </script>
 
 <template>
@@ -230,7 +208,7 @@ const checklistLine = (c: Board['checklists'][number]) => c.state.startsWith('co
                 variant="link"
                 icon="i-lucide-pencil"
                 :label="t('front-of-house.live.edit-timings')"
-                @click="editTimings"
+                @click="editingTimings = true"
               />
             </div>
             <UButton
@@ -245,48 +223,10 @@ const checklistLine = (c: Board['checklists'][number]) => c.state.startsWith('co
             />
           </div>
 
-          <section
+          <FrontOfHouseBoardNeeds
             v-if="d.needs"
-            aria-labelledby="fh-board-needs"
-          >
-            <h2
-              id="fh-board-needs"
-              class="mb-3 text-sm font-semibold text-muted"
-            >
-              {{ t('front-of-house.live.needs-tonight') }}
-            </h2>
-            <p
-              v-if="!d.needs.length"
-              class="text-muted"
-            >
-              {{ t('front-of-house.live.no-needs') }}
-            </p>
-            <RecordList
-              v-else
-              :label="t('front-of-house.live.needs-tonight')"
-            >
-              <RecordListItem
-                v-for="(n, i) in d.needs"
-                :key="i"
-                icon="i-lucide-accessibility"
-                :name="n.name"
-                :description="[n.seat, n.companions ? t('front-of-house.live.companions', { count: n.companions }) : null].filter(Boolean).join(' · ')"
-              >
-                <template #below>
-                  <div class="flex flex-wrap gap-2">
-                    <UBadge
-                      v-for="need in n.needs"
-                      :key="need.key"
-                      color="neutral"
-                      variant="subtle"
-                      size="lg"
-                      :label="need.label"
-                    />
-                  </div>
-                </template>
-              </RecordListItem>
-            </RecordList>
-          </section>
+            :needs="d.needs"
+          />
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <UButton
@@ -324,65 +264,16 @@ const checklistLine = (c: Board['checklists'][number]) => c.state.startsWith('co
             </UButton>
           </div>
 
-          <section
+          <FrontOfHouseBoardChecklists
             v-if="d.checklists.length"
-            aria-labelledby="fh-board-checklists"
-          >
-            <h2
-              id="fh-board-checklists"
-              class="mb-3 text-sm font-semibold text-muted"
-            >
-              {{ t('front-of-house.live.checklists') }}
-            </h2>
-            <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <li
-                v-for="c in d.checklists"
-                :key="c.checklistId"
-              >
-                <UButton
-                  :to="`/live/front-of-house/${encodeURIComponent(d.performance.id)}/checklists/${encodeURIComponent(c.checklistId)}`"
-                  :icon="c.state.startsWith('complete') ? 'i-lucide-circle-check' : 'i-lucide-list-checks'"
-                  color="neutral"
-                  variant="outline"
-                  size="xl"
-                  block
-                  class="min-h-20 justify-start"
-                >
-                  <span class="flex flex-col text-start">
-                    <span class="font-semibold">{{ c.name }}</span>
-                    <span :class="c.exceptions ? 'text-warning' : ''">{{ checklistLine(c) }}</span>
-                  </span>
-                </UButton>
-              </li>
-            </ul>
-          </section>
+            :performance-id="d.performance.id"
+            :checklists="d.checklists"
+          />
 
-          <section
+          <FrontOfHouseBoardFigures
             v-if="d.figures.length"
-            aria-labelledby="fh-board-figures"
-          >
-            <h2
-              id="fh-board-figures"
-              class="mb-3 text-sm font-semibold text-muted"
-            >
-              {{ t('front-of-house.live.figures') }}
-            </h2>
-            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div
-                v-for="f in d.figures"
-                :key="f.id"
-                class="rounded-lg border border-default p-4"
-                :class="f.state === 'attention' ? 'border-warning' : ''"
-              >
-                <dt class="text-sm text-muted">
-                  {{ figure.label(f.label) }}
-                </dt>
-                <dd class="text-2xl font-semibold text-highlighted">
-                  {{ figure.value(f.value, f.unit) }}
-                </dd>
-              </div>
-            </dl>
-          </section>
+            :figures="d.figures"
+          />
         </div>
       </template>
     </DataBoundary>
@@ -416,59 +307,12 @@ const checklistLine = (c: Board['checklists'][number]) => c.state.startsWith('co
       </div>
     </template>
 
-    <UModal
-      :open="!!editing"
-      :title="t('front-of-house.live.edit-timings')"
-      :description="t('front-of-house.live.edit-timings-help')"
-      @update:open="v => { if (!v) editing = null }"
-    >
-      <template #body>
-        <UForm
-          v-if="editing"
-          id="fh-timing"
-          :state="editing"
-          :validate="() => needs({ at: editing?.at })"
-          class="space-y-4"
-          novalidate
-          @submit="saveTiming"
-        >
-          <RefusalNotice :refusal="refusal" />
-          <UFormField
-            name="kind"
-            :label="t('front-of-house.live.timing')"
-          >
-            <USelect
-              v-model="editing.kind"
-              :items="recordedItems"
-              size="xl"
-            />
-          </UFormField>
-          <UFormField
-            name="at"
-            :label="t('front-of-house.live.timing-at')"
-          >
-            <FieldDateTime v-model="editing.at" />
-          </UFormField>
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          color="error"
-          variant="outline"
-          size="xl"
-          icon="i-lucide-trash-2"
-          :loading="busy"
-          :label="t('front-of-house.live.remove-timing')"
-          @click="removeTiming"
-        />
-        <UButton
-          type="submit"
-          form="fh-timing"
-          size="xl"
-          :loading="busy"
-          :label="t('front-of-house.save')"
-        />
-      </template>
-    </UModal>
+    <FrontOfHouseTimingsDialog
+      v-if="data"
+      v-model:open="editingTimings"
+      :timings="data.timings"
+      :base="base"
+      @changed="refresh()"
+    />
   </PageLive>
 </template>
