@@ -12,12 +12,18 @@ export interface LedgerRange {
   endsAt: number
   /** Whole periods, first day to last: selects by the period each posting was filed in instead (ruling 1). */
   periods?: { from: string, to: string }
+  /** A scheduled export's share (ruling R3): only what was posted by `upTo`, less what an earlier run took, dated before its end and posted by its `upTo`. */
+  recorded?: { upTo: number, before?: { endsAt: number, upTo: number } }
 }
 
 /** The predicate on postings `p` a range selects, with its parameters. */
 export function rangeWhere(range: LedgerRange): { sql: string, params: (string | number)[] } {
   if (range.periods) return { sql: 'p.period_id IN (SELECT f.id FROM finance_periods f WHERE f.starts_on >= ? AND f.ends_on <= ?)', params: [range.periods.from, range.periods.to] }
-  return { sql: 'p.occurred_at >= ? AND p.occurred_at < ?', params: [range.startsAt, range.endsAt] }
+  const dated = { sql: 'p.occurred_at >= ? AND p.occurred_at < ?', params: [range.startsAt, range.endsAt] }
+  const { recorded } = range
+  if (!recorded) return dated
+  const before = recorded.before ? { sql: ' AND NOT (p.occurred_at < ? AND p.posted_at <= ?)', params: [recorded.before.endsAt, recorded.before.upTo] } : { sql: '', params: [] }
+  return { sql: `${dated.sql} AND p.posted_at <= ?${before.sql}`, params: [...dated.params, recorded.upTo, ...before.params] }
 }
 
 export interface EntryRow {

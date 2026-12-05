@@ -3,7 +3,7 @@
 // recorded as a run with the map digest and the file's SHA-256, so a closed range taken twice is
 // shown to be the same file (E-09).
 import { all, first, newId, nowMs, refuse, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
-import { entryCounts, entryRows, ledgerAccounts, ledgerRangeOf, listPeriods, rangeClosed, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
+import { entryCounts, entryRows, ledgerAccounts, ledgerRangeOf, listPeriods, rangeClosed, rangeOf, ENTRY_PAGE_MAX, type EntryRow, type LedgerRange } from '#modules/finance'
 import { previousDate } from '#kit/clock'
 import { storeFile } from '#modules/core'
 import { AMOUNT_COLUMNS, type ColumnKey, type ExportColumn } from '../shared/exports'
@@ -83,8 +83,7 @@ function refuseCeiling(lines: number): void {
     refuse('invoicing.export.too-long', `That range holds ${lines} lines, more than one export takes.`, { status: 422, remedy: 'Export a shorter range, such as one period at a time.' })
 }
 
-async function readEntries(from: string, to: string): Promise<EntryRow[]> {
-  const range = await ledgerRangeOf(from, to)
+async function readEntries(range: LedgerRange): Promise<EntryRow[]> {
   const out: EntryRow[] = []
   for (;;) {
     const page = await entryRows(range, { afterId: out.at(-1)?.entryId, limit: ENTRY_PAGE_MAX })
@@ -262,10 +261,11 @@ async function totalRows(profile: Profile, entries: EntryRow[], columns: ExportC
 }
 
 /** The file: one line per entry or per day, account, code and tag set, then the total line (E-02 to E-04, E-11, E-15). */
-export async function buildFile(profile: Profile, from: string, to: string): Promise<BuiltFile> {
+export async function buildFile(profile: Profile, from: string, to: string, scheduled?: LedgerRange): Promise<BuiltFile> {
   refuseBackwards(from, to)
-  refuseCeiling((await entryCounts(await ledgerRangeOf(from, to))).reduce((n, c) => n + c.entries, 0))
-  const [entries, codes, accounts, zone] = await Promise.all([readEntries(from, to), codesOf(profile.id), ledgerAccounts(), theatreTimeZone()])
+  const range = scheduled ?? await ledgerRangeOf(from, to)
+  refuseCeiling((await entryCounts(range)).reduce((n, c) => n + c.entries, 0))
+  const [entries, codes, accounts, zone] = await Promise.all([readEntries(range), codesOf(profile.id), ledgerAccounts(), theatreTimeZone()])
   const clock = clockIn(zone)
   const each = await linesOf(profile, entries, lookupOf(codes), clock)
   const lines = profile.granularity === 'daily' ? groupDaily(profile, entries, each, hasKindCode(codes)) : each
@@ -326,6 +326,22 @@ async function keepFile(unit: UnitView, profileId: string, run: Pick<Run, 'from'
   })
 }
 
+const SETTLING = 60_000 // not-policy: time for a posting stamped before a run to finish committing
+
+/**
+ * Ruling R3: a schedule's run over a range that is not whole periods takes what was posted since its
+ * last run, whatever its date, so a posting dated into a week already sent goes out once, in the next.
+ */
+async function scheduledRange(scheduleId: string, from: string, to: string, at: number): Promise<LedgerRange> {
+  const range = await ledgerRangeOf(from, to)
+  if (range.periods) return range
+  const earlier = await all<{ from_on: string, to_on: string, created_at: number }>('SELECT from_on, to_on, created_at FROM invoicing_export_runs WHERE schedule_id = ? AND created_at < ? ORDER BY created_at, id', scheduleId, at)
+  const [first, last] = [earlier[0], earlier.at(-1)]
+  const startsAt = first ? (await rangeOf(first.from_on, first.to_on)).startsAt : range.startsAt
+  const before = last ? { endsAt: (await rangeOf(last.from_on, last.to_on)).endsAt, upTo: last.created_at - SETTLING } : undefined
+  return { startsAt, endsAt: range.endsAt, recorded: { upTo: at - SETTLING, before } }
+}
+
 /**
  * Takes the file and records the run, keeping a copy when a schedule takes it. `sameAs` is the latest
  * earlier run of the same range whose file had the same bytes, which the screen reports.
@@ -333,10 +349,12 @@ async function keepFile(unit: UnitView, profileId: string, run: Pick<Run, 'from'
 export async function takeExport(unit: UnitView, input: { profileId: string, from: string, to: string, by: string | null, schedule?: { id: string } }): Promise<{ csv: string, run: Run, sameAs: Run | null }> {
   const profile = await getProfile(input.profileId)
   if (profile.archivedAt !== null) refuse('invoicing.profile.archived', 'That export profile is archived. Restore it to take an export.', { status: 409 })
-  const [file, closed, digest] = await Promise.all([buildFile(profile, input.from, input.to), rangeClosed(input.from, input.to), currentDigest(profile)])
+  const at = nowMs()
+  const scheduled = input.schedule ? await scheduledRange(input.schedule.id, input.from, input.to, at) : undefined
+  const [file, closed, digest] = await Promise.all([buildFile(profile, input.from, input.to, scheduled), rangeClosed(input.from, input.to), currentDigest(profile)])
   const sha256 = await fingerprint(file.csv)
   const same = await first<RunRow>('SELECT * FROM invoicing_export_runs WHERE profile_id = ? AND from_on = ? AND to_on = ? AND sha256 = ? ORDER BY created_at DESC, id DESC LIMIT 1', profile.id, input.from, input.to, sha256)
-  const run: Run = { id: newId('ivr'), profileId: profile.id, from: input.from, to: input.to, rows: file.rows, unmappedRows: file.unmappedRows, closed, mapVersion: digest, sha256, fileId: null, scheduleId: input.schedule?.id ?? null, by: input.by, createdAt: nowMs() }
+  const run: Run = { id: newId('ivr'), profileId: profile.id, from: input.from, to: input.to, rows: file.rows, unmappedRows: file.unmappedRows, closed, mapVersion: digest, sha256, fileId: null, scheduleId: input.schedule?.id ?? null, by: input.by, createdAt: at }
   if (input.schedule) run.fileId = await keepFile(unit, profile.id, run, file.csv)
   unit.add({
     sql: 'INSERT INTO invoicing_export_runs (id, profile_id, from_on, to_on, rows, unmapped_rows, closed, map_version, sha256, file_id, schedule_id, by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -351,6 +369,7 @@ export async function takeExport(unit: UnitView, input: { profileId: string, fro
 export async function checkRun(runId: string): Promise<{ same: boolean, mapChanged: boolean }> {
   const run = await getRun(runId)
   const profile = await getProfile(run.profileId)
-  const [file, digest] = await Promise.all([buildFile(profile, run.from, run.to), currentDigest(profile)])
+  const scheduled = run.scheduleId ? await scheduledRange(run.scheduleId, run.from, run.to, run.createdAt) : undefined
+  const [file, digest] = await Promise.all([buildFile(profile, run.from, run.to, scheduled), currentDigest(profile)])
   return { same: await fingerprint(file.csv) === run.sha256, mapChanged: digest !== run.mapVersion }
 }

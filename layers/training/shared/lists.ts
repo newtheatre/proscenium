@@ -8,12 +8,15 @@ export const coursesList = defineList('training.courses', {
   filters: {
     status: { kind: 'choices', label: 'State', options: COURSE_STATES.map(value => ({ value, label: value })) },
     way: { kind: 'choice', label: 'Way to learn', options: WAYS.map(value => ({ value, label: value })) },
+    // The theatre's own categories are the page's options.
+    category: { kind: 'choice', label: 'Category' },
   },
   sorts: {
     title: { label: 'Title', type: 'text', natural: 'asc' },
   },
   columns: {
     title: { label: 'Title', sort: 'title', always: true },
+    category: { label: 'Category', card: true },
     status: { label: 'State', card: true },
     ways: { label: 'Ways to learn', card: true },
     version: { label: 'Version', card: true },

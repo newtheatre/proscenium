@@ -7,6 +7,8 @@
      supplier box. For someone who records allergens, the form asks "Has the label changed?" about
      each item on it whose label is due a fresh look, before it is received and after. -->
 <script setup lang="ts">
+import type { LabelDue } from '../../../../../components/BarLabelsDue.vue'
+
 interface FormItem { id: string, name: string, baseUnit: StockUnit, packSize: number, packName: string, countUnitSize: number, costMinor: number | null }
 interface Line { stockItemId: string, packs: number, looseUnits: number, packCostMinor: number | null }
 interface Delivery { id: string, locationId: string, supplierTermId: string | null, supplier: string | null, supplierRef: string | null, state: 'draft' | 'received', createdBy: string, receivedBy: string | null, receivedAt: number | null, createdAt: number, lines: (Line & { quantity: number })[] }
@@ -25,7 +27,6 @@ const toast = useToast()
 
 const id = computed(() => route.params.id as string)
 const isNew = computed(() => id.value === 'new')
-interface LabelDue { stockItemId: string, name: string, checkedAt: number | null }
 const { data, status, error, refresh } = await useAPI<FormData & { delivery?: Delivery, canAllergens?: boolean, labelsDue?: LabelDue[] }>(
   () => isNew.value ? '/api/bar/stock/deliveries' : `/api/bar/stock/deliveries/${id.value}`,
   { key: `bar:delivery:${id.value}` },
@@ -81,7 +82,8 @@ function arriving(line: Line): string {
 const locationName = computed(() => data.value?.locations.find(l => l.id === form.value.locationId)?.name ?? '')
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+// Which of the footer's acts is under way: that button spins and the other waits.
+const busy = ref<'save' | 'receive' | null>(null)
 const body = () => ({
   locationId: form.value.locationId,
   supplierTermId: form.value.supplierTermId === NONE ? null : form.value.supplierTermId,
@@ -119,7 +121,7 @@ async function receive() {
 }
 async function run(act: 'save' | 'receive') {
   refusal.value = null
-  busy.value = true
+  busy.value = act
   try {
     const deliveryId = await saveDraft()
     if (act === 'receive') {
@@ -136,7 +138,7 @@ async function run(act: 'save' | 'receive') {
     refusal.value = toRefusal(e)
   }
   finally {
-    busy.value = false
+    busy.value = null
   }
 }
 async function discard() {
@@ -160,7 +162,15 @@ const checked = ref<string[]>([])
 const labelsShown = computed(() => (data.value?.labelsDue ?? []).filter(d => !checked.value.includes(d.stockItemId)
   && (received.value ? data.value!.delivery!.lines : form.value.lines).some(l => l.stockItemId === d.stockItemId)))
 async function checkLabel(due: LabelDue) {
-  const read = await $api<{ answer: { contains: string[], mayContain: string[] } }>(`/api/bar/stock/items/${due.stockItemId}/allergens` as string)
+  refusal.value = null
+  let read: { answer: { contains: string[], mayContain: string[] } }
+  try {
+    read = await $api(`/api/bar/stock/items/${due.stockItemId}/allergens` as string)
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+    return
+  }
   checking.value = { title: t('bar.screens.choices.allergens-of', { name: due.name }), endpoint: `/api/bar/stock/items/${due.stockItemId}/allergens`, contains: read.answer.contains, mayContain: read.answer.mayContain, stockItemId: due.stockItemId }
 }
 function labelChecked() {
@@ -172,7 +182,7 @@ const columns = computed(() => [
   { id: 'packs', header: t('bar.screens.deliveries.packs') },
   { id: 'loose', header: t('bar.screens.deliveries.loose') },
   { id: 'cost', header: t('bar.screens.deliveries.pack-cost') },
-  { id: 'arriving', header: t('bar.screens.deliveries.arriving') },
+  { id: 'arriving', header: t('bar.screens.deliveries.arriving'), meta: figureColumn },
   { id: 'remove' },
 ])
 const title = computed(() => isNew.value
@@ -206,6 +216,7 @@ const title = computed(() => isNew.value
           v-if="received && d.delivery"
           class="space-y-6"
         >
+          <RefusalNotice :refusal="refusal" />
           <FactStrip
             :facts="[
               { label: t('bar.screens.deliveries.location'), value: locationName },
@@ -214,29 +225,11 @@ const title = computed(() => isNew.value
               { label: t('bar.screens.deliveries.received-by'), value: d.delivery.receivedBy ?? '' },
             ]"
           />
-          <PageSection
+          <BarLabelsDue
             v-if="labelsShown.length"
-            :title="t('bar.screens.deliveries.labels-due')"
-            :description="t('bar.screens.deliveries.labels-due-help')"
-          >
-            <RecordList :label="t('bar.screens.deliveries.labels-due')">
-              <RecordListItem
-                v-for="due in labelsShown"
-                :key="due.stockItemId"
-                :name="due.name"
-                :description="due.checkedAt ? t('bar.screens.deliveries.last-checked', { when: dateTime(due.checkedAt) }) : t('bar.screens.deliveries.never-checked')"
-              >
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  icon="i-lucide-clipboard-check"
-                  :label="t('bar.screens.product.check-label')"
-                  :aria-label="t('bar.screens.deliveries.check-label-of', { name: due.name })"
-                  @click="checkLabel(due)"
-                />
-              </RecordListItem>
-            </RecordList>
-          </PageSection>
+            :due="labelsShown"
+            @check="checkLabel"
+          />
           <RecordList :label="t('bar.screens.deliveries.lines')">
             <RecordListItem
               v-for="l in d.delivery.lines"
@@ -262,29 +255,11 @@ const title = computed(() => isNew.value
           @submit="run('save')"
         >
           <RefusalNotice :refusal="refusal" />
-          <PageSection
+          <BarLabelsDue
             v-if="labelsShown.length"
-            :title="t('bar.screens.deliveries.labels-due')"
-            :description="t('bar.screens.deliveries.labels-due-help')"
-          >
-            <RecordList :label="t('bar.screens.deliveries.labels-due')">
-              <RecordListItem
-                v-for="due in labelsShown"
-                :key="due.stockItemId"
-                :name="due.name"
-                :description="due.checkedAt ? t('bar.screens.deliveries.last-checked', { when: dateTime(due.checkedAt) }) : t('bar.screens.deliveries.never-checked')"
-              >
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  icon="i-lucide-clipboard-check"
-                  :label="t('bar.screens.product.check-label')"
-                  :aria-label="t('bar.screens.deliveries.check-label-of', { name: due.name })"
-                  @click="checkLabel(due)"
-                />
-              </RecordListItem>
-            </RecordList>
-          </PageSection>
+            :due="labelsShown"
+            @check="checkLabel"
+          />
           <PageSection :title="t('bar.screens.deliveries.details')">
             <div class="grid gap-4 sm:grid-cols-3">
               <UFormField
@@ -361,6 +336,7 @@ const title = computed(() => isNew.value
               :rows="form.lines"
               :columns="columns"
               :label="t('bar.screens.deliveries.lines')"
+              flush
             >
               <template #item="{ row: l }">
                 <RecordListItem
@@ -483,7 +459,8 @@ const title = computed(() => isNew.value
     >
       <div class="flex flex-wrap gap-2">
         <UButton
-          :loading="busy"
+          :loading="busy === 'receive'"
+          :disabled="busy === 'save'"
           :label="form.lines.length && locationName ? t('bar.screens.deliveries.receive', { count: form.lines.length, location: locationName }) : t('bar.screens.deliveries.receive-plain')"
           @click="receive"
         />
@@ -492,7 +469,8 @@ const title = computed(() => isNew.value
           form="bar-delivery"
           color="neutral"
           variant="outline"
-          :loading="busy"
+          :loading="busy === 'save'"
+          :disabled="busy === 'receive'"
           :label="t('bar.screens.deliveries.save-draft')"
         />
         <UButton

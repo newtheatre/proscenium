@@ -49,6 +49,7 @@ async function comp() {
     <template #body>
       <UForm
         :state="{ compReason: reason }"
+        :validate="() => needs({ compReason: reason })"
         novalidate
         class="space-y-4"
         @submit="comp"
@@ -76,7 +77,6 @@ async function comp() {
             type="submit"
             :label="t('box-office.screens.panel.comp.confirm')"
             :loading="saving"
-            :disabled="!reason"
           />
         </div>
       </UForm>

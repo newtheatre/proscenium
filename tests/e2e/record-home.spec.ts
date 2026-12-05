@@ -35,6 +35,18 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a console home that cannot be read says so and offers Try again, never "nothing is waiting"', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await page.route('**/api/core/home**', route => route.abort())
+    await page.locator('a[href="/console"]').first().click()
+    const failed = page.getByRole('alert').filter({ has: page.getByRole('button', { name: 'Try again' }) })
+    await expect(failed).toBeVisible()
+    await expect(page.getByText('Nothing is waiting for you')).toHaveCount(0)
+    await page.unroute('**/api/core/home**')
+    await failed.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByText('3 sample drafts are waiting.')).toBeVisible()
+  })
+
   test('the record page has a status with a word, one primary action, a summary strip and tabs', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await expect(page.getByRole('heading', { level: 1, name: 'Hamlet' })).toBeVisible()
@@ -65,6 +77,17 @@ test.describe('someone with the history ability', () => {
   test('sees the history panel, empty when nothing has changed', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-9')
     await page.getByRole('button', { name: 'History', exact: true }).click()
+    await expect(page.getByText('Nothing has changed yet')).toBeVisible()
+  })
+
+  test('a history that fails to load says so and offers Try again', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-9')
+    await page.route('**/api/core/history**', route => route.abort())
+    await page.getByRole('button', { name: 'History', exact: true }).click()
+    const failed = page.getByRole('alert').filter({ hasText: 'The history could not be loaded' })
+    await expect(failed).toBeVisible()
+    await page.unroute('**/api/core/history**')
+    await failed.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('Nothing has changed yet')).toBeVisible()
   })
 })

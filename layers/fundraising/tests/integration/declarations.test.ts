@@ -16,6 +16,8 @@ import endPost from '../../server/api/fundraising/declarations/[id]/end.post'
 import supersedePost from '../../server/api/fundraising/declarations/[id]/supersede.post'
 import scansPost from '../../server/api/fundraising/declarations/scans.post'
 import sweepRetention from '../../server/tasks/sweep-retention'
+import donationsPost from '../../server/api/fundraising/donations/index.post'
+import recordOptionsGet from '../../server/api/fundraising/donations/record-options.get'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -27,6 +29,8 @@ const handle = server({
   'POST /api/fundraising/declarations/:id/end': endPost,
   'POST /api/fundraising/declarations/:id/supersede': supersedePost,
   'POST /api/fundraising/declarations/scans': scansPost,
+  'POST /api/fundraising/donations': donationsPost,
+  'GET /api/fundraising/donations/record-options': recordOptionsGet,
 })
 const officer = person(['fundraising.declaration.manage'])
 const viewer = person(['fundraising.declaration.view'])
@@ -183,6 +187,46 @@ describe('a paper declaration (FR-24)', () => {
     await commit(unit => sweepRetention(unit))
     setClock(NOV_24)
     expect(await rows('SELECT state FROM core_files WHERE id = ?', scan.fileId)).toEqual([{ state: 'deleted' }])
+  })
+})
+
+describe('a paper form taken with a recorded gift (FR-16, FR-24)', () => {
+  const recorder = person(['fundraising.donation.record', 'fundraising.declaration.manage'])
+  const clerk = person(['fundraising.donation.record'])
+  const bank = newId('ppa')
+  const form = (firstName: string, madeOn = '2026-11-20') => ({ ...declarant({ firstName, lastName: 'Hopper' }), madeOn })
+  const record = (name: string, extra: Record<string, unknown>, actor = recorder) => req('POST', '/api/fundraising/donations', {
+    amountMinor: 2000, howReceived: 'cheque', receivedOn: '2026-11-20', providerAccountId: bank, reference: 'CHQ 000777', name, ...extra,
+  }, actor)
+
+  beforeAll(async () => {
+    await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES (?, 'other', 'Bank transfer', '[\"desk\"]', 'live', 1, ?, ?)").bind(bank, NOV_24, NOV_24).run()
+  })
+
+  it('refuses a paper form on its own for someone with no account or email address, which could cover no gift', async () => {
+    const alone = await req('POST', '/api/fundraising/declarations', { ...declarant({ firstName: 'Grace' }), madeOn: '2026-11-01' })
+    expect(alone.body.code).toBe('fundraising.declaration.no-donor')
+  })
+
+  it('covers the gift it came with, for a donor with no account or email, as a paper form entered by whoever recorded it', async () => {
+    expect((await req('GET', '/api/fundraising/donations/record-options', undefined, recorder)).body.giftAid).toMatchObject({ version })
+    expect((await req('GET', '/api/fundraising/donations/record-options', undefined, clerk)).body.giftAid).toBeNull()
+    expect((await record('Grace Hopper', { declaration: form('Grace', '2026-11-25') })).body.code).toBe('fundraising.declaration.signed-later')
+    const made = await record('Grace Hopper', { declaration: form('Grace') })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const settled = await gift(made.body.donationId)
+    expect(settled).toMatchObject({ gift_aid: 'eligible', gift_aid_reason: null })
+    expect(await rows('SELECT kind, method, donation_id, made_on, recorded_by, account_id, contact_email FROM fundraising_declarations WHERE id = ?', settled.declaration_id))
+      .toEqual([{ kind: 'single', method: 'paper', donation_id: made.body.donationId, made_on: '2026-11-20', recorded_by: recorder.accountId, account_id: null, contact_email: null }])
+  })
+
+  it('takes a paper form only from someone who may enter declarations, and records nothing when refused', async () => {
+    const refused = await record('Clerk Gift', { declaration: form('Clerk') }, clerk)
+    expect(refused.status).toBe(403)
+    expect(await rows("SELECT 1 FROM fundraising_donations WHERE donor_name = 'Clerk Gift'")).toEqual([])
+    const plain = await record('Clerk Gift', {}, clerk)
+    expect(plain.status, JSON.stringify(plain.body)).toBe(200)
+    expect(await gift(plain.body.donationId)).toMatchObject({ gift_aid: 'ineligible', gift_aid_reason: 'no-declaration', declaration_id: null })
   })
 })
 

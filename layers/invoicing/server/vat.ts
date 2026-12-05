@@ -78,7 +78,7 @@ export async function recordRelief(unit: UnitView, actor: Actor, invoiceId: stri
   const due = (await reliefDue()).find(r => r.invoiceId === invoiceId)
   if (!due) refuse('invoicing.vat.no-relief', 'There is no bad debt relief to claim on that invoice.', { status: 409 }) // not-policy: HTTP status
   if (input.expectedVatMinor !== due!.vatMinor)
-    refuse('invoicing.vat.relief-differs', `The relief shown was ${await moneyInWords(input.expectedVatMinor, 'GBP')} but ${await moneyInWords(due!.vatMinor, 'GBP')} is due.`, { status: 409, remedy: 'Reload it and check the amount.' }) // not-policy: HTTP status
+    refuse('invoicing.vat.relief-differs', `The relief shown was ${await moneyInWords(input.expectedVatMinor)} but ${await moneyInWords(due!.vatMinor)} is due.`, { status: 409, remedy: 'Reload it and check the amount.' }) // not-policy: HTTP status
   const on = await today()
   const at = nowMs()
   await postEntries(unit, {
