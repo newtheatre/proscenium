@@ -13,6 +13,7 @@ interface Listing { rows: Preset[], usual: string | null, spaces: { id: string, 
 interface TicketType { id: string, name: string, kind: string, active: boolean, available: boolean, managedBy: string | null, proofNote: string | null }
 
 const { t } = useT()
+const presetForm = useFormRef('presetForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
@@ -176,6 +177,8 @@ const spaceItems = computed(() => (data.value?.spaces ?? []).map(s => ({ value: 
       <template #body>
         <UForm
           id="ticket-preset-form"
+          ref="presetForm"
+          :validate="() => needs({ name: form.name })"
           :state="form"
           class="space-y-5"
           novalidate
@@ -214,6 +217,7 @@ const spaceItems = computed(() => (data.value?.spaces ?? []).map(s => ({ value: 
         <UButton
           type="submit"
           form="ticket-preset-form"
+          :loading="presetForm?.loading"
           :label="t('box-office.presets.save')"
         />
       </template>

@@ -188,7 +188,8 @@ describe('approving a bill', () => {
     const refused = await json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, treasurer)
     expect(refused.status).toBe(403)
     expect(refused.body.code).toBe('invoicing.bill.own')
-    expect((await json('GET', '/api/invoicing/bills', undefined, treasurer)).body.bills.find((b: { id: string }) => b.id === id)).toMatchObject({ mine: true, mayApprove: false })
+    expect((await json('GET', '/api/invoicing/bills', undefined, treasurer)).body.rows.find((b: { id: string }) => b.id === id)).toMatchObject({ mine: true, mayApprove: false })
+    expect((await json('GET', '/api/invoicing/bills?view=waiting', undefined, treasurer)).body.rows.map((b: { id: string }) => b.id)).not.toContain(id)
     expect((await bill(id, approver)).canApprove).toBe(true)
     expect((await json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, approver)).status).toBe(200)
   })
@@ -289,11 +290,24 @@ describe('the list', () => {
     const id = await submitted()
     const forApprover = (await json('GET', '/api/invoicing/bills', undefined, approver)).body
     expect(forApprover.canApprove).toBe(true)
-    expect(forApprover.bills.find((b: { id: string }) => b.id === id)).toMatchObject({ state: 'submitted', mayApprove: true, mine: false })
+    expect(forApprover.rows.find((b: { id: string }) => b.id === id)).toMatchObject({ state: 'submitted', mayApprove: true, mine: false })
+    const waiting = (await json('GET', '/api/invoicing/bills?view=waiting', undefined, approver)).body.rows
+    expect(waiting.map((b: { id: string }) => b.id)).toContain(id)
+    expect(waiting.every((b: { state: string }) => b.state === 'submitted')).toBe(true)
+    expect((await json('GET', '/api/invoicing/bills?view=waiting', undefined, viewer)).body.rows).toEqual([])
     const forViewer = (await json('GET', '/api/invoicing/bills', undefined, viewer)).body
     expect(forViewer).toMatchObject({ canLog: false, canApprove: false })
     expect((await json('POST', '/api/invoicing/bills', { party: { kind: 'one-off' }, billToName: 'X', lines: [] }, viewer)).status).toBe(403)
     expect(env).toBeDefined()
+  })
+
+  it('searches the supplier and the number, and lists paid bills under Paid', async () => {
+    const id = await submitted()
+    const { bill: shown } = await bill(id, approver)
+    const found = (await json('GET', `/api/invoicing/bills?q=${encodeURIComponent(shown.billToName.split(' ')[0])}`, undefined, viewer)).body.rows
+    expect(found.map((b: { id: string }) => b.id)).toContain(id)
+    if (shown.number) expect((await json('GET', `/api/invoicing/bills?q=${encodeURIComponent(shown.number)}`, undefined, viewer)).body.rows.map((b: { id: string }) => b.id)).toContain(id)
+    expect((await json('GET', '/api/invoicing/bills?view=settled', undefined, viewer)).body.rows.every((b: { state: string }) => b.state === 'closed')).toBe(true)
   })
 })
 

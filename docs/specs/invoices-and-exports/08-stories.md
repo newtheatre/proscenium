@@ -305,7 +305,7 @@ the parts above:
   record was withdrawn) the issue is refused with a remedy to delete the draft, rather than the draft
   being deleted in the same refused unit.
 - Issue and credit post the owner's entries for each owned line, on the owner's behalf
-  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry. An
+  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry signed like the net (a settlement's lines can run both ways). An
   owner switched off refuses the issue or credit, naming the module (I-38).
 - `invoicing.invoice.issued` and `.credited` gain the source record, as `.paid` already had (I-39).
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
@@ -324,6 +324,14 @@ Where the build differs from the parts above:
   up within the hour rather than by listening to `finance.period.closed`. The slot is claimed by a
   conditional write on `next_due_at`, which moves to the slot after the one sent, so a range that
   waited a month is still sent before the next one.
+- What a run takes (cross-module ruling R3, 5 December 2026). A range of whole periods is read by the
+  period each posting was filed in, as any export is (ruling 1). Any other range, such as a week or a
+  month on quarterly periods, takes what was posted since the schedule's last run, whatever its date:
+  each run takes the postings dated from the schedule's first range up to the end of its own range and
+  posted by the run, less those an earlier run already took. So a refund or invoice dated into a week
+  already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
+  minute before a run is left to the next one, so one still committing is never missed (the run's
+  `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
@@ -418,6 +426,14 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: the invoices list (S1; 2 December 2026)
+
+- **List.** S1 is a `PageList` over `invoicing.invoices` (`shared/lists.ts`): views "Drafts and owed" (the default), "Settled" and "All"; filters state, production (a line's production, through `GET /api/invoicing/productions/lookup`) and the issue date; sorts by due date (the default, so drafts, which have none, come first) and by issue date; columns number, party, issued, due, total, outstanding and state. Credit notes are not listed, as before.
+- **Search.** Every word must be found in the number, the party's name or the reference; the route applies it, so there is no search index.
+- **Row menu.** Open, Send a reminder (or the invoice, if it never went), Record a payment, Make a credit note and Copy number, each only where the viewer may. A payment or credit note opens the invoice with its dialog up (`?then=payment` or `?then=credit`).
+- **Bills (S3).** The same over `invoicing.bills`: views "Not yet paid" (the default), "Waiting for my approval" (only for an approver, who opens on it), "Paid" and "All"; filters state, waiting for my approval, production and the bill's date; search by number or supplier. "Waiting for my approval" holds submitted bills the viewer did not log (rule I-10), and nothing for someone who may not approve. Row menu: Open, Record a payment (opening the bill with its dialog up) and Copy number.
+- **Not built.** A party filter: search finds a party by name. Raised drafts' source tag is not shown in the list.
 
 ## As built: changing an issued invoice (I-15; 2 December 2026)
 

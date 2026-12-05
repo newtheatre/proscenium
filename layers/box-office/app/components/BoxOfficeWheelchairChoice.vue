@@ -54,6 +54,7 @@ defineExpose({ pending: computed(() => unchanged.value ? null : chosen()) })
     :state="state"
     class="space-y-4"
     :nested="nested"
+    :validate="nested ? undefined : () => needs({ layoutId: state.use === 'layout' ? state.layoutId : true })"
     novalidate
     @submit="submit"
   >
@@ -124,7 +125,7 @@ defineExpose({ pending: computed(() => unchanged.value ? null : chosen()) })
       color="neutral"
       variant="outline"
       :label="t('box-office.layouts.choice.save')"
-      :disabled="unchanged || (state.use === 'layout' && !state.layoutId)"
+      :disabled="unchanged"
     />
   </UForm>
 </template>

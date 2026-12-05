@@ -5,20 +5,11 @@
      incident. Opening the page is audited. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { IncidentDialog } from '../../../../components/FrontOfHouseIncidentDialog.vue'
+import type { IncidentPerson } from '../../../../components/FrontOfHouseIncidentPeople.vue'
 
 type Severity = 'minor' | 'moderate' | 'serious'
 type State = 'reported' | 'in_review' | 'closed'
-type Involvement = 'affected' | 'witness' | 'helped' | 'other'
-interface Person {
-  id: string
-  accountId: string | null
-  name: string | null
-  contact: string | null
-  involvement: Involvement
-  isChild: boolean
-  details: string | null
-  fromReport: boolean
-}
 interface Action {
   id: string
   what: string
@@ -54,7 +45,7 @@ interface Incident {
   reportedAt: number
   closedAt: number | null
   closingNote: string | null
-  people: Person[]
+  people: IncidentPerson[]
   actions: Action[]
   updates: Update[]
   names: Record<string, string>
@@ -88,38 +79,11 @@ async function act(path: string, body: Record<string, unknown>, done: string): P
   }
 }
 
-// Dialogs: one open at a time.
-const dialog = ref<'close' | 'review' | 'reopen' | 'person' | 'action' | null>(null)
-const closeForm = ref({ note: '' })
-const reviewForm = ref({ severity: 'minor' as Severity, categoryId: '', comment: '' })
-const reopenForm = ref({ reason: '' })
-const personForm = ref({ name: '', contact: '', involvement: 'affected' as Involvement, isChild: false, details: '' })
-const actionForm = ref({ what: '', dueOn: null as string | null })
-function open(which: NonNullable<typeof dialog.value>) {
-  const d = data.value!
+// The dialogues: one open at a time.
+const dialog = ref<IncidentDialog | null>(null)
+function open(which: IncidentDialog) {
   refusal.value = null
-  if (which === 'review') reviewForm.value = { severity: d.severity, categoryId: d.categoryId ?? '', comment: '' }
-  if (which === 'close') closeForm.value = { note: '' }
-  if (which === 'reopen') reopenForm.value = { reason: '' }
-  if (which === 'person') personForm.value = { name: '', contact: '', involvement: 'affected', isChild: false, details: '' }
-  if (which === 'action') actionForm.value = { what: '', dueOn: null }
   dialog.value = which
-}
-async function submit() {
-  const which = dialog.value
-  let ok = false
-  if (which === 'close') ok = await act('/close', { note: closeForm.value.note.trim() }, t('front-of-house.incident.closed'))
-  if (which === 'reopen') ok = await act('/reopen', { reason: reopenForm.value.reason.trim() }, t('front-of-house.incident.reopened'))
-  if (which === 'review') {
-    const f = reviewForm.value
-    ok = await act('/review', { comment: f.comment.trim() || null }, t('front-of-house.incident.reviewed'))
-  }
-  if (which === 'person') {
-    const f = personForm.value
-    ok = await act('/people', { name: f.name.trim() || null, contact: f.contact.trim() || null, involvement: f.involvement, isChild: f.isChild, details: f.details.trim() || null }, t('front-of-house.incident.person-added'))
-  }
-  if (which === 'action') ok = await act('/actions', { what: actionForm.value.what.trim(), dueOn: actionForm.value.dueOn || null }, t('front-of-house.incident.action-added'))
-  if (ok) dialog.value = null
 }
 async function resolve(action: Action, state: 'done' | 'dropped') {
   await act(`/actions/${encodeURIComponent(action.id)}/resolve`, { state }, t(`front-of-house.incident.action-${state}`))
@@ -128,16 +92,7 @@ async function startReview() {
   await act('/open', {}, t('front-of-house.incident.opened'))
 }
 
-const shown = ref(new Set<string>())
-function toggle(personId: string) {
-  const next = new Set(shown.value)
-  if (next.has(personId)) next.delete(personId)
-  else next.add(personId)
-  shown.value = next
-}
-
 const severities = computed(() => (['minor', 'moderate', 'serious'] as const).map(value => ({ value, label: t(`front-of-house.severities.${value}`) })))
-const involvements = computed(() => (['affected', 'witness', 'helped', 'other'] as const).map(value => ({ value, label: t(`front-of-house.involvements.${value}`) })))
 const categoryItems = computed(() => [{ value: '', label: t('front-of-house.incident.no-category') }, ...(data.value?.categories ?? []).map(c => ({ value: c.id, label: c.label }))])
 const categoryLabel = (catId: string | null) => catId ? data.value?.categories.find(c => c.id === catId)?.label ?? '' : t('front-of-house.incident.no-category')
 const nameOf = (accountId: string | null) => accountId ? data.value?.names[accountId] ?? '' : ''
@@ -188,8 +143,6 @@ async function setCategory(categoryId: string) {
   if ((categoryId || null) !== data.value?.categoryId) await act('/review', { categoryId: categoryId || null }, t('front-of-house.incident.reviewed'))
 }
 const openActions = computed(() => (data.value?.actions ?? []).filter(a => a.state === 'open').length)
-const dialogTitle = computed(() => dialog.value ? t(`front-of-house.incident.dialog.${dialog.value}`) : '')
-const dialogForm = useFormRef('dialogForm')
 </script>
 
 <template>
@@ -269,55 +222,11 @@ const dialogForm = useFormRef('dialogForm')
               </div>
             </PageSection>
 
-            <PageSection :title="t('front-of-house.incident.people')">
-              <template
-                v-if="d.state !== 'closed'"
-                #actions
-              >
-                <UButton
-                  icon="i-lucide-user-plus"
-                  color="neutral"
-                  variant="outline"
-                  :label="t('front-of-house.incident.add-person')"
-                  @click="open('person')"
-                />
-              </template>
-              <p
-                v-if="!d.people.length"
-                class="text-muted"
-              >
-                {{ t('front-of-house.incident.no-people') }}
-              </p>
-              <RecordList
-                v-else
-                :label="t('front-of-house.incident.people')"
-              >
-                <RecordListItem
-                  v-for="p in d.people"
-                  :key="p.id"
-                  icon="i-lucide-user"
-                  :name="p.name ?? t('front-of-house.incident.unnamed')"
-                  :description="[t(`front-of-house.involvements.${p.involvement}`), p.isChild ? t('front-of-house.incident.child') : null, p.contact, p.fromReport ? t('front-of-house.incident.named-in-report') : null].filter(Boolean).join(' · ')"
-                >
-                  <UButton
-                    v-if="p.details"
-                    color="neutral"
-                    variant="ghost"
-                    :label="shown.has(p.id) ? t('front-of-house.incident.hide') : t('front-of-house.incident.show')"
-                    :aria-expanded="shown.has(p.id)"
-                    @click="toggle(p.id)"
-                  />
-                  <template
-                    v-if="p.details && shown.has(p.id)"
-                    #below
-                  >
-                    <p class="whitespace-pre-line text-sm">
-                      {{ p.details }}
-                    </p>
-                  </template>
-                </RecordListItem>
-              </RecordList>
-            </PageSection>
+            <FrontOfHouseIncidentPeople
+              :people="d.people"
+              :open="d.state !== 'closed'"
+              @add="open('person')"
+            />
 
             <PageSection :title="t('front-of-house.incident.actions')">
               <template
@@ -341,6 +250,7 @@ const dialogForm = useFormRef('dialogForm')
               <RecordList
                 v-else
                 :label="t('front-of-house.incident.actions')"
+                flush
               >
                 <RecordListItem
                   v-for="a in d.actions"
@@ -388,134 +298,12 @@ const dialogForm = useFormRef('dialogForm')
         </template>
       </PageRecord>
 
-      <UModal
-        :open="dialog !== null"
-        :title="dialogTitle"
-        @update:open="v => { if (!v) dialog = null }"
-      >
-        <template #body>
-          <UForm
-            id="front-of-house-incident-dialog"
-            ref="dialogForm"
-            class="space-y-4"
-            :state="{ closeForm, reviewForm, reopenForm, personForm, actionForm }"
-            :validate="() => needs({ comment: dialog === 'review' ? reviewForm.comment : true })"
-            novalidate
-            @submit="submit"
-          >
-            <RefusalNotice :refusal="refusal" />
-            <p
-              v-if="dialog === 'close' || dialog === 'reopen' || dialog === 'review' || dialog === 'person'"
-              class="text-sm text-muted"
-            >
-              {{ t('front-of-house.incident.standing-line') }}
-            </p>
-            <template v-if="dialog === 'close'">
-              <UAlert
-                v-if="openActions"
-                color="warning"
-                variant="subtle"
-                icon="i-lucide-list-todo"
-                :title="t('front-of-house.incident.actions-still-open', { count: openActions })"
-                :description="t('front-of-house.incident.actions-still-open-help')"
-              />
-              <UFormField
-                :label="t('front-of-house.incident.closing-note-label')"
-                required
-              >
-                <UTextarea
-                  v-model="closeForm.note"
-                  :rows="4"
-                  maxlength="2000"
-                />
-              </UFormField>
-            </template>
-            <template v-if="dialog === 'reopen'">
-              <UFormField
-                :label="t('front-of-house.incident.reopen-reason')"
-                required
-              >
-                <UTextarea
-                  v-model="reopenForm.reason"
-                  :rows="3"
-                  maxlength="2000"
-                />
-              </UFormField>
-            </template>
-            <template v-if="dialog === 'review'">
-              <UFormField
-                name="comment"
-                :label="t('front-of-house.incident.comment')"
-                required
-              >
-                <UTextarea
-                  v-model="reviewForm.comment"
-                  :rows="3"
-                  maxlength="2000"
-                />
-              </UFormField>
-            </template>
-            <template v-if="dialog === 'person'">
-              <UFormField :label="t('front-of-house.incident.person-name')">
-                <UInput
-                  v-model="personForm.name"
-                  maxlength="120"
-                />
-              </UFormField>
-              <UFormField :label="t('front-of-house.incident.person-contact')">
-                <UInput
-                  v-model="personForm.contact"
-                  maxlength="200"
-                />
-              </UFormField>
-              <UFormField :label="t('front-of-house.incident.involvement')">
-                <USelect
-                  v-model="personForm.involvement"
-                  :items="involvements"
-                  value-key="value"
-                />
-              </UFormField>
-              <UCheckbox
-                v-model="personForm.isChild"
-                :label="t('front-of-house.incident.is-child')"
-              />
-              <UFormField
-                :label="t('front-of-house.incident.welfare')"
-                :help="t('front-of-house.incident.welfare-help')"
-              >
-                <UTextarea
-                  v-model="personForm.details"
-                  :rows="3"
-                  maxlength="2000"
-                />
-              </UFormField>
-            </template>
-            <template v-if="dialog === 'action'">
-              <UFormField
-                :label="t('front-of-house.incident.action-what')"
-                required
-              >
-                <UInput
-                  v-model="actionForm.what"
-                  maxlength="300"
-                />
-              </UFormField>
-              <UFormField :label="t('front-of-house.incident.action-due')">
-                <FieldDate v-model="actionForm.dueOn" />
-              </UFormField>
-            </template>
-          </UForm>
-        </template>
-        <template #footer>
-          <UButton
-            type="submit"
-            :loading="dialogForm?.loading"
-            form="front-of-house-incident-dialog"
-            :disabled="dialog === 'close' && openActions > 0"
-            :label="dialogTitle"
-          />
-        </template>
-      </UModal>
+      <FrontOfHouseIncidentDialog
+        v-model:dialog="dialog"
+        :incident-id="d.id"
+        :open-actions="openActions"
+        @done="refresh()"
+      />
     </template>
   </DataBoundary>
 </template>
