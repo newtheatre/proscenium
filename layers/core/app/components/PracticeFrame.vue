@@ -1,5 +1,6 @@
 <!-- The practice frame (PM-S3, PM-10, PM-11): drawn by app.vue round every practice page, so no page
-     can leave it out. A banner that cannot be dismissed or scrolled away says the data is not real,
+     can leave it out. A banner that cannot be dismissed or scrolled away says the data is not real and
+     holds Leave practice, so leaving is one press from anywhere (S5),
      a straight 4-pixel border in the warning colour marks the whole device, and printed pages say
      "Practice: not valid". Round a live page it also carries the tasks count and the panel, the
      practice card reader and the notice for pages outside the scenario. -->
@@ -15,6 +16,17 @@ const { t } = useT()
 // app.vue keys the frame on `framed`, so this is decided once: only a framed page has a store to read.
 const { data: panel } = props.framed ? usePracticePanel() : { data: ref<PracticePanelData>() }
 const open = ref(false)
+const { leave } = usePracticeActions()
+const leaving = ref(false)
+async function leaveNow() {
+  leaving.value = true
+  try {
+    await leave()
+  }
+  finally {
+    leaving.value = false
+  }
+}
 const tasks = computed(() => props.framed ? panel.value?.tasks ?? [] : [])
 const done = computed(() => tasks.value.filter(task => task.passedAt !== null).length)
 // Sticky headers below (PageLive's strip) sit under the banner rather than behind it.
@@ -36,14 +48,28 @@ useHead({ htmlAttrs: { style: '--practice-banner: 3.5rem' } })
         · {{ t('core.practice.tasks-done', { done, total: tasks.length }) }}
       </span>
     </p>
-    <UButton
-      v-if="framed"
-      color="neutral"
-      size="xl"
-      icon="i-lucide-list-checks"
-      :label="t('core.practice.panel.open')"
-      @click="open = true"
-    />
+    <!-- On a phone both buttons keep their names for a screen reader but show their icons alone, so the count stays in sight. -->
+    <template v-if="framed">
+      <UButton
+        color="neutral"
+        size="xl"
+        icon="i-lucide-list-checks"
+        @click="open = true"
+      >
+        <span class="max-sm:sr-only">{{ t('core.practice.panel.open') }}</span>
+      </UButton>
+      <UButton
+        color="neutral"
+        variant="ghost"
+        size="xl"
+        icon="i-lucide-log-out"
+        class="text-neutral-950 hover:bg-neutral-950/10 active:bg-neutral-950/15"
+        :loading="leaving"
+        @click="leaveNow"
+      >
+        <span class="max-sm:sr-only">{{ t('core.practice.leave') }}</span>
+      </UButton>
+    </template>
   </div>
   <div
     aria-hidden="true"

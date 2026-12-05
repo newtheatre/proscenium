@@ -20,7 +20,7 @@ Practice is reached through Training (Matt, 24 November 2026). The main entry po
 
 ## Rules for every practice screen
 
-- **The banner** is Interface's practice banner: "Practice · not real", the scenario's tasks count, and the button that opens the panel. It is part of the frame, not of any page, so no page can leave it out (P1). It cannot be dismissed or scrolled away.
+- **The banner** is Interface's practice banner: "Practice · not real", the scenario's tasks count, the button that opens the panel and Leave practice, so leaving is one press from any screen (S5). On a phone both buttons show their icons alone, so the count stays in sight. It is part of the frame, not of any page, so no page can leave it out (P1). It cannot be dismissed or scrolled away.
 - **The border** is a straight 4-pixel line in the theme's warning colour around the whole viewport, square to the screen edge. It is not a decorative accent bar: it exists so that a glance across a busy box office tells you which device is practising.
 - **The title** starts "Practice ·", so a practice tab is recognisable in the tab bar and the app switcher.
 - **Sound and haptics** on the door are unchanged: practice should feel like the real thing.

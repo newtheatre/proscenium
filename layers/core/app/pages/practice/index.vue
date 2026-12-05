@@ -30,9 +30,9 @@ function why(blocked: NonNullable<PracticeList['scenarios'][number]['unavailable
 async function begin(id: string, options: { again?: boolean } = {}) {
   const other = active.value && active.value.scenarioId !== id ? active.value.scenarioId : null
   if (other && !(await confirm({
-    verb: t('core.practice.list.replace'),
+    verb: t('core.practice.list.leave-verb'),
     thing: labelOf(other),
-    consequence: t('core.practice.list.replace-consequence'),
+    consequence: t('core.practice.list.replace-consequence', { next: labelOf(id) }),
     button: t('core.practice.list.replace'),
   }))) return
   busy.value = id
@@ -48,8 +48,14 @@ async function begin(id: string, options: { again?: boolean } = {}) {
 <template>
   <PageLive :title="t('core.practice.title')">
     <div class="flex flex-col gap-4">
+      <p
+        v-if="scenarios.length"
+        class="text-pretty text-muted"
+      >
+        {{ t('core.practice.list.intro') }}
+      </p>
       <UAlert
-        v-if="list?.checking"
+        v-if="list?.checking && scenarios.length"
         color="info"
         variant="subtle"
         icon="i-lucide-shield-check"
@@ -63,6 +69,13 @@ async function begin(id: string, options: { again?: boolean } = {}) {
         v-else-if="list && !list.enabled"
         icon="i-lucide-graduation-cap"
         :title="t('core.practice.list.off')"
+      />
+      <EmptyState
+        v-else-if="list?.checking && !scenarios.length"
+        icon="i-lucide-graduation-cap"
+        :title="t('core.practice.list.none-admin')"
+        :description="t('core.practice.list.none-admin-description')"
+        :action="{ label: t('core.practice.list.modules'), to: '/admin/modules' }"
       />
       <EmptyState
         v-else-if="list && !scenarios.length"
@@ -88,14 +101,8 @@ async function begin(id: string, options: { again?: boolean } = {}) {
                 <p class="text-pretty text-muted">
                   {{ t(s.summary) }}
                 </p>
-                <p
-                  v-if="s.openedBy"
-                  class="text-sm text-muted"
-                >
-                  {{ t('core.practice.list.opened-by', { course: s.openedBy.course, lesson: s.openedBy.lesson }) }}
-                </p>
                 <p class="text-sm text-muted">
-                  {{ t('core.practice.list.minutes', { count: s.minutes }) }}
+                  {{ [t('core.practice.list.minutes', { count: s.minutes }), s.openedBy ? t('core.practice.list.opened-by', { course: s.openedBy.course, lesson: s.openedBy.lesson }) : null].filter(Boolean).join(' · ') }}
                 </p>
               </div>
               <p

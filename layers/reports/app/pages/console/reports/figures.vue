@@ -9,6 +9,8 @@ const { t } = useT()
 const { keyName } = useReportWords()
 const { nameOf } = useModuleWords()
 const { data, status, error, refresh } = await useAPI<{ figures: Figure[], people: Figure[], keys: Record<string, string> }>('/api/reports/catalogue', { key: 'reports:catalogue' })
+// Someone who may make reports goes from a figure straight to a report of it, with its figures read live.
+const { data: reports } = await useAPI<{ mayCreate: boolean }>('/api/reports/definitions', { key: 'reports:definitions' })
 
 const search = ref('')
 const searching = ref(false)
@@ -98,6 +100,16 @@ const modules = computed(() => {
                   {{ facts(f) }}
                 </p>
               </template>
+              <UButton
+                v-if="reports?.mayCreate && !f.perPerson"
+                :to="`/console/reports/new?figure=${encodeURIComponent(f.id)}`"
+                :label="t('reports.figures.use')"
+                :aria-label="t('reports.figures.use-named', { figure: t(f.label) })"
+                icon="i-lucide-table-properties"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+              />
             </RecordListItem>
           </RecordList>
         </PageSection>

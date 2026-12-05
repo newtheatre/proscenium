@@ -26,7 +26,8 @@ one row per change, newest first:
 | Allowed by | What let the actor do it: their role, a direct grant, being the owner, their own record |
 
 Filters: person (a lookup), module, done by (someone on the site, background job, follow-on job,
-scheduled task) and date, with views Everything, By people and In the background. Search matches the
+scheduled task) and date, with views By people (the one it opens on, since background work echoes each
+person's change several times), Everything, In the background and Refused. Search matches the
 route, job or ability behind a change. Export is offered to holders of `audit.log.export`.
 
 **One change** (`/admin/audit/<id>`, the record type `core.change`). Who, when, module, what did it,

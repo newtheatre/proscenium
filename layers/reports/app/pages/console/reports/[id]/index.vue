@@ -42,8 +42,12 @@ const ready = computed(() => !!view.value && (view.value.scopeKind === 'none' ||
 const { keep, download } = useReportCopy(view, by)
 const { archive } = useReportArchive()
 const scheduling = ref(false)
+// On a phone the figures come first: the choices fold behind one button once the report can answer.
+const adjusting = ref(false)
 const pinning = ref(false)
 const scheduled = computed(() => view.value ? { id: view.value.id, scope: view.value.scope.id ? `${view.value.scope.kind}:${view.value.scope.id}` : null, scoped: view.value.scopeKind !== 'none' } : undefined)
+// Three things a reader does most sit as buttons (keep, download, schedule); the rest wait in the
+// page's menu, so the report's name keeps its room in the bar.
 const copyActions = (v: ReportView) => ready.value || (people.value && (v.scopeKind === 'none' || v.scope.id))
   ? [
       { label: t('reports.copy.keep'), icon: 'i-lucide-copy-plus', onSelect: keep },
@@ -55,18 +59,23 @@ const actions = computed(() => {
   if (!v) return []
   return [
     ...copyActions(v),
-    ...(v.saved?.editable ? [{ label: t('reports.edit'), icon: 'i-lucide-pencil', lesser: true, to: `/console/reports/${v.id}/edit` }] : []),
-    ...(ready.value && !people.value
-      ? [...printActions.value.map(a => ({ ...a, lesser: true })), { label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }]
-      : []),
-    ...(v.source === 'ready-made' && v.mayCreate ? [{ label: t('reports.save-copy'), icon: 'i-lucide-save', lesser: true, to: `/console/reports/new?from=${v.id}` }] : []),
-    ...(v.mayPin && !v.saved?.archived ? [{ label: t('reports.pins.pin'), icon: 'i-lucide-pin', lesser: true, onSelect: () => { pinning.value = true } }] : []),
+    ...(ready.value && !people.value ? [{ label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }] : []),
   ]
 })
-const menu = computed(() => view.value?.saved?.editable && !view.value.saved.archived
-  ? [{ label: t('reports.archive'), icon: 'i-lucide-archive', onSelect: () => archive(view.value!.id, words(view.value!.name), () => navigateTo('/console/reports')) }]
-  : [])
-
+const menu = computed(() => {
+  const v = view.value
+  if (!v) return []
+  const item = (a: { label: string, icon?: string, to?: string, onSelect?: () => unknown }) => ({ label: a.label, icon: a.icon, to: a.to, onSelect: a.onSelect ? () => { void a.onSelect!() } : undefined })
+  return [
+    [
+      ...(v.saved?.editable ? [{ label: t('reports.edit'), icon: 'i-lucide-pencil', to: `/console/reports/${v.id}/edit` }] : []),
+      ...(v.source === 'ready-made' && v.mayCreate ? [{ label: t('reports.save-copy'), icon: 'i-lucide-save', to: `/console/reports/new?from=${v.id}` }] : []),
+      ...(v.mayPin && !v.saved?.archived ? [{ label: t('reports.pins.pin'), icon: 'i-lucide-pin', onSelect: () => { pinning.value = true } }] : []),
+    ],
+    ready.value && !people.value ? printActions.value.map(item) : [],
+    v.saved?.editable && !v.saved.archived ? [{ label: t('reports.archive'), icon: 'i-lucide-archive', onSelect: () => archive(v.id, words(v.name), () => navigateTo('/console/reports')) }] : [],
+  ].filter(group => group.length)
+})
 const title = computed(() => view.value ? words(view.value.name) : t('reports.title'))
 // REP-27: an A4 page for a meeting, headed with the theatre, the report, its question and when it was printed.
 const { printedAt, actions: printActions } = usePrint(title)
@@ -116,6 +125,15 @@ const question = computed(() => {
           :printed-at="printedAt"
           class="space-y-8 print:space-y-4"
         >
+          <UButton
+            v-if="ready && !adjusting"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-sliders-horizontal"
+            :label="t('reports.change-question')"
+            class="sm:hidden print:hidden"
+            @click="adjusting = true"
+          />
           <ReportControls
             v-model:scope-id="scopeId"
             v-model:period="period"
@@ -123,6 +141,7 @@ const question = computed(() => {
             v-model:by="chosenBy"
             :view="loaded"
             class="print:hidden"
+            :class="ready && !adjusting ? 'max-sm:hidden' : undefined"
           />
           <template v-if="loaded.kind === 'people'">
             <UAlert
