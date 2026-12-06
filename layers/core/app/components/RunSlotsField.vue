@@ -5,7 +5,8 @@ import { parseTime } from '@internationalized/date'
 import type { SlotRow } from '../utils/show-defaults'
 
 const rows = defineModel<SlotRow[]>({ required: true })
-const DAYS = [{ value: '1', label: 'Mon' }, { value: '2', label: 'Tue' }, { value: '3', label: 'Wed' }, { value: '4', label: 'Thu' }, { value: '5', label: 'Fri' }, { value: '6', label: 'Sat' }, { value: '7', label: 'Sun' }]
+const { t } = useT()
+const DAYS = computed(() => ['1', '2', '3', '4', '5', '6', '7'].map(value => ({ value, label: t(`core.run-slots.day.${value}`) })))
 
 function timeOf(value: string) {
   try { return value ? parseTime(value) : undefined }
@@ -27,7 +28,7 @@ function setTime(row: SlotRow, value: unknown) {
         :model-value="timeOf(r.time)"
         :hour-cycle="24"
         class="w-20"
-        :aria-label="`Start time ${i + 1}`"
+        :aria-label="t('core.run-slots.time', { n: i + 1 })"
         @update:model-value="setTime(r, $event)"
       />
       <UCheckboxGroup
@@ -36,18 +37,18 @@ function setTime(row: SlotRow, value: unknown) {
         orientation="horizontal"
         class="flex-1"
         :ui="{ fieldset: 'gap-x-3 flex-wrap' }"
-        :aria-label="`Days for start time ${i + 1}`"
+        :aria-label="t('core.run-slots.days', { n: i + 1 })"
       />
       <IconButton
         icon="i-lucide-trash-2"
         size="sm"
-        :label="`Remove start time ${i + 1}`"
+        :label="t('core.run-slots.remove', { n: i + 1 })"
         :disabled="rows.length === 1"
         @click="rows.splice(i, 1)"
       />
     </div>
     <UButton
-      label="Add a start time"
+      :label="t('core.run-slots.add')"
       icon="i-lucide-plus"
       color="neutral"
       variant="outline"

@@ -112,6 +112,7 @@ export default defineModule({
       { id: 'training', icon: 'i-lucide-graduation-cap' },
       { id: 'membership', icon: 'i-lucide-id-card' },
       { id: 'people', icon: 'i-lucide-users' },
+      { id: 'governance', icon: 'i-lucide-landmark' },
       { id: 'money', icon: 'i-lucide-pound-sterling' },
       { id: 'communications', icon: 'i-lucide-mail' },
       { id: 'forms', icon: 'i-lucide-file-text' },

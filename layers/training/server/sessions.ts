@@ -7,7 +7,8 @@ import { accountScopeSql } from '#kit/accounts'
 import { canonicalAccount, findOrCreateAccount, isSpaceFree, notify } from '#modules/core'
 import { courseOrRefuse, type Course } from './courses'
 import { theatreDay } from './days'
-import { addSignOff, evaluateAward, samePerson, type PendingSignOff } from './progress'
+import { signOffs } from './db/schema'
+import { evaluateAwards, progressOn, samePerson } from './progress'
 import type { PlaceState, SessionState } from '../shared/states'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -358,19 +359,44 @@ async function sessionStepsOf(session: Session): Promise<string[]> {
   return (await all<{ id: string }>('SELECT id FROM training_course_steps WHERE version_id = ? AND kind = \'session\' ORDER BY position', session.versionId)).map(r => r.id)
 }
 
-/** Writes the attendance sign-offs for one attended place and evaluates the award (S6). */
-interface Attendance { actor: Actor, course: Course, place: { id: string, accountId: string }, steps: string[], day: string }
-
-async function signAttendance(unit: UnitView, { actor, course, place, steps, day }: Attendance): Promise<string | null> {
-  const pending: PendingSignOff[] = steps.map(stepId => addSignOff(unit, { accountId: place.accountId, courseId: course.id, stepId, kind: 'attendance', signedBy: actor.accountId ?? null, occurredOn: day, placeId: place.id }))
-  return pending.length ? evaluateAward(unit, course, await canonicalAccount(place.accountId), pending) : null
+/**
+ * The one session step an attended place signs off (S6): the person's first session step not yet
+ * met, so a course taught over several sessions needs one attended session for each.
+ */
+async function stepAttended(course: Course, versionId: string, steps: string[], accountId: string): Promise<string | null> {
+  if (!steps.length) return null
+  const { steps: progress } = await progressOn(course, accountId)
+  const met = progress.filter(s => s.kind === 'session' && s.met)
+  if (versionId === course.liveVersionId) return progress.find(s => s.kind === 'session' && !s.met)?.stepId ?? steps[0]!
+  return steps[Math.min(met.length, steps.length - 1)]!
 }
 
-/** Voids the attendance sign-offs of a place marked absent after attended (S6). */
-async function voidAttendance(unit: UnitView, actor: Actor, courseId: string, place: Place): Promise<void> {
-  const signed = await all<{ id: string }>(
-    'SELECT id FROM training_sign_offs s WHERE place_id = ? AND kind = \'attendance\' AND NOT EXISTS (SELECT 1 FROM training_sign_offs v WHERE v.voids_id = s.id)',
-    place.id,
+interface Attendance { actor: Actor, course: Course, session: Session, places: { id: string, accountId: string }[], steps: string[], day: string }
+
+/**
+ * Writes the attendance sign-off of each place marked attended and evaluates each person's award
+ * (S6), set-wise, so a whole register marked at once stays one small unit (T4).
+ */
+async function signAttendance(unit: UnitView, { actor, course, session, places, steps, day }: Attendance): Promise<string[]> {
+  const rows: { person: string, place: { id: string, accountId: string }, stepId: string }[] = []
+  for (const place of places) {
+    const person = await canonicalAccount(place.accountId)
+    const stepId = await stepAttended(course, session.versionId, steps, person)
+    if (stepId) rows.push({ person, place, stepId })
+  }
+  if (!rows.length) return []
+  const ids = unit.insertSet(signOffs, rows.map(r => ({ accountId: r.place.accountId, courseId: course.id, stepId: r.stepId, kind: 'attendance', signedBy: actor.accountId ?? null, occurredOn: day, placeId: r.place.id, createdAt: nowMs() })))
+  unit.announce('training.sign-off.recorded', rows.map((r, i) => ({ payload: { signOffId: ids[i], accountId: r.place.accountId, courseId: course.id, stepId: r.stepId, kind: 'attendance' }, record: ['training.course', course.id] as const })))
+  unit.audit(rows.map((r, i) => ({ action: 'create' as const, record: ['training.course', course.id] as const, detail: { signOff: ids[i], account: r.place.accountId, step: r.stepId, kind: 'attendance' } })))
+  return evaluateAwards(unit, course, rows.map((r, i) => ({ accountId: r.person, pending: [{ id: ids[i]!, stepId: r.stepId, kind: 'attendance' as const, occurredOn: day }] })))
+}
+
+/** Voids the attendance sign-offs of places marked absent after attended (S6), in one statement. */
+async function voidAttendance(unit: UnitView, actor: Actor, courseId: string, places: Place[]): Promise<void> {
+  if (!places.length) return
+  const signed = await all<{ id: string, accountId: string }>(
+    'SELECT id, account_id AS accountId FROM training_sign_offs s WHERE place_id IN (SELECT value FROM json_each(?)) AND kind = \'attendance\' AND NOT EXISTS (SELECT 1 FROM training_sign_offs v WHERE v.voids_id = s.id)',
+    JSON.stringify(places.map(p => p.id)),
   )
   if (!signed.length) return
   const at = nowMs()
@@ -379,39 +405,45 @@ async function voidAttendance(unit: UnitView, actor: Actor, courseId: string, pl
       SELECT j.value ->> 'void', s.account_id, s.course_id, s.step_id, 'void', ?, ?, s.id, 'Marked absent', ? FROM json_each(?) j JOIN training_sign_offs s ON s.id = j.value ->> 'id'`,
     params: [actor.accountId ?? null, await theatreDay(at), at, JSON.stringify(signed.map(r => ({ id: r.id, void: newId('tsof') })))],
   }).expect(signed.length)
-  for (const row of signed) unit.announce('training.sign-off.voided', { signOffId: row.id, accountId: place.accountId, courseId }, { record: ['training.course', courseId] })
+  unit.announce('training.sign-off.voided', signed.map(row => ({ payload: { signOffId: row.id, accountId: row.accountId, courseId }, record: ['training.course', courseId] as const })))
+}
+
+type Mark = { placeId: string, state: 'attended' | 'absent' }
+
+/** The places a set of marks changes, each checked: a place on this session, not waiting, never one's own. */
+async function changedBy(actor: Actor, places: Map<string, Place>, marks: Mark[]): Promise<{ place: Place, to: Mark['state'] }[]> {
+  const out: { place: Place, to: Mark['state'] }[] = []
+  // The last mark for a place wins, so a place is changed once.
+  for (const mark of new Map(marks.map(m => [m.placeId, m])).values()) {
+    const place = places.get(mark.placeId)
+    if (!place || place.state === 'waiting') refuse('training.place.not-found', 'A place marked is not a place on this session.', { status: 404 })
+    if (await samePerson(actor.accountId, place.accountId)) refuse('training.own-attendance', 'You cannot mark your own attendance.', { status: 403, remedy: 'Ask another trainer of the course.' })
+    if (place.state !== mark.state) out.push({ place, to: mark.state })
+  }
+  return out
 }
 
 /**
  * Marks places attended or absent (S6, P7, TR-13): from the start until `mark-within` after the end,
- * never one's own place. Attended writes the session steps' sign-offs in the same unit; changing an
- * attended mark voids them.
+ * never one's own place. Attended signs off the person's next session step in the same unit; changing
+ * an attended mark voids it. Every write is set-wise, however many places are marked at once (T4).
  */
-export async function markAttendance(unit: UnitView, actor: Actor, sessionId: string, marks: { placeId: string, state: 'attended' | 'absent' }[]): Promise<{ awarded: string[] }> {
+export async function markAttendance(unit: UnitView, actor: Actor, sessionId: string, marks: Mark[]): Promise<{ awarded: string[] }> {
   const session = await sessionOrRefuse(sessionId)
   await checkMarkWindow(session)
   const course = await courseOrRefuse(session.courseId)
-  const places = new Map((await placesOf(sessionId)).map(p => [p.id, p]))
-  const steps = await sessionStepsOf(session)
-  const day = await theatreDay(session.startsAt)
-  const at = nowMs()
-  const awarded: string[] = []
-  for (const mark of marks) {
-    const place = places.get(mark.placeId)
-    if (!place || place.state === 'waiting') refuse('training.place.not-found', 'A place marked is not a place on this session.', { status: 404 })
-    if (await samePerson(actor.accountId, place.accountId)) refuse('training.own-attendance', 'You cannot mark your own attendance.', { status: 403, remedy: 'Ask another trainer of the course.' })
-    if (place.state === mark.state) continue
+  const changed = await changedBy(actor, new Map((await placesOf(sessionId)).map(p => [p.id, p])), marks)
+  let awarded: string[] = []
+  if (changed.length) {
+    const at = nowMs()
     unit.add({
-      sql: 'UPDATE training_session_places SET state = ?, marked_by = ?, marked_at = ?, updated_at = ? WHERE id = ? AND state = ?',
-      params: [mark.state, actor.accountId ?? null, at, at, place.id, place.state],
-    }).expect(1, { code: 'training.place.changed', reason: 'Someone else marked this place meanwhile.', remedy: 'Reload and try again.' })
-    if (mark.state === 'attended') {
-      const recordId = await signAttendance(unit, { actor, course, place, steps, day })
-      if (recordId) awarded.push(recordId)
-    }
-    else if (place.state === 'attended') {
-      await voidAttendance(unit, actor, course.id, place)
-    }
+      sql: `UPDATE training_session_places SET state = j.value ->> 'to', marked_by = ?1, marked_at = ?2, updated_at = ?2
+        FROM json_each(?3) j WHERE training_session_places.id = j.value ->> 'id' AND training_session_places.state = j.value ->> 'from'`,
+      params: [actor.accountId ?? null, at, JSON.stringify(changed.map(c => ({ id: c.place.id, from: c.place.state, to: c.to })))],
+    }).expect(changed.length, { code: 'training.place.changed', reason: 'Someone else marked a place meanwhile.', remedy: 'Reload and try again.' })
+    await voidAttendance(unit, actor, course.id, changed.filter(c => c.to === 'absent' && c.place.state === 'attended').map(c => c.place))
+    const attended = changed.filter(c => c.to === 'attended').map(c => c.place)
+    awarded = await signAttendance(unit, { actor, course, session, places: attended, steps: await sessionStepsOf(session), day: await theatreDay(session.startsAt) })
   }
   unit.audit({ action: 'update', record: ['training.session', sessionId], detail: { marked: marks.length } })
   return { awarded }
@@ -434,7 +466,7 @@ export async function addWalkIn(unit: UnitView, actor: Actor, sessionId: string,
     params: [id, sessionId, accountId, actor.accountId ?? null, at],
   }).expect(1, { code: 'training.session.full', reason: 'This session is full.', remedy: 'Raise its capacity first if the room allows.' })
   const course = await courseOrRefuse(session.courseId)
-  const recordId = await signAttendance(unit, { actor, course, place: { id, accountId }, steps: await sessionStepsOf(session), day: await theatreDay(session.startsAt) })
+  const [recordId = null] = await signAttendance(unit, { actor, course, session, places: [{ id, accountId }], steps: await sessionStepsOf(session), day: await theatreDay(session.startsAt) })
   unit.announce('training.place.booked', { placeId: id, sessionId, accountId, state: 'attended' }, { record: ['training.session', sessionId] })
   unit.audit({ action: 'create', record: ['training.session', sessionId], detail: { place: id, account: accountId, state: 'attended', by: 'walk-in' } })
   return { placeId: id, accountId, recordId }

@@ -236,7 +236,8 @@ the moves its state allows; Forward asks for a link.
 `tests/e2e/governance-feedback.spec.ts` sends a report from the console's bar (refused empty first)
 and acknowledges it then marks it done in the queue, with axe on each screen.
 
-A console home card, "Feedback waiting", counts new reports for whoever may triage them.
+A console home card, "Feedback waiting", counts new reports for whoever may triage them. In the queue,
+done and dismissed reports sit below a divider, and a report's triage note shows under it.
 
 **Not yet:** the members' area is off until a theatre adds it.
 
@@ -416,8 +417,9 @@ an account home card.
 ## Meeting screens (screens, "Meeting"; GV-23, GV-29)
 
 **Meetings** in the console (`/console/governance/meetings`, under Governance for whoever holds
-`governance.meeting.view`) lists the coming meetings, soonest first, with the past and cancelled ones
-below a divider, latest first. Each row gives the title, when, the body, the kind when it is not an
+`governance.meeting.view`) lists the coming meetings, soonest first. A past meeting stays up there until
+its minutes are approved, so one still to be marked held or minuted is not hidden; minuted and cancelled
+meetings sit below a divider, latest first. Each row gives the title, when, the body, the kind when it is not an
 ordinary meeting, and the state ("Minutes to write" for a held meeting). **New meeting** shows to
 whoever manages a body's meetings: body, kind, title, start and end in the theatre's time, one of the
 theatre's spaces or a place in words, and an online link.
@@ -426,11 +428,13 @@ theatre's spaces or a place in words, and an online link.
 the kind. Its main action follows the state for a manager: **Send agenda** (confirmed first; inside the
 notice period it asks why it is late, and the reason heads the email), **Mark as held** from the start
 (confirmed, then it goes to the minutes), then **Write minutes**. For a holder sent the agenda it is
-**Send apologies** or **Withdraw apologies** until the start. The menu has Edit details and Cancel
-meeting (with a reason) until it is held. Tabs:
+**Send apologies** or **Withdraw apologies** until the start. When nothing else is asked of the reader
+and the meeting has an online link, the main action is **Join online** (in the menu otherwise) until the
+meeting is over or cancelled. The menu has Edit details and Cancel meeting (with a reason) until it is held. Tabs:
 
 - **Agenda:** the items in order with their presenters, "Members only" on a reserved item, and the
-  body's open actions under "Matters arising". A manager adds and changes items in a side sheet, removes
+  body's open actions from other meetings under "Matters arising", each overdue one saying so (an action
+  raised at this meeting is under Actions, not arising from it). A manager adds and changes items in a side sheet, removes
   them (confirmed), and reorders them by dragging the handle, its arrow keys, or Move up and Move down
   in the row's menu.
 - **Attendance** (managers): everyone sent the agenda and anyone added since. From the start each person
@@ -460,8 +464,8 @@ the start).
 **Your meetings** (`/account/meetings`, on My account once a coming meeting's agenda has reached the
 person) lists every meeting they were sent the agenda of or were added to, through any account merged
 with theirs: coming ones first with their own attendance, past and cancelled ones below a divider.
-Until a meeting starts each row offers Send apologies or Withdraw apologies, and every coming row a
-link to add it to a calendar (the same signed `.ics` link the agenda email carries).
+Until a meeting starts each row offers Send apologies or Withdraw apologies; every coming row opens the
+meeting's page (its agenda), offers its online link when it has one, and a link to add it to a calendar (the same signed `.ics` link the agenda email carries).
 `GET /api/governance/meetings/mine` answers it.
 
 **Your actions** (`/account/actions`, on My account while the person has an open action) lists the open
@@ -520,6 +524,7 @@ longer offered".
 - "Your handover" (`governance.handover`, for `governance.handover.write`): packs still open for their outgoing holder, and packs marked ready for someone holding a term of the post from the pack's year.
 - "Documents due" (`governance.documents-due`, for `governance.document.view`): the person's documents, named or owned by a post they hold today, that are lapsed or within `governance.documents.due-warning`.
 - "Feedback waiting" (`governance.feedback`, for `governance.feedback.triage`): new reports.
+- "Overdue actions" (`governance.actions-overdue`, for `governance.meeting.manage`): open actions past their due date in the bodies whose meetings the person runs.
 
 **Figures** on `core.measure`, all `level`:
 

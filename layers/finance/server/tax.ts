@@ -146,6 +146,21 @@ export async function taxTotals(range: LedgerRange, options: { exceptModules?: s
   return rows.map(r => ({ taxCode: r.tax_code, accountKind: r.account_kind, vatAccount: r.vat ?? null, currency: r.currency, amountMinor: r.amount, taxMinor: r.tax, entries: r.n }))
 }
 
+/**
+ * Debits less credits on one of a module's accounts in the range, posting by posting, for postings with
+ * the purpose: what dates a payment under cash accounting by its posting (ruling R8).
+ */
+export async function settlementsIn(range: LedgerRange, account: { module: string, systemKey: string }, purpose: PostingPurpose): Promise<{ source: EntryRow['source'], amountMinor: number }[]> {
+  const where = rangeWhere(range)
+  const rows = await all<{ source_module: string, source_type: string, source_id: string, amount: number }>(
+    `SELECT p.source_module, p.source_type, p.source_id, sum(e.amount_minor) AS amount
+    FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+    WHERE ${where.sql} AND ${SEALED} AND a.module = ? AND a.system_key = ? AND p.purpose = ?
+    GROUP BY p.id ORDER BY p.occurred_at, p.id`,
+    ...[...where.params, account.module, account.systemKey, purpose])
+  return rows.map(r => ({ source: { module: r.source_module, type: r.source_type, id: r.source_id }, amountMinor: r.amount }))
+}
+
 export interface TaxCode {
   code: string
   label: string

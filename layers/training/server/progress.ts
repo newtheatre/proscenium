@@ -131,39 +131,68 @@ async function expiryOf(course: Course, previous: TrainingRecord | null, basis: 
   return expires
 }
 
-/** Writes a training record, superseding every awarded one for the person and course (A5). */
-async function writeRecord(unit: UnitView, input: { accountId: string, course: Course, versionId: string, origin: 'steps' | 'direct', signOffIds: string[], expiresAt: number | null, by: string | null, reason: string | null }): Promise<string> {
-  const id = newId('trec')
+interface Awarding { course: Course, versionId: string, origin: 'steps' | 'direct', by: string | null, reason: string | null }
+interface Award { accountId: string, signOffIds: string[], expiresAt: number | null }
+
+/**
+ * Writes training records for one or more people, superseding each one's awarded record for the
+ * course (A5), in a fixed number of statements however many there are (T4).
+ */
+async function writeRecords(unit: UnitView, how: Awarding, awards: Award[]): Promise<string[]> {
+  if (!awards.length) return []
   const at = nowMs()
-  const person = await canonicalAccount(input.accountId)
   const keep = await useSetting('training.retention.records') as number * SECOND
+  const rows: { id: string, account: string, signOffs: string, expires: number | null }[] = []
+  for (const a of awards) rows.push({ id: newId('trec'), account: await canonicalAccount(a.accountId), signOffs: JSON.stringify(a.signOffIds), expires: a.expiresAt })
+  const set = JSON.stringify(rows)
+  const people = (p: string) => `SELECT j.value ->> 'account' FROM json_each(${p}) j`
   // Marked superseded by itself first, so neither the one-awarded index nor the reference to the
   // new row trips before the new row exists; the third statement points them at it.
   unit.add({
     sql: `UPDATE training_records SET status = 'superseded', superseded_by = id, ended_at = ?1, retention_due_at = ?1 + ?2, updated_at = ?1
-      WHERE course_id = ?3 AND status = 'awarded' AND account_id IN (${accountScopeSql('?4')})`, // not-policy: bound parameters
-    params: [at, keep, input.course.id, person],
+      WHERE course_id = ?3 AND status = 'awarded' AND (account_id IN (${people('?4')}) OR account_id IN (SELECT a.id FROM core_accounts a WHERE a.merged_into_id IN (${people('?4')})))`, // exact-account: merged accounts are matched by merged_into_id; not-policy: bound parameters
+    params: [at, keep, how.course.id, set],
   })
   unit.add({
     sql: `INSERT INTO training_records (id, account_id, course_id, version_id, origin, sign_off_ids, awarded_at, awarded_by, direct_reason, expires_at, status, retention_due_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awarded', ?, ?, ?)`,
-    params: [id, person, input.course.id, input.versionId, input.origin, JSON.stringify(input.signOffIds), at, input.by, input.reason, input.expiresAt, input.expiresAt === null ? null : input.expiresAt + keep, at, at],
+      SELECT j.value ->> 'id', j.value ->> 'account', ?1, ?2, ?3, j.value ->> 'signOffs', ?4, ?5, ?6, j.value ->> 'expires', 'awarded',
+        CASE WHEN j.value ->> 'expires' IS NULL THEN NULL ELSE (j.value ->> 'expires') + ?7 END, ?4, ?4 FROM json_each(?8) j`, // not-policy: bound parameters
+    params: [how.course.id, how.versionId, how.origin, at, how.by, how.reason, keep, set],
   })
-  unit.add({ sql: 'UPDATE training_records SET superseded_by = ?1 WHERE course_id = ?2 AND status = \'superseded\' AND superseded_by = id', params: [id, input.course.id] })
-  unit.announce('training.record.awarded', { recordId: id, accountId: person, courseId: input.course.id, expiresAt: input.expiresAt }, { record: ['training.record', id] })
-  unit.audit({ action: 'create', record: ['training.record', id], detail: { origin: input.origin, course: input.course.id, account: person } })
-  await notify(unit, 'training.record-awarded', { to: person, variables: { course: input.course.title }, dedupeKey: `awarded:${id}`, subject: ['training.record', id] })
-  return id
+  unit.add({
+    sql: `UPDATE training_records SET superseded_by = (SELECT j.value ->> 'id' FROM json_each(?2) j
+        WHERE j.value ->> 'account' IN (training_records.account_id, (SELECT a.merged_into_id FROM core_accounts a WHERE a.id = training_records.account_id)))
+      WHERE course_id = ?1 AND status = 'superseded' AND superseded_by = id`,
+    params: [how.course.id, set],
+  })
+  unit.announce('training.record.awarded', rows.map(r => ({ payload: { recordId: r.id, accountId: r.account, courseId: how.course.id, expiresAt: r.expires }, record: ['training.record', r.id] as const })))
+  unit.audit(rows.map(r => ({ action: 'create' as const, record: ['training.record', r.id] as const, detail: { origin: how.origin, course: how.course.id, account: r.account } })))
+  await notify(unit, 'training.record-awarded', { to: rows.map(r => ({ accountId: r.account, dedupeKey: `awarded:${r.id}` })), variables: { course: how.course.title }, subject: rows.length === 1 ? ['training.record', rows[0]!.id] : ['training.course', how.course.id] })
+  return rows.map(r => r.id)
+}
+
+/** The record a person's sign-offs, written in this unit, now earn (A1); null while the course is not complete. */
+async function awardDue(course: Course, accountId: string, pending: PendingSignOff[]): Promise<Award | null> {
+  if (course.status !== 'live' || !course.liveVersionId) return null
+  const progress = await progressOn(course, accountId, pending)
+  if (!progress.complete) return null
+  const expiresAt = await expiryOf(course, progress.previous, progress.basis, progress.used.map(u => u.evidenceExpiresOn), nowMs())
+  return { accountId, signOffIds: progress.used.map(u => u.id), expiresAt }
 }
 
 /** Evaluates the award after sign-offs written in this unit (A1). Gives the new record's id, if any. */
 export async function evaluateAward(unit: UnitView, course: Course, accountId: string, pending: PendingSignOff[]): Promise<string | null> {
-  if (course.status !== 'live' || !course.liveVersionId) return null
-  const progress = await progressOn(course, accountId, pending)
-  if (!progress.complete) return null
-  const at = nowMs()
-  const expiresAt = await expiryOf(course, progress.previous, progress.basis, progress.used.map(u => u.evidenceExpiresOn), at)
-  return writeRecord(unit, { accountId, course, versionId: course.liveVersionId, origin: 'steps', signOffIds: progress.used.map(u => u.id), expiresAt, by: null, reason: null })
+  return (await evaluateAwards(unit, course, [{ accountId, pending }]))[0] ?? null
+}
+
+/** Evaluates the award for several people at once, writing every record earned in one set (A1, T4). */
+export async function evaluateAwards(unit: UnitView, course: Course, people: { accountId: string, pending: PendingSignOff[] }[]): Promise<string[]> {
+  const due: Award[] = []
+  for (const p of people) {
+    const award = await awardDue(course, p.accountId, p.pending)
+    if (award) due.push(award)
+  }
+  return writeRecords(unit, { course, versionId: course.liveVersionId!, origin: 'steps', by: null, reason: null }, due)
 }
 
 /** Whether two accounts are one person, merges followed. */
@@ -275,7 +304,8 @@ export async function directAward(unit: UnitView, actor: Actor, courseId: string
   else if (input.expiresOn) {
     refuse('training.award.no-expiry', 'This course never lapses, so give no expiry.', { status: 422, fields: { expiresOn: 'Leave it empty.' } })
   }
-  return writeRecord(unit, { accountId: input.accountId, course, versionId: course.liveVersionId, origin: 'direct', signOffIds: [], expiresAt, by: actor.accountId ?? null, reason: input.reason })
+  const [id] = await writeRecords(unit, { course, versionId: course.liveVersionId, origin: 'direct', by: actor.accountId ?? null, reason: input.reason }, [{ accountId: input.accountId, signOffIds: [], expiresAt }])
+  return id!
 }
 
 /** Revokes a training record with a code and a note (L2; TR-19). It cannot be undone. */

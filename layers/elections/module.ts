@@ -136,10 +136,11 @@ export default defineModule({
     }],
     'core.practice-sample': [{ id: 'elections.meeting', file: 'meeting' }],
     'core.practice-check': [{ id: 'elections.meeting', file: 'meeting' }],
-    'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ties-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
+    'core.count': ['mine', 'open-for-me', 'answers-waiting', 'nominations-waiting', 'ties-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
     // EL-34: each card is absent while its count is nought; officials' cards count only elections they run.
     'core.home-card': [
       { id: 'elections.vote', home: 'members', ability: 'signed-in', component: 'ElectionsVoteHomeCard', urgency: 'today', count: 'elections.open-for-me' },
+      { id: 'elections.answers', home: 'members', ability: 'signed-in', component: 'ElectionsAnswersHomeCard', urgency: 'today', count: 'elections.answers-waiting' },
       { id: 'elections.nominations', home: 'console', ability: 'signed-in', component: 'ElectionsNominationsHomeCard', urgency: 'today', count: 'elections.nominations-waiting' },
       { id: 'elections.ties', home: 'console', ability: 'signed-in', component: 'ElectionsTiesHomeCard', urgency: 'today', count: 'elections.ties-waiting' },
       { id: 'elections.declare', home: 'console', ability: 'signed-in', component: 'ElectionsDeclareHomeCard', urgency: 'today', count: 'elections.ready-to-declare' },
@@ -150,7 +151,7 @@ export default defineModule({
     'core.notification-type': noticeTypes,
     'core.file-slot': [{ id: 'elections.candidate-photo', owner: 'elections.nomination', ability: 'elections.election.run', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
     'core.navigation': [
-      { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
+      { id: 'elections.elections', menu: 'console', group: 'governance', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
       { id: 'elections.desk', menu: 'live', to: '/live/elections', icon: 'i-lucide-vote', ability: 'elections.register.check-in', order: 40 },
       { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },
     ],

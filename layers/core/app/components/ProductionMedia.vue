@@ -9,6 +9,7 @@ import { IMAGE_TYPES as ACCEPT, PHOTOS, POSTER, REFUSED_IMAGE as REFUSED, type M
 
 const props = defineProps<{ productionId: string }>()
 
+const { t } = useT()
 const { day } = useDates()
 const { data, status, error, refresh, refusal, busy, descriptions, upload: send, use, describe, remove, restore, move } = await useProductionMedia(props.productionId)
 
@@ -22,16 +23,16 @@ function upload(slot: string, chosen: File | File[] | null | undefined) {
 }
 
 const described = computed(() => [
-  ...(data.value?.poster ? [{ file: data.value.poster, label: 'Poster' }] : []),
-  ...(data.value?.photos ?? []).map((file, i) => ({ file, label: `Photo ${i + 1}` })),
+  ...(data.value?.poster ? [{ file: data.value.poster, label: t('core.production-media.poster'), save: t('core.production-media.save-description.poster') }] : []),
+  ...(data.value?.photos ?? []).map((file, i) => ({ file, label: t('core.production-media.photo', { number: i + 1 }), save: t('core.production-media.save-description.photo', { number: i + 1 }) })),
 ])
-const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' : 'Add to the photos'
+const waitingLabel = (f: MediaFile) => f.slot === POSTER ? t('core.production-media.use-poster') : t('core.production-media.add-to-photos')
 </script>
 
 <template>
   <PageSection
-    title="Poster and photos"
-    description="Images shown on the production's public page. Each needs a description for people who cannot see it."
+    :title="t('core.production-media.title')"
+    :description="t('core.production-media.description')"
   >
     <DataBoundary
       :data="data"
@@ -52,7 +53,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
               id="poster-heading"
               class="mb-2 text-sm font-semibold text-highlighted"
             >
-              Poster
+              {{ t('core.production-media.poster') }}
             </h3>
             <figure
               v-if="data.poster"
@@ -74,7 +75,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
                   @update:model-value="upload(POSTER, $event)"
                 >
                   <UButton
-                    label="Replace"
+                    :label="t('core.production-media.replace')"
                     icon="i-lucide-upload"
                     color="neutral"
                     variant="outline"
@@ -83,7 +84,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
                   />
                 </UFileUpload>
                 <UButton
-                  label="Remove"
+                  :label="t('core.production-media.remove')"
                   color="neutral"
                   variant="ghost"
                   :disabled="busy !== null"
@@ -94,8 +95,8 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
             <UFileUpload
               v-else
               :accept="ACCEPT"
-              label="Add a poster"
-              description="PNG, JPEG or WebP"
+              :label="t('core.production-media.add-poster')"
+              :description="t('core.production-media.add-poster.types')"
               :model-value="picked.poster"
               :preview="false"
               :disabled="busy !== null"
@@ -109,7 +110,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
               id="photos-heading"
               class="mb-2 text-sm font-semibold text-highlighted"
             >
-              Photos
+              {{ t('core.production-media.photos') }}
             </h3>
             <ol
               v-if="data.photos.length"
@@ -128,21 +129,21 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
                 <div class="flex gap-1">
                   <IconButton
                     icon="i-lucide-arrow-left"
-                    :label="`Move photo ${index + 1} earlier`"
+                    :label="t('core.production-media.earlier', { number: index + 1 })"
                     size="xs"
                     :disabled="index === 0 || busy !== null"
                     @click="move(index, -1)"
                   />
                   <IconButton
                     icon="i-lucide-arrow-right"
-                    :label="`Move photo ${index + 1} later`"
+                    :label="t('core.production-media.later', { number: index + 1 })"
                     size="xs"
                     :disabled="index === data.photos.length - 1 || busy !== null"
                     @click="move(index, 1)"
                   />
                   <IconButton
                     icon="i-lucide-trash-2"
-                    :label="`Remove photo ${index + 1}`"
+                    :label="t('core.production-media.remove-photo', { number: index + 1 })"
                     size="xs"
                     :disabled="busy !== null"
                     @click="remove(photo)"
@@ -153,8 +154,8 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
             <UFileUpload
               :accept="ACCEPT"
               multiple
-              label="Add photos"
-              description="PNG, JPEG or WebP. Choose several at once if you like."
+              :label="t('core.production-media.add-photos')"
+              :description="t('core.production-media.add-photos.types')"
               :model-value="picked.photos"
               :preview="false"
               :disabled="busy !== null"
@@ -172,18 +173,18 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
             id="waiting-heading"
             class="mb-2 text-sm font-semibold text-highlighted"
           >
-            Uploaded, not yet in use
+            {{ t('core.production-media.waiting') }}
           </h3>
-          <RecordList label="Uploaded, not yet in use">
+          <RecordList :label="t('core.production-media.waiting')">
             <RecordListItem
               v-for="file in data.waiting"
               :key="file.id"
               :icon="file.state === 'rejected' ? 'i-lucide-circle-x' : file.state === 'pending' ? 'i-lucide-loader-circle' : 'i-lucide-image'"
-              :name="file.slot === POSTER ? 'A new poster' : 'A new photo'"
-              :description="file.state === 'pending' ? 'Checking the image…' : file.state === 'rejected' ? (REFUSED[file.rejectedReason ?? ''] ?? 'This file was refused.') : 'Ready once it is described'"
+              :name="file.slot === POSTER ? t('core.production-media.new-poster') : t('core.production-media.new-photo')"
+              :description="file.state === 'pending' ? t('core.production-media.checking') : file.state === 'rejected' ? t(REFUSED[file.rejectedReason ?? ''] ?? 'core.production-media.refused.other') : t('core.production-media.ready-once-described')"
             >
               <UButton
-                :label="file.state === 'rejected' ? 'Dismiss' : 'Discard'"
+                :label="file.state === 'rejected' ? t('core.production-media.dismiss') : t('core.production-media.discard')"
                 color="neutral"
                 variant="ghost"
                 :disabled="busy !== null"
@@ -201,8 +202,8 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
                   >
                   <div class="min-w-0 flex-1 space-y-2">
                     <UFormField
-                      :label="file.slot === POSTER ? 'Describe the poster' : 'Describe the photo'"
-                      help="What someone who cannot see it needs to know."
+                      :label="file.slot === POSTER ? t('core.production-media.describe-poster') : t('core.production-media.describe-photo')"
+                      :help="t('core.production-media.describe.help')"
                       required
                     >
                       <UInput
@@ -232,7 +233,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
             id="describe-heading"
             class="mb-2 text-sm font-semibold text-highlighted"
           >
-            Descriptions
+            {{ t('core.production-media.descriptions') }}
           </h3>
           <div class="space-y-3">
             <div
@@ -251,7 +252,7 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
                 />
               </UFormField>
               <UButton
-                :label="`Save ${item.label.toLowerCase()}'s description`"
+                :label="item.save"
                 color="neutral"
                 variant="outline"
                 :disabled="!descriptions[item.file.id]?.trim() || descriptions[item.file.id]?.trim() === item.file.altText || busy !== null"
@@ -266,22 +267,22 @@ const waitingLabel = (f: MediaFile) => f.slot === POSTER ? 'Use as the poster' :
           class="space-y-2"
         >
           <UButton
-            :label="`Recently removed (${data.removed.length})`"
+            :label="t('core.production-media.removed.count', { count: data.removed.length })"
             color="neutral"
             variant="ghost"
             trailing-icon="i-lucide-chevron-down"
           />
           <template #content>
-            <RecordList label="Recently removed">
+            <RecordList :label="t('core.production-media.removed')">
               <RecordListItem
                 v-for="file in data.removed"
                 :key="file.id"
                 icon="i-lucide-image-off"
-                :name="`${file.slot === POSTER ? 'Poster' : 'Photo'}: ${file.altText ?? 'no description'}`"
-                :description="`Can be put back until ${day(file.restorableUntil!)}`"
+                :name="t(file.slot === POSTER ? 'core.production-media.removed.poster' : 'core.production-media.removed.photo', { description: file.altText ?? t('core.production-media.no-description') })"
+                :description="t('core.production-media.restorable', { date: day(file.restorableUntil!) })"
               >
                 <UButton
-                  label="Put back"
+                  :label="t('core.production-media.put-back')"
                   color="neutral"
                   variant="outline"
                   size="sm"

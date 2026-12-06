@@ -78,7 +78,10 @@ export function useCourseRecord(id: Ref<string>, data: Ref<CourseView | undefine
   return { refusal, editing, publishing, primary, onPrimary, actions, summary: useCourseSummary(data), recordStatus: status_, run }
 }
 
-/** The facts above K2's tabs: version, how long training lasts, and for a manager holders, those lapsing and the next session. */
+/** Whether the course is taught at sessions: a session step live or in preparation, or a session planned. */
+export const hasSessions = (d: CourseView) => [...d.live, ...d.preparing?.steps ?? []].some(s => s.kind === 'session') || !!d.overview?.nextSession
+
+/** The facts above K2's tabs: version, how long training lasts, and for a manager holders, those lapsing and, when it is taught at sessions, the next. */
 function useCourseSummary(data: Ref<CourseView | undefined>) {
   const { t } = useT()
   const { dateTime } = useDates()
@@ -98,7 +101,7 @@ function useCourseSummary(data: Ref<CourseView | undefined>) {
         ? [
             { label: t('training.course-record.holders'), value: String(o.holders) },
             { label: t('training.course-record.lapsing'), value: String(o.lapsing) },
-            { label: t('training.course-record.next-session'), value: o.nextSession ? dateTime(o.nextSession.startsAt) : t('training.course-record.no-session') },
+            ...(hasSessions(d) ? [{ label: t('training.course-record.next-session'), value: o.nextSession ? dateTime(o.nextSession.startsAt) : t('training.course-record.no-session') }] : []),
           ]
         : []),
     ]
