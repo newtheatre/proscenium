@@ -1996,17 +1996,9 @@
       "count": 1
     }
   },
-  "layers/spaces/app/pages/console/spaces/requests.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/spaces/app/pages/members/spaces/book.vue": {
     "max-lines": {
       "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
     }
   },
   "layers/spaces/app/pages/members/spaces/index.vue": {

@@ -24,8 +24,11 @@ function go(change: Record<string, string | undefined>) {
   router.replace({ query: { ...route.query, ...change } })
 }
 
+// A week starts on the theatre's first day (core.organisation.week-start), counted as JavaScript does from Sunday.
+const { data: settings } = usePublicSettings()
+const firstDay = computed(() => ({ sunday: 0, saturday: 6 } as Record<string, number>)[String(settings.value?.['core.organisation.week-start']?.value)] ?? 1)
 const shift = (d: string, days: number) => parseDate(d).add({ days }).toString()
-const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7)) // not-policy: midday, clear of any zone's edge; weeks from Monday
+const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 7 - firstDay.value) % 7)) // not-policy: midday, clear of any zone's edge
 const days = computed(() => view.value === 'day' ? [day.value] : Array.from({ length: 7 }, (_, i) => shift(weekOf(day.value), i)))
 const heading = computed(() => view.value === 'day' ? dates.dayLong(day.value) : dates.range(days.value[0]!, days.value[6]!))
 const step = (direction: 1 | -1) => go({ day: parseDate(day.value).add(view.value === 'day' ? { days: direction } : { weeks: direction }).toString() })

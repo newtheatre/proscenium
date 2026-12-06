@@ -183,3 +183,10 @@ Integration tests: `booking.test.ts` ("withdraws a suspended booker's open reque
 - **Book a room.** The submit button is never disabled; a missing or short title, and anything else missing, is said beside its field when the person presses it, and a refused booking is explained by the server's refusal as before.
 - **A room's opening hours** read as words on its page ("09:00 to 23:00, every day") when every open day keeps the same hours, else "Varies by day".
 - **Times on one day** name the day once everywhere (`useDates().range(…, 'dateTime')`): "Tue, 8 Dec 2026, 17:00 to 18:30".
+
+## Members' screens after the UI review, 6 December 2026
+
+- **Calendar.** The week view starts on the theatre's first day of the week (`core.organisation.week-start`), as the programme calendar does, rather than always on Monday.
+- **Book a room** groups its fields under three headings: what it is for (purpose, production, title), where and when (room, times, repeat, the live check), and more details (booking for, head count, notes). The room and production lists can be searched. The live check also lists what is in the way in the move dialog. "Book again" reads the old booking through the page's own load, so the server and the browser draw the same form.
+- **A booking's page** shows what the whole booking must hear (a change waiting, a linked hire, the decision note, a flagged booker, a refusal) above the tabs, whichever is open. Its History tab is a timeline. Changing the details is its own dialog (`SpacesBookingDetailsDialog`).
+- **My bookings** shows each state as a status badge with a shape as well as a colour, under underlined tabs.
