@@ -37,7 +37,7 @@ const nameOf = useDoorName()
     <template #body>
       <div class="space-y-4">
         <UForm
-          class="flex items-end gap-2"
+          class="flex items-start gap-2"
           :state="{ query }"
           novalidate
           @submit="submit"
@@ -55,6 +55,14 @@ const nameOf = useDoorName()
               autofocus
             />
           </UFormField>
+          <!-- Enter does the same; a tablet's keyboard may have no key for it. Level with the box, under its label. -->
+          <UButton
+            type="submit"
+            size="xl"
+            class="mt-6"
+            loading-auto
+            :label="t('box-office.live-door.find-button')"
+          />
         </UForm>
         <p
           v-if="!online"

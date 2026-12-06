@@ -1,5 +1,5 @@
-<!-- An order's payments: what was paid, how and by whom; then each refund, where it stands, and
-     whether somebody has to hand the money back. With none, what a reservation still owes. -->
+<!-- An order's payments: how each was paid and by whom, its amount at the row's end; then each refund,
+     where it stands, and whether somebody has to hand the money back. With none, what is still owed. -->
 <script setup lang="ts">
 export interface OrderPayment { intentId: string, amountMinor: number, refundedMinor: number, methods: string[], takenBy: string | null, point: string | null, at: number }
 type RefundState = 'requested' | 'approved' | 'sent' | 'succeeded' | 'failed' | 'declined'
@@ -12,7 +12,7 @@ const { money } = await useMoney()
 
 const REFUND_TONES = { requested: 'warning', approved: 'info', sent: 'info', succeeded: 'success', failed: 'danger', declined: 'neutral' } as const
 const method = (m: string) => t(`box-office.order.payment.method.${m}`)
-const paymentName = (p: OrderPayment) => t('box-office.order.payment.title', { amount: money(p.amountMinor, props.currency), how: p.methods.map(method).join(', ') || t('box-office.order.payment.method.other_attested') })
+const paymentName = (p: OrderPayment) => p.methods.map(method).join(', ') || t('box-office.order.payment.method.other_attested')
 const paymentDetail = (p: OrderPayment) => [
   p.takenBy ? t(p.point ? 'box-office.order.payment.taken-at' : 'box-office.order.payment.taken', { name: p.takenBy, point: p.point ?? '' }) : t('box-office.order.payment.online'),
   dateTime(p.at),
@@ -47,18 +47,23 @@ const refundDetail = (r: OrderRefund) => {
         icon="i-lucide-banknote"
         :name="paymentName(p)"
         :description="paymentDetail(p)"
-      />
+      >
+        <span class="tabular-nums">{{ money(p.amountMinor, currency) }}</span>
+      </RecordListItem>
       <RecordListItem
         v-for="r in refunds"
         :key="r.id"
         icon="i-lucide-undo-2"
-        :name="t('box-office.order.refund.title', { amount: money(r.amountMinor, currency), how: method(r.method) })"
+        :name="t('box-office.order.refund.title', { how: method(r.method) })"
         :description="refundDetail(r)"
       >
-        <StatusBadge
-          :tone="REFUND_TONES[r.state]"
-          :label="t(`box-office.order.refund.state.${r.state}`)"
-        />
+        <span class="flex items-center gap-2">
+          <StatusBadge
+            :tone="REFUND_TONES[r.state]"
+            :label="t(`box-office.order.refund.state.${r.state}`)"
+          />
+          <span class="tabular-nums">{{ money(r.amountMinor, currency) }}</span>
+        </span>
       </RecordListItem>
     </RecordList>
   </PageSection>
