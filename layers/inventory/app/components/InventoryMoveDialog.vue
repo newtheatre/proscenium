@@ -13,7 +13,7 @@ const toast = useToast()
 const open = computed({ get: () => items.value.length > 0, set: (v) => { if (!v) items.value = [] } })
 const locationId = ref<string | undefined>()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const moveForm = useFormRef('moveForm')
 const locations = ref<Place[]>([])
 const locationItems = computed(() => locationTree(locations.value).map(r => ({ value: r.location.id, label: r.path })))
 const title = computed(() => items.value.length === 1 ? t('inventory.move.title-one', { tag: items.value[0]!.tag }) : t('inventory.move.title', { count: items.value.length }))
@@ -22,13 +22,18 @@ watch(open, async (now) => {
   if (!now) return
   refusal.value = null
   locationId.value = items.value.length === 1 ? items.value[0]!.homeLocationId : undefined
-  if (!locations.value.length) locations.value = (await $api<ItemOptions>('/api/inventory/items/options')).locations
+  if (locations.value.length) return
+  try {
+    locations.value = (await $api<ItemOptions>('/api/inventory/items/options')).locations
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+  }
 })
 
 async function move() {
   if (!locationId.value) return
   refusal.value = null
-  busy.value = true
   try {
     await $api('/api/inventory/items/move', { method: 'POST', body: { itemIds: items.value.map(i => i.id), locationId: locationId.value } })
     toast.add({ title: t('inventory.move.done', { count: items.value.length }), color: 'success' })
@@ -37,9 +42,6 @@ async function move() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -50,9 +52,18 @@ async function move() {
     :title="title"
   >
     <template #body>
-      <div class="space-y-4">
+      <UForm
+        id="inventory-move"
+        ref="moveForm"
+        class="space-y-4"
+        :state="{ locationId }"
+        :validate="() => needs({ locationId })"
+        novalidate
+        @submit="move"
+      >
         <RefusalNotice :refusal="refusal" />
         <UFormField
+          name="locationId"
           :label="t('inventory.move.to')"
           :help="t('inventory.move.help')"
           required
@@ -64,14 +75,14 @@ async function move() {
             class="min-w-64"
           />
         </UFormField>
-      </div>
+      </UForm>
     </template>
     <template #footer>
       <UButton
-        :loading="busy"
-        :disabled="!locationId"
+        type="submit"
+        form="inventory-move"
+        :loading="moveForm?.loading"
         :label="t('inventory.move.action')"
-        @click="move"
       />
     </template>
   </UModal>
