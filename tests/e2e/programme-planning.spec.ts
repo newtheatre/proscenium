@@ -150,11 +150,13 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   await expect(async () => {
     if (await nightMusic.count()) return
     await page.mouse.up()
-    await column.scrollIntoViewIfNeeded()
-    await expect(handle).toBeVisible()
+    // The space is taller than the window, so scrolling it into view could hide the tray: centre the row instead.
+    const entry = page.getByRole('listitem').filter({ has: handle })
+    await entry.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    await expect(handle).toBeInViewport()
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     const grip = (await handle.boundingBox())!
-    const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
+    const row = (await entry.boundingBox())!
     const space = (await column.boundingBox())!
     const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
     await page.mouse.move(from.x, from.y)
