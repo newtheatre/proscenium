@@ -1,9 +1,10 @@
 <!-- Purposes (spec part 5): what a room booking may be for, in tier order, where tier 1 wins a
      clash. Each tier's purposes are ordered by dragging or from the keyboard. A purpose in use is
-     retired, never deleted, and a new site starts from one of the starting lists (SP-07, SP-08). -->
+     retired, never deleted, and a new site starts from one of the starting lists (SP-07, SP-08). A purpose
+     is changed on its own page. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Purpose } from '../../../../components/SpacesPurposeDialog.vue'
+import type { Purpose } from '../../../../../components/SpacesPurposeForm.vue'
 
 interface Starting { list: string, purposes: { name: string, tier: number, approval: 'automatic' | 'approval' }[] }
 
@@ -12,7 +13,7 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
 const undo = useUndo()
-const { data, status, error, refresh } = await useAPI<{ purposes: Purpose[], starting: Starting[], fallbacks: { maxLengthMinutes: number, maxAheadDays: number, minNoticeMinutes: number }, requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>('/api/spaces/purposes', { key: 'spaces:purposes' })
+const { data, status, error, refresh } = await useAPI<{ purposes: Purpose[], starting: Starting[] }>('/api/spaces/purposes', { key: 'spaces:purposes' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 // Each tier's purposes as shown; a drag moves them here first, then the tier's order is saved.
@@ -74,21 +75,6 @@ const describe = (p: Purpose) => [
   p.description,
 ].filter(Boolean).join(' · ')
 
-// ---- The form, in its own dialog
-
-const editing = ref<Purpose | null>(null)
-const open = ref(false)
-function add() {
-  editing.value = null
-  refusal.value = null
-  open.value = true
-}
-function edit(p: Purpose) {
-  editing.value = p
-  refusal.value = null
-  open.value = true
-}
-
 async function setRetired(p: Purpose, retire: boolean) {
   refusal.value = null
   const call = (to: boolean) => $api(`/api/spaces/purposes/${p.id}/state`, { method: 'POST', body: { to: to ? 'retired' : 'active' } })
@@ -118,7 +104,7 @@ async function start(list: string) {
 }
 
 const actions = (group: { purposes: Purpose[] }, p: Purpose): DropdownMenuItem[][] => [
-  [{ label: t('spaces.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(p) }],
+  [{ label: t('spaces.edit'), icon: 'i-lucide-pencil', to: `/admin/modules/spaces/purposes/${p.id}` }],
   [
     { label: t('spaces.purposes.order.up'), icon: 'i-lucide-arrow-up', disabled: group.purposes[0] === p, onSelect: () => step(group, p, -1) },
     { label: t('spaces.purposes.order.down'), icon: 'i-lucide-arrow-down', disabled: group.purposes.at(-1) === p, onSelect: () => step(group, p, 1) },
@@ -136,14 +122,11 @@ const actions = (group: { purposes: Purpose[] }, p: Purpose): DropdownMenuItem[]
       <UButton
         icon="i-lucide-plus"
         :label="t('spaces.purposes.add')"
-        @click="add"
+        to="/admin/modules/spaces/purposes/new"
       />
     </template>
     <div class="space-y-4">
-      <RefusalNotice
-        v-if="!open"
-        :refusal="refusal"
-      />
+      <RefusalNotice :refusal="refusal" />
       <DataBoundary
         :data="data"
         :status="status"
@@ -266,14 +249,5 @@ const actions = (group: { purposes: Purpose[] }, p: Purpose): DropdownMenuItem[]
         </template>
       </DataBoundary>
     </div>
-
-    <SpacesPurposeDialog
-      v-if="data"
-      v-model:open="open"
-      :purpose="editing"
-      :fallbacks="data.fallbacks"
-      :requirement-choices="data.requirementChoices"
-      @saved="refresh()"
-    />
   </PageFrame>
 </template>
