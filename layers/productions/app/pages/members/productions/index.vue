@@ -6,6 +6,9 @@ import type { MyProduction } from '../../../../shared/productions'
 const { t } = useT()
 const { range, day } = useDates()
 const { data, status, error, refresh } = await useAPI<{ productions: MyProduction[] }>('/api/productions/mine', { key: 'productions:mine' })
+const current = computed(() => data.value?.productions.filter(p => !p.over) ?? [])
+const over = computed(() => data.value?.productions.filter(p => p.over) ?? [])
+const showOver = ref(false)
 const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firstStartsAt, p.lastEndsAt) : p.firstStartsAt ? day(p.firstStartsAt) : t('productions.mine.no-dates')
 </script>
 
@@ -37,11 +40,12 @@ const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firs
           />
           <PageSection :title="t('productions.mine.productions')">
             <RecordList
+              v-if="current.length"
               :label="t('productions.navigation.mine.label')"
               flush
             >
               <RecordListItem
-                v-for="p in d.productions"
+                v-for="p in current"
                 :key="p.id"
                 :to="`/members/productions/${encodeURIComponent(p.slug)}`"
                 icon="i-lucide-drama"
@@ -49,6 +53,26 @@ const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firs
                 :description="`${p.positions.join(' · ')} · ${when(p)}`"
               />
             </RecordList>
+            <CollapsibleDivider
+              v-model:open="showOver"
+              :label="t('productions.mine.over')"
+              :count="over.length"
+            >
+              <RecordList
+                :label="t('productions.mine.over-label')"
+                flush
+              >
+                <RecordListItem
+                  v-for="p in over"
+                  :key="p.id"
+                  :to="`/members/productions/${encodeURIComponent(p.slug)}`"
+                  icon="i-lucide-drama"
+                  :name="p.title"
+                  :description="`${p.positions.join(' · ')} · ${when(p)}`"
+                  muted
+                />
+              </RecordList>
+            </CollapsibleDivider>
           </PageSection>
         </div>
       </template>

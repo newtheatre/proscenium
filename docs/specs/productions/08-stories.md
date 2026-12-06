@@ -71,6 +71,18 @@ Forty-four stories, PD-01 to PD-45 with PD-43 folded into PD-27: 6 gate, 30 in t
 | PD-34 | As console staff, I see the production's working state on its record | Record tabs, facts, readiness lines and list columns of part 4 appear by ability; the home card, the Tonight tile, the quick action and `core.measure` figures answer | PD-14, PD-21, PD-31 |
 | PD-35 | As a theatre using Governance and Companies, the documents and the company's view join up | The two document kinds are contributed with their options; a company contact sees the production's tasks and show reports on its engagement page | Governance; Companies |
 
+### UI/UX pass 3 (6 December 2026)
+
+Matt approved these from the third UI and UX pass (proposals 4, 5, 10, 11 and 13 of the productions and programme review).
+
+| Id | Story | Done when | Needs |
+| --- | --- | --- | --- |
+| PD-47 | As a lead, applying a second template does not make the same tasks twice | The Tasks tab's apply dialog lists the template's items whose title the production already has from another template, with "Skip these" on by default; skipped, they are left out; with nothing in common the template applies at once as before | PD-12 |
+| PD-48 | As console staff, the overdue card says which productions are behind | The home card names up to three productions with overdue tasks, most first, each only for somebody who may see its tasks, each opening its Tasks tab on Overdue; the tab reads `?due=` from the address | PD-34, PD-14 |
+| PD-49 | As a stage manager, live mode knows how many acts the show has | The act count comes from the production's first report submitted after a whole show (not one stopped); once known, the last act's down reads "Curtain down" and no further act is offered as the big button, with a quieter button for an act beyond the count; before any such report, act by act as before | PD-30 |
+| PD-50 | As a producer of new writing, the rights tasks are not mine to tick | When Programme planning accepts an entry whose proposal said it needs no performing rights, the kind's default template's items that close on `licence:secured` are made on the new production already "Not needed: new writing, per the proposal"; the default template still applies itself on the first performance and skips them; a lead reopens them like any other task | PD-12; Programme planning's `entry.accepted` |
+| PD-51 | As a team member, a finished run keeps its dates | My productions takes each production's dates from its scheduled and completed performances, and lists productions whose run is over below an "Over" divider, the latest first | PD-05 |
+
 ## Later
 
 | Id | Story | Done when | Needs |
