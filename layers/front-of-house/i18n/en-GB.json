@@ -558,7 +558,7 @@
   "front-of-house.live.arrived-at": "Arrived at {when}",
   "front-of-house.live.not-arrived-yet": "Not here yet, and past their call",
   "front-of-house.live.arrived": "Arrived",
-  "front-of-house.live.mark-arrived": "Mark {name} arrived",
+  "front-of-house.live.mark-arrived": "Mark arrived: {name}",
   "front-of-house.live.marked-arrived": "{name} marked arrived",
   "front-of-house.live.no-shifts.title": "No shifts tonight",
   "front-of-house.live.no-shifts.description": "This performance has no published shifts.",

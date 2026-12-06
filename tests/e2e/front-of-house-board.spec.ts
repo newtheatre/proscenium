@@ -61,7 +61,7 @@ test.describe('the lead on the night', () => {
 
   test('the People list marks a waiting person arrived with a soft button, not a solid one', async ({ page }) => {
     await visit(page, `/live/front-of-house/${performanceId}/people`)
-    const mark = page.getByRole('button', { name: /^Mark .+ arrived$/ })
+    const mark = page.getByRole('button', { name: /^Mark arrived: .+$/ })
     await expect(mark).toHaveClass(SOFT)
     await expect(mark).not.toHaveClass(SOLID)
     await noViolations(page)
