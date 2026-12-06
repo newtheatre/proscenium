@@ -194,7 +194,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   `core.notification-type` (wording inline, variables `url` or `text`, `{{ theatre }}` filled by
   core; a phrase your server code builds into a variable comes from your catalogue through
   `wordsFrom(catalogue)` from `#kit`, never an English literal; `siteWords()` looks a key up in every
-  module's catalogue, for words naming another module's keys). It throws on failure, so your job
+  module's catalogue, `i18n/en-GB.json` and its parts in `i18n/en-GB/`, for words naming another
+  module's keys). It throws on failure, so your job
   retries; nothing is sent until the sending domain is set and verified. In tests, `setMailer(fn)` from `layers/core/server/notifications/mailer.ts`
   records messages instead of sending them.
 - `notify(unit, typeKey, { to, variables?, dedupeKey?, senderKey?, subject? })` tells accounts
