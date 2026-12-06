@@ -17,8 +17,9 @@ export default defineModule({
   switchable: true,
   // Its team are groups Availability can plan for, when Availability is on (part 4); the licensing
   // return is a ready-made report when Reports is on (PD-26); a company's engagement shows the
-  // production's tasks and show reports when Companies is on (PD-35).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports', 'companies'],
+  // production's tasks and show reports when Companies is on (PD-35); a proposal accepted on the
+  // programme board settles the rights task when Programme planning is on (PD-50).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports', 'companies', 'programme-planning'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -119,6 +120,8 @@ export default defineModule({
       'governance.document.lapsed': 'follow-documents',
       'rehearsals.call.published': 'follow-calls',
       'rehearsals.call.cancelled': 'follow-calls',
+      // PD-50: a proposal that needs no rights settles the default template's rights task.
+      'programme-planning.entry.accepted': 'follow-entries',
     },
   },
 

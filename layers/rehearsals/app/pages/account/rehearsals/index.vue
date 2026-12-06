@@ -49,7 +49,6 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
         >
           <RecordList
             :label="d.day"
-            flush
           >
             <RecordListItem
               v-for="c in d.calls"
@@ -91,7 +90,6 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
         >
           <RecordList
             :label="t('rehearsals.mine.past')"
-            flush
           >
             <RecordListItem
               v-for="c in past"

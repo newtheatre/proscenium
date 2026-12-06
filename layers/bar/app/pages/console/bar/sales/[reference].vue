@@ -157,7 +157,6 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
         />
         <PageSection :title="t('bar.screens.sale.lines')">
           <RecordList
-            flush
             :label="t('bar.screens.sale.lines')"
           >
             <RecordListItem
@@ -175,7 +174,6 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
           :title="t('bar.screens.sale.age-checks')"
         >
           <RecordList
-            flush
             :label="t('bar.screens.sale.age-checks')"
           >
             <RecordListItem

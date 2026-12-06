@@ -495,6 +495,8 @@
   "spaces.requests.note": "Note to the booker",
   "spaces.requests.note-help": "Sent to the booker with the decision.",
   "spaces.requests.confirmed": "Confirmed. {name} has been told.",
+  "spaces.requests.confirmed-soon": "Confirmed. {name} will be told shortly, unless you undo it.",
+  "spaces.requests.confirm-with-note": "Confirm with a note",
   "spaces.requests.declined": "Declined. {name} has been told.",
   "spaces.words.dates": "{from} to {to}",
   "spaces.displace.note.performance": "A performance has been scheduled in the room at that time.",
@@ -544,5 +546,8 @@
   "spaces.ready-made.room-use": "Room use",
   "spaces.ready-made.room-use.description": "Each room's time open, time booked and time performing last month, and how much of its open time was booked.",
   "spaces.setup-steps.bookables": "Add the rooms and spaces people can book",
-  "spaces.setup-steps.purposes": "Add what spaces can be booked for"
+  "spaces.setup-steps.purposes": "Add what spaces can be booked for",
+  "spaces.records.bookable": "Bookable space or thing",
+  "spaces.records.booking": "Booking",
+  "spaces.records.purpose": "Booking purpose"
 }

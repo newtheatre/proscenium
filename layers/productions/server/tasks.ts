@@ -38,10 +38,29 @@ export async function requireTask(productionId: string, id: string): Promise<Tas
   return row!
 }
 
-/** PD-12: one task per item not already made from it, dated from its anchor; the rules already true close at once. */
-export async function applyTemplate(unit: UnitView, actor: Actor | null, productionId: string, templateId: string): Promise<number> {
+/**
+ * PD-47, as SQL: the item aliased `item` of the template `template` is not yet made on the production `production`, and a task
+ * of the same title made from another template is there. Each argument is an expression; binds nothing.
+ */
+export const DUPLICATE = (item: string, template: string, production: string) => `NOT EXISTS (SELECT 1 FROM productions_tasks m WHERE m.production_id = ${production} AND m.template_item_id = ${item}.id)
+  AND EXISTS (SELECT 1 FROM productions_tasks k JOIN productions_template_items o ON o.id = k.template_item_id
+    WHERE k.production_id = ${production} AND o.template_id <> ${template} AND lower(k.title) = lower(${item}.title))`
+
+/** The titles of a template's items this production already has from another template (PD-47). */
+async function duplicateTitles(productionId: string, templateId: string): Promise<Set<string>> {
+  const rows = await all<{ title: string }>(`SELECT i.title FROM productions_template_items i WHERE i.template_id = ?2 AND ${DUPLICATE('i', '?2', '?1')}`, productionId, templateId)
+  return new Set(rows.map(r => r.title.toLowerCase()))
+}
+
+/**
+ * PD-12: one task per item not already made from it, dated from its anchor; the rules already true close at once.
+ * PD-47: with `skipDuplicates`, an item whose title the production already has from another template is left out.
+ */
+export async function applyTemplate(unit: UnitView, actor: Actor | null, apply: { productionId: string, templateId: string, skipDuplicates?: boolean }): Promise<number> {
+  const { productionId, templateId } = apply
   const made = new Set((await all<{ id: string }>('SELECT template_item_id AS id FROM productions_tasks WHERE production_id = ? AND template_item_id IS NOT NULL', productionId)).map(r => r.id))
-  const items = (await itemsOf(templateId)).filter(i => !made.has(i.id))
+  const skipped = apply.skipDuplicates ? await duplicateTitles(productionId, templateId) : new Set<string>()
+  const items = (await itemsOf(templateId)).filter(i => !made.has(i.id) && !skipped.has(i.title.toLowerCase()))
   if (!items.length) return 0
   const anchors = await anchorsOf(productionId, await today())
   const at = nowMs()

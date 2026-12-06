@@ -1,5 +1,5 @@
 // Borrow kit's basket and lending from a department: what is chosen, and what a scan or a clash does.
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch, type Ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
 import { readLabel } from '../../app/utils/items'
@@ -66,7 +66,7 @@ const departments = ref([{ id: 'tech', name: 'Technical' }, { id: 'cos', name: '
 const lendable = (id: string, over: Record<string, unknown> = {}) => ({ id, tag: id.toUpperCase(), name: `Item ${id}`, departmentId: 'tech', lendable: true, state: 'active', ...over })
 const items = [lendable('a'), lendable('b', { departmentId: 'cos' }), lendable('c', { lendable: false }), lendable('d', { state: 'retired' }), lendable('e')]
 
-function lend(asked?: string, reply: unknown = { loanId: 'loan1' }, fail = false, mine = departments) {
+function lend(asked?: string, reply: unknown = { loanId: 'loan1' }, fail = false, mine = departments, loanDays?: Ref<number | undefined>) {
   const app = stubApp(null, { reply: () => reply, fail: () => fail ? { reason: 'clash', detail: { a: 1, zz: 1 } } as never : undefined })
   vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('watch', watch)
@@ -75,7 +75,8 @@ function lend(asked?: string, reply: unknown = { loanId: 'loan1' }, fail = false
   vi.stubGlobal('useRefusal', () => ({ toRefusal: (e: unknown) => e }))
   vi.stubGlobal('useRoute', () => ({ query: { item: asked } }))
   vi.stubGlobal('useAPI', () => ({ data: ref({ items }) }))
-  return { lend: useLendForm(mine), app }
+  vi.stubGlobal('useDates', () => ({ today: () => '2027-09-30', addDays: (d: string, n: number) => `${d}+${n}` }))
+  return { lend: useLendForm(mine, loanDays), app }
 }
 
 describe('useLendForm choices', () => {
@@ -105,6 +106,25 @@ describe('useLendForm choices', () => {
     await nextTick()
     expect(away.form.itemIds).toEqual([])
     expect(away.form.departmentId).toBe('tech')
+  })
+})
+
+describe('useLendForm dates', () => {
+  it('starts at today for the usual loan length once it is known, and leaves chosen dates alone', async () => {
+    const days = ref<number | undefined>(undefined)
+    const { lend: l } = lend(undefined, undefined, false, departments, days)
+    expect(l.form.dates).toEqual({ start: '', end: '' })
+    days.value = 14
+    await nextTick()
+    expect(l.form.dates).toEqual({ start: '2027-09-30', end: '2027-09-30+14' })
+    l.form.dates = { start: '2027-10-01', end: '2027-10-03' }
+    days.value = 7
+    await nextTick()
+    expect(l.form.dates).toEqual({ start: '2027-10-01', end: '2027-10-03' })
+  })
+
+  it('leaves the dates empty with no loan length', () => {
+    expect(lend().lend.form.dates).toEqual({ start: '', end: '' })
   })
 })
 

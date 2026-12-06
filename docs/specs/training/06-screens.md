@@ -18,7 +18,8 @@ Training goes from 18 screens to 23: four new in the members' area (a lesson, a 
 | M1 Training | New cards: "Carry on with Fire safety, 3 of 5 sections"; "You can try the Till quiz again from 18:00"; "Your declaration for Sound desk was not approved: see why". A home-page requirement refusal elsewhere links to M13 |
 | M2 Courses | Each row shows its ways to learn as words ("Online", "In person", "On shift", "From outside"); a filter by them. Competencies are listed above courses when the person lacks one a host has asked about |
 | M3 A course | The Steps tab gives each step its own action by kind: "Start the lesson", "Take the quiz", "Declare your experience", "Send a certificate", "Shadow a shift" (links to Front of house's sign-up with the duty filtered), "Sign up for a session" |
-| M5 My training | Lists declarations beside certificates under "Evidence I sent", each with its state and any reason |
+| M4 A session | Warns, before booking, of each course to take first the person will not hold by the session's start (6 December 2026) |
+| M5 My training | Lists declarations beside certificates under "Evidence I sent", each with its state and any reason; "Withdraw" asks first, since it cannot be undone |
 | M6 Add a certificate | Where the step lists recognised qualifications, a searchable dropdown of them first, with "Something else" only when allowed |
 | M7 Teaching | A list "Used their quiz attempts" for courses I train, each with "Allow another try". Shadowed shifts confirmed this week, for information |
 

@@ -1,9 +1,11 @@
 <!-- Your posts (GV-22): the person's terms of office, current and upcoming first, then past ones; how
-     each current term is named on the public page, changed at any time; resigning; and packs to take over. -->
+     each current term is named on the public page, changed at any time; resigning; and packs to take
+     over, listed from the moment they open ("Being written"). -->
 <script setup lang="ts">
 import type { MyTerm } from '../../../../shared/governance'
 
-interface IncomingPack { id: string, postName: string, state: 'ready' | 'received' }
+interface IncomingPack { id: string, postName: string, state: 'open' | 'ready' | 'received' }
+const PACK_TONES = { open: 'warning', ready: 'info', received: 'success' } as const
 
 const { t } = useT()
 const { day } = useDates()
@@ -53,7 +55,7 @@ function resign(term: MyTerm) {
         :description="t('governance.mine.handovers-help')"
         class="mb-6"
       >
-        <RecordList flush>
+        <RecordList>
           <RecordListItem
             v-for="h in data.handovers"
             :key="h.id"
@@ -61,7 +63,7 @@ function resign(term: MyTerm) {
             :to="`/account/posts/handover/${h.id}`"
           >
             <StatusBadge
-              :tone="h.state === 'ready' ? 'info' : 'success'"
+              :tone="PACK_TONES[h.state]"
               :label="t(`governance.handover-states.${h.state}`)"
             />
           </RecordListItem>

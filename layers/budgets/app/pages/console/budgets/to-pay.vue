@@ -78,7 +78,6 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
           <!-- The row is not a link, so ticking it never opens the claim: its name is the link. -->
           <RecordList
             :label="g.claimant || t('budgets.screens.claims.no-claimant')"
-            flush
           >
             <RecordListItem
               v-for="c in g.claims"

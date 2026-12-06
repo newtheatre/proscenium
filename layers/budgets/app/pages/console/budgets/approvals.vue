@@ -103,7 +103,6 @@ async function decline() {
         >
           <RecordList
             :label="t('budgets.screens.approvals.claims')"
-            flush
           >
             <RecordListItem
               v-for="c in data.claims"
@@ -136,7 +135,6 @@ async function decline() {
         >
           <RecordList
             :label="t('budgets.screens.approvals.requests')"
-            flush
           >
             <RecordListItem
               v-for="r in data.requests"

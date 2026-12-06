@@ -10,14 +10,16 @@ const route = useRoute()
 const id = computed(() => String(route.params.performance))
 const { data, status, error, refresh, queue, timings, notes, tap, note } = await useLiveShowReport(id)
 const { submit, busy } = await useShowReport(id)
-const next = computed(() => nextTiming(timings.value))
+const next = computed(() => nextTiming(timings.value, data.value?.acts ?? null))
+// PD-49: past the act count the show is known to have, a further act is still one quieter tap away.
+const another = computed(() => !next.value && data.value?.acts ? nextTiming(timings.value) : null)
 const count = (kind: string) => timings.value.filter(x => x.kind === kind).length
 const holding = computed(() => count('hold-start') > count('hold-end'))
 const stopped = computed(() => count('show-stop') > count('show-resume'))
 const missing = computed(() => missingToSubmit(timings.value).map(m => t(`productions.report.missing.${m}`)).join('; '))
 const draft = reactive({ departmentTermId: undefined as string | undefined, body: '', action: false })
 const departments = computed(() => (data.value?.departments ?? []).map(d => ({ value: d.id, label: d.name })))
-const label = (x: { kind: string, act: number | null | undefined }) => t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
+const label = (x: { kind: string, act: number | null | undefined, curtain?: boolean }) => x.curtain ? t('productions.report.curtain-down') : t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
 const context = computed(() => data.value ? `${data.value.performance.productionTitle} · ${brief(data.value.performance.startsAt)}` : undefined)
 // Submit stays pressable: pressed too soon, it says what is still to record (Matt's ruling on validity).
 const tried = ref(false)
@@ -68,6 +70,14 @@ function addNote() {
               icon="i-lucide-timer"
               :label="label(next)"
               @click="tap(next.kind, next.act)"
+            />
+            <UButton
+              v-if="another"
+              block
+              variant="ghost"
+              color="neutral"
+              :label="label(another)"
+              @click="tap(another.kind, another.act)"
             />
             <div class="grid grid-cols-2 gap-3">
               <UButton

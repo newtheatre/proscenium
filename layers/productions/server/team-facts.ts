@@ -42,7 +42,10 @@ export interface MyTeamRow { productionId: string, slug: string, title: string, 
 
 /** S13: the person's current team rows, on productions still current for their team. */
 export async function myTeamRows(accountId: string): Promise<MyTeamRow[]> {
-  return useDb().all<MyTeamRow>(sql`SELECT m.production_id AS productionId, p.slug, p.title, p.first_starts_at AS firstStartsAt, p.last_ends_at AS lastEndsAt,
+  // PD-51: dates from every performance scheduled or played, so a finished run keeps its dates.
+  return useDb().all<MyTeamRow>(sql`SELECT m.production_id AS productionId, p.slug, p.title,
+      (SELECT min(f.starts_at) FROM core_performances f WHERE f.production_id = p.id AND f.state IN ('scheduled', 'completed')) AS firstStartsAt,
+      (SELECT max(f.ends_at) FROM core_performances f WHERE f.production_id = p.id AND f.state IN ('scheduled', 'completed')) AS lastEndsAt,
       pos.name AS positionName, m.character_name AS characterName
     ${await currentRows('member')} AND ${inAccountScope('m.account_id', accountId)}
     ORDER BY d.sort, pos.sort`)

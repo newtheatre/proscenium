@@ -224,7 +224,7 @@ export function moveBooking(unit: UnitView, booking: Booking, move: Move, refusa
  * Confirms a request (rule A4): the move carries the clash predicate again, at this moment, so a
  * time taken since the request was made refuses `spaces.clash` and leaves the request Requested.
  */
-export function confirmRequest(unit: UnitView, booking: Booking, bookable: Bookable, decider: string, note: string | null = null): void {
+export function confirmRequest(unit: UnitView, booking: Booking, bookable: Bookable, decider: string, note: string | null = null): number {
   const at = nowMs()
   moveBooking(unit, booking, {
     to: 'confirmed',
@@ -234,6 +234,7 @@ export function confirmRequest(unit: UnitView, booking: Booking, bookable: Booka
     where: sql`bookable_id = ${bookable.id} AND starts_at = ${booking.startsAt} AND ends_at = ${booking.endsAt} AND ${bookableFree(bookable, booking.startsAt, booking.endsAt, booking.id)}`,
     payload: { startsAt: booking.startsAt, endsAt: booking.endsAt, seriesId: booking.seriesId, decided: true },
   }, CLASH)
+  return at
 }
 
 /**

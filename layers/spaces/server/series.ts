@@ -170,7 +170,7 @@ async function waitingOf(actor: Actor, id: string): Promise<{ series: SeriesRow,
 }
 
 /** A7: confirms every waiting occurrence at once, each carrying the clash predicate; one taken refuses all. */
-export async function confirmSeries(unit: UnitView, actor: Actor, id: string, note: string | null): Promise<{ confirmed: number, bookedFor: string }> {
+export async function confirmSeries(unit: UnitView, actor: Actor, id: string, note: string | null): Promise<{ confirmed: number, bookedFor: string, firstId: string }> {
   const { series, ids } = await waitingOf(actor, id)
   const bookable = await requireBookable(series.bookable_id)
   const at = nowMs()
@@ -194,7 +194,7 @@ export async function confirmSeries(unit: UnitView, actor: Actor, id: string, no
     payload: { bookingId: r.id, bookableId: bookable.id, startsAt: r.starts_at, endsAt: r.ends_at, seriesId: id, decided: true },
     record: ['spaces.booking', r.id] as const,
   })))
-  return { confirmed: ids.length, bookedFor: series.booked_for }
+  return { confirmed: ids.length, bookedFor: series.booked_for, firstId: times[0]?.id ?? ids[0]! }
 }
 
 /** A7: declines every waiting occurrence at once, with a note the booker is sent. */

@@ -1,16 +1,20 @@
-<!-- What the pack carries beyond the notes (GV-13): the post's documents as they stand, then each
-     section another module gives, live while the pack is open and "As at" the day it was marked ready. -->
+<!-- What the pack carries beyond the notes (GV-13): while the pack is written, the post's documents as
+     they stand; then each section, live while open and "As at" the day it was marked ready (the
+     documents among them once ready, so they are listed once). -->
 <script setup lang="ts">
 import type { PackDetail } from '../../server/handover/detail'
 
-defineProps<{ documents: PackDetail['documents'], sections: PackDetail['sections'] }>()
+defineProps<{ documents: PackDetail['documents'], sections: PackDetail['sections'], live: boolean }>()
 const { t } = useT()
 const { day } = useDates()
 </script>
 
 <template>
   <div class="space-y-8">
-    <PageSection :title="t('governance.handover-record.documents')">
+    <PageSection
+      v-if="live"
+      :title="t('governance.handover-record.documents')"
+    >
       <RecordList
         v-if="documents.length"
         :label="t('governance.handover-record.documents')"

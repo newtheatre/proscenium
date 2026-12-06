@@ -7,7 +7,7 @@ Governance has eleven console screens, three account screens, one public page an
 | Screen | Path | Shell | Who sees it |
 | --- | --- | --- | --- |
 | Committee | `/console/governance` | Console | `governance.term.view` (default: every body member) |
-| Body | `/console/governance/bodies/[id]` | Console | As above; editing needs `governance.post.manage` |
+| Body settings | Side panel on Committee (`/console/governance?body=[id]`); the old body page redirects to Committee | Console | `governance.body.manage` |
 | Post | `/console/governance/posts/[id]` | Console | As above; terms need `governance.term.manage`; checklist needs `governance.handover.manage` |
 | Record a term | Modal on Post | Console | `governance.term.manage` |
 | End a term | Modal on Post | Console | `governance.term.manage`; the holder sees "Resign" on their account |
@@ -31,7 +31,7 @@ The screen a secretary opens in August: who holds what, what is empty, whose han
 
 *Drawing: wireframe · Committee console screen, desktop*
 
-Right-click on a row: Record a term, End a term, Open handover, Edit post. A vacant row shows "Record a term" inline. "Name hidden" means the holder has not agreed to be listed; the role address still shows publicly.
+Right-click on a row: Record a term, End a term, Open handover, Edit post. A vacant row shows "Record a term" inline. "Name hidden" means the holder has chosen not to be listed (a holder who has not yet answered is not marked); the role address still shows publicly. A post whose next holder is recorded says so under the holder: "Then: Ellie Marsh from 1 Jan 2027". Each body's "Settings" opens its side panel (posts, free seats, whether public, Edit body, Archive or Restore); archived bodies fold below a divider.
 
 ### Post
 

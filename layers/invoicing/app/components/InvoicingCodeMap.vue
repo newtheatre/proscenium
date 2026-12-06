@@ -22,7 +22,6 @@ const kindsOf = (a: ProfileAccount) => [null, ...a.codes.filter(c => c.postingKi
       :title="t(`${g.module}.module.name`)"
     >
       <RecordList
-        flush
         :label="t(`${g.module}.module.name`)"
       >
         <RecordListItem

@@ -259,5 +259,11 @@
   "box-office.report-keys.pass-type": "Pass",
   "box-office.report-keys.pass-entry": "{pass} (pass entry)",
   "box-office.setup-steps.ticket-types": "Check the ticket types you sell",
-  "box-office.setup-steps.prices": "Price your usual tickets"
+  "box-office.setup-steps.prices": "Price your usual tickets",
+  "box-office.records.ticket-type": "Ticket type",
+  "box-office.records.ticket-preset": "Ticket preset",
+  "box-office.records.seating-layout": "Seating layout",
+  "box-office.records.pass-type": "Pass type",
+  "box-office.records.pass": "Pass",
+  "box-office.records.comp-request": "Comp request"
 }

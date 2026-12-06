@@ -112,6 +112,12 @@ describe('every shape useDates gives', () => {
     stubDates('Pacific/Auckland')
     expect(useDates().today()).toBe('2027-09-02')
   })
+
+  it('counts days on from a calendar date across a month and a year, and back', () => {
+    stubDates('Europe/London')
+    const { addDays } = useDates()
+    expect([addDays('2027-09-30', 2), addDays('2027-12-25', 14), addDays('2027-03-01', -1)]).toEqual(['2027-10-02', '2028-01-08', '2027-02-28'])
+  })
 })
 
 describe('a span of time and the week', () => {

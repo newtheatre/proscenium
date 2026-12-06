@@ -408,6 +408,7 @@
   "programme-planning.slot.changed": "{label} saved",
   "programme-planning.slot.edit": "Change",
   "programme-planning.slot.delete": "Delete",
+  "programme-planning.slot.delete-taken": "It is taken, so it cannot be deleted.",
   "programme-planning.slot.delete-consequence": "Proposers' choices of it go too. A pencil in it stays where it is.",
   "programme-planning.slot.deleted": "{label} deleted",
   "programme-planning.slot.actions": "Actions for {label}",
@@ -489,5 +490,7 @@
   "programme-planning.entry-page.proposal": "The proposal",
   "programme-planning.entry-page.proposal-from": "As {name} sent it.",
   "programme-planning.entry-page.applicant": "Proposed by",
-  "programme-planning.entry-page.open-production": "Open the production"
+  "programme-planning.entry-page.open-production": "Open the production",
+  "programme-planning.records.plan": "Season plan",
+  "programme-planning.records.entry": "Plan entry"
 }

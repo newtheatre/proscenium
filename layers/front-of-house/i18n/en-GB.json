@@ -955,5 +955,10 @@
   "front-of-house.ready-made.volunteers": "Volunteers",
   "front-of-house.ready-made.volunteers.description": "Places on shifts, how many were filled and left empty, no-shows, time worked and how many people volunteered, by month.",
   "front-of-house.ready-made.incidents": "Incidents",
-  "front-of-house.ready-made.incidents.description": "Incidents and near misses by month, to see trends. Break them down by kind, severity, category or venue; no personal detail is shown."
+  "front-of-house.ready-made.incidents.description": "Incidents and near misses by month, to see trends. Break them down by kind, severity, category or venue; no personal detail is shown.",
+  "front-of-house.records.shift": "Shift",
+  "front-of-house.records.assignment": "Shift place",
+  "front-of-house.records.checklist-run": "Checklist run",
+  "front-of-house.records.incident": "Incident",
+  "front-of-house.records.crew-call": "Crew call"
 }

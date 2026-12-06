@@ -139,7 +139,6 @@ const menu = computed(() => [
         <PageSection :title="t('budgets.screens.claims.items')">
           <RecordList
             :label="t('budgets.screens.claims.items')"
-            flush
           >
             <RecordListItem
               v-for="i in data.items"

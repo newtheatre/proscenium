@@ -12,7 +12,7 @@ import { isSortable } from '@dnd-kit/vue/sortable'
 type Move = { id: string, from: number, to: number }
 const props = defineProps<{
   label?: string
-  /** No frame of its own, for a list that fills a PageSection. */
+  /** No frame of its own beside other content in a card; all of a PageSection, it is flush already. */
   flush?: boolean
   /** `@reorder`: a row was dragged or stepped to a new place. */
   onReorder?: (move: Move) => unknown

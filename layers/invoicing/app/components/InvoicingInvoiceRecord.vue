@@ -101,7 +101,6 @@ const sent = computed(() => props.view.sends.map(s => ({ date: dateTime(s.at), t
     <PageSection :title="t('invoicing.screens.draft.lines')">
       <RecordList
         :label="t('invoicing.screens.draft.lines')"
-        flush
       >
         <RecordListItem
           v-for="l in view.lines"
@@ -125,7 +124,6 @@ const sent = computed(() => props.view.sends.map(s => ({ date: dateTime(s.at), t
     >
       <RecordList
         :label="t('invoicing.screens.invoices.payments')"
-        flush
       >
         <RecordListItem
           v-for="a in view.allocations"
