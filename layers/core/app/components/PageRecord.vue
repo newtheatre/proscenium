@@ -5,21 +5,23 @@
      the viewer may not open them or the module is off); and a history panel from the audit trail. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { StatusTone } from '../utils/state-tone'
+import type { Fact } from './FactStrip.vue'
 
 export interface RecordTab { id: string, label: string }
 
 const props = withDefaults(defineProps<{
   title: string
-  /** Always a word, never colour alone. */
-  status?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
+  /** Always a word, never colour alone; `state` (the state's key) picks the colour every module uses for it. */
+  status?: { label: string, state?: string, tone?: StatusTone }
   /** A lesser state beside the status, such as where a proposal is in its form's stages. */
-  secondary?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
+  secondary?: { label: string, tone: StatusTone }
   /** The most likely next step in this state; `hint` says why it is not ready yet, and it then shows quieter. */
   primary?: { label: string, to?: string, icon?: string, hint?: string, /** The press is being worked on: the button spins and waits. */ loading?: boolean }
   /** Everything else, destructive actions last. */
   actions?: DropdownMenuItem[][]
-  /** Four to six facts. */
-  summary?: { label: string, value: string, to?: string }[]
+  /** Four to six facts; one that needs someone takes a `tone`, as in FactStrip. */
+  summary?: Fact[]
   /** The record's type, such as `core.production`, and its id: what other modules' tabs and the history attach to. */
   recordType: string
   recordId: string
@@ -33,6 +35,8 @@ const props = withDefaults(defineProps<{
   checklist?: boolean
   /** On a phone, the side panel follows the tabs when it is reference and not the work (a poster). */
   asideBelow?: boolean
+  /** The record is still being read: the frame, title and trail stand, with a skeleton for the rest. */
+  loading?: boolean
 }>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, secondary: undefined, primary: undefined, actions: () => [], summary: () => [] })
 const emit = defineEmits<{ (e: 'primary'): void }>()
 defineSlots<{
@@ -88,17 +92,21 @@ const historyOpen = ref(false)
   >
     <template #status>
       <StatusBadge
-        v-if="status"
+        v-if="status && !loading"
+        :state="status.state"
         :tone="status.tone"
         :label="status.label"
       />
       <StatusBadge
-        v-if="secondary"
+        v-if="secondary && !loading"
         :tone="secondary.tone"
         :label="secondary.label"
       />
     </template>
-    <template #primary>
+    <template
+      v-if="!loading"
+      #primary
+    >
       <UTooltip
         v-if="primary"
         :text="primary.hint"
@@ -130,8 +138,27 @@ const historyOpen = ref(false)
       />
     </template>
 
+    <div
+      v-if="loading"
+      role="status"
+      class="space-y-6"
+    >
+      <span class="sr-only">{{ t('core.loading') }}</span>
+      <div
+        aria-hidden="true"
+        class="space-y-6"
+      >
+        <USkeleton class="h-16 w-full rounded-lg" />
+        <USkeleton class="h-8 w-2/3" />
+        <USkeleton
+          v-for="n in 4"
+          :key="n"
+          class="h-10 w-full"
+        />
+      </div>
+    </div>
     <FactStrip
-      v-if="summary.length || facts.length"
+      v-else-if="summary.length || facts.length"
       :facts="summary"
       framed
       row
@@ -147,14 +174,17 @@ const historyOpen = ref(false)
 
     <!-- A notice whose content renders nothing (a refusal behind a v-if) is :empty, so it leaves no band. -->
     <div
-      v-if="slots.notice"
+      v-if="slots.notice && !loading"
       data-slot="record-notice"
       class="mb-6 space-y-3 empty:hidden"
     >
       <slot name="notice" />
     </div>
 
-    <div :class="hasAside ? 'max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8' : ''">
+    <div
+      v-if="!loading"
+      :class="hasAside ? 'max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8' : ''"
+    >
       <!-- On a phone the side panel folds to one line above the tabs, so the poster does not push the work down. -->
       <aside
         v-if="hasAside"
