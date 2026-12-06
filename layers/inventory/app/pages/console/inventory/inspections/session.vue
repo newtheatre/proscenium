@@ -13,6 +13,10 @@ const { data } = await useAPI<DueList>('/api/inventory/inspections', { key: 'inv
 const kind = computed(() => data.value?.kinds.find(k => k.id === kindId.value))
 const today = computed(() => data.value?.today)
 const { code, contractor, certificate, current, readings, fault, override, done, unmet, refusal, busy, scan, record } = useInspectionSession(kindId, today)
+function scanned(read: string) {
+  code.value = read
+  void scan()
+}
 const needsCertificate = computed(() => kind.value?.certificate === 'required' && !certificate.value)
 const blocked = computed(() => (unmet.value.length > 0 && !override.value) || needsCertificate.value)
 const outcome = (d: (typeof done.value)[number]) => d.answer.restored
@@ -75,6 +79,11 @@ const outcome = (d: (typeof done.value)[number]) => d.answer.restored
           color="neutral"
           variant="outline"
           :label="t('inventory.desk.find')"
+        />
+        <CodeScanButton
+          icon-only
+          :label="t('inventory.items.scan')"
+          @scanned="scanned"
         />
       </UForm>
       <RefusalNotice :refusal="refusal" />

@@ -30,7 +30,7 @@ const TONES: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral
   requested: 'info', confirmed: 'success', checked_in: 'success', release_requested: 'warning',
   worked: 'neutral', no_show: 'danger', released: 'neutral', removed: 'neutral', cancelled: 'neutral',
 }
-const name = (s: MyShift) => s.productionTitle ? t('front-of-house.shift.of-show', { duty: s.dutyName, show: s.productionTitle }) : s.title ? t('front-of-house.shift.of-occasion', { duty: s.dutyName, title: s.title }) : s.dutyName
+const name = useShiftName()
 const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math.round(minutes / 6) / 10 }) // not-policy: hours to one decimal place
 </script>
 
@@ -70,6 +70,7 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
             <RecordList
               v-else
               :label="t('front-of-house.my-shifts.coming')"
+              flush
             >
               <RecordListItem
                 v-for="s in d.coming"
@@ -90,7 +91,10 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
             v-if="d.givenUp.length"
             :title="t('front-of-house.my-shifts.given-up')"
           >
-            <RecordList :label="t('front-of-house.my-shifts.given-up')">
+            <RecordList
+              :label="t('front-of-house.my-shifts.given-up')"
+              flush
+            >
               <RecordListItem
                 v-for="s in d.givenUp"
                 :key="s.assignmentId"
@@ -110,7 +114,10 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
             v-if="d.past.length"
             :title="t('front-of-house.my-shifts.past')"
           >
-            <RecordList :label="t('front-of-house.my-shifts.past')">
+            <RecordList
+              :label="t('front-of-house.my-shifts.past')"
+              flush
+            >
               <RecordListItem
                 v-for="s in d.past"
                 :key="s.assignmentId"

@@ -351,6 +351,7 @@
   "membership.screens.mine.withdraw": "Withdraw",
   "membership.screens.mine.verb-withdraw": "Withdraw",
   "membership.screens.mine.confirm-withdraw": "The application is closed. You can apply again later.",
+  "membership.screens.mine.withdrawn": "Application withdrawn: {scheme}",
   "membership.navigation.members.label": "Members",
   "membership.members.column.name": "Name",
   "membership.members.column.number": "No.",

@@ -80,8 +80,8 @@ const columns = computed(() => [
   { id: 'reference', header: t('bar.screens.sales.reference') },
   { id: 'at', header: t('bar.screens.sales.when') },
   { accessorKey: 'outlet', header: t('bar.screens.sales.outlet') },
-  { accessorKey: 'items', header: t('bar.screens.sales.items') },
-  { id: 'total', header: t('bar.screens.sales.total') },
+  { accessorKey: 'items', header: t('bar.screens.sales.items'), meta: figureColumn },
+  { id: 'total', header: t('bar.screens.sales.total'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.sales.state-heading') },
 ])
 </script>
@@ -119,20 +119,24 @@ const columns = computed(() => [
           :tone="o.state === 'open' ? 'success' : 'neutral'"
           :label="t(`bar.screens.openings.states.${o.state}`)"
         />
-        <UButton
+        <template
           v-if="o.state === 'open'"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          :label="t('bar.screens.openings.close-title', { outlet: o.outlet })"
-          :disabled="o.waiting > 0"
-          @click="close(o)"
-        />
-        <BarAllowSeller
-          v-if="o.state === 'open' && o.required"
-          :outlet-id="o.outletId"
-          :outlet="o.outlet"
-        />
+          #trailing
+        >
+          <BarAllowSeller
+            v-if="o.required"
+            :outlet-id="o.outletId"
+            :outlet="o.outlet"
+          />
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :label="t('bar.screens.openings.close-title', { outlet: o.outlet })"
+            :disabled="o.waiting > 0"
+            @click="close(o)"
+          />
+        </template>
       </RecordListItem>
     </RecordList>
     <EmptyState

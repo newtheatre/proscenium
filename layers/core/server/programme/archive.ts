@@ -60,8 +60,8 @@ export interface ArchiveOptions {
   year?: number
   /** Words to find in a title, a company or a public credit. */
   q?: string
-  /** The earliest year shown (public-site.archive.from-year). */
-  fromYear?: number | null
+  /** The earliest day shown, YYYY-MM-DD (public-site.archive.from): a show that opened before it is left out. */
+  from?: string | null
   now?: number
 }
 
@@ -97,7 +97,7 @@ const like = (word: string) => word.replace(/[\\%_]/g, m => `\\${m}`)
 export async function pastProductions(options: ArchiveOptions = {}): Promise<Archive> {
   const now = options.now ?? nowMs()
   const zone = await theatreTimeZone()
-  const from = options.fromYear ? yearStart(options.fromYear, zone) : Number.MIN_SAFE_INTEGER
+  const from = options.from ? instantOfLocal(options.from, '00:00', zone) : Number.MIN_SAFE_INTEGER
   const dated = await all<{ id: string, opened_at: number }>(PAST, now, from)
 
   const counts = new Map<number, number>()

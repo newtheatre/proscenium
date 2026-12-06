@@ -13,6 +13,7 @@ import reopenRoute from '../../server/api/inventory/faults/[id]/reopen.post'
 import unsafeRoute from '../../server/api/inventory/faults/[id]/unsafe.post'
 import readItem from '../../server/api/inventory/items/[id]/index.get'
 import { faultReported } from '../../server/fault-telling'
+import { eraseAccount } from '../../../core/server/identity/erasure'
 import { sweepRetention } from '../../server/retention'
 import { item, NOV_24, ready, shelf } from './stage'
 
@@ -182,6 +183,25 @@ describe('telling and keeping (part 5; R5)', () => {
     const sent = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = \'inventory.fault-reported\' AND account_id = ?', leadId)
     expect(sent.length).toBe(1)
     expect(JSON.parse(sent[0]!.payload)).toMatchObject({ safety: 'It is out of service until it is repaired.', fault: faultId })
+  })
+
+  it('redacts a fault\'s words when the person who reported it is erased, and only then (R12)', async () => {
+    const itemId = await item(await shelf())
+    const reporter = person(['inventory.fault.report'], { name: 'Sam Reporter' })
+    const closer = person(['inventory.fault.manage'], { name: 'Cal Closer' })
+    for (const p of [reporter, closer]) await rows('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', ?)', p.accountId, p.name, NOV_24)
+    const theirs = ok(await report(itemId, { description: 'Sam Reporter found the lens cracked' }, reporter)).faultId
+    const other = ok(await report(itemId, { description: 'The cable is frayed' })).faultId
+    ok(await req('POST', `/api/inventory/faults/${other}/close`, { outcome: 'repaired', resolution: 'Replaced the plug', condition: 'good' }, closer))
+    ok(await close(theirs, { outcome: 'repaired', resolution: 'Told Sam it was fixed', condition: 'good' }))
+
+    await inContext(() => eraseAccount(closer.accountId!))
+    const words = async (id: string) => (await rows<{ description: string, resolution: string }>('SELECT description, resolution FROM inventory_faults WHERE id = ?', id))[0]!
+    expect(await words(other)).toEqual({ description: 'The cable is frayed', resolution: 'Replaced the plug' })
+
+    await inContext(() => eraseAccount(reporter.accountId!))
+    expect(await words(theirs)).toEqual({ description: '[removed]', resolution: '[removed]' })
+    expect(await faultOf(theirs)).toMatchObject({ state: 'repaired', closed: 1 })
   })
 
   it('erases a closed fault\'s words and photos once inventory.faults.keep-for has passed', async () => {

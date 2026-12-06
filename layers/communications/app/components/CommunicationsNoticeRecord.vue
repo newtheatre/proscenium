@@ -12,7 +12,6 @@ const { $api } = useNuxtApp()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const c = computed(() => props.campaign)
 
 const TONE = { 'draft': 'neutral', 'in-review': 'info', 'scheduled': 'info', 'preparing': 'warning', 'sending': 'warning', 'paused': 'warning', 'sent': 'success', 'cancelled': 'neutral' } as const
@@ -26,14 +25,14 @@ const summary = computed(() => [
 ])
 
 async function act(path: 'unschedule' | 'cancel', done: string) {
-  refusal.value = null
   try {
     await $api(`/api/communications/campaigns/${c.value.id}/${path}`, { method: 'POST', body: {} })
     toast.add({ title: done, color: 'success' })
     emit('changed')
   }
   catch (e) {
-    refusal.value = toRefusal(e)
+    // A toast, since the menu is reached from every tab and a notice would sit on one of them.
+    toast.add({ title: toRefusal(e).reason, color: 'error' })
   }
 }
 async function cancel() {
@@ -86,12 +85,9 @@ onBeforeUnmount(() => {
     :checklist="false"
   >
     <template #tab-overview>
-      <div class="space-y-4">
-        <RefusalNotice :refusal="refusal" />
-        <p class="text-sm">
-          {{ t(`communications.record.explain.${c.state}`, { count: c.handedCount, when: c.scheduledFor ? dateTime(c.scheduledFor) : '' }) }}
-        </p>
-      </div>
+      <p class="text-sm">
+        {{ t(`communications.record.explain.${c.state}`, { count: c.handedCount, when: c.scheduledFor ? dateTime(c.scheduledFor) : '' }) }}
+      </p>
     </template>
     <template #tab-content>
       <CommunicationsNoticeContent

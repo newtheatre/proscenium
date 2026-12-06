@@ -125,23 +125,17 @@ const ownerName = (o: YourSale['owners'][number]) => o.reference ?? (te(`${o.mod
           </UFormField>
           <FactStrip :facts="facts(data.session)" />
 
-          <div
+          <FieldGroup
             v-if="takings.length"
-            class="space-y-2"
+            :title="t('payments.screens.session.takings-title')"
           >
-            <p class="font-medium">
-              {{ t('payments.screens.session.takings-title') }}
-            </p>
             <FactStrip :facts="[...takings.map(m => ({ label: methodLabel(m.method), value: money(m.amountMinor, data.session!.currency), strong: false })), { label: t('payments.screens.session.takings-total'), value: money(takenInAll, data.session.currency) }]" />
-          </div>
+          </FieldGroup>
 
-          <div
+          <FieldGroup
             v-if="data.sales?.length"
-            class="space-y-2"
+            :title="t('payments.screens.session.sales-title')"
           >
-            <p class="font-medium">
-              {{ t('payments.screens.session.sales-title') }}
-            </p>
             <RecordList :label="t('payments.screens.session.sales-title')">
               <RecordListItem
                 v-for="s in data.sales"
@@ -167,18 +161,13 @@ const ownerName = (o: YourSale['owners'][number]) => o.reference ?? (te(`${o.mod
                 </template>
               </RecordListItem>
             </RecordList>
-          </div>
+          </FieldGroup>
 
-          <div
+          <FieldGroup
             v-if="data.waiting.length"
-            class="space-y-2"
+            :title="t('payments.screens.session.waiting-title')"
+            :description="t('payments.screens.session.waiting-help')"
           >
-            <p class="font-medium">
-              {{ t('payments.screens.session.waiting-title') }}
-            </p>
-            <p class="text-sm text-muted">
-              {{ t('payments.screens.session.waiting-help') }}
-            </p>
             <RecordList :label="t('payments.screens.session.waiting-title')">
               <RecordListItem
                 v-for="w in data.waiting"
@@ -187,7 +176,7 @@ const ownerName = (o: YourSale['owners'][number]) => o.reference ?? (te(`${o.mod
                 :description="w.unknownAt ? t('payments.screens.session.unknown-at', { started: time(w.startedAt), at: time(w.unknownAt) }) : t('payments.screens.session.unknown-now', { started: time(w.startedAt) })"
               />
             </RecordList>
-          </div>
+          </FieldGroup>
 
           <p class="text-sm text-muted">
             {{ data.session.handlesCash ? t('payments.screens.session.cash-up-help') : t('payments.screens.session.close-help-no-cash') }}

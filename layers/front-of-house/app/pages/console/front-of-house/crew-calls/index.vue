@@ -88,6 +88,7 @@ const crewCallForm = useFormRef('crewCallForm')
             :title="t('front-of-house.crew-calls.empty.title')"
             :description="t('front-of-house.crew-calls.empty.description')"
             icon="i-lucide-users-round"
+            :action="{ label: t('front-of-house.crew-calls.add-button'), icon: 'i-lucide-plus', onClick: add }"
           />
           <RecordList
             v-else

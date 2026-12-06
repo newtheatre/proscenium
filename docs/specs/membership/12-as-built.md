@@ -33,3 +33,8 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 - **Fees** on the join form and the join page are written with `useMoneyText()`, in the theatre's language and with the currency's own decimal places.
 - **Applications waiting** show the day applied in the theatre's time zone (it was the UTC date, a day early just after midnight in summer).
 - **J4 holds under a race.** Joining read whether the person already held the scheme and then wrote the active membership, so two joins at once made two. The active insert now carries the same test on the statement (an active membership of the scheme, for any of the person's merged accounts, current on the start day) and refuses the loser with `membership.join.already-held`. Only joining asks for this: a renewal starts while the old term is still in its grace days, and staff may add a membership with dates of their choosing.
+- **Erasure discards members exports** (rule X4, ruling R11). When a person who has held a membership is erased, Membership's erasure handler discards every stored members export (`membership.members-export`) through Core's `discardFiles`, whoever made it, so no file keeps their name until it expires. An erasure of someone who never held a membership leaves the exports alone.
+
+## Cross-module review correction (5 December 2026)
+
+- **The members list reads the number through the account scope** (rule X2). The member number, the joined date and the search by number now read every account in the scope, as `memberNumber()` does, so a membership the merge moved to the survivor still shows, finds and exports its number while the number row stays with the merged-away account.

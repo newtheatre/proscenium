@@ -71,7 +71,8 @@ const { toRefusal } = useRefusal()
 const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<InvoiceView>(() => `/api/invoicing/invoices/${id.value}`, { key: `invoicing:invoice:${id.value}` })
 const invoice = computed(() => data.value?.invoice)
-const money = (minor: number) => text.money(minor, invoice.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, invoice.value?.currency ?? theatreCurrency.value)
 const title = computed(() => invoice.value?.kind === 'credit_note'
   ? t('invoicing.screens.credit.numbered', { number: invoice.value.number ?? '' })
   : invoice.value?.number
@@ -86,6 +87,16 @@ const crediting = ref(false)
 const writingOff = ref(false)
 const amending = ref(false)
 const givingBack = ref(false)
+// The list's row menu sends ?then= to open the payment or credit note dialog once the invoice is here.
+function openAsked() {
+  const then = route.query.then
+  if (!data.value || !then) return
+  paying.value = then === 'payment' && data.value.canRecordPayment
+  crediting.value = then === 'credit' && data.value.canCredit
+  void navigateTo({ query: {} }, { replace: true })
+}
+onMounted(openAsked)
+watch(data, openAsked)
 const back = computed(() => data.value?.giveBack?.leftMinor ? data.value.giveBack : null)
 const card = computed(() => back.value?.cards[0] ?? null)
 

@@ -5,8 +5,7 @@ import type { BillBody, BillChoices } from '../../../../composables/useBillDraft
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { data: settings } = usePublicSettings()
-const currency = computed(() => (settings.value?.['core.locale.currency']?.value as string | undefined) ?? 'GBP')
+const { currency } = await useMoney()
 const { data, status, error, refresh } = await useAPI<{ choices: BillChoices }>('/api/invoicing/bills/new', { key: 'invoicing:bill-choices' })
 const idempotency = crypto.randomUUID()
 

@@ -126,13 +126,11 @@ async function restore() {
           v-if="shown && version"
           class="space-y-6"
         >
-          <section
+          <FieldGroup
             v-if="version.number > 1"
-            class="space-y-2"
+            :title="t('forms.screens.versions.what-changed')"
+            first
           >
-            <h3 class="font-medium">
-              {{ t('forms.screens.versions.what-changed') }}
-            </h3>
             <RecordList
               v-if="version.summary.changes.length"
               :label="t('forms.screens.versions.what-changed')"
@@ -156,14 +154,12 @@ async function restore() {
             >
               {{ t('forms.screens.publish.layout-only') }}
             </p>
-          </section>
-          <section class="space-y-2">
-            <h3 class="font-medium">
-              {{ t('forms.screens.versions.as-published') }}
-            </h3>
-            <p class="text-sm text-muted">
-              {{ t('forms.screens.preview.help') }}
-            </p>
+          </FieldGroup>
+          <FieldGroup
+            :title="t('forms.screens.versions.as-published')"
+            :description="t('forms.screens.preview.help')"
+            :first="version.number === 1"
+          >
             <div class="@container rounded-xl border border-default bg-default p-6">
               <FormsFill
                 v-model="answers"
@@ -171,7 +167,7 @@ async function restore() {
                 :context="{ today: shown.today ?? '2000-01-01' }"
               />
             </div>
-          </section>
+          </FieldGroup>
         </div>
         <UProgress
           v-else

@@ -11,6 +11,7 @@ const { t } = useT()
 const write = useAct()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { confirm } = useConfirm()
 const dates = useDates()
 
 const path = '/api/front-of-house/batches'
@@ -25,6 +26,7 @@ watch(open, async (v) => {
 })
 
 async function remove(b: Batch) {
+  if (!await confirm({ verb: t('front-of-house.grid.remove-batch-verb'), thing: t('front-of-house.grid.remove-batch-thing', { name: b.title }), consequence: t('front-of-house.grid.remove-batch-consequence', { count: b.made }) })) return
   refusal.value = null
   try {
     const done = await write<{ cancelled: number, kept: Kept[] }>(`${path}/${encodeURIComponent(b.id)}/remove`, { method: 'POST', body: {} })

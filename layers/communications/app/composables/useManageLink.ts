@@ -5,15 +5,23 @@ export type ManageAction = 'leave' | 'stop-all'
 
 export function useManageLink(path: Ref<string>) {
   const { $api } = useNuxtApp()
+  const { toRefusal } = useRefusal()
   const done = ref<ManageAction | null>(null)
   const linkSent = ref(false)
+  const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   async function act(action: ManageAction) {
-    await $api(path.value, { method: 'POST', body: { action } })
-    done.value = action
+    refusal.value = null
+    try {
+      await $api(path.value, { method: 'POST', body: { action } })
+      done.value = action
+    }
+    catch (e) {
+      refusal.value = toRefusal(e)
+    }
   }
   async function sendLink() {
     await $api(`${path.value}/preferences-link`, { method: 'POST', body: {} }).catch(() => null)
     linkSent.value = true
   }
-  return { done, linkSent, act, sendLink }
+  return { done, linkSent, refusal, act, sendLink }
 }

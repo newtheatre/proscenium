@@ -295,8 +295,7 @@ export interface Balance {
   balanceMinor: number
 }
 
-/** Totals by account from sealed postings: the only way another module reads the ledger. */
-export async function balances(filter: BalanceFilter = {}): Promise<Balance[]> {
+function balanceWhere(filter: BalanceFilter): { where: string[], params: unknown[] } {
   const where: string[] = []
   const params: unknown[] = []
   const add = (clause: string, value: unknown) => {
@@ -313,17 +312,32 @@ export async function balances(filter: BalanceFilter = {}): Promise<Balance[]> {
   if (filter.sourceModule) add('p.source_module = ?', filter.sourceModule)
   if (filter.budgetLineIds) add('e.budget_line_id IN (SELECT value FROM json_each(?))', JSON.stringify(filter.budgetLineIds))
   if (filter.purposes) add('p.purpose IN (SELECT value FROM json_each(?))', JSON.stringify(filter.purposes))
-  const rows = await all<{ account_id: string, code: string, name: string, kind: string, module: string, system_key: string | null, scope: string | null, currency: string, debits: number, credits: number }>(
-    `SELECT a.id AS account_id, a.code, a.name, a.kind, a.module, a.system_key, a.scope, e.currency,
+  return { where, params }
+}
+
+type BalanceRow = { account_id: string, code: string, name: string, kind: string, module: string, system_key: string | null, scope: string | null, currency: string, debits: number, credits: number }
+const BALANCE_COLUMNS = `a.id AS account_id, a.code, a.name, a.kind, a.module, a.system_key, a.scope, e.currency,
       coalesce(sum(CASE WHEN e.amount_minor > 0 THEN e.amount_minor END), 0) AS debits,
-      coalesce(sum(CASE WHEN e.amount_minor < 0 THEN -e.amount_minor END), 0) AS credits
-    FROM finance_entries e
-    JOIN finance_postings p ON p.id = e.posting_id
-    JOIN finance_seals s ON s.posting_id = p.id
-    JOIN finance_accounts a ON a.id = e.account_id
+      coalesce(sum(CASE WHEN e.amount_minor < 0 THEN -e.amount_minor END), 0) AS credits`
+const SEALED_ENTRIES = 'finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_seals s ON s.posting_id = p.id JOIN finance_accounts a ON a.id = e.account_id'
+const toBalance = (r: BalanceRow): Balance => ({ accountId: r.account_id, code: r.code, name: r.name, kind: r.kind, module: r.module, systemKey: r.system_key, scope: r.scope, currency: r.currency, debitsMinor: r.debits, creditsMinor: r.credits, balanceMinor: r.debits - r.credits })
+
+/** Totals by account from sealed postings: the only way another module reads the ledger. */
+export async function balances(filter: BalanceFilter = {}): Promise<Balance[]> {
+  const { where, params } = balanceWhere(filter)
+  const rows = await all<BalanceRow>(`SELECT ${BALANCE_COLUMNS} FROM ${SEALED_ENTRIES}
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     GROUP BY a.id, e.currency ORDER BY a.code`, ...params)
-  return rows.map(r => ({ accountId: r.account_id, code: r.code, name: r.name, kind: r.kind, module: r.module, systemKey: r.system_key, scope: r.scope, currency: r.currency, debitsMinor: r.debits, creditsMinor: r.credits, balanceMinor: r.debits - r.credits }))
+  return rows.map(toBalance)
+}
+
+/** Balances by account and performance, for the performances a subquery selects, in one read; with when each last moved. */
+export async function performanceBalances(filter: BalanceFilter, performances: { sql: string, params?: unknown[] }): Promise<(Balance & { performanceId: string, lastOccurredAt: number })[]> {
+  const { where, params } = balanceWhere(filter)
+  const rows = await all<BalanceRow & { performance_id: string, last: number }>(`SELECT ${BALANCE_COLUMNS}, e.performance_id, max(p.occurred_at) AS last FROM ${SEALED_ENTRIES}
+    WHERE ${[...where, `e.performance_id IN (${performances.sql})`].join(' AND ')}
+    GROUP BY a.id, e.currency, e.performance_id ORDER BY e.performance_id, a.code`, ...params, ...performances.params ?? [])
+  return rows.map(r => ({ ...toBalance(r), performanceId: r.performance_id, lastOccurredAt: r.last }))
 }
 
 export interface AccountSummary {

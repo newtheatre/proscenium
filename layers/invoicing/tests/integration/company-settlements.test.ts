@@ -190,3 +190,25 @@ describe('a settlement Companies withdraws (Companies part 5)', () => {
     expect(await audited(invoiceId)).toEqual([])
   })
 })
+
+describe('a settlement whose lines run both ways, on a theatre registered for VAT (I-36)', () => {
+  it.skipIf(keptOff('companies'))('issues, carrying the line\'s VAT on an entry signed like the net', async () => {
+    const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
+    await set('finance.tax.number', 'GB123456789')
+    await set('finance.tax.registered', true)
+    try {
+      const id = await settlement([{ kind: 'company-share', label: 'Company share, 70%', amountMinor: 2000 }, { kind: 'adjustment', label: 'Technician', amountMinor: -5000 }])
+      const doc = (await raised(id))!
+      const { invoice, lines } = (await req('GET', `/api/invoicing/invoices/${doc.id}`)).body
+      expect(lines).toMatchObject([{ netMinor: 3000, taxMinor: 600 }])
+      const issued = await req('POST', `/api/invoicing/invoices/${doc.id}/issue`, { version: invoice.version, expectedTotalMinor: invoice.totalMinor, send: false })
+      expect(issued.status, JSON.stringify(issued.body)).toBe(200)
+      const taxed = await rows<{ amount: number, tax: number }>(`SELECT e.amount_minor AS amount, e.tax_minor AS tax FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id
+        WHERE p.source_id = ? AND e.tax_minor <> 0`, doc.id)
+      expect(taxed).toEqual([{ amount: -5000, tax: -600 }])
+    }
+    finally {
+      await set('finance.tax.registered', false)
+    }
+  })
+})
