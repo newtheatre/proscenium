@@ -66,7 +66,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             v-if="held?.competencies.length"
             :title="t('training.mine.competencies')"
           >
-            <RecordList :label="t('training.mine.competencies')">
+            <RecordList
+              :label="t('training.mine.competencies')"
+              flush
+            >
               <RecordListItem
                 v-for="c in held.competencies"
                 :key="c.competencyId"
@@ -88,6 +91,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             <RecordList
               v-else
               :label="t('training.mine.records')"
+              flush
             >
               <RecordListItem
                 v-for="r in d.records"
@@ -105,7 +109,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             v-if="sent?.evidence.length"
             :title="t('training.mine.evidence')"
           >
-            <RecordList :label="t('training.mine.evidence')">
+            <RecordList
+              :label="t('training.mine.evidence')"
+              flush
+            >
               <RecordListItem
                 v-for="e in sent.evidence"
                 :key="e.id"

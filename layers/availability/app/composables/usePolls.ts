@@ -30,5 +30,7 @@ export function usePollWords() {
     state: (p: { state: PollState, open: boolean }) => t(`availability.poll.states.${p.state === 'polling' && !p.open ? 'closed' : p.state}`),
     stateTone: (s: PollState) => STATE_TONE[s],
     when: (s: { date: string, start: number, end: number }) => `${dates.dayNamed(s.date)}, ${clockOf(s.start)} to ${clockOf(s.end)}`,
+    // Answers close at the midnight that ends the day the organiser chose, so that day is the one named.
+    due: (answersBy: number) => dates.dayNamed(answersBy - 1),
   }
 }

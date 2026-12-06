@@ -103,6 +103,15 @@ export function closedSql(alias: string): string {
  */
 export const PERIOD_FOR_DATE = `(SELECT p.id FROM finance_periods p WHERE p.ends_on >= ? AND NOT ${closedSql('p')} ORDER BY p.starts_on LIMIT 1)`
 
+/**
+ * SQL true when a fact dated `dateSql` and recorded at `atSql` was filed in one of the whole periods
+ * from `?` to `?`: the period PERIOD_FOR_DATE chose then, with the closes of that moment (ruling R1).
+ */
+export function filedWithinSql(dateSql: string, atSql: string): string {
+  const closedThen = `coalesce((SELECT c.action FROM finance_period_closes c WHERE c.period_id = fp.id AND c.at <= ${atSql} ORDER BY c.at DESC, c.id DESC LIMIT 1), 'reopen') = 'close'`
+  return `(SELECT fp.starts_on FROM finance_periods fp WHERE fp.ends_on >= ${dateSql} AND NOT ${closedThen} ORDER BY fp.starts_on LIMIT 1) BETWEEN ? AND ?`
+}
+
 export interface PeriodState { id: string, label: string, startsOn: string, endsOn: string, closed: boolean }
 
 export async function listPeriods(): Promise<PeriodState[]> {
