@@ -200,7 +200,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   records messages instead of sending them.
 - `notify(unit, typeKey, { to, variables?, dedupeKey?, senderKey?, subject? })` tells accounts
   something (C-29). `to` is an account id or a set of them, each optionally
-  `{ accountId, variables?, dedupeKey? }`. It adds the notifications, their deliveries and inbox
+  `{ accountId, variables?, dedupeKey?, subject? }`, where a recipient's own `subject` stands in
+  for the shared one (a reminder to each member about their own membership). It adds the notifications, their deliveries and inbox
   items to your unit set-wise (a handful of statements up to `core.units.set-rows-limit`), so they
   exist only if your change is saved. Email goes out after the commit from the job
   `core.send-notifications`, at the address `addressesFor` gives for the type's side, and is

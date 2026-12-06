@@ -25,6 +25,8 @@ export interface NotifyRecipient {
    * person typed when booking signed out. Kept sealed, and gone once the email is sent.
    */
   address?: string
+  /** The record this one is about, over the shared subject: a reminder to each member about their own membership. */
+  subject?: RecordRef
 }
 
 /** The sealed key that carries a recipient's address for this one message. */
@@ -93,6 +95,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     values: checkVariables(type.variables, { ...options.variables, ...r.variables }),
     dedupeKey: r.dedupeKey ?? options.dedupeKey,
     address: r.address,
+    subject: r.subject ?? options.subject,
   }))
   if (!recipients.length) return []
 
@@ -113,13 +116,13 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
         AND ${inAccountScope('n.account_id', sql`json_extract(r.value, '$.a')`)}`)
     for (const row of found) earlier.set(Number(row.i), row.id)
   }
-  const fresh: { index: number, accountId: string, values: Record<string, string>, hash: string | null, address?: string }[] = []
+  const fresh: { index: number, accountId: string, values: Record<string, string>, hash: string | null, address?: string, subject?: RecordRef }[] = []
   const inCall = new Set<string>()
   recipients.forEach((r, index) => {
     const hash = hashes[index] ?? null
     if (hash && (earlier.has(index) || inCall.has(`${r.accountId}\u0000${hash}`))) return
     if (hash) inCall.add(`${r.accountId}\u0000${hash}`)
-    fresh.push({ index, accountId: r.accountId, values: r.values, hash, address: r.address })
+    fresh.push({ index, accountId: r.accountId, values: r.values, hash, address: r.address, subject: r.subject })
   })
 
   const moduleOn = await isEnabled(module)
@@ -151,7 +154,6 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const localeOf = (accountId: string) => wordingLocale(type, [locales.get(accountId), fallbackLocale])
 
-  const record = recordOf(options.subject)
   const actor = useContext().actor
   const at = nowMs()
   // Sealed variables go in their own encrypted column, never in payload.
@@ -166,8 +168,8 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     side: type.side,
     accountId: r.accountId,
     locale: localeOf(r.accountId),
-    subjectType: record.type,
-    subjectId: record.id,
+    subjectType: recordOf(r.subject).type,
+    subjectId: recordOf(r.subject).id,
     dedupeKey: r.hash,
     payload: split[i]!.open,
     sealedVariables: split[i]!.sealed,
