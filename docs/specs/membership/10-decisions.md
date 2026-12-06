@@ -33,6 +33,17 @@ Matt approved these on 21 November 2026, after the review of the staff screens. 
 | 20 | Open scheme can always be pressed, and says what is missing by moving to the checklist | Tab 5, "A scheme"; rule S4 |
 | 21 | A scheme's fees are a section of the scheme's own page. The fees module's prices page is gone and its address leads to Schemes | Tab 5, "A scheme" |
 
+## Changes after the UI review
+
+Matt approved these on 6 December 2026, from the proposals of the interface review pass. Each changes how a screen behaves or is arranged, not a rule.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 22 | Ending one's own membership says "Membership ended" and redraws My membership and the header in place, rather than reloading the app; the members' area still closes at once when the membership was the way in | Tab 5, "My membership" |
+| 23 | `::membership-schemes` keeps a solid Join or Apply on a content page, where joining is the point; My membership's are outline | Tab 5, "Contributions to other pages" |
+| 24 | Amends 14: applications waiting are a view beneath Members (`/console/membership/waiting`), opened from a count in Members' header, still with no sidebar entry; the list of members is no longer pushed down by the queue | Tab 5, "Applications waiting" |
+| 25 | A draft scheme's page puts Details first; an opened scheme's keeps it last | Tab 5, "A scheme" |
+
 ## Why, in brief
 
 1. **Two modules.** Foundations rules that a dependency is hard or absent. One module that both kept the member list and took fees would make every theatre wanting a member list switch on Payments and Finance, even where members pay nothing or pay somebody else. NNT is that theatre: its students' union takes the fee.
