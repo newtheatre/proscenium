@@ -1,8 +1,8 @@
-<!-- The Availability tab of a production's workspace (AV-24): the person's own busy and maybe times from
-     today to the production's last performance, and the open requests asking them for this production.
-     Nobody else's availability shows here; changing it is on My availability. -->
+<!-- The Availability tab of a production's workspace (AV-24): the person's own week on a read-only grid, their
+     later busy and maybe days in words up to the last performance, and the open requests asking them for this
+     production. Nobody else's availability shows here; changing it is on My availability. -->
 <script setup lang="ts">
-import { clockOf } from '../../shared/grid'
+import { addDays, clockOf } from '../../shared/grid'
 import type { AskedState, ShownLevel } from '../../shared/levels'
 
 interface Tab { from: string, to: string, days: { date: string, pieces: { start: number, end: number, level: ShownLevel, reason?: string }[] }[], requests: { id: string, title: string, dueOn: string, state: AskedState }[] }
@@ -14,6 +14,13 @@ const states = useRequestStates()
 const { data, status, error, refresh } = await useAPI<Tab>(() => `/api/availability/productions/${encodeURIComponent(props.productionId)}`, { key: `availability:production:${props.productionId}` })
 const DAY_MINUTES = 1440 // not-policy: a whole day
 const times = (p: { start: number, end: number }) => p.start === 0 && p.end >= DAY_MINUTES ? t('availability.production-tab.all-day') : t('availability.production-tab.between', { from: clockOf(p.start), until: clockOf(p.end % DAY_MINUTES) })
+// The first days at a glance on the grid (three on a phone, as on My availability); the words list only the days after.
+const phone = useScreenQuery('(max-width: 767px)') // not-policy: Tailwind's md breakpoint
+const glanceTo = (d: Tab) => {
+  const end = addDays(d.from, (phone.value ? 3 : 7) - 1) // not-policy: spec part 5, three days on a phone and a week otherwise
+  return end < d.to ? end : d.to
+}
+const later = (d: Tab) => d.days.filter(day => day.date > glanceTo(d))
 const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p), t(`availability.levels.${p.level}`), p.reason].filter(Boolean).join(' ')).join('; ')
 </script>
 
@@ -66,18 +73,26 @@ const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p
             :title="t('availability.production-tab.clear')"
             :description="t('availability.production-tab.clear-help')"
           />
-          <RecordList
+          <div
             v-else
-            :label="t('availability.production-tab.mine')"
-            flush
+            class="space-y-4"
           >
-            <RecordListItem
-              v-for="day in d.days"
-              :key="day.date"
-              :name="dates.dayNamed(day.date)"
-              :description="line(day.pieces)"
+            <AvailabilityWeekGlance
+              :from="d.from"
+              :to="glanceTo(d)"
             />
-          </RecordList>
+            <RecordListGroup
+              v-if="later(d).length"
+              :title="t('availability.production-tab.later')"
+            >
+              <RecordListItem
+                v-for="day in later(d)"
+                :key="day.date"
+                :name="dates.dayNamed(day.date)"
+                :description="line(day.pieces)"
+              />
+            </RecordListGroup>
+          </div>
         </PageSection>
       </div>
     </template>

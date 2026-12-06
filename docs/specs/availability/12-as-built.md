@@ -198,3 +198,10 @@ AV-12 (best times) was built under "Find a time (AV-11 to AV-13)" above, and is 
 - **One menu entry for asking people when they are free.** Find a time is the members' menu entry for holders of `availability.find.use` or `availability.request.send`. Its page sends someone who may only send requests to Requests I have sent (the options read refuses them), and shows its own button to those requests only to someone who may send them (`requests` on `GET /api/availability/find/options`). Requests I have sent keeps its own entry, unlisted, so its address is still guarded by `availability.request.send`; the members' bar leaves unlisted entries out, and Find a time shows as current on the requests pages.
 
 Tests: `find.test.ts` ("lists Find a time for whoever may find or send requests…"); unit `my-availability.test.ts` ("shows a rolling week from the day asked…", "moves by the days shown").
+
+## The UI review's proposals (Matt's approval), 6 December 2026
+
+- **The workspace tab's own week on the grid.** Under "Your availability", a production's Availability tab draws the person's days from today on My availability's grid, read-only, with its key and what holds them elsewhere (`AvailabilityWeekGlance`, reading `GET /api/availability/me` for those days): seven days on a computer, three on a phone, never past the production's window. The busy and maybe days after them follow in words under "Later busy and maybe days", as before. With nothing busy or maybe in the window, it still says "Nothing marked". No route changed.
+- **One way in to asking** (the review's other proposal) was built earlier the same day; see "Matt's rulings on UI/UX pass 3" above.
+
+Tests: browser `availability-workspace.spec.ts`.
