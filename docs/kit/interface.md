@@ -360,7 +360,8 @@ the server for actions and sources when it is first opened, not on every page.
   `menu: 'members'`. With `core.members-area.enabled` off, or for anyone for whom the fact
   `core.member` is not true, every `/members` address answers "not found". The name shown is
   `core.members-area.name`. The home shows only the cards modules put on it; the bar is the way to
-  each section, so the home repeats none of them, and with no card it says nothing needs the person.
+  each section, so the home repeats none of them. It is a `PageHome`: the cards in bands by urgency,
+  and with no card it says nothing needs the person and offers up to three of their quick actions.
 - **My account** (`/account`): the same pages for everyone signed in. On a laptop every account page
   sits beside the account's menu (`AccountNavigation`, drawn by `PageFrame` for any address under
   `/account`): an Overview, then the `core.navigation` entries with `menu: 'account'` in two groups,
@@ -751,7 +752,8 @@ a layout, not a shell, and it has no navigation of its own.
   being on shift) counts. Whoever holds the ability of at least one live entry gets the `live` side in
   the viewer and "Tonight" first in the account menu; for anyone else `/live` does not exist.
 - **The Tonight hub** (`/live`) lists the performances of the theatre's operating day (so a show
-  that runs past midnight stays until `core.locale.day-start`), each with its start time and the
+  that runs past midnight stays until `core.locale.day-start`), each a `PageSection` headed by its
+  name, with its venue, its start time, when latecomers are let in, and in a `FactStrip` the
   figures modules give for it through `core.tonight-figure` (`label`, `ability`, `order`,
   `read(performanceId)` → `{ value, state, unit?, to? }`, or null to say nothing for that
   performance; a currency `unit` makes the value money in minor units): Box office gives sold, not
