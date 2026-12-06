@@ -1,6 +1,8 @@
 <!-- Your giving (A1, FR-23): the donor's gifts newest first, each with its Gift Aid status while Gift Aid
      is on; the declaration in force with Cancel; past declarations; and withdrawing a shown amount (K3). -->
 <script setup lang="ts">
+import { declarationInForce } from '../../../../shared/giving'
+
 interface Gift { id: string, reference: string | null, amountMinor: number, refundedMinor: number, currency: string, fund: string, campaign: string | null, receivedOn: string, state: string, giftAid: string, acknowledgeAs: string | null, showAmount: number }
 interface Declaration { id: string, kind: 'single' | 'enduring', madeOn: string, coversFrom: string, house: string, postcode: string | null, endsOn: string | null, endReason: string | null }
 
@@ -13,12 +15,14 @@ const { toRefusal } = useRefusal()
 useSeoMeta({ title: () => t('fundraising.navigation.mine.label') })
 const { data, status, error, refresh } = await useAPI<{ gifts: Gift[], declarations: Declaration[], giftAid: boolean, today: string }>('/api/fundraising/mine', { key: 'fundraising:mine' })
 // In force: enduring, and not yet past the day a cancellation takes effect.
-const current = computed(() => data.value?.declarations.find(d => d.kind === 'enduring' && (!d.endsOn || d.endsOn > data.value!.today)))
+const current = computed(() => data.value ? declarationInForce(data.value.declarations, data.value.today) : undefined)
 const past = computed(() => (data.value?.declarations ?? []).filter(d => d !== current.value))
 const cancelling = ref(false)
-const giftLine = (g: Gift) => [dayLong(g.receivedOn), g.campaign ?? g.fund, g.reference].filter(Boolean).join(' · ')
+const giftLine = (g: Gift) => [dayLong(g.receivedOn), g.reference].filter(Boolean).join(' · ')
+const hiding = ref<string | null>(null)
 
 async function hideAmount(g: Gift) {
+  hiding.value = g.id
   try {
     await $api(`/api/fundraising/mine/gifts/${g.id}/hide-amount` as string, { method: 'POST', body: {} })
     toast.add({ title: t('fundraising.mine.amount-hidden'), color: 'success' })
@@ -28,6 +32,7 @@ async function hideAmount(g: Gift) {
     toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
   }
   await refresh()
+  hiding.value = null
 }
 </script>
 
@@ -38,6 +43,16 @@ async function hideAmount(g: Gift) {
     :trail="[{ label: t('core.account.title'), to: '/account' }]"
     width="reading"
   >
+    <template
+      v-if="data?.gifts.length"
+      #primary
+    >
+      <UButton
+        to="/support/give"
+        icon="i-lucide-hand-heart"
+        :label="t('fundraising.mine.give')"
+      />
+    </template>
     <DataBoundary
       :data="data"
       :status="status"
@@ -86,16 +101,19 @@ async function hideAmount(g: Gift) {
               v-if="!giving.gifts.length"
               icon="i-lucide-hand-heart"
               :title="t('fundraising.mine.no-gifts')"
+              :description="t('fundraising.mine.no-gifts-help')"
+              :action="{ label: t('fundraising.mine.give'), to: '/support' }"
             />
             <RecordList
               v-else
               :label="t('fundraising.mine.gifts')"
+              flush
             >
               <RecordListItem
                 v-for="g in giving.gifts"
                 :key="g.id"
                 icon="i-lucide-hand-heart"
-                :name="money(g.amountMinor, g.currency)"
+                :name="g.campaign ?? g.fund"
                 :description="giftLine(g)"
               >
                 <StatusBadge
@@ -108,14 +126,20 @@ async function hideAmount(g: Gift) {
                   :tone="g.giftAid === 'ineligible' ? 'neutral' : 'success'"
                   :label="t(`fundraising.mine.gift-aid-status.${g.giftAid}`)"
                 />
-                <UButton
+                <span class="ms-auto font-medium tabular-nums">{{ money(g.amountMinor, g.currency) }}</span>
+                <template
                   v-if="g.showAmount"
-                  size="xs"
-                  color="neutral"
-                  variant="link"
-                  :label="t('fundraising.mine.hide-amount')"
-                  @click="hideAmount(g)"
-                />
+                  #below
+                >
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="link"
+                    :loading="hiding === g.id"
+                    :label="t('fundraising.mine.hide-amount')"
+                    @click="hideAmount(g)"
+                  />
+                </template>
               </RecordListItem>
             </RecordList>
           </PageSection>

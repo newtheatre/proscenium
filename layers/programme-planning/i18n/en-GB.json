@@ -242,7 +242,8 @@
   "programme-planning.entry-page.window-to": "Until",
   "programme-planning.entry-page.window-add": "Add",
   "programme-planning.entry-page.window-remove": "Remove",
-  "programme-planning.entry-page.window-actions": "Actions for this window",
+  "programme-planning.entry-page.window-actions-for": "Actions for {kind}, {when}",
+  "programme-planning.entry-page.window-ends-after": "Choose a time after the start.",
   "programme-planning.entry-page.window-added": "Window added",
   "programme-planning.entry-page.window-removed": "Window removed",
   "programme-planning.entry-page.needs": "Tech needs",
@@ -479,5 +480,14 @@
   "programme-planning.slot.place": "Place in slot",
   "programme-planning.slot.pencil-in": "Pencil in a slot",
   "programme-planning.slot.pencil-title": "Pencil {title} in a slot",
-  "programme-planning.slot.pencil-description": "It is pencilled at each of the slot's times, or once on each of its days for a drop-in, up to as many as it wants. Pencils do not fill the slot."
+  "programme-planning.slot.pencil-description": "It is pencilled at each of the slot's times, or once on each of its days for a drop-in, up to as many as it wants. Pencils do not fill the slot.",
+  "programme-planning.mine.state.changes": "Changes asked for",
+  "programme-planning.mine.next.changes": "The programmers have asked for some changes. Open your proposal to see what they asked and send it back.",
+  "programme-planning.mine.send-changes": "Send the changes",
+  "programme-planning.mine.see-proposal": "What you sent",
+  "programme-planning.mine.propose": "Propose a show",
+  "programme-planning.entry-page.proposal": "The proposal",
+  "programme-planning.entry-page.proposal-from": "As {name} sent it.",
+  "programme-planning.entry-page.applicant": "Proposed by",
+  "programme-planning.entry-page.open-production": "Open the production"
 }

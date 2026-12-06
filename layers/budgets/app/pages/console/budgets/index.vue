@@ -7,15 +7,27 @@ interface Row { id: string, name: string, scope: string, subject: string | null,
 
 const { t } = useT()
 const text = useBudgetText()
-const year = ref<string | undefined>(undefined)
-const query = computed(() => ({ year: year.value }))
-const { data, status, error, refresh } = await useAPI<{ year: string, years: string[], budgets: Row[], canManage: boolean }>('/api/budgets/budgets', { key: 'budgets:list', query, watch: [query] })
-watch(data, (d) => { if (d && !year.value) year.value = d.year }, { immediate: true })
-const years = computed(() => (data.value?.years ?? []).map(y => ({ value: y, label: text.year(y) })))
-const open = computed(() => (data.value?.budgets ?? []).filter(b => b.state !== 'closed'))
-const closed = computed(() => (data.value?.budgets ?? []).filter(b => b.state === 'closed'))
-// A production's Budget tab links here with ?new=production&productionId=… to start its budget.
+// The year, kind and search live in the address, so going back or sharing the link keeps them.
 const route = useRoute()
+const asked = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : undefined
+const setAsked = (key: string, value: string | undefined) => navigateTo({ query: { ...route.query, [key]: value || undefined } }, { replace: true })
+const query = computed(() => ({ year: asked('year') }))
+const { data, status, error, refresh } = await useAPI<{ year: string, years: string[], budgets: Row[], canManage: boolean }>('/api/budgets/budgets', { key: 'budgets:list', query, watch: [query] })
+const year = computed({ get: () => asked('year') ?? data.value?.year, set: value => setAsked('year', value) })
+const years = computed(() => (data.value?.years ?? []).map(y => ({ value: y, label: text.year(y) })))
+// Search by name or what it is for; the kind narrows to productions, departments, seasons or general.
+const search = ref(asked('q') ?? '')
+watch(search, value => setAsked('q', value.trim() || undefined))
+const searching = ref(!!asked('q'))
+const scope = computed({ get: () => asked('kind') ?? 'all', set: value => setAsked('kind', value === 'all' ? undefined : value) })
+const scopes = computed(() => ['all', 'production', 'department', 'season', 'general'].map(s => ({ value: s, label: t(s === 'all' ? 'budgets.screens.list.all-kinds' : `budgets.screens.scopes.${s}`) })))
+const shown = computed(() => {
+  const words = search.value.trim().toLowerCase()
+  return (data.value?.budgets ?? []).filter(b => (scope.value === 'all' || b.scope === scope.value) && (!words || `${b.name} ${b.subject ?? ''}`.toLowerCase().includes(words)))
+})
+const open = computed(() => shown.value.filter(b => b.state !== 'closed'))
+const closed = computed(() => shown.value.filter(b => b.state === 'closed'))
+// A production's Budget tab links here with ?new=production&productionId=… to start its budget.
 const forProduction = computed(() => route.query.new === 'production' && typeof route.query.productionId === 'string' ? route.query.productionId : undefined)
 const creating = ref(!!forProduction.value)
 
@@ -35,6 +47,12 @@ const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 
 <template>
   <PageFrame :title="t('budgets.navigation.budgets.label')">
     <template #primary>
+      <SearchToggle
+        v-if="data?.budgets.length"
+        v-model="search"
+        v-model:open="searching"
+        :label="t('budgets.screens.list.search')"
+      />
       <PageActions
         :actions="data?.canManage ? [{ label: t('budgets.screens.new.title'), icon: 'i-lucide-plus', onSelect: () => { creating = true } }] : []"
         :menu="exportMenu"
@@ -45,6 +63,12 @@ const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 
         v-model="year"
         :items="years"
         :aria-label="t('budgets.screens.list.year')"
+        class="min-w-40"
+      />
+      <USelect
+        v-model="scope"
+        :items="scopes"
+        :aria-label="t('budgets.screens.list.kind')"
         class="min-w-40"
       />
     </template>
@@ -59,6 +83,12 @@ const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 
         icon="i-lucide-piggy-bank"
         :title="t('budgets.screens.list.empty')"
         :description="t('budgets.screens.list.empty-help')"
+        :action="data?.canManage ? { label: t('budgets.screens.new.title'), icon: 'i-lucide-plus', onClick: () => { creating = true } } : undefined"
+      />
+      <EmptyState
+        v-else-if="!shown.length"
+        icon="i-lucide-search-x"
+        :title="t('budgets.screens.list.none-match')"
       />
       <div
         v-else

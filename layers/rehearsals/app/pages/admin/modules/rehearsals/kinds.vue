@@ -38,7 +38,16 @@ async function choose(kind: Kind, purposeSlug: string) {
       @retry="refresh()"
     >
       <div class="space-y-4">
-        <RecordList :label="t('rehearsals.navigation.kinds.label')">
+        <EmptyState
+          v-if="!live.length"
+          icon="i-lucide-clapperboard"
+          :title="t('rehearsals.kinds.none')"
+          :description="t('rehearsals.kinds.none-help')"
+        />
+        <RecordList
+          v-else
+          :label="t('rehearsals.navigation.kinds.label')"
+        >
           <RecordListItem
             v-for="k in live"
             :key="k.id"

@@ -14,14 +14,25 @@ const props = withDefaults(defineProps<{
 }>(), { home: 'admin', emptyTitle: 'core.console.home.empty.title', emptyDescription: 'core.console.home.empty.description' })
 
 const { t } = useT()
-const { data } = await useAPI<{ cards: HomeCard[], starters: { id: string, to: string, icon: string, labelKey: string }[] }>('/api/core/home', { query: { home: props.home }, key: `core:home:${props.home}`, default: () => ({ cards: [], starters: [] }) })
+const { data, status, error, refresh } = await useAPI<{ cards: HomeCard[], starters: { id: string, to: string, icon: string, labelKey: string }[] }>('/api/core/home', { query: { home: props.home }, key: `core:home:${props.home}`, default: () => ({ cards: [], starters: [] }) })
 const cards = computed(() => data.value?.cards ?? [])
+// A home that could not be read says so, rather than "nothing is waiting".
+const failed = computed(() => error.value ? toRefusal(error.value) : null)
 </script>
 
 <template>
   <PageFrame :title="title">
+    <PageFailed
+      v-if="failed"
+      :reason="failed.reason"
+      :status="failed.status"
+      :code="failed.code"
+      :remedy="failed.remedy"
+      :retrying="status === 'pending'"
+      @retry="refresh()"
+    />
     <HomeCards
-      v-if="cards.length"
+      v-else-if="cards.length"
       :cards="cards"
     />
     <EmptyState

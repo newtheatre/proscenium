@@ -416,6 +416,7 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `state` | text | `requested`, `approved`, `declined`, `issued`, `withdrawn` | Internal | keep |
 | `decided_by` | account (actor) | **CHECK (decided\_by IS NULL OR decided\_by <> requested\_by)** | Personal | keep reference |
 | `order_id` | ref | set when issued | Internal | keep |
+| `company_ref`, `company_name`, `company_allowance` | text, integer | the company a contact asked for, its name and its allowance per production then (Companies part 13); the company's allowance counts its rows for one production. `withdrawn` also covers issued tickets the company cancelled | Internal | keep |
 
 ## Box office: waiting list
 
@@ -687,7 +688,7 @@ Finance ships no accounts of its own. Each module declares the accounts it posts
 
 | Module | Accounts it declares |
 | --- | --- |
-| Box office | `box-office.ticket-income`, `box-office.deferred-ticket-income`, `box-office.booking-fee-income`, `box-office.donation-income`, `box-office.pass-liability` |
+| Box office | `box-office.ticket-income`, `box-office.deferred-ticket-income`, `box-office.booking-fee-income`, `box-office.donation-income`, `box-office.pass-income` (a pass is income when paid: Matt, 18 November 2026; ruling R5 of 5 December 2026) |
 | Payments | `payments.cash` (cash in tills), `payments.card-clearing` (one per provider account, by `scope`), `payments.other` (money taken some other way at the desk), `payments.bank`, `payments.provider-fees`, `payments.cash-variance`, `payments.unfulfilled` |
 
 A trigger refuses an entry whose posting's `source_module` is not the account's `module`, except that Payments may write the entries an owner returned for its own part (part 4). To let the trigger judge that, finance\_entries has one more column than the table of columns shows: for\_module (text, null, Internal, keep), which Payments sets to the part's owner. The trigger requires the account's module to equal for\_module when it is set and the posting's source\_module otherwise, and for\_module may differ from source\_module only when source\_module is payments or invoicing (Invoices and exports, part 4, F-A1). A declared account's code starts as its system key, such as box-office.ticket-income, until the treasurer recodes it.

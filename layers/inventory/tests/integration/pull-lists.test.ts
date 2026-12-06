@@ -106,7 +106,7 @@ describe('gathering, matching and submitting (INV-18, L5, L6)', () => {
     expect(code(await req('POST', `/api/inventory/loans/${loanId}/lines`, { itemId: await item(await shelf()) }, sm))).toBe('inventory.line.wrong-item')
     ok(await req('POST', `/api/inventory/loans/${loanId}/lines`, { wanted: 'A samovar' }, sm))
     const seen = ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, sm)).loan
-    expect(seen.can).toEqual({ approve: false, edit: true, cancel: true, submit: true, extend: false, askMoreTime: false })
+    expect(seen.can).toEqual({ approve: false, edit: true, cancel: true, submit: true, extend: false, askMoreTime: false, issue: false })
     const viewer = person([], { grants: [{ ability: 'inventory.loan.view', via: 'role', record: { type: 'inventory.department', id: s.departmentId } }] } as any)
     expect(ok(await req('GET', '/api/inventory/loans', undefined, viewer)).loans.map((l: any) => [l.id, l.state])).toEqual([[loanId, 'draft']])
     ok(await req('POST', `/api/inventory/loans/${loanId}/submit`, {}, sm))

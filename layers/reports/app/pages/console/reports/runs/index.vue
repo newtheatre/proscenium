@@ -12,6 +12,14 @@ const { words, keyName } = useReportWords()
 const questionOf = (q: RunListed['question']) => questionText(q.scope.title, q.period, { by: q.rowsBy ? keyName(q.rowsBy, q.keyLabels) : undefined, across: q.acrossBy ? keyName(q.acrossBy, q.keyLabels) : undefined })
 const { badge } = useRunState()
 const { data, status, error, refresh } = await useAPI<{ runs: RunListed[] }>('/api/reports/runs', { key: 'reports:runs' })
+
+// A copy is found by the report's name or its question ("Autumn 2026", "by performance").
+const { search, searching } = useReportSearch()
+const runs = computed(() => {
+  const asked = search.value.trim().toLowerCase()
+  const all = data.value?.runs ?? []
+  return asked ? all.filter(run => `${words(run.name)} ${questionOf(run.question)}`.toLowerCase().includes(asked)) : all
+})
 </script>
 
 <template>
@@ -20,6 +28,16 @@ const { data, status, error, refresh } = await useAPI<{ runs: RunListed[] }>('/a
     :description="t('reports.runs.description')"
     :trail="[{ label: t('reports.title'), to: '/console/reports' }]"
   >
+    <template
+      v-if="data?.runs.length"
+      #primary
+    >
+      <SearchToggle
+        v-model="search"
+        v-model:open="searching"
+        :label="t('reports.runs.search')"
+      />
+    </template>
     <DataBoundary
       :data="data"
       :status="status"
@@ -32,19 +50,29 @@ const { data, status, error, refresh } = await useAPI<{ runs: RunListed[] }>('/a
         :description="t('reports.runs.empty-description')"
         icon="i-lucide-files"
       />
+      <EmptyState
+        v-else-if="!runs.length"
+        :title="t('reports.runs.no-match', { search: search.trim() })"
+        icon="i-lucide-search-x"
+        :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+      />
       <RecordList
         v-else
         :label="t('reports.runs.title')"
       >
         <RecordListItem
-          v-for="run in data.runs"
+          v-for="run in runs"
           :key="run.id"
           :to="`/console/reports/runs/${run.id}`"
           icon="i-lucide-file-chart-column"
           :name="words(run.name)"
           :description="`${questionOf(run.question)}. ${t(run.mine ? 'reports.runs.made-by-me' : 'reports.runs.made', { when: dateTime(run.createdAt) })}`"
         >
-          <template #trailing>
+          <!-- A ready copy is the usual case, so only a copy that is not ready says its state. -->
+          <template
+            v-if="run.state !== 'done'"
+            #trailing
+          >
             <UBadge
               v-bind="badge(run.state)"
               variant="subtle"

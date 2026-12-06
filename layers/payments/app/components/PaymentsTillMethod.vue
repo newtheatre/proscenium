@@ -29,6 +29,16 @@ const contactless = defineModel<boolean>('contactless', { default: false })
 const { t } = useT()
 
 const short = computed(() => props.change !== null && props.change < 0)
+// Pay can be pressed before a reader is chosen: the reader's box then says what is missing.
+const readerMissing = ref(false)
+watch(reader, () => { readerMissing.value = false })
+function payNow() {
+  if (needsReader(props.method) && !reader.value) {
+    readerMissing.value = true
+    return
+  }
+  emit('pay', true)
+}
 const payLabel = computed(() => {
   const amount = props.money(props.takenMinor)
   switch (props.method.method) {
@@ -117,6 +127,7 @@ const payLabel = computed(() => {
   <UFormField
     v-if="needsReader(method)"
     :label="t('payments.screens.test.reader')"
+    :error="readerMissing ? t('payments.screens.till.reader-needed') : undefined"
     required
   >
     <USelectMenu
@@ -136,9 +147,9 @@ const payLabel = computed(() => {
     <UButton
       size="lg"
       :loading="busy"
-      :disabled="(needsReader(method) && !reader) || (method.method === 'cash' && short)"
+      :disabled="method.method === 'cash' && short"
       :label="payLabel"
-      @click="emit('pay', true)"
+      @click="payNow"
     />
     <UButton
       v-if="method.method === 'card_attested'"

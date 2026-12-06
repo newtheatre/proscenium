@@ -6,6 +6,7 @@
 import type { ModuleView } from '../../../utils/modules'
 
 const { t } = useT()
+const { language } = useDates()
 const { nameOf, pageNameOf, pageDescriptionOf, listOf, keptOnBy, needsOf } = useModuleWords()
 const { data, status, error, refresh } = await useAPI<{ modules: ModuleView[], manage: boolean }>('/api/core/modules', { key: 'core:modules' })
 const { toggle, refusal, busy } = useModuleSwitch(() => data.value?.modules ?? [])
@@ -15,9 +16,9 @@ const byName = (a: ModuleView, b: ModuleView) => a.id === 'core' ? -1 : b.id ===
 const SEARCH_OVER = 20 // not-policy: a catalogue this long gets its search box back
 const search = ref('')
 const groups = computed(() => {
-  const words = search.value.trim().toLocaleLowerCase('en-GB')
+  const words = search.value.trim().toLocaleLowerCase(language.value)
   const all = [...(data.value?.modules ?? [])]
-    .filter(m => !words || `${pageNameOf(m.id)} ${nameOf(m.id)} ${pageDescriptionOf(m.id) ?? ''}`.toLocaleLowerCase('en-GB').includes(words))
+    .filter(m => !words || `${pageNameOf(m.id)} ${nameOf(m.id)} ${pageDescriptionOf(m.id) ?? ''}`.toLocaleLowerCase(language.value).includes(words))
     .sort(byName)
   return [
     { id: 'on', label: t('core.modules.group.on'), modules: all.filter(m => m.on && !m.alwaysOn && !m.support) },
@@ -43,11 +44,9 @@ const footnote = (m: ModuleView) => m.settings ? t('core.modules.settings-count'
 <template>
   <PageFrame
     :title="t('core.modules.title')"
+    :description="t('core.modules.description')"
     width="standard"
   >
-    <p class="text-sm text-muted">
-      {{ t('core.modules.description') }}
-    </p>
     <DataBoundary
       :data="data"
       :status="status"

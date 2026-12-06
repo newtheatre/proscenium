@@ -39,7 +39,7 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
 - **Notification types.**
   - Not built: `box-office.reservation-reminder`, `box-office.ticket-reminder` (with its setting `box-office.tickets.reminder-before`) and `box-office.payment-not-completed`.
   - The core's changes to a performance send `box-office.performance-cancelled` and `box-office.performance-changed`. The latter covers both `box-office.performance-rescheduled` and `box-office.performance-moved`.
-  - The types sent are `box-office.order-reserved` (and `-guest`), `box-office.reservation-confirm`, `box-office.reservation-released`, `box-office.order-confirmed` (and `-guest`), `box-office.order-exchanged`, `box-office.order-cancelled`, `box-office.pass-issued`, `box-office.pass-covered`, `box-office.guidance-added`, `box-office.waiting-list-joined`, `box-office.waiting-list-offer` and `box-office.on-the-night-switched-on`.
+  - The types sent are `box-office.order-reserved` (and `-guest`), `box-office.reservation-confirm`, `box-office.reservation-released`, `box-office.order-confirmed` (and `-guest`), `box-office.order-exchanged`, `box-office.order-cancelled`, `box-office.pass-issued`, `box-office.pass-covered`, `box-office.guidance-added`, `box-office.waiting-list-joined`, `box-office.waiting-list-offer`, `box-office.on-the-night-switched-on`, and `box-office.company-comps-issued` and `-declined` (Companies part 13).
 - **Tasks and jobs.**
   - Not built as tasks: `box-office.send-reservation-reminders`, `box-office.send-ticket-reminders` and `box-office.apply-retention`. `box-office.open-sales` runs every five minutes and puts on sale each draft whose `on_sale_at` has come, through the same checklist as the button; a draft still missing something stays a draft. Closing needs no task: `off_sale_at` (or the close-before time) is read whenever availability is asked. A performance put on sale by hand with a later `on_sale_at` is not open online until then: baskets are refused with `box-office.sales.not-yet`, the batch guard holds the time, the booking button says "not yet" with the time, and public availability reads as `draft`. As with `off_sale_at`, the time is for online sales only; the desk sells once the state is on sale. There are no reminders, as above. `box-office.sweep-holds` expires lapsed baskets, gives back ended staff holds and moves the waiting list on.
   - Not built as a job: `box-office.send-tickets`. The tickets email is a transactional notification, queued in the confirming unit (`sendTickets` in `server/confirm.ts`).
@@ -55,14 +55,14 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
   - Not built: `box-office.order.reserve`, `.resend` and `.export`. Reserving at the desk needs `box-office.order.sell` on the performance. Resending tickets needs `box-office.order.view`. The sales export needs `box-office.report.export`.
   - `box-office.promo.manage` is Promotions' `promotions.promotion.manage` (see [14-promotions.md](14-promotions.md)).
   - `box-office.plan.manage`: seating layouts are managed with `box-office.pricing.manage`.
-  - `box-office.order.view-access-note` was not built. The purpose is `box-office.on-the-night`, agreed when applying and read by whoever leads that night (BO-19, part 5).
+  - `box-office.order.view-access-note` was not built. The purpose is `box-office.on-the-night`, agreed when applying and read by whoever leads that night (BO-19, part 5). The door's access mark and Needs tonight read the buyer through the account scope, so a booking made on an account since merged away keeps its mark and its needs, read from the person it became; an application a merge set aside is not read.
 - **Vocabularies.** `box-office.door-reason` is `box-office.override-reason`, the reasons for admitting anyway. Box office also declares `box-office.comp-reason`.
 - **Tables.**
   - `box_office_seating_plans`, `box_office_plan_seats` and `box_office_performance_seats`: allocated seating is not built. A layout is `box_office_seating_layouts`, used by a run through `box_office_run_layouts`.
   - `box_office_promo_codes` and `box_office_promo_redemptions` are Promotions' `promotions_codes` and `promotions_redemptions`.
 - **Ledger accounts.**
   - There is no `box-office.donation-income`. A gift made with a booking is a checkout extra (`payments.checkout-extra`), posted by Fundraising.
-  - There is no `box-office.pass-liability`. Passes post to an income account, `box-office.pass-income` (`server/pass-sales.ts`, `server/pass-covers.ts`), not to a liability.
+  - There is no `box-office.pass-liability`. Passes post to an income account, `box-office.pass-income` (`server/pass-sales.ts`, `server/pass-covers.ts`), not to a liability, as Matt ruled on 18 November 2026; the spec now says so too (ruling R5, 5 December 2026).
 - **The access scheme's companions.** Part 5 names a value `core.access-scheme.companions`. The companion allowance is a ticket type of kind `companion` (or one that needs a paid ticket) beside the requirement `core.access-scheme`.
 
 ## Screen parts

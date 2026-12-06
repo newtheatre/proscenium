@@ -3,6 +3,7 @@
      and keeps its own time. Dates needing a decision keep their times until it is made. -->
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
+import { keptDates } from '../../shared/series'
 import type { SeriesDate } from './SpacesSeriesDates.vue'
 
 interface Moving { id: string, seriesId: string | null, bookableId: string, purposeId: string, startsAt: number, endsAt: number }
@@ -65,11 +66,7 @@ watchDebounced(body, async (b) => {
   finally { checking.value = false }
 }, { debounce: 400, deep: true, immediate: true }) // not-policy: a pause in typing
 
-const counts = computed(() => {
-  const all = checked.value?.occurrences ?? []
-  const kept = all.filter(o => !leftOut.value.includes(o.date))
-  return { all: all.length, kept: kept.length, blocked: kept.filter(o => o.outcome === 'refused').length }
-})
+const counts = computed(() => keptDates(checked.value?.occurrences ?? [], leftOut.value))
 const verdict = computed(() => {
   if (!checked.value) return null
   const { blocked, kept } = counts.value
@@ -113,9 +110,10 @@ async function save() {
           name="bookableId"
           required
         >
-          <USelect
+          <USelectMenu
             v-model="form.bookableId"
             :items="rooms"
+            value-key="value"
             class="min-w-64"
           />
         </UFormField>

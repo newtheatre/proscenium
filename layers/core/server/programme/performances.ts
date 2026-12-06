@@ -230,10 +230,15 @@ export const CHANGED = { code: 'core.performance.changed', reason: 'The space wa
 
 /** Keeps the production's first start and last end in step, in the same unit as the change. */
 export function syncProductionDates(unit: UnitView, productionId: string): void {
+  syncProductionDatesOf(unit, [productionId])
+}
+
+/** The same for many productions in one statement, so publishing a festival stays one unit. */
+export function syncProductionDatesOf(unit: UnitView, productionIds: readonly string[]): void {
   unit.add(sql`UPDATE core_productions SET
-      first_starts_at = (SELECT min(starts_at) FROM core_performances WHERE production_id = ${productionId} AND state <> 'draft'),
-      last_ends_at = (SELECT max(ends_at) FROM core_performances WHERE production_id = ${productionId} AND state NOT IN ('draft', 'cancelled'))
-    WHERE id = ${productionId}`)
+      first_starts_at = (SELECT min(starts_at) FROM core_performances WHERE production_id = core_productions.id AND state <> 'draft'),
+      last_ends_at = (SELECT max(ends_at) FROM core_performances WHERE production_id = core_productions.id AND state NOT IN ('draft', 'cancelled'))
+    WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(productionIds)])}))`)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -304,9 +309,9 @@ const stillOpen = (at: number) => sql`(CASE WHEN shape = 'drop-in' THEN ends_at 
 /**
  * C-68: many drafts to scheduled at once, as publishing a plan does. Each is read first: one that is
  * not a draft, has started, clashes or is closed is reported and left out, and so is one that would
- * clash with a draft scheduled earlier in the same call. The rest each get their own conditional
- * update with the space and closure predicates, so a change between the read and the write refuses
- * the whole unit as core.performance.changed.
+ * clash with a draft scheduled earlier in the same call. The rest go in one conditional update that
+ * carries the space and closure predicates for every row and expects them all, so a change between
+ * the read and the write refuses the whole unit as core.performance.changed.
  */
 export async function schedulePerformances(unit: UnitView, ids: readonly string[]): Promise<{ scheduled: string[], refused: { id: string, reason: ScheduleRefusal }[] }> {
   const wanted = [...new Set(ids)]
@@ -332,13 +337,15 @@ export async function schedulePerformances(unit: UnitView, ids: readonly string[
       refused.push({ id, reason: why?.code === 'core.performance.closed' ? 'closed' : 'space-taken' })
       continue
     }
-    unit.add(sql`UPDATE core_performances SET state = 'scheduled'
-      WHERE id = ${row.id} AND state = 'draft' AND ${stillOpen(at)}
-        AND ${noClash(row.space_id, row.starts_at, row.ends_at, { except: row.id, gap })} AND ${assertNoBlockingClosure(row.space_id, row.starts_at, row.ends_at)}`).expect(1, CHANGED)
     scheduled.push(row)
   }
   if (scheduled.length) {
-    for (const productionId of new Set(scheduled.map(r => r.production_id))) syncProductionDates(unit, productionId)
+    const self = { id: sql`core_performances.id`, space: sql`core_performances.space_id`, from: sql`core_performances.starts_at`, to: sql`core_performances.ends_at` }
+    // Drafts that clash with each other were left out above, so the order rows are judged in does not matter.
+    unit.add(sql`UPDATE core_performances SET state = 'scheduled'
+      WHERE id IN (SELECT value FROM json_each(${JSON.stringify(scheduled.map(r => r.id))})) AND state = 'draft' AND ${stillOpen(at)}
+        AND ${noClash(self.space, self.from, self.to, { except: self.id, gap })} AND ${assertNoBlockingClosure(self.space, self.from, self.to)}`).expect(scheduled.length, CHANGED)
+    syncProductionDatesOf(unit, scheduled.map(r => r.production_id))
     unit.audit(scheduled.map(r => ({ action: 'state' as const, record: record(r.id), detail: { from: 'draft', to: 'scheduled' } })))
     unit.announce('core.performance.scheduled', scheduled.map(r => ({ payload: { performanceId: r.id, productionId: r.production_id, reinstated: false }, record: record(r.id) })))
   }

@@ -1,5 +1,6 @@
 <!-- Meetings (GV-23): every meeting of the bodies the person may see, the coming ones first and soonest
-     first; past and cancelled ones sit below a divider, latest first. Drafts show to managers only. -->
+     first; a past one stays up there until its minutes are approved. Cancelled and minuted ones sit below
+     a divider, latest first. Drafts show to managers only. -->
 <script setup lang="ts">
 import type { MeetingRow } from '../../../../../shared/governance'
 
@@ -12,7 +13,7 @@ const { dateTime } = useDates()
 const { data, status, error, refresh } = await useAPI<Listing>('/api/governance/meetings', { key: 'governance:meetings' })
 const creating = ref(false)
 const showPast = ref(false)
-const isPast = (m: MeetingRow) => m.past || m.state === 'cancelled'
+const isPast = (m: MeetingRow) => m.state === 'cancelled' || (m.past && m.state === 'minutes_approved')
 const coming = computed(() => (data.value?.meetings ?? []).filter(m => !isPast(m)))
 const past = computed(() => (data.value?.meetings ?? []).filter(isPast))
 const managed = computed(() => (data.value?.bodies ?? []).filter(b => b.manage))

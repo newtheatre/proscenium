@@ -17,11 +17,19 @@ const { confirm } = useConfirm()
 const name = ref('')
 const matches = ref<Match[] | null>(null)
 const schema = z.object({ name: z.string().trim().min(2).max(100) }) // not-policy: the route's bounds
+const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 async function search() {
-  matches.value = (await $api<{ entries: Match[] }>(`${props.base}/entries/search` as string, { method: 'POST', body: { name: name.value } })).entries
+  refusal.value = null
+  try {
+    matches.value = (await $api<{ entries: Match[] }>(`${props.base}/entries/search` as string, { method: 'POST', body: { name: name.value } })).entries
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+  }
 }
 watch(name, () => {
   matches.value = null
+  refusal.value = null
 })
 function describe(m: Match): string {
   return [
@@ -57,6 +65,7 @@ async function remove(m: Match) {
       <UFormField
         name="name"
         :label="t('membership.screens.list.holder-name')"
+        :error="refusal?.reason"
       >
         <UFieldGroup class="w-full">
           <UInput

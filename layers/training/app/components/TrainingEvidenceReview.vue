@@ -17,11 +17,11 @@ const { $api } = useNuxtApp()
 const toast = useToast()
 const { refusal, busy, attempt } = useDialogAct()
 const rejecting = ref(false)
-const reason = ref('')
+const rejection = reactive({ reason: '' })
 const declared = ref<Declared | null>(null)
 watch(() => props.evidence?.id, async () => {
   rejecting.value = false
-  reason.value = ''
+  rejection.reason = ''
   refusal.value = null
   declared.value = null
   const e = props.evidence
@@ -53,7 +53,7 @@ const facts = computed(() => {
 async function decide(verdict: 'verify' | 'reject') {
   const e = props.evidence
   if (!e) return
-  const body = verdict === 'reject' ? { reason: reason.value.trim() } : {}
+  const body = verdict === 'reject' ? { reason: rejection.reason.trim() } : {}
   if (!await attempt(() => act(`/api/training/evidence/${encodeURIComponent(e.id)}/${verdict}`, { method: 'POST', body }))) return
   toast.add({ title: t(`training.evidence-review.${verdict}-done`, { name: person.value }), color: 'success' })
   emit('decided')
@@ -125,18 +125,27 @@ async function decide(verdict: 'verify' | 'reject') {
             :label="t('training.evidence-review.link')"
           />
         </div>
-        <UFormField
+        <UForm
           v-if="rejecting"
-          :label="t('training.evidence-review.reason')"
-          :help="t('training.evidence-review.reason-help')"
-          required
+          id="training-evidence-reject"
+          :state="rejection"
+          :validate="() => needs({ reason: rejection.reason })"
+          novalidate
+          @submit="decide('reject')"
         >
-          <UTextarea
-            v-model="reason"
-            :rows="3"
-            maxlength="300"
-          />
-        </UFormField>
+          <UFormField
+            name="reason"
+            :label="t('training.evidence-review.reason')"
+            :help="t('training.evidence-review.reason-help')"
+            required
+          >
+            <UTextarea
+              v-model="rejection.reason"
+              :rows="3"
+              maxlength="300"
+            />
+          </UFormField>
+        </UForm>
       </div>
     </template>
     <template #footer>
@@ -149,11 +158,11 @@ async function decide(verdict: 'verify' | 'reject') {
             @click="rejecting = false"
           />
           <UButton
+            type="submit"
+            form="training-evidence-reject"
             color="error"
             :loading="busy"
-            :disabled="!reason.trim()"
             :label="t('training.evidence-review.reject')"
-            @click="decide('reject')"
           />
         </template>
         <template v-else>

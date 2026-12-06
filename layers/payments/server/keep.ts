@@ -9,7 +9,7 @@ import { postEntries, type EntryInput } from '#modules/finance'
 import { asPart, getIntent, partsOf, settlements } from './intents'
 import { isTestMoney } from './test-money'
 import type { AttemptRow } from './answers'
-import { ownerEntries } from './owner-entries'
+import { SOLD_VAT, soldEntries, type SoldVat } from './part-vat'
 
 /**
  * SQL on `payments_intents i`: money taken for a payment that could not complete, neither kept nor
@@ -53,12 +53,11 @@ export async function keepPayment(unit: UnitView, intentId: string, by: string):
     unit.add(sql`UPDATE payments_refunds SET state = 'declined', approved_by = ${by}, decline_reason_term_id = ${term.id}, updated_at = ${at}
       WHERE id IN (SELECT value FROM json_each(${JSON.stringify(withdrawing)})) AND state = 'approved' AND requested_by IS NULL`).expect(withdrawing.length, RETURNED)
   }
-  // Settled now, so a later refund of it takes the money back off the owner's income.
-  unit.add(sql`UPDATE payments_intent_parts SET settled_at = ${at} WHERE intent_id = ${intent.id} AND settled_at IS NULL`).expect(parts.length, NOT_HELD)
   unit.add(sql`UPDATE payments_intents SET settled_at = ${at}, updated_at = ${at} WHERE id = ${intent.id} AND settled_at IS NULL`).expect(1, NOT_HELD)
 
   const handlers = await settlements()
   const entries: EntryInput[] = []
+  const sold: Record<string, SoldVat[]> = {}
   for (const part of parts) {
     const handler = handlers.get(part.owner_module)
     if (!handler?.kept) {
@@ -67,8 +66,12 @@ export async function keepPayment(unit: UnitView, intentId: string, by: string):
     const own = await handler.kept(unit, asPart(part, intent.currency))
     const total = own.reduce((sum, e) => sum + e.amountMinor, 0)
     if (total !== -part.amount_minor) throw new Refusal('payments.settlement.part-mismatch', `${part.owner_module}'s entries for this part total ${-total}, not ${part.amount_minor}.`, { status: 500 })
-    entries.push(...await ownerEntries(own, part.owner_module))
+    const split = await soldEntries(own, part.owner_module)
+    entries.push(...split.entries)
+    sold[part.id] = split.sold
   }
+  // Settled now, so a later refund of it takes the money back off the owner's income.
+  unit.add({ sql: `UPDATE payments_intent_parts SET settled_at = ?, ${SOLD_VAT} WHERE intent_id = ? AND settled_at IS NULL`, params: [at, JSON.stringify(sold), intent.id] }).expect(parts.length, NOT_HELD)
   if (!await isTestMoney(intent.id)) {
     await postEntries(unit, {
       key: `payments:intent:${intent.id}:kept`,

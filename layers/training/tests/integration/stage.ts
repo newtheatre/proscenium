@@ -5,6 +5,7 @@ import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import listCourses from '../../server/api/training/courses/index.get'
+import courseCategories from '../../server/api/training/course-categories.get'
 import createCourse from '../../server/api/training/courses/index.post'
 import getCourse from '../../server/api/training/courses/[id]/index.get'
 import patchCourse from '../../server/api/training/courses/[id]/index.patch'
@@ -91,9 +92,15 @@ import videoUsage from '../../server/api/training/videos/usage.get'
 import videoUse from '../../server/api/training/courses/[id]/videos/[video]/index.get'
 import deleteVideo from '../../server/api/training/courses/[id]/videos/[video]/delete.post'
 import personTraining from '../../server/api/training/people/[id]/training.get'
+import getNotes from '../../server/api/training/courses/[id]/notes.get'
+import putNotes from '../../server/api/training/courses/[id]/notes.put'
+import getFirst from '../../server/api/training/courses/[id]/first.get'
+import putFirst from '../../server/api/training/courses/[id]/first.put'
+import sessionFirst from '../../server/api/training/sessions/[id]/first.get'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
+  'GET /api/training/course-categories': courseCategories,
   'POST /api/training/courses': createCourse,
   'GET /api/training/courses/:id': getCourse,
   'PATCH /api/training/courses/:id': patchCourse,
@@ -180,6 +187,11 @@ export const training = server({
   'GET /api/training/videos/usage': videoUsage,
   'GET /api/training/courses/:id/videos/:video': videoUse,
   'POST /api/training/courses/:id/videos/:video/delete': deleteVideo,
+  'GET /api/training/courses/:id/notes': getNotes,
+  'PUT /api/training/courses/:id/notes': putNotes,
+  'GET /api/training/courses/:id/first': getFirst,
+  'PUT /api/training/courses/:id/first': putFirst,
+  'GET /api/training/sessions/:id/first': sessionFirst,
 })
 
 /** 24 November 2026, 10:00 in London. */

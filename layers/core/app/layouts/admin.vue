@@ -51,6 +51,7 @@ const groups = computed<NavigationMenuItem[]>(() => [
         <NuxtLink
           to="/admin"
           class="flex min-w-0 items-center font-semibold"
+          :aria-label="collapsed ? brand.name : undefined"
         >
           <BrandMark
             v-if="!collapsed"

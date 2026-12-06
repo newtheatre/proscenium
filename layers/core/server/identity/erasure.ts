@@ -18,7 +18,7 @@ import { ERASED, type TableMeta } from '#kit/db'
 import { accountScopeSql } from '#kit/accounts'
 import type { ErasureHandler } from '../points/erasure-handler'
 import type { ErasureHold } from '../points/erasure-hold'
-import { accountById, verifiedAddressesOf } from './accounts'
+import { accountById, canonicalAccount } from './accounts'
 import { allOf } from './all-of'
 import { guardLastOwner, isOwner, LIVE } from './grants'
 import { endSessionsOf } from './sessions'
@@ -168,6 +168,12 @@ export interface ErasureNext { stage: number, pass: number }
 /** What one stage did: the next stage to run, or, after the last, the address the account wrote to. */
 export type ErasureStageResult = { next: ErasureNext } | { next: null, erased: { address: string | null } | null }
 
+/** Whether either person has asked to be erased and the erasure is not finished: a merge waits for it (ruling R9, 5 December 2026). */
+export async function erasureAsked(a: string, b: string): Promise<boolean> {
+  return !!(await first(`SELECT 1 FROM core_data_requests WHERE kind = 'erasure' AND state IN ('requested', 'confirmed', 'held', 'running')
+    AND (account_id IN (${accountScopeSql('?1')}) OR account_id IN (${accountScopeSql('?2')}))`, a, b))
+}
+
 /** Whether the account's erasure has started: it carries the lock. */
 export async function erasureStarted(accountId: string): Promise<boolean> {
   return !!(await first('SELECT 1 FROM core_accounts WHERE id = ? AND disabled_reason = ? AND anonymised_at IS NULL', accountId, ERASING))
@@ -178,12 +184,14 @@ export async function erasureStarted(accountId: string): Promise<boolean> {
  * before stage 0; the last-Owner rule is asserted here as well. `erased` is null when there was
  * nothing to erase (already a tombstone).
  */
-export async function eraseStage(unit: UnitView, accountId: string, stage: number, pass = 0): Promise<ErasureStageResult> {
+export async function eraseStage(unit: UnitView, requested: string, stage: number, pass = 0): Promise<ErasureStageResult> {
+  // An account merged away since the request stands for its survivor: lock that, and use every address the person had.
+  const accountId = await canonicalAccount(requested)
   const account = await accountById(accountId)
   if (!account || account.anonymised_at) return { next: null, erased: null }
   const { handlers, shares, last, plan } = await stages()
   const at = nowMs()
-  const emails = await verifiedAddressesOf(accountId)
+  const emails = (await all<{ address: string }>(`SELECT address FROM core_account_emails WHERE account_id IN (${accountScopeSql('?1')}) AND verified_at IS NOT NULL ORDER BY created_at`, accountId)).map(r => r.address)
   const params = [accountId, JSON.stringify(emails), at]
   const next = { next: { stage: stage + 1, pass } }
 

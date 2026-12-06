@@ -8,6 +8,7 @@ const { t } = useT()
 const { day } = useDates()
 const { data, status, error, refresh, lists, departmentItems, form, refusal, prepare, start, counts } = useProductionKit(() => props.recordId)
 const starting = ref(false)
+const startForm = useFormRef('startForm')
 
 function open() {
   prepare()
@@ -70,6 +71,7 @@ const validate = () => needs({ departmentId: form.departmentId, startsOn: form.s
       <template #body>
         <UForm
           id="inventory-start-pull-list"
+          ref="startForm"
           class="space-y-4"
           :state="form"
           :validate="validate"
@@ -109,6 +111,7 @@ const validate = () => needs({ departmentId: form.departmentId, startsOn: form.s
         <UButton
           type="submit"
           form="inventory-start-pull-list"
+          :loading="startForm?.loading"
           :label="t('inventory.kit.start')"
         />
       </template>

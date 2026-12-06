@@ -36,7 +36,7 @@ async function sentPoll(id: string) {
   picked.value = []
   await navigateTo(`/members/find-a-time/${id}`)
 }
-const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.answered, asked: p.asked, due: dates.dateTime(p.answersBy) })
+const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.answered, asked: p.asked, due: words.due(p.answersBy) })
 </script>
 
 <template>
@@ -238,7 +238,6 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
                     <UCheckbox
                       :model-value="choices.must.includes(p.id)"
                       :label="p.name || t('availability.sent.former')"
-                      :description="t('availability.find.must')"
                       @update:model-value="f.toggleMust(p.id)"
                     />
                   </li>

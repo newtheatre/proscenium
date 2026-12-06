@@ -286,3 +286,19 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **By itself.** The daily task `programme-planning.close-plans` (04:25) closes every open plan whose season's last day is at least `programme-planning.plans.close-after` ago, so with the default of a day a plan closes the day after its season ends. A plan reopened after that closes again on the next run.
 - **By hand.** The plan page's menu has "Close the plan" and, once closed, "Reopen the plan", both under `programme-planning.plan.manage` (`POST /api/programme-planning/plans/<id>/close` and `.../reopen`). Closing shows a toast with Undo. Reopening puts the plan back to published if it was ever published, otherwise to planning. Each move raises the plan's version, so open boards reload, and is audited with who or what closed it.
 - **Closed.** Every board write, the call's new proposals and the publish are refused with `programme-planning.plan.closed`, as before.
+
+## As built: deciding from the entry, the proposal as sent, and proposing from My entries (5 December 2026)
+
+- **The entry page (screen 6).** A candidate's primary action is Accept, to whoever may decide it (`may.decide`: `entry.decide` and not on the entry); Decline and Withdraw sit in the menu. Accepting goes through the board's own decide call with the plan's version, so a stale page reloads rather than writes. Once accepted the primary action is "Open the production". The facts strip names who proposed it.
+- **The proposal.** An entry that came through the call shows "The proposal" at the top of Details, the answers as the proposer sent them (`GET /api/programme-planning/entries/<id>/proposal`), to whoever may read the call form's responses; anyone else sees no section.
+- **The plan page (screen 2).** One primary action, "Open the board", then All entries and Call and slots; adding an entry, bringing a production, telling acts and closing the plan are in the menu, so the season's name is never cut short. Tray rows open their entry.
+- **My entries (screen 12).** An open call is offered at the top ("Propose a show"). A proposal sent back for changes reads "Changes asked for" and leads to the response with "Send the changes"; any other proposal sent through the call offers "What you sent". `MyEntry.responseId` is the applicant's own response, never another person's.
+
+## As built: the board's menus and panels (6 December 2026)
+
+- **Menus.** What a tray entry, a row of "Placed on this day" and a warning offer is worked out in `useBoardMenus` (unit tested), so the board page only owns its dialogues. Acknowledging stays with whoever may manage the plan.
+- **The warnings panel and the publish review** head each group with a real heading: the panel by kind (with "Will not publish" beside a hard kind), the review's "Stops the publish", "Worth a look" and "Stay as drafts". The tray, the day's list and each group's list carry their names for a screen reader.
+
+## As built: the entry page's windows (6 December 2026)
+
+- **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.

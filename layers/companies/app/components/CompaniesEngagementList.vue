@@ -33,6 +33,7 @@ const adding = ref(false)
     <RecordList
       v-else
       :label="t('companies.tabs.engagements')"
+      flush
     >
       <RecordListItem
         v-for="e in company.engagements"

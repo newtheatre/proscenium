@@ -18,7 +18,7 @@ const columns = computed(() => [
   { id: 'when', header: t('bar.screens.stocktakes.started') },
   { accessorKey: 'location', header: t('bar.screens.stocktakes.location') },
   { id: 'scope', header: t('bar.screens.stocktakes.scope') },
-  { id: 'difference', header: t('bar.screens.stocktakes.difference') },
+  { id: 'difference', header: t('bar.screens.stocktakes.difference'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.stocktakes.state') },
 ])
 
@@ -111,7 +111,7 @@ async function start() {
             {{ row.original.category ?? t('bar.screens.stocktakes.everything') }}
           </template>
           <template #difference-cell="{ row }">
-            <span class="tabular-nums">{{ row.original.varianceValueMinor === null ? '' : money(row.original.varianceValueMinor) }}</span>
+            {{ row.original.varianceValueMinor === null ? '' : money(row.original.varianceValueMinor) }}
           </template>
           <template #state-cell="{ row }">
             <StatusBadge

@@ -135,6 +135,7 @@ async function save() {
       <UButton
         type="submit"
         form="invoicing-credit"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.credit.button', { amount: money(total) })"
       />
     </template>

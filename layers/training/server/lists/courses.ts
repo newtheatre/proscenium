@@ -12,10 +12,11 @@ export default defineListSource(coursesList, {
   table: courses,
   filters: {
     status: { column: 'status' },
+    category: { column: 'categoryTermId' },
     way: { where: (value: Way) => sql`EXISTS (SELECT 1 FROM training_course_steps s WHERE s.version_id = ${courses.liveVersionId} AND s.kind IN (SELECT value FROM json_each(${JSON.stringify(kindsOf(value))})))` },
   },
   sorts: {
     title: { columns: ['title'], bounded: 10_000 }, // not-policy: the deepest a list pages
   },
-  search: { title: false, status: false, ways: false, version: false, current: false, lapsing: false },
+  search: { title: false, category: false, status: false, ways: false, version: false, current: false, lapsing: false },
 })

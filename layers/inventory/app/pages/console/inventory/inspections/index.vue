@@ -7,19 +7,25 @@ const { t } = useT()
 const { day } = useDates()
 const { data, status, error, refresh } = await useAPI<DueList>('/api/inventory/inspections', { key: 'inventory:inspections' })
 const { groups, kindItems } = useInspectionsDue(data)
-const choosing = ref(false)
-const kind = ref<string | undefined>()
 const sessionFor = (id: string) => `/console/inventory/inspections/session?kind=${encodeURIComponent(id)}`
-const actions = computed(() => kindItems.value.length ? [{ label: t('inventory.inspections.start'), icon: 'i-lucide-scan-barcode', onSelect: () => { choosing.value = true } }] : [])
+// Choosing the kind is the menu itself, so a session starts in two presses.
+const kindMenu = computed(() => kindItems.value.map(k => ({ label: k.label, to: sessionFor(k.value) })))
 </script>
 
 <template>
   <PageFrame :title="t('inventory.navigation.inspections.label')">
     <template #primary>
-      <PageActions
-        v-if="actions.length"
-        :actions="actions"
-      />
+      <UDropdownMenu
+        v-if="kindMenu.length"
+        :items="kindMenu"
+        :content="{ align: 'end' }"
+      >
+        <UButton
+          icon="i-lucide-scan-barcode"
+          trailing-icon="i-lucide-chevron-down"
+          :label="t('inventory.inspections.start')"
+        />
+      </UDropdownMenu>
     </template>
     <DataBoundary
       :data="data"
@@ -52,7 +58,10 @@ const actions = computed(() => kindItems.value.length ? [{ label: t('inventory.i
                 :to="sessionFor(g.id)"
               />
             </template>
-            <RecordList :label="g.name">
+            <RecordList
+              flush
+              :label="g.name"
+            >
               <RecordListItem
                 v-for="row in g.dues"
                 :key="row.itemId"
@@ -71,26 +80,5 @@ const actions = computed(() => kindItems.value.length ? [{ label: t('inventory.i
         </div>
       </template>
     </DataBoundary>
-    <UModal
-      v-model:open="choosing"
-      :title="t('inventory.inspections.start')"
-    >
-      <template #body>
-        <UFormField :label="t('inventory.inspections.kind')">
-          <USelect
-            v-model="kind"
-            :items="kindItems"
-            :placeholder="t('inventory.inspections.kind-choose')"
-          />
-        </UFormField>
-      </template>
-      <template #footer>
-        <UButton
-          :label="t('inventory.inspections.start')"
-          :disabled="!kind"
-          :to="kind ? sessionFor(kind) : undefined"
-        />
-      </template>
-    </UModal>
   </PageFrame>
 </template>

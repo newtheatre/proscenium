@@ -270,6 +270,11 @@ test.describe('sign-in providers', () => {
     const panel = page.getByRole('dialog')
     await expect(panel.getByLabel('Redirect URI', { exact: true })).toHaveValue(/\/api\/core\/sign-in\/google\/callback$/)
     await expect(panel.getByLabel('Redirect URI for calendars')).toHaveValue(/\/api\/core\/calendar-consent\/google\/callback$/)
+    // Copy says it copied, in place, for a moment.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await panel.getByRole('button', { name: 'Copy' }).first().click()
+    await expect(panel.getByRole('button', { name: 'Copied' })).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/api\/core\/sign-in\/google\/callback$/)
     await expect(panel.getByText('Save the client ID and secret before putting it in use.')).toBeVisible()
     // Both are needed, said beside each field.
     await panel.getByRole('button', { name: 'Save', exact: true }).click()

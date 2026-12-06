@@ -167,3 +167,26 @@ A review of the sweep found two things it did not do. Both are now built in `swe
 - **Flagged for staff.** A booking still to come whose booker is suspended or holds no standing carries `bookerFlag` (`suspended` or `no-standing`) on `GET /api/spaces/bookings/<id>` for someone who may manage it, shown as a warning on the booking's page, and on each row of the requests queue as a badge. It is worked out when read (`server/booker.ts`), so nothing is stored. Confirmed bookings stay until staff decide.
 
 Integration tests: `booking.test.ts` ("withdraws a suspended booker's open requests", "withdraws a request its booker made once they hold no standing") and `series.test.ts` ("the sweep ends a spent series").
+
+## Console and Admin screens after the UI review, 6 December 2026
+
+- **Requests.** Each row's Confirm is a soft button, so the queue has no competing solid buttons, and Confirm and Decline name the request to a screen reader. The empty queue says what waits there.
+- **Rooms and resources.** Lists sit flush in their cards. A bookable space's row is its link, with no menu repeating it; an archived one keeps Open in its menu. With no spaces and no resources, only the empty state shows. The add dialog (`SpacesNewBookableDialog`) has Cancel.
+- **A bookable's page.** The details form (`SpacesBookableDetails`) and the opening hours (`SpacesBookableHours`, over `shared/hours.ts`) are components with their own refusals; a refusal to pause or archive shows above the tabs. The midnight note shows only while hours are being set.
+- **Purposes.** Each tier's list sits flush in its card. The purpose dialog (`SpacesPurposeDialog`) puts its limits under a "Limits and rules" heading and has Cancel.
+
+## Screens after the UI pass, 5 December 2026
+
+- **Deciding where the request is read.** `GET /api/spaces/bookings/<id>` also answers `decide`: true when the booking is Requested and the viewer may decide it (never its booker, A2). The booking's page then offers Confirm as its main action and Decline beside it, in the same dialog as the requests queue (`SpacesDecideDialog`), so a request opened from the console home card or the queue can be finished on its own page. Each row of the queue now opens its booking.
+- **Console home.** A card (`spaces.requests`, for `spaces.booking.decide`) says how many requests wait, counted as the console's Requests entry, and lists the three that start soonest.
+- **Calendar.** In the Day view each room has a Book link that opens Book a room with that room and day filled in. Rooms come before resources such as a piano or a van.
+- **Book a room.** The submit button is never disabled; a missing or short title, and anything else missing, is said beside its field when the person presses it, and a refused booking is explained by the server's refusal as before.
+- **A room's opening hours** read as words on its page ("09:00 to 23:00, every day") when every open day keeps the same hours, else "Varies by day".
+- **Times on one day** name the day once everywhere (`useDates().range(…, 'dateTime')`): "Tue, 8 Dec 2026, 17:00 to 18:30".
+
+## Members' screens after the UI review, 6 December 2026
+
+- **Calendar.** The week view starts on the theatre's first day of the week (`core.organisation.week-start`), as the programme calendar does, rather than always on Monday.
+- **Book a room** groups its fields under three headings: what it is for (purpose, production, title), where and when (room, times, repeat, the live check), and more details (booking for, head count, notes). The room and production lists can be searched. The live check also lists what is in the way in the move dialog. "Book again" reads the old booking through the page's own load, so the server and the browser draw the same form.
+- **A booking's page** shows what the whole booking must hear (a change waiting, a linked hire, the decision note, a flagged booker, a refusal) above the tabs, whichever is open. Its History tab is a timeline. Changing the details is its own dialog (`SpacesBookingDetailsDialog`).
+- **My bookings** shows each state as a status badge with a shape as well as a colour, under underlined tabs.

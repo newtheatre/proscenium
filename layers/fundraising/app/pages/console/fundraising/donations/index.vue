@@ -65,7 +65,7 @@ const filterOptions = computed(() => ({ fund: options.value?.funds ?? [], campai
       {{ (row as DonationLine).receivedOn ? day((row as DonationLine).receivedOn!) : '' }}
     </template>
     <template #cell-amount="{ row }">
-      <span class="tabular-nums">{{ text.money((row as DonationLine).amountMinor, (row as DonationLine).currency) }}</span>
+      {{ text.money((row as DonationLine).amountMinor, (row as DonationLine).currency) }}
       <span
         v-if="(row as DonationLine).refundedMinor"
         class="block text-sm text-muted"

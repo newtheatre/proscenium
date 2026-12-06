@@ -12,7 +12,7 @@ const columns = computed(() => [
   { id: 'when', header: t('bar.screens.deliveries.when') },
   { id: 'location', header: t('bar.screens.deliveries.location') },
   { id: 'supplier', header: t('bar.screens.deliveries.supplier') },
-  { id: 'lines', header: t('bar.screens.deliveries.lines') },
+  { id: 'lines', header: t('bar.screens.deliveries.lines'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.deliveries.state') },
 ])
 </script>

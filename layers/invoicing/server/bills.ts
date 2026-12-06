@@ -2,14 +2,16 @@
 // file, submitted, then approved by someone other than whoever logged it, which posts it once: Dr each
 // line's expense account its net with its VAT code, Dr Finance's input VAT the VAT, Cr Creditors the
 // gross. An approver may send it back with a note instead.
-import { all, can, first, isEnabled, moneyInWords, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
-import { accountScopeSql } from '#kit/accounts'
+import { and, count, eq, sql } from 'drizzle-orm'
+import { can, first, isEnabled, moneyInWords, newId, nowMs, refuse, useDb, useSetting, type Actor, type ListRead, type UnitView } from '#kit'
+import { inAccountScope } from '#kit/accounts'
 import { attachFile, holdersOf, notify } from '#modules/core'
 import { listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { checkCoding, fulfilRequests } from './cost-coding'
-import { expenseAccounts } from './expense-accounts'
+import { expenseAccounts, refuseOthersAccounts } from './expense-accounts'
+import { invoices as invoicesTable } from './db/schema'
 import { ownerEntries, refuseWithdrawn } from './owners'
 import { sameAccount } from './allocations'
 
@@ -27,7 +29,7 @@ export async function requireBill(id: string | undefined): Promise<Invoice> {
   return bill!
 }
 
-/** What a bill may be coded with: any module's active expense accounts and, while VAT-registered, the codes with their rates. */
+/** What a bill may be coded with: Invoicing's active expense accounts (I-07) and, while VAT-registered, the codes with their rates. */
 export async function billChoices() {
   const registered = await useSetting('finance.tax.registered') === true
   return {
@@ -163,6 +165,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
     refuse('invoicing.bill.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, bill.currency)} but the bill comes to ${await moneyInWords(bill.totalMinor, bill.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   await refuseWithdrawn(bill)
   const lines = await linesOf(bill.id)
+  await refuseOthersAccounts(lines)
   const entries: EntryInput[] = await ownerEntries(unit, bill, lines, 'approve')
   for (const line of lines) {
     if (!line.ownerKey && (line.netMinor || line.taxMinor)) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
@@ -201,17 +204,32 @@ export async function returnBill(unit: UnitView, actor: Actor, bill: Invoice, in
   unit.audit({ action: 'state', record: ['invoicing.invoice', bill.id], detail: { from: 'submitted', to: 'draft' } })
 }
 
-export interface BillRow { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: boolean, mayApprove: boolean }
+export interface BillRow { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, mine: boolean, mayApprove: boolean, canPay: boolean }
 
-/** S3: drafts, then those waiting for approval, then approved by due date, then paid; suppliers' credit notes among them. */
-export async function listBills(actor: Actor): Promise<BillRow[]> {
-  const rows = await all<{ id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: number }>(
-    `SELECT i.id, i.kind, i.number, i.bill_to_name AS supplier, i.issue_on AS issueOn, i.due_on AS dueOn, i.total_minor AS totalMinor, i.allocated_minor AS allocatedMinor, i.state,
-      i.currency, i.created_by AS createdBy, CASE WHEN i.created_by IN (${accountScopeSql('?1')}) THEN 1 ELSE 0 END AS mine
-      FROM invoicing_invoices i WHERE i.direction = 'in'
-      ORDER BY CASE i.state WHEN 'draft' THEN 0 WHEN 'submitted' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, coalesce(i.due_on, ''), i.created_at DESC`, actor.accountId ?? '') // not-policy: the states' order
-  const approver = (await can(actor, 'invoicing.bill.approve')).allowed
-  return rows.map(r => ({ ...r, mine: !!r.mine, mayApprove: approver && r.state === 'submitted' && !r.mine }))
+/** S3: one page of bills and suppliers' credit notes for the list's address; "waiting" leaves out the viewer's own (I-10). */
+export async function listBills(actor: Actor, read: ListRead, words: string[]): Promise<{ rows: BillRow[], total: number, canApprove: boolean }> {
+  const i = invoicesTable
+  const [approver, payer] = await Promise.all([can(actor, 'invoicing.bill.approve'), can(actor, 'payments.disbursement.record')])
+  const ownSql = sql`coalesce(${inAccountScope(i.createdBy, actor.accountId ?? '')}, 0)`
+  const waiting = read.filters.waiting === true ? (approver.allowed ? sql`NOT ${ownSql}` : sql`0`) : undefined
+  const found = words.map(w => sql`(instr(lower(coalesce(${i.number}, '')), ${w}) > 0 OR instr(lower(${i.billToName}), ${w}) > 0)`)
+  const where = and(read.where(), eq(i.direction, 'in'), waiting, ...found)
+  const db = useDb()
+  const rows = await db.select({
+    id: i.id, kind: i.kind, number: i.number, supplier: i.billToName, issueOn: i.issueOn, dueOn: i.dueOn, totalMinor: i.totalMinor,
+    allocatedMinor: i.allocatedMinor, state: i.state, currency: i.currency, mine: sql<number>`${ownSql}`,
+  }).from(i).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
+  const [{ n: total }] = await db.select({ n: count() }).from(i).where(where) as [{ n: number }]
+  return {
+    total,
+    canApprove: approver.allowed,
+    rows: rows.map(r => ({
+      ...r,
+      mine: !!r.mine,
+      mayApprove: approver.allowed && r.state === 'submitted' && !r.mine,
+      canPay: payer.allowed && r.kind === 'invoice' && r.state === 'open',
+    })),
+  }
 }
 
 export async function billPowers(actor: Actor, bill: Invoice) {

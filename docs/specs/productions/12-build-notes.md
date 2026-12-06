@@ -45,8 +45,15 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **A source's `label` is a translation key**, shown when that source fails; the screen names it
   above the schedule instead of drawing its entries as empty.
 - **Workspace tabs' labels** are `<module>.workspace-tabs.<name>.label`, as record tabs' are.
-- The Overview shows the leads as "who to ask" and the next three schedule entries; tasks and the
-  latest show report join with their stories. The Team tab has no contact sheet until PD-08.
+- The Overview shows my open tasks on the production (the first five, soonest first, ticked in
+  place with Undo, and "All tasks" to the Tasks tab), the next three schedule entries with "Whole
+  schedule", the show reports that want attention (late, then drafts) and the last one submitted, each
+  opening on the Show reports tab, and the leads as "who to ask". The Team tab has no contact sheet
+  until PD-08. A lead (`productions.team.manage`, `Workspace.canManage`) gets S1 itself on the
+  workspace's Team tab, above the contact sheet, so a producer runs the team without the console.
+- **My productions (S13)** lists my open tasks across every production I am on above the productions
+  themselves, each with its production, overdue ones flagged, ticked in place with Undo
+  (`useMyTasks`, reading each production's tasks page).
 
 ## Templates and tasks (PD-11 to PD-17)
 
@@ -69,7 +76,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Closes when.** A reference names something a module knows (part 3). Productions and core close
   `team:<position>`, `core:published`, `core:poster` (on `core.production.updated`) and
   `box-office:on-sale` (on `box-office.performance.opened`). A reference is refused if it matches no
-  pattern; one whose module is off is kept and shown as not available, and closes nothing.
+  pattern; one whose module is off is kept and shown as not available on the template, and closes
+  nothing; a production's Tasks tab shows no rule chip for it, since the task is ticked by hand.
   `licence:*`, `reports:*`, `document:*` and `call:*` are accepted and wait for their stories or
   modules. A task closed by a reference reopens if it stops holding (the last holder leaves, the
   production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
@@ -77,7 +85,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Screens.** Production templates are under Programme (`/console/programme/templates`); a
   template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
-  tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
+  tick with Undo, and a menu (also on right click) for not needed (with Undo), reopen and edit. Somebody who
+  works tasks but does not run the production, and has an open one of their own, starts on Mine.
 - **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
   departments), owner (each position or person owning a task) and due: overdue, in the next seven
   days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
@@ -123,10 +132,12 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   not needed or held by the company; **licence:return-sent** also needs every granted royalty licence's
   return sent. Productions announces `productions.licence.state-changed` and hears it itself, so
   the tasks settle from the committed state.
-- **Screens.** The Rights tab (record tab and workspace) has one card per licence with its state,
-  next step, terms, warnings and the billing line as the public will see it. Licences
-  (`/console/programme/licences`) lists every licence, needing action first, by state or with a
-  return outstanding.
+- **Screens.** The Rights tab (record tab and workspace) opens with whether the rights are secured
+  and Add licence, then gives each licence a section of its own with its state, next step, terms,
+  warnings and the billing line as the public will see it; its fees, materials and return are titled
+  groups within it. Licences (`/console/programme/licences`) lists every licence, needing action
+  first, with its state as a badge, filtered by state or with a return outstanding; both filters
+  are in the address.
 
 ## Licence money: fees, materials, the return and billing (PD-24 to PD-27)
 
@@ -178,7 +189,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   `front-of-house.timing.recorded` { performanceId, timingId, kind, at } on record and correction.
   Curtain up fills act 1 up, the interval act 1 down and act 2 up, curtain down the last act up's down;
   a correction moves a prefill only while it is still Front of house's.
-- **Submit** needs act 1 up and the last act down, or a show stop, and says what is missing. It fixes
+- **Submit** needs act 1 up and the last act down, or a show stop, and says what is missing. The
+  button is never disabled for that: pressing it early names what is still to record, beside it. It fixes
   the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
   holds, and each interval. Each action note becomes a task for its department with no owner, due on
   the next performance's show day or the day after the last, pointing back at its note.
@@ -203,7 +215,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `/live/show-report` lists tonight's performances whose report the person writes;
   `/live/show-report/<performance>` is S20. Taps and notes go through live mode's queue, each with its
   own id as the idempotency key, so a batch sent twice writes once; a write the server refuses is
-  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued.
+  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued,
+  and says so under the button. The note's department and words are labelled fields; Add a note pressed
+  with nothing written says the note is needed rather than staying greyed out.
 - Practice: scenario `productions.show-report` with sample set `productions.show-report` (curtain up
   from front of house and two notes, one an action) and checks for the act times and the submit.
 - The offline replay test of part 8 is `tests/e2e/productions-show-report-offline.spec.ts`: three
@@ -233,7 +247,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   `core.requirement` options; with Training off the field is hidden and stored refs read "Not checked".
 - The check runs as it is drawn, not stored: the team read asks `requirements.check` for every current
   member of a position with refs, at the later of now and the production's first performance, with
-  `whenUnavailable: 'met'`, and leads see "Training needed" with the source's reasons. Because nothing
+  `whenUnavailable: 'met'`, and leads see "Training needed" with the source's reasons under the row
+  (written out, not a tooltip, so a phone and a keyboard read them too). Because nothing
   is stored, Training's record events need no listener: the next read is the re-check. The first
   rehearsal call joins the "later of" once Rehearsals exists.
 - The add and change forms ask `GET /api/productions/<id>/team/training` when the person or position

@@ -99,7 +99,8 @@ const { printedAt, print, download, downloading, canDownload } = usePrint(() => 
           :subtitle="t('bar.chart.description')"
           :printed-at="printedAt"
           orientation="landscape"
-          class="space-y-8"
+          margins="narrow"
+          class="space-y-8 print:space-y-3"
         >
           <UAlert
             v-if="!data.complete"
@@ -127,7 +128,7 @@ const { printedAt, print, download, downloading, canDownload } = usePrint(() => 
           <section
             v-for="outlet in data.outlets"
             :key="outlet.id"
-            class="space-y-4 break-after-page"
+            class="space-y-4 [section~&]:break-before-page print:space-y-2"
           >
             <h2 class="text-xl font-semibold">
               {{ outlet.name }}
@@ -140,7 +141,7 @@ const { printedAt, print, download, downloading, canDownload } = usePrint(() => 
               frame="max-h-[85dvh]"
             />
           </section>
-          <p class="text-sm text-muted">
+          <p class="text-sm text-muted print:text-xs">
             {{ t('bar.chart.footer') }}
           </p>
         </PrintSheet>
@@ -148,13 +149,3 @@ const { printedAt, print, download, downloading, canDownload } = usePrint(() => 
     </UPage>
   </UContainer>
 </template>
-
-<style>
-/* Printed for the bar: the chart on its sheet only, without the site's own header and footer. */
-@media print {
-  header:not(.print-sheet header),
-  footer {
-    display: none !important;
-  }
-}
-</style>

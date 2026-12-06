@@ -27,6 +27,7 @@ const { t } = useT()
     </p>
     <RecordList
       v-else
+      :label="t('programme-planning.tray.title')"
       flush
     >
       <ProgrammePlanningTrayEntry

@@ -160,8 +160,13 @@ the build differs from the parts above:
   is checked before it can be attached; the screen waits for the check. Submitting needs the file,
   the supplier's number and date, and a line with an amount. With no due date given, the bill falls
   due after the usual terms.
-- Lines take any active expense account in the ledger, from every module. While VAT-registered each
-  line keeps the VAT typed from the supplier's invoice (I-43); with none typed it takes the rate's.
+- Lines take an active expense account that Invoicing posts to (I-07): its own, and any added on
+  Finance's Accounts screen for Invoicing. Another module's expense account (such as Budgets'
+  `budgets.expenses` or Payments' fees) is not offered, since only an account's own module may post
+  to it; a line coded to one is refused with `invoicing.line.account` (422) when the bill is saved,
+  and a submitted bill that still has one is refused at approval (409) so it can be sent back. While
+  VAT-registered each line keeps the VAT typed from the supplier's invoice (I-43); with none typed it
+  takes the rate's.
 - I-10 is a guard in the service over the logger's merged accounts, so it binds an Owner too. A send
   back needs a reason, which is kept in `returned_note` and shown on the draft until it is submitted
   again.
@@ -224,7 +229,8 @@ tab. Where the build differs from the parts above:
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
 - `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
-  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  give back, and Creditors with open bills, quoting a difference in the theatre's currency through the
+  kit's `moneyFormatter` ("£12.50"); `invoicing.unmapped-accounts` runs each unarchived
   profile's coverage over the whole ledger.
 - `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
   `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
@@ -324,6 +330,14 @@ Where the build differs from the parts above:
   up within the hour rather than by listening to `finance.period.closed`. The slot is claimed by a
   conditional write on `next_due_at`, which moves to the slot after the one sent, so a range that
   waited a month is still sent before the next one.
+- What a run takes (cross-module ruling R3, 5 December 2026). A range of whole periods is read by the
+  period each posting was filed in, as any export is (ruling 1). Any other range, such as a week or a
+  month on quarterly periods, takes what was posted since the schedule's last run, whatever its date:
+  each run takes the postings dated from the schedule's first range up to the end of its own range and
+  posted by the run, less those an earlier run already took. So a refund or invoice dated into a week
+  already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
+  minute before a run is left to the next one, so one still committing is never missed (the run's
+  `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
@@ -378,7 +392,7 @@ Where the build differs from the parts above:
   party; a raised invoice out takes the company's reference over the owner's, its reminders and its VAT
   rate; the due date already read the party's days.
 - **Expense account.** The tab also keeps the expense account a new bill line starts on
-  (`default_account_id`), any active expense account bills post to. `GET /api/invoicing/bills/party`
+  (`default_account_id`), any active expense account bills post to (I-07). `GET /api/invoicing/bills/party`
   (`invoicing.bill.log`) answers it with the VAT rate for the bill editor, which fills it in on lines
   with no account when the supplier is chosen.
 - **Parties on documents.** An invoice's customer and a bill's supplier may be a name typed there, a
@@ -427,6 +441,14 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: the invoices list (S1; 2 December 2026)
+
+- **List.** S1 is a `PageList` over `invoicing.invoices` (`shared/lists.ts`): views "Drafts and owed" (the default), "Settled" and "All"; filters state, production (a line's production, through `GET /api/invoicing/productions/lookup`) and the issue date; sorts by due date (the default, so drafts, which have none, come first) and by issue date; columns number, party, issued, due, total, outstanding and state. Credit notes are not listed, as before.
+- **Search.** Every word must be found in the number, the party's name or the reference; the route applies it, so there is no search index.
+- **Row menu.** Open, Send a reminder (or the invoice, if it never went), Record a payment, Make a credit note and Copy number, each only where the viewer may. A payment or credit note opens the invoice with its dialog up (`?then=payment` or `?then=credit`).
+- **Bills (S3).** The same over `invoicing.bills`: views "Not yet paid" (the default), "Waiting for my approval" (only for an approver, who opens on it), "Paid" and "All"; filters state, waiting for my approval, production and the bill's date; search by number or supplier. "Waiting for my approval" holds submitted bills the viewer did not log (rule I-10), and nothing for someone who may not approve. Row menu: Open, Record a payment (opening the bill with its dialog up) and Copy number.
+- **Not built.** A party filter: search finds a party by name. Raised drafts' source tag is not shown in the list.
 
 ## As built: changing an issued invoice (I-15; 2 December 2026)
 

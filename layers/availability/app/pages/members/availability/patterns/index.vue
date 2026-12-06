@@ -69,7 +69,6 @@ async function remove(p: PatternRow) {
           icon="i-lucide-repeat"
           :title="t('availability.patterns.none')"
           :description="t('availability.patterns.none-help')"
-          :action="{ label: t('availability.patterns.new'), icon: 'i-lucide-plus', onClick: () => { adding = true } }"
         />
         <RecordList
           v-else
@@ -83,10 +82,12 @@ async function remove(p: PatternRow) {
             :name="p.label"
             :description="`${covers(p)} · ${summary(p)}`"
           >
-            <RowActions
-              :label="t('availability.patterns.actions', { label: p.label })"
-              :items="[{ label: t('availability.patterns.remove'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => remove(p) }]"
-            />
+            <template #trailing>
+              <RowActions
+                :label="t('availability.patterns.actions', { label: p.label })"
+                :items="[{ label: t('availability.patterns.remove'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => remove(p) }]"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <USlideover

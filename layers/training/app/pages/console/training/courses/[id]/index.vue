@@ -1,6 +1,7 @@
 <!-- K2 A course (training-records part 5, "Console"): the state as a badge, the live version, how long
      training lasts, holders, those lapsing soon and the next session above the tabs Steps, Versions,
-     Sessions, People, Trainers, the forms its quizzes and declarations use, and quiz Results. Publish while a version is in preparation; otherwise "Edit steps" starts the next. -->
+     Sessions (for a course taught at sessions), People, Trainers, notes for trainers, the forms its quizzes
+     and declarations use, and quiz Results. Publish while a version is in preparation; otherwise "Edit steps" starts the next. -->
 <script setup lang="ts">
 import type { CourseView } from '../../../../../composables/useCourseRecord'
 
@@ -13,12 +14,14 @@ const { data, status, error, refresh } = await useAPI<CourseView>(() => `/api/tr
 const { refusal, editing, publishing, primary, onPrimary, actions, summary, recordStatus } = useCourseRecord(id, data, refresh)
 
 const trail = computed(() => [{ label: t('training.navigation.courses.label'), to: '/console/training/courses' }])
+const taught = computed(() => !!data.value && hasSessions(data.value))
 const tabs = computed(() => [
   { id: 'steps', label: t('training.course-record.tab.steps') },
   { id: 'versions', label: t('training.course-record.tab.versions') },
-  ...(data.value?.actions.manage ? [{ id: 'sessions', label: t('training.course-record.tab.sessions') }] : []),
+  ...(data.value?.actions.manage && taught.value ? [{ id: 'sessions', label: t('training.course-record.tab.sessions') }] : []),
   ...(data.value?.actions.people ? [{ id: 'people', label: t('training.course-record.tab.people') }] : []),
   { id: 'trainers', label: t('training.course-record.tab.trainers') },
+  ...(data.value?.actions.manage || data.value?.actions.signOff ? [{ id: 'notes', label: t('training.course-record.tab.notes') }] : []),
   ...(data.value?.actions.manage ? [{ id: 'forms', label: t('training.course-record.tab.forms') }] : []),
   ...(data.value?.actions.manage && data.value.live.some(s => s.kind === 'quiz') ? [{ id: 'results', label: t('training.course-record.tab.results') }] : []),
 ])
@@ -61,6 +64,7 @@ const shown = computed(() => data.value?.preparing
                 v-if="shown.steps.length"
                 :steps="shown.steps"
                 :label="shown.label"
+                flush
                 :course-path="`/console/training/courses/${encodeURIComponent(d.course.id)}`"
               />
               <EmptyState
@@ -70,6 +74,7 @@ const shown = computed(() => data.value?.preparing
                 :description="t('training.course-record.no-steps-description')"
               />
             </PageSection>
+            <TrainingFirstCoursesEditor :course-id="d.course.id" />
           </div>
         </template>
         <template #tab-versions>
@@ -92,6 +97,9 @@ const shown = computed(() => data.value?.preparing
             :manage="d.actions.manage"
             @changed="refresh()"
           />
+        </template>
+        <template #tab-notes>
+          <TrainingCourseNotes :course-id="d.course.id" />
         </template>
         <template #tab-results>
           <TrainingCourseResultsTab :course-id="d.course.id" />

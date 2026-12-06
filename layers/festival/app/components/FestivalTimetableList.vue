@@ -4,7 +4,7 @@
 import type { TimetableColumn, TimetableEntry } from '../../shared/timetable'
 
 const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], showPath: (slug: string) => string, starOf?: (e: TimetableEntry) => boolean | null, filtered?: boolean }>()
-defineEmits<{ star: [id: string] }>()
+const emit = defineEmits<{ star: [id: string], clear: [] }>()
 const { t } = useT()
 const dropIn = computed(() => props.entries.filter(e => e.dropIn))
 const timed = computed(() => props.entries.filter(e => !e.dropIn))
@@ -64,6 +64,7 @@ const where = (e: TimetableEntry) => props.columns.find(c => c.id === e.column)?
       icon="i-lucide-calendar"
       :title="t(filtered ? 'festival.filters.none.title' : 'festival.public.empty.title')"
       :description="t(filtered ? 'festival.filters.none.description' : 'festival.public.empty.description')"
+      :action="filtered ? { label: t('festival.filters.clear'), icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: () => emit('clear') } : undefined"
     />
   </div>
 </template>

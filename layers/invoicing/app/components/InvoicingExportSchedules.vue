@@ -40,6 +40,7 @@ async function remove(s: NonNullable<typeof data.value>['schedules'][number]) {
     <RecordList
       v-else
       :label="t('invoicing.screens.schedules.title')"
+      flush
     >
       <RecordListItem
         v-for="s in data.schedules"

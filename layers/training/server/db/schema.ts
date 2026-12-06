@@ -25,6 +25,9 @@ export const courses = defineTable('training_courses', {
   // Seconds; defaults from training.records.default-valid-for.
   validFor: col.internal(integer('valid_for')),
   selfSignUp: col.internal(integer('self_sign_up', { mode: 'boolean' }).notNull().default(true)),
+  // How to run the course, for its trainers and managers only; never shown to learners. Its length
+  // is the input's limit: a CHECK here would rebuild the table.
+  trainerNotes: col.internal(text('trainer_notes')),
   status: col.internal(text('status', { enum: COURSE_STATES }).notNull().default('unpublished')),
   liveVersionId: col.ref('training_course_versions', { nullable: true }),
   createdBy: col.account('created_by', { role: 'actor' }),
@@ -515,7 +518,23 @@ export const records = defineTable('training_records', {
   ],
 })
 
+// Courses to take first: advisory, shown to learners and trainers, never a refusal.
+export const courseFirst = defineTable('training_course_first', {
+  courseId: col.ref('training_courses'),
+  firstCourseId: col.ref('training_courses'),
+  position: col.internal(integer('position').notNull()),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    primaryKey({ columns: [t.courseId, t.firstCourseId] }),
+    index('training_course_first_first').on(t.firstCourseId),
+    check('training_course_first_not_itself', sql`${t.courseId} != ${t.firstCourseId}`),
+    check('training_course_first_position', sql`${t.position} BETWEEN 1 AND 10`),
+  ],
+})
+
 export const tables = {
-  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers,
+  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers, courseFirst,
   sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records,
 }

@@ -1,10 +1,11 @@
 <!-- M3's Steps tab (amended part 5): each step with the person's progress and its own action by kind.
-     Reading is opened and confirmed here; certificates and declarations open their panel. -->
+     Reading is opened and confirmed here; certificates and declarations open their panel. Each session
+     step shows the place that will count for it, or the session to book (S6: one session per step). -->
 <script setup lang="ts">
-import type { MyStep, StepAction } from '../../server/learner'
+import type { LearnerCourse, MyStep, StepAction } from '../../server/learner'
 import type { EvidenceStep } from '../composables/useEvidenceForm'
 
-const props = defineProps<{ courseId: string, slug: string, steps: MyStep[], sessions: number }>()
+const props = defineProps<{ courseId: string, slug: string, steps: MyStep[], sessions: LearnerCourse['sessions'] }>()
 const emit = defineEmits<{ sessions: [], evidence: [step: EvidenceStep], changed: [] }>()
 const { t } = useT()
 const { dateTime } = useDates()
@@ -30,11 +31,16 @@ async function confirmReading(step: MyStep) {
   }
 }
 
+const toBook = computed(() => sessionToBook(props.sessions))
+// Only the first session step without a place offers a session; the ones after it follow on.
+const firstUnplaced = computed(() => props.steps.find(s => s.action.kind === 'session' && !s.met && !s.action.place)?.id)
+const sessionLine = (step: MyStep) => step.id === firstUnplaced.value ? t('training.steps.next-session', { when: dateTime(toBook.value!.startsAt) }) : t('training.steps.later-session')
+
 type Action<K extends StepAction['kind']> = Extract<StepAction, { kind: K }>
 const evidenceLine = (a: Action<'certificate' | 'declaration'>) => a.lastReason ? t('training.steps.not-approved', { reason: a.lastReason }) : undefined
 /** What happens next on an unfinished step, one line per kind. */
 const NEXT: { [K in StepAction['kind']]: (a: Action<K>) => string | undefined } = {
-  session: a => a.place ? t('training.steps.place', { state: t(`training.place-states.${a.place.state}`), when: dateTime(a.place.startsAt) }) : props.sessions ? undefined : t('training.steps.no-sessions'),
+  session: a => a.place ? t('training.steps.place', { state: t(`training.place-states.${a.place.state}`), when: dateTime(a.place.startsAt) }) : !toBook.value ? t('training.steps.no-sessions') : undefined,
   trainer: () => t('training.steps.trainer'),
   reading: () => undefined,
   lesson: a => a.reached ? t('training.steps.sections', { reached: a.reached, sections: a.sections }) : t('training.steps.lesson'),
@@ -48,15 +54,23 @@ const NEXT: { [K in StepAction['kind']]: (a: Action<K>) => string | undefined } 
 function progress(step: MyStep): string | undefined {
   if (step.met) return undefined
   if (step.needed > 1) return t('training.steps.times', { done: step.done, needed: step.needed })
+  if (step.action.kind === 'session' && !step.action.place && toBook.value) return sessionLine(step)
   return (NEXT[step.action.kind] as (a: StepAction) => string | undefined)(step.action)
 }
 const online = (step: MyStep) => onlineStep(step, props.slug)
+const manySessions = computed(() => props.steps.filter(s => s.kind === 'session').length > 1)
 const evidence = (step: MyStep) => step.action.kind === 'certificate' || step.action.kind === 'declaration' ? { id: step.id, title: step.title, action: step.action } : null
 </script>
 
 <template>
   <div class="space-y-3">
     <RefusalNotice :refusal="refusal" />
+    <p
+      v-if="manySessions"
+      class="text-sm text-muted"
+    >
+      {{ t('training.steps.session-each') }}
+    </p>
     <RecordList :label="t('training.course.steps')">
       <RecordListItem
         v-for="s in steps"
@@ -78,11 +92,11 @@ const evidence = (step: MyStep) => step.action.kind === 'certificate' || step.ac
             :to="`/members/training/sessions/${encodeURIComponent(s.action.place.sessionId)}`"
           />
         </template>
-        <template v-else-if="s.action.kind === 'session' && sessions">
+        <template v-else-if="s.action.kind === 'session' && toBook && s.id === firstUnplaced">
           <UButton
             color="neutral"
             variant="outline"
-            :label="t('training.steps.sign-up')"
+            :label="t('training.steps.choose-session')"
             @click="emit('sessions')"
           />
         </template>

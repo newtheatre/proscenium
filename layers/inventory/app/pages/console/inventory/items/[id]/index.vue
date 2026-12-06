@@ -18,11 +18,21 @@ async function proposeIt(draft: DisposalDraft) {
 }
 
 const editable = computed(() => !!data.value?.editable && data.value.item.state !== 'disposed')
-const primary = computed(() => editable.value ? { label: t('inventory.item.edit'), icon: 'i-lucide-pencil', to: `/console/inventory/items/${id.value}/edit` } : undefined)
+// A label scanned on the floor lands here, so the likeliest next step leads: take it back when it is
+// out, otherwise edit it, otherwise report a fault.
+const edit = computed(() => editable.value ? { label: t('inventory.item.edit'), icon: 'i-lucide-pencil', to: `/console/inventory/items/${id.value}/edit` } : undefined)
+const takeBack = computed(() => data.value?.loan && data.value.issuing ? { label: t('inventory.item.take-back'), icon: 'i-lucide-undo-2', to: `/console/inventory/desk?code=${encodeURIComponent(data.value.item.tag)}` } : undefined)
+const report = computed(() => data.value?.reporting && data.value.item.state !== 'disposed' ? { label: t('inventory.fault.report'), icon: 'i-lucide-triangle-alert', to: `/console/inventory/faults/new?item=${encodeURIComponent(id.value)}` } : undefined)
+const lend = computed(() => {
+  const d = data.value
+  return d?.lending && d.item.lendable && d.item.state === 'active' && !d.item.onLoan ? { label: t('inventory.item.lend'), icon: 'i-lucide-hand-helping', to: `/console/inventory/loans/new?item=${encodeURIComponent(id.value)}` } : undefined
+})
+const primary = computed(() => takeBack.value ?? edit.value ?? report.value)
 const actions = computed(() => [
+  [primary.value === edit.value ? undefined : edit.value, lend.value].filter(a => a !== undefined),
   [{ label: t('inventory.labels.print-one'), icon: 'i-lucide-qr-code', to: `/console/inventory/labels?items=${encodeURIComponent(id.value)}` }],
   editable.value && data.value ? [{ label: t('inventory.items.move'), icon: 'i-lucide-move', onSelect: () => { moving.value = [data.value!.item] } }] : [],
-  data.value?.reporting && data.value.item.state !== 'disposed' ? [{ label: t('inventory.fault.report'), icon: 'i-lucide-triangle-alert', to: `/console/inventory/faults/new?item=${encodeURIComponent(id.value)}` }] : [],
+  report.value && primary.value !== report.value ? [report.value] : [],
   editable.value && !data.value?.disposal ? [{ label: t('inventory.disposal.propose'), icon: 'i-lucide-archive-x', color: 'error' as const, onSelect: () => { disposing.value = true } }] : [],
 ].filter(group => group.length))
 const trail = computed(() => [{ label: t('inventory.navigation.items.label'), to: '/console/inventory' }])
@@ -72,7 +82,10 @@ const tabs = computed(() => [
                 />
               </template>
             </UAlert>
-            <RefusalNotice :refusal="disposalRefusal" />
+            <RefusalNotice
+              v-if="!disposing"
+              :refusal="disposalRefusal"
+            />
             <MarkdownText
               v-if="d.item.description"
               :text="d.item.description"
@@ -101,7 +114,10 @@ const tabs = computed(() => [
               v-if="d.item.contents.length"
               :title="t('inventory.item.contents')"
             >
-              <RecordList :label="t('inventory.item.contents')">
+              <RecordList
+                flush
+                :label="t('inventory.item.contents')"
+              >
                 <RecordListItem
                   v-for="c in d.item.contents"
                   :key="c.id"
@@ -143,6 +159,7 @@ const tabs = computed(() => [
         :item="d.item"
         :methods="methodItems(d.item)"
         :busy="disposalBusy"
+        :refusal="disposalRefusal"
         @save="proposeIt"
       />
     </template>

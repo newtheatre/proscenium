@@ -140,18 +140,30 @@
     --ui-info: var(--ui-color-info-800);
   }
   body { background: #fff; }
-  /* A page drawn in PrintSheet heads itself, so the console's bar and toolbar stay off the paper. */
-  html:has(.print-sheet) .print-frame-head { display: none; }
+  /* A page drawn in PrintSheet prints the sheet alone: the shell's header, banners, toasts and
+     anything else that neither holds the sheet nor sits in it stay off the paper. */
+  html:has(.print-sheet) body :not(.print-sheet, .print-sheet *, :has(.print-sheet)) { display: none !important; }
+  /* The page's margins are the sheet's only margins: the wrappers around it give up their padding. */
+  html:has(.print-sheet) body :has(.print-sheet) { margin: 0 !important; padding: 0 !important; max-width: none !important; }
 }
 
-/* A4 for every printout; a sheet names a landscape page or a labels page (narrow margins, no foot).
-   PrintSheet writes the foot into the default page's margin boxes. */
+/* QrCode's size when its page names none: a width class on it always wins. */
+@layer components {
+  :where(.qr-code) { width: 14rem; }
+}
+
+/* A4 for every printout; a sheet names a landscape page, a narrow-margined one for a dense chart, or a
+   labels page (narrow margins, no foot). PrintSheet writes the foot into every page's margin boxes. */
 @page { size: A4; margin: 14mm 14mm 16mm; }
 @page landscape { size: A4 landscape; }
+@page narrow { margin: 8mm 8mm 11mm; }
+@page landscape-narrow { size: A4 landscape; margin: 8mm 8mm 11mm; }
 @page labels {
   margin: 8mm;
   @bottom-left { content: none; }
   @bottom-right { content: none; }
 }
 .print-sheet[data-orientation='landscape'] { page: landscape; }
+.print-sheet[data-margins='narrow'] { page: narrow; }
+.print-sheet[data-orientation='landscape'][data-margins='narrow'] { page: landscape-narrow; }
 .print-sheet[data-variant='labels'] { page: labels; }

@@ -21,6 +21,8 @@ export const courseInput = z.object({
 })
 export type CourseInput = z.infer<typeof courseInput>
 export const courseChange = courseInput.partial()
+// Markdown, as a lesson section's body is; empty clears it.
+export const trainerNotesInput = z.object({ notes: optionalText(20000) }).strict() // not-policy: a lesson section's limit
 export type CourseChange = z.infer<typeof courseChange>
 
 const common = {
@@ -211,3 +213,8 @@ export const matrixQuery = z.object({
   within: z.enum(LAPSING_WITHIN).optional(),
   page: z.coerce.number().int().min(1).max(200).default(1), // not-policy: the deepest a matrix pages
 })
+
+export const firstCoursesInput = z.object({
+  courseIds: z.array(z.string().min(1).max(64)).max(10) // not-policy: the schema's limit
+    .refine(ids => new Set(ids).size === ids.length, 'Name each course once.'),
+}).strict()

@@ -1,5 +1,5 @@
-<!-- One licence on the Rights tab (S4): the work and its holder, its state, the next step, and once granted its
-     terms, warnings, the billing line as the public page shows it, fees, materials and the return. -->
+<!-- One licence on the Rights tab (S4), a section of its own: the work and its holder, its state, the next step,
+     and once granted its terms, warnings, the billing line as the public page shows it, fees, materials and the return. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { SECURED_STATES } from '../../shared/rights'
@@ -12,9 +12,6 @@ const { t } = useT()
 const { day } = useDates()
 const { money } = useMoneyText()
 const l = computed(() => props.licence)
-const TONE: Record<LicenceState, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
-  'to-apply': 'warning', 'applied': 'info', 'granted': 'success', 'refused': 'danger', 'withdrawn': 'neutral', 'not-needed': 'success', 'held-by-company': 'success',
-}
 const NEXT: Partial<Record<LicenceState, LicenceMove>> = { 'to-apply': 'apply', 'applied': 'grant', 'refused': 'apply' }
 const next = computed(() => NEXT[l.value.state])
 const secured = computed(() => (SECURED_STATES as readonly string[]).includes(l.value.state))
@@ -53,18 +50,13 @@ const subtitle = computed(() => [l.value.authors, l.value.rightsHolderName, t(`p
 </script>
 
 <template>
-  <UCard :ui="{ body: 'space-y-4' }">
-    <div class="flex items-start gap-3">
-      <div class="min-w-0 flex-1">
-        <p class="font-medium text-highlighted">
-          {{ l.workTitle }}
-        </p>
-        <p class="text-sm text-muted">
-          {{ subtitle }}
-        </p>
-      </div>
+  <PageSection
+    :title="l.workTitle"
+    :description="subtitle"
+  >
+    <template #actions>
       <StatusBadge
-        :tone="TONE[l.state]"
+        :tone="licenceTone(l.state)"
         :label="t(`productions.licences.states.${l.state}`)"
       />
       <RowActions
@@ -72,7 +64,7 @@ const subtitle = computed(() => [l.value.authors, l.value.rightsHolderName, t(`p
         :items="actions"
         :label="t('productions.licences.actions', { title: l.workTitle })"
       />
-    </div>
+    </template>
     <p
       v-if="l.state === 'not-needed' && l.notNeededReason"
       class="text-sm text-muted"
@@ -99,7 +91,7 @@ const subtitle = computed(() => [l.value.authors, l.value.rightsHolderName, t(`p
     </p>
     <div
       v-if="l.billingWording"
-      class="rounded-md border border-default p-3 text-sm"
+      class="text-sm"
     >
       <p class="text-xs text-muted">
         {{ secured ? t('productions.licences.on-public-page') : t('productions.licences.shown-once-secured') }}
@@ -130,15 +122,15 @@ const subtitle = computed(() => [l.value.authors, l.value.rightsHolderName, t(`p
         @changed="emit('changed')"
       />
     </template>
-    <div
+    <template
       v-if="canManage && next"
-      class="flex"
+      #footer
     >
       <UButton
         :label="t(`productions.licences.next.${next}`)"
         variant="outline"
         @click="emit('move', next)"
       />
-    </div>
-  </UCard>
+    </template>
+  </PageSection>
 </template>

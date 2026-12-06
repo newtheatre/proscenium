@@ -1,11 +1,11 @@
 <!-- A new due-back date for a loan (L10): the department's "Change due date", or a borrower's
      "Ask for more time", which needs a date after the one it has. -->
 <script setup lang="ts">
-const props = defineProps<{ title: string, help: string, action: string, dueBackOn: string, later?: boolean }>()
-const emit = defineEmits<{ pick: [dueBackOn: string] }>()
+const props = defineProps<{ title: string, help: string, action: string, dueBackOn: string, later?: boolean, refusal?: Refusal | null, save: (dueBackOn: string) => Promise<unknown> }>()
 const open = defineModel<boolean>('open', { default: false })
 const { t } = useT()
 const date = ref<string | null>(null)
+const dueBackForm = useFormRef('dueBackForm')
 watch(open, (now) => { if (now) date.value = null })
 
 function validate() {
@@ -23,11 +23,14 @@ function validate() {
     <template #body>
       <UForm
         id="inventory-due-back"
+        ref="dueBackForm"
+        class="space-y-4"
         :state="{ dueBackOn: date }"
         :validate="validate"
         novalidate
-        @submit="emit('pick', date!)"
+        @submit="save(date!)"
       >
+        <RefusalNotice :refusal="refusal ?? null" />
         <UFormField
           name="dueBackOn"
           :label="t('inventory.kit.due-back-on')"
@@ -44,6 +47,7 @@ function validate() {
       <UButton
         type="submit"
         form="inventory-due-back"
+        :loading="dueBackForm?.loading"
         :label="action"
       />
     </template>
