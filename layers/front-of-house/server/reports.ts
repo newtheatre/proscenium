@@ -4,7 +4,7 @@
 // reports. After it the row cannot change; a correction is an addendum.
 import { all, first, newId, nowMs, refuse, siteUrl, theatreTimeZone, usePoint, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { getPerformance, holdersOf, notify } from '#modules/core'
+import { getPerformance, holdersOf, notify, type NotifyRecipient } from '#modules/core'
 import { AUTHORITY_STATES, type NOTE_TOPICS } from './db/schema'
 import { reference } from './incidents'
 import type { ReportSection } from './points/report-section'
@@ -264,18 +264,19 @@ export async function setOutcome(unit: UnitView, assignmentId: string, input: { 
 export async function chaseReports(unit: UnitView): Promise<number> {
   const after = await useSetting('front-of-house.night-report.sign-off-by') as number
   const drafts = await all<{ performance_id: string }>('SELECT performance_id FROM front_of_house_night_reports WHERE state = \'draft\'')
+  const day = new Date(nowMs()).toISOString().slice(0, 10) // not-policy: the length of a date
+  const to: NotifyRecipient[] = []
   let sent = 0
   for (const d of drafts) {
     const performance = await getPerformance(d.performance_id)
     if (nowMs() - performance.endsAt < after * 1000) continue // not-policy: seconds to milliseconds
     const managers = await holdersOf('front-of-house.night-report.sign-off', ['core.performance', d.performance_id] as const)
     if (!managers.length) continue
-    await notify(unit, 'front-of-house.night-report-unsigned', {
-      to: managers,
-      variables: { show: performance.productionTitle, performance: d.performance_id, ...await reportWords(d.performance_id, performance.startsAt) },
-      dedupeKey: `unsigned:${d.performance_id}:${new Date(nowMs()).toISOString().slice(0, 10)}`,
-    })
+    const variables = { show: performance.productionTitle, performance: d.performance_id, ...await reportWords(d.performance_id, performance.startsAt) }
+    for (const accountId of managers) to.push({ accountId, variables, dedupeKey: `unsigned:${d.performance_id}:${day}` })
     sent++
   }
+  // Every night in one message call, so a backlog of unsigned nights still fits one unit.
+  if (to.length) await notify(unit, 'front-of-house.night-report-unsigned', { to })
   return sent
 }
