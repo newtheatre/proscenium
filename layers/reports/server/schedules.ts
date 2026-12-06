@@ -94,7 +94,8 @@ function dayFits(cadence: Cadence, day: number | null): boolean {
 async function checked(actor: Actor, input: ScheduleInput): Promise<{ scopeId: string | null, saved: boolean, recipients: string[] }> {
   const view = await viewOf(input.report, actor, { scope: input.scope as never, period: input.periodRule })
   if (view.kind === 'people') refuse('reports.people.not-shareable', 'A report about named people cannot be scheduled.', { status: 422 })
-  if (view.scopeKind !== 'none' && !view.scope.id) refuse('reports.schedule.no-scope', 'A schedule needs a fixed record: choose what the report is about.', { status: 422, fields: { scope: 'Choose one.' } })
+  // The production playing now moves on, so a schedule names its record (K5).
+  if (view.scopeKind !== 'none' && (!view.scope.id || view.scope.current)) refuse('reports.schedule.no-scope', 'A schedule needs a fixed record: choose what the report is about.', { status: 422, fields: { scope: 'Choose one.' } })
   if (!dayFits(input.cadence, input.onDay ?? null)) refuse('reports.schedule.day', 'Choose the day it sends.', { status: 422, fields: { onDay: 'Choose a day.' } })
   const recipients = [...new Set(input.recipients)]
   if (!recipients.length) refuse('reports.schedule.no-one', 'Choose who it goes to.', { status: 422, fields: { recipients: 'Choose at least one person.' } })
