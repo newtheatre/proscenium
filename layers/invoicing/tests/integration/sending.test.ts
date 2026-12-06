@@ -10,6 +10,7 @@ import listPost from '../../server/api/invoicing/invoices/index.post'
 import oneGet from '../../server/api/invoicing/invoices/[id].get'
 import issuePost from '../../server/api/invoicing/invoices/[id]/issue.post'
 import sendPost from '../../server/api/invoicing/invoices/[id]/send.post'
+import linkPost from '../../server/api/invoicing/invoices/[id]/link.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
 import publicGet from '../../server/api/invoicing/pay/[token].get'
 import publicPdf from '../../server/api/invoicing/pay/[token]/pdf.get'
@@ -30,6 +31,7 @@ const handle = server({
   'GET /api/invoicing/invoices/:id': oneGet,
   'POST /api/invoicing/invoices/:id/issue': issuePost,
   'POST /api/invoicing/invoices/:id/send': sendPost,
+  'POST /api/invoicing/invoices/:id/link': linkPost,
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
   'GET /api/invoicing/pay/:token': publicGet,
   'GET /api/invoicing/pay/:token/pdf': publicPdf,
@@ -162,6 +164,41 @@ describe('the public invoice', () => {
     // Paid, it shows nothing owed.
     expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })).status).toBe(200)
     expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, { kind: 'anonymous' } as never)).body.owedMinor).toBe(0)
+  })
+})
+
+describe('copying the payment link (IE-11a)', () => {
+  const anonymous = { kind: 'anonymous' } as never
+  const tokenIn = (url: string) => url.replace('https://theatre.example/invoice/', '')
+
+  it('answers the link already sent while it lasts, so the emailed one keeps working', async () => {
+    const { id } = await issued()
+    await deliver()
+    const sent = await tokenOf(id)
+    const copied = await json('POST', `/api/invoicing/invoices/${id}/link`, {})
+    expect(copied.status, JSON.stringify(copied.body)).toBe(200)
+    expect(copied.body.url).toBe(`https://theatre.example/invoice/${sent}`)
+    expect((await rows("SELECT 1 FROM core_audit WHERE record_type = 'invoicing.invoice' AND record_id = ? AND detail LIKE '%paymentLink%'", id)).length).toBe(1)
+    expect((await json('POST', `/api/invoicing/invoices/${id}/link`, {}, viewer)).status).toBe(403)
+  })
+
+  it('makes a fresh link when none was sent or the last has lapsed, and the lapsed one opens nothing', async () => {
+    const { id } = await issued({ send: false })
+    await deliver()
+    const first = tokenIn((await json('POST', `/api/invoicing/invoices/${id}/link`, {})).body.url)
+    expect((await json('GET', `/api/invoicing/pay/${first}`, undefined, anonymous)).status).toBe(200)
+    advanceClock(181 * DAY)
+    const fresh = tokenIn((await json('POST', `/api/invoicing/invoices/${id}/link`, {})).body.url)
+    expect(fresh).not.toBe(first)
+    expect((await json('GET', `/api/invoicing/pay/${first}`, undefined, anonymous)).status).toBe(404)
+    expect((await json('GET', `/api/invoicing/pay/${fresh}`, undefined, anonymous)).status).toBe(200)
+    setClock(NOV_24)
+  })
+
+  it('has no link once nothing is owed', async () => {
+    const { id } = await issued({ send: false })
+    expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })).status).toBe(200)
+    expect((await json('POST', `/api/invoicing/invoices/${id}/link`, {})).body.code).toBe('invoicing.invoice.nothing-owed')
   })
 })
 

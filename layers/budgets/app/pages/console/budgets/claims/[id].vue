@@ -2,7 +2,8 @@
      category confirmed and the amount approved, less with a reason. Over budget the button says by how
      much and only the treasurer has it; a holder sees who it needs. Above the second-approval amount
      the treasurer, someone else, approves again. Sending back and declining ask for a note the
-     claimant reads; the treasurer voids an approved, unpaid claim with one. -->
+     claimant reads; the treasurer voids an approved, unpaid claim with one. A payer records an approved
+     claim paid from here, as from Payments to make. -->
 <script setup lang="ts">
 import type { ClaimItem } from '../../../../composables/useClaim'
 
@@ -12,9 +13,11 @@ type NoteKind = 'return' | 'decline' | 'void'
 type RefusalShown = ReturnType<typeof toRefusal>
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { day } = useDates()
 const text = useBudgetText()
 const { data, status, error, refresh, act, title } = await useClaim()
+const { group: payGroup, outside: payOutside, paying, action: payAction, recorded: paymentRecorded } = useClaimPayment(data, refresh)
 const { data: choices } = await useAPI<{ lines: OfferedLine[], categories: Category[] }>('/api/budgets/claims/choices', { key: 'budgets:claim-choices' })
 
 const yours = computed(() => new Set(data.value?.review?.yours ?? []))
@@ -77,6 +80,7 @@ async function sendNote() {
   if (kind !== 'void') await backToQueue()
 }
 const actions = computed(() => [
+  ...payAction.value,
   ...((deciding.value && mayApprove.value) || second.value ? [{ label: approveLabel.value, icon: 'i-lucide-check', onSelect: approve }] : []),
   ...(mayDecide.value ? [{ label: t('budgets.screens.claims.return'), icon: 'i-lucide-undo-2', onSelect: () => openNote('return') }] : []),
 ])
@@ -89,7 +93,7 @@ const menu = computed(() => [
 <template>
   <PageFrame
     :title="title"
-    :trail="[{ label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
+    :trail="[...budgetsCrumb, { label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
   >
     <template #primary>
       <PageActions
@@ -191,6 +195,13 @@ const menu = computed(() => [
       </div>
     </DataBoundary>
 
+    <BudgetsRecordPaymentDialog
+      v-model:open="paying"
+      :group="payGroup"
+      :claims="payGroup?.claims ?? []"
+      :outside="payOutside"
+      @recorded="paymentRecorded"
+    />
     <UModal
       :open="!!noting"
       :title="noting ? t(`budgets.screens.claims.${noting}`) : ''"

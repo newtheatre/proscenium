@@ -1,4 +1,4 @@
-// What the claimant does to their own claim on its page: remove an item, choose how they are paid,
+// What the claimant does to their own claim on its page: remove an item, choose how they are paid, rename,
 // withdraw, and submit. Removing and withdrawing ask first; a refusal is said, never swallowed. A
 // submit the server refuses for an item marks that item, so the claimant sees which one to finish.
 import type { Ref } from 'vue'
@@ -27,6 +27,12 @@ export function useClaimantActions(id: Ref<string>, data: Ref<ClaimView | null |
     await $api(`/api/budgets/claims/${id.value}` as string, { method: 'PATCH', body: { title: claim.title, requestId: claim.requestId, payRoute } }).catch(complain)
     await refresh()
   }
+  // Renaming refuses into the dialog that asked, so the claimant sees why beside the name.
+  async function rename(title: string) {
+    const claim = data.value!.claim
+    await $api(`/api/budgets/claims/${id.value}` as string, { method: 'PATCH', body: { title, requestId: claim.requestId, payRoute: claim.payRoute } })
+    await refresh()
+  }
   async function withdraw() {
     const sure = await confirm({ verb: t('budgets.screens.claims.withdraw'), thing: data.value!.claim.title, consequence: t('budgets.screens.claims.withdraw-consequence'), button: t('budgets.screens.claims.withdraw') })
     if (sure) await act('/withdraw', {}, 'budgets.screens.claims.withdrawn')
@@ -51,5 +57,5 @@ export function useClaimantActions(id: Ref<string>, data: Ref<ClaimView | null |
       await refresh()
     }
   }
-  return { problems, removeItem, setRoute, withdraw, submit }
+  return { problems, removeItem, setRoute, rename, withdraw, submit }
 }

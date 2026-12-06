@@ -1,5 +1,6 @@
 <!-- Expenses in the members' area (BC-15, BC-19): the person's own claims and requests to spend, open
-     ones first, each with where it has got to. "Make a claim" starts a draft and opens it; "Ask to
+     ones first, each with where it has got to. "Make a claim" opens the first item, and saving it makes the
+     draft and opens it; "Ask to
      spend" makes a request; a request nothing has been spent against can be withdrawn. -->
 <script setup lang="ts">
 import type { ClaimState } from '../../../composables/useBudgetText'
@@ -7,13 +8,16 @@ import type { MyClaim } from '../../../components/BudgetsMyClaimRow.vue'
 import type { MyRequest, RequestState } from '../../../components/BudgetsMyRequestRow.vue'
 
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
+interface Category { id: string, name: string, description: string }
+interface TaxCode { code: string, label: string, rateBp: number }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ canClaim: boolean, canRequest: boolean, claims: MyClaim[], requests: MyRequest[], lines: OfferedLine[] }>('/api/budgets/expenses', { key: 'budgets:expenses' })
+const { data, status, error, refresh } = await useAPI<{ canClaim: boolean, canRequest: boolean, claims: MyClaim[], requests: MyRequest[], lines: OfferedLine[], categories: Category[], taxCodes: TaxCode[] }>('/api/budgets/expenses', { key: 'budgets:expenses' })
+const { currency } = await useMoney()
 const asking = ref(false)
 const claiming = ref(false)
 const approvedRequests = computed(() => (data.value?.requests ?? []).filter(r => r.state === 'approved'))
@@ -127,9 +131,16 @@ async function asked() {
         </CollapsibleDivider>
       </div>
     </DataBoundary>
-    <BudgetsClaimNewDialog
+    <BudgetsClaimItemDialog
       v-model:open="claiming"
+      :claim-id="null"
+      :item="null"
+      :lines="data?.lines ?? []"
+      :categories="data?.categories ?? []"
+      :tax-codes="data?.taxCodes ?? []"
       :requests="approvedRequests"
+      :currency="currency"
+      @saved="(claimId: string) => navigateTo(`/members/expenses/claims/${claimId}`)"
     />
     <BudgetsRequestDialog
       v-model:open="asking"

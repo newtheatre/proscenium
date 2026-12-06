@@ -6,6 +6,7 @@
 import type { PayGroup } from '../../../composables/usePaymentsToMake'
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { day } = useDates()
 const text = useBudgetText()
 const { data, status, error, refresh, groups, payeeOf, selected, toggle, chosen, chosenMinor, selectedGroup } = await usePaymentsToMake()
@@ -37,7 +38,7 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
   <PageFrame
     :title="t('budgets.navigation.to-pay.label')"
     :description="t('budgets.screens.to-pay.help')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
+    :trail="budgetsCrumb"
   >
     <template #primary>
       <PageActions

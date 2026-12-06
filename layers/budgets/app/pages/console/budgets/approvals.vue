@@ -7,6 +7,7 @@ interface WaitingClaim { id: string, number: string | null, title: string, claim
 interface Waiting { id: string, lineName: string, budgetId: string, budgetName: string, currency: string, amountMinor: number, description: string, neededBy: string | null, createdAt: number, overMinor: number }
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const { day } = useDates()
@@ -80,6 +81,7 @@ async function decline() {
 <template>
   <PageFrame
     :title="t('budgets.navigation.approvals.label')"
+    :trail="budgetsCrumb"
     :description="t('budgets.screens.approvals.help')"
   >
     <DataBoundary
