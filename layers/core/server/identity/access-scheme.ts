@@ -575,15 +575,15 @@ export async function sweepAccessScheme(unit: UnitView): Promise<void> {
   const keepRejected = await useSetting('core.access-scheme.keep-rejected') as number
   const gap = await useSetting('core.access-scheme.reply-within') as number
   unit.add({ sql: 'DELETE FROM core_access_profiles WHERE status = \'rejected\' AND decided_at <= ?', params: [at - keepRejected * 1000] }) // not-policy: seconds to milliseconds
-  const due = await all<ProfileRow>(`SELECT * FROM core_access_profiles p WHERE status = 'accepted' AND pending IS NULL AND review_due <= ? AND ${notSetAsideSql('core_access_profiles', 'p.rowid')} ORDER BY review_due LIMIT 20`, at) // not-policy: a batch per run
+  const due = await all<ProfileRow>(`SELECT * FROM core_access_profiles p WHERE status = 'accepted' AND pending IS NULL AND review_due <= ? AND ${notSetAsideSql('core_access_profiles', 'p.rowid')} ORDER BY review_due LIMIT 200`, at) // not-policy: a batch per run
   const scheme = await schemeName()
-  for (const row of due) {
-    if (row.reminders >= 2) { // not-policy: the specification's two reminders
-      unit.add({ sql: 'UPDATE core_access_profiles SET pending = payload, submitted_at = ?, updated_at = ? WHERE account_id = ? AND pending IS NULL', params: [at, at, row.account_id] })
-      continue
-    }
-    unit.add({ sql: 'UPDATE core_access_profiles SET reminders = reminders + 1, review_due = ?, updated_at = ? WHERE account_id = ?', params: [at + gap * 1000, at, row.account_id] }) // not-policy: seconds to milliseconds
-    await notify(unit, 'core.access-review-due', { to: row.account_id, variables: { scheme }, dedupeKey: `${row.account_id}:${row.review_due}:${row.reminders}` })
+  // The second reminder unanswered: the application goes to the queue. Set-wise, so a batch is a few statements.
+  const queued = due.filter(row => row.reminders >= 2).map(row => row.account_id) // not-policy: the specification's two reminders
+  const asked = due.filter(row => row.reminders < 2) // not-policy: the specification's two reminders
+  if (queued.length) unit.add({ sql: 'UPDATE core_access_profiles SET pending = payload, submitted_at = ?, updated_at = ? WHERE pending IS NULL AND account_id IN (SELECT value FROM json_each(?))', params: [at, at, JSON.stringify(queued)] })
+  if (asked.length) {
+    unit.add({ sql: 'UPDATE core_access_profiles SET reminders = reminders + 1, review_due = ?, updated_at = ? WHERE account_id IN (SELECT value FROM json_each(?))', params: [at + gap * 1000, at, JSON.stringify(asked.map(row => row.account_id))] }) // not-policy: seconds to milliseconds
+    await notify(unit, 'core.access-review-due', { to: asked.map(row => ({ accountId: row.account_id, dedupeKey: `${row.account_id}:${row.review_due}:${row.reminders}` })), variables: { scheme } })
   }
   await flagWaiting(unit, at, gap, scheme)
 }
@@ -600,16 +600,12 @@ async function flagWaiting(unit: UnitView, at: number, replyWithin: number, sche
     at - replyWithin * 1000, // not-policy: seconds to milliseconds
   )
   if (!late.length) return
-  for (const r of late) unit.add({ sql: 'UPDATE core_access_profiles SET flagged_at = ? WHERE account_id = ? AND flagged_at IS NULL', params: [at, r.account_id] })
-  for (const reviewer of await holdersOf('core.access-scheme.review')) {
-    const count = late.filter(r => r.account_id !== reviewer).length
-    if (!count) continue
-    await notify(unit, 'core.access-application-waiting', {
-      to: reviewer,
-      variables: { scheme, count: String(count) },
-      dedupeKey: `${reviewer}:${at}`,
-    })
-  }
+  unit.add({ sql: 'UPDATE core_access_profiles SET flagged_at = ? WHERE flagged_at IS NULL AND account_id IN (SELECT value FROM json_each(?))', params: [at, JSON.stringify(late.map(r => r.account_id))] })
+  const to = (await holdersOf('core.access-scheme.review'))
+    .map(reviewer => ({ accountId: reviewer, count: late.filter(r => r.account_id !== reviewer).length }))
+    .filter(r => r.count)
+    .map(r => ({ accountId: r.accountId, variables: { count: String(r.count) }, dedupeKey: `${r.accountId}:${at}` }))
+  if (to.length) await notify(unit, 'core.access-application-waiting', { to, variables: { scheme } })
 }
 
 /**
