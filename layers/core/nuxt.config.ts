@@ -24,6 +24,9 @@ export default defineNuxtConfig({
   alias: kitAliases(root),
   // Screens that moved to Admin (R-33): old bookmarks still arrive.
   routeRules: {
+    // The brand fonts' files keep their names from one release to the next, so a browser keeps them
+    // a week rather than asking again on every page (they were max-age=0).
+    '/fonts/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=86400' } }, // not-policy: how long a browser keeps a font file
     // Set-up screens are tabs of the module's page in Admin; console staff are sent on to the console's settings window.
     '/console/programme/closures': { redirect: { to: '/admin/modules/core/closures', statusCode: 301 } },
     // Seasons came back to the console as a list of their own (Matt, 1 December 2026).
