@@ -2,13 +2,13 @@
      page. The same live check as Book a room, leaving the booking's own time out; a move that needs
      a decision is sent as a request and the booking keeps its time until then. -->
 <script setup lang="ts">
-import { parseDate, parseDateTime, toZoned } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
 import type { BookingLink } from '../../shared/booking-link'
+import { spanOf } from '../../shared/when'
+import type { BookingCheck, Verdict } from './SpacesCheckVerdict.vue'
 
 interface Moving { id: string, bookableId: string, purposeId: string, startsAt: number, endsAt: number, links?: BookingLink[] }
 interface Option { id: string, name: string, venueName: string | null, kind: 'space' | 'resource', external: boolean, override: boolean, purposes: string[] }
-interface Check { outcome: 'confirm' | 'request' | 'refused', rule: string | null, reason: string | null, remedy: string | null, external: boolean, blockers: { kind: string, startsAt: number, endsAt: number, label?: string }[], nearest: { startsAt: number, endsAt: number } | null, overridden: string[], bumps: boolean }
 
 const props = defineProps<{ booking: Moving, own?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -20,7 +20,7 @@ const { $api } = useNuxtApp()
 
 const options = ref<Option[]>([])
 const form = reactive({ bookableId: '', day: '', start: '', end: '', overrideReason: '' })
-const check = ref<Check | null>(null)
+const check = ref<BookingCheck | null>(null)
 const checking = ref(false)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
@@ -38,15 +38,7 @@ const rooms = computed(() => options.value.filter(b => b.purposes.includes(props
   .map(b => ({ value: b.id, label: b.venueName && b.kind === 'space' ? `${b.name} (${b.venueName})` : b.name })))
 const room = computed(() => options.value.find(b => b.id === form.bookableId))
 
-const span = computed(() => {
-  if (!form.day || !form.start || !form.end) return null
-  try {
-    const startsAt = toZoned(parseDateTime(`${form.day}T${form.start}`), dates.zone.value).toDate().getTime()
-    const endDay = form.end <= form.start ? parseDate(form.day).add({ days: 1 }).toString() : form.day
-    return { startsAt, endsAt: toZoned(parseDateTime(`${endDay}T${form.end}`), dates.zone.value).toDate().getTime() }
-  }
-  catch { return null }
-})
+const span = computed(() => spanOf(form.day, form.start, form.end, dates.zone.value))
 const unchanged = computed(() => !!span.value && form.bookableId === props.booking.bookableId && span.value.startsAt === props.booking.startsAt && span.value.endsAt === props.booking.endsAt)
 const body = computed(() => span.value && form.bookableId && !unchanged.value ? { bookableId: form.bookableId, ...span.value, overrideReason: form.overrideReason.trim() || null } : null)
 
@@ -56,23 +48,21 @@ watchDebounced(body, async (b) => {
     return
   }
   checking.value = true
-  try { check.value = await $api<Check>('/api/spaces/bookings/check', { method: 'POST', body: { ...b, purposeId: props.booking.purposeId, replaces: props.booking.id } }) }
+  try { check.value = await $api<BookingCheck>('/api/spaces/bookings/check', { method: 'POST', body: { ...b, purposeId: props.booking.purposeId, replaces: props.booking.id } }) }
   catch { check.value = null }
   finally { checking.value = false }
 }, { debounce: 400, deep: true }) // not-policy: a pause in typing
 
 const OVERRIDABLE = ['P5', 'P6', 'P7', 'P8', 'P9', 'B3']
 const mayOverride = computed(() => !!room.value?.override && (form.overrideReason.length > 0 || (check.value?.outcome === 'refused' && OVERRIDABLE.includes(check.value.rule ?? ''))))
-const verdict = computed(() => {
+const verdict = computed<Verdict | null>(() => {
   const c = check.value
   if (!c) return null
   if (c.outcome === 'refused') return { color: 'error' as const, icon: 'i-lucide-circle-x', title: c.reason ?? t('spaces.book.refused'), description: c.remedy ?? undefined }
   if (c.outcome === 'request') return { color: 'warning' as const, icon: 'i-lucide-hourglass', title: c.bumps ? t('spaces.move.will-bump', { count: c.blockers.length }) : t('spaces.move.will-request'), description: undefined }
   return { color: 'success' as const, icon: 'i-lucide-circle-check', title: t('spaces.move.will-move'), description: undefined }
 })
-function takeNearest() {
-  const n = check.value?.nearest
-  if (!n) return
+function takeNearest(n: { startsAt: number, endsAt: number }) {
   form.day = dates.toLocal(n.startsAt).slice(0, 10) // not-policy: the date part
   form.start = clock(n.startsAt)
   form.end = clock(n.endsAt)
@@ -116,9 +106,10 @@ async function save() {
           name="bookableId"
           required
         >
-          <USelect
+          <USelectMenu
             v-model="form.bookableId"
             :items="rooms"
+            value-key="value"
             class="min-w-64"
           />
         </UFormField>
@@ -128,29 +119,12 @@ async function save() {
           v-model:end="form.end"
           with-day
         />
-        <div aria-live="polite">
-          <UAlert
-            v-if="verdict"
-            :color="verdict.color"
-            variant="subtle"
-            :icon="checking ? 'i-lucide-loader-circle' : verdict.icon"
-            :title="verdict.title"
-            :description="verdict.description"
-          >
-            <template
-              v-if="check?.nearest"
-              #actions
-            >
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :label="t('spaces.book.take-nearest', { when: dates.range(check.nearest.startsAt, check.nearest.endsAt, 'dateTime') })"
-                @click="takeNearest"
-              />
-            </template>
-          </UAlert>
-        </div>
+        <SpacesCheckVerdict
+          :verdict="verdict"
+          :check="check"
+          :checking="checking"
+          @take="takeNearest"
+        />
         <UFormField
           v-if="mayOverride"
           :label="t('spaces.book.override')"
