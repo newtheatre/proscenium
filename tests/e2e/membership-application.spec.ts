@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
-const admin = { kind: 'person', accountId: 'acc_applyadmin', name: 'Ada Admin', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'membership.scheme.view', 'membership.scheme.manage', 'forms.form.create', 'forms.form.edit', 'forms.form.publish'].map(grant) }
+const admin = { kind: 'person', accountId: 'acc_applyadmin', name: 'Ada Admin', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'membership.scheme.view', 'membership.scheme.manage', 'forms.form.create', 'forms.form.edit', 'forms.form.publish', 'core.account.create'].map(grant) }
 const secretary = { kind: 'person', accountId: 'acc_applysecretary', name: 'Sec Retary', assurance: 'strong', reassertedAt: stamp, grants: ['membership.membership.view'].map(grant) }
 const member = { kind: 'person', accountId: `acc_apply_${stamp}`, name: 'Ap Plicant', assurance: 'strong', reassertedAt: stamp, grants: [] }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
@@ -66,7 +66,12 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   await ok(api, 'post', `/api/forms/forms/${formId}/publish`, { editRevision: saved.editRevision })
   await ok(api, 'put', `/api/forms/slots/membership.application/${schemeId}/${formId}`, { audience: 'signed_in', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' })
   await ok(api, 'post', `/api/membership/schemes/${schemeId}/state`, { to: 'open' })
+  // The queue lists applicants who have an account, so this one is made with one and applies here.
+  const { id: accountId } = await ok(api, 'post', '/api/core/accounts', { name: 'Wyn Waiting', address: `wyn.${stamp}@example.org` })
   await api.dispose()
+  const waiting = await playwright.request.newContext({ baseURL, extraHTTPHeaders: as({ ...member, accountId, name: 'Wyn Waiting' }) })
+  await ok(waiting, 'post', `/api/membership/schemes/${schemeId}/join`, { form: { formId, answers: { why: 'I want to work the lighting desk.' } } })
+  await waiting.dispose()
 })
 
 test('the scheme\'s page shows its application form under its own heading', async ({ page }) => {
@@ -102,11 +107,11 @@ test('Members counts what waits in its header and lists it in the Waiting view',
   await page.setViewportSize({ width: 1280, height: 900 })
   await visit(page, '/console/membership')
   // The queue is not drawn above the members any more: the header's count leads to it.
-  await expect(page.getByText('Ap Plicant')).toBeHidden()
+  await expect(page.getByText('Wyn Waiting')).toBeHidden()
   await page.getByRole('link', { name: /^\d+ applications? waiting$/ }).click()
   await page.waitForURL('**/console/membership/waiting')
   await expect(page.getByRole('heading', { level: 1, name: 'Waiting applications' })).toBeVisible()
-  await expect(page.getByText('Ap Plicant')).toBeVisible()
+  await expect(page.getByText('Wyn Waiting')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Read and decide' }).first()).toBeVisible()
   await shot(page, 'members-waiting')
   await axe(page)
