@@ -1,4 +1,5 @@
-<!-- M3's Sessions tab: the course's sessions to come, each with when, where and places left in words. -->
+<!-- M3's Sessions tab: the course's sessions to come, each with when, where and places left in words,
+     and the person's own place where they have one. -->
 <script setup lang="ts">
 import type { LearnerCourse } from '../../server/learner'
 
@@ -26,6 +27,12 @@ const places = (s: LearnerCourse['sessions'][number]) => s.placesLeft ? t('train
       icon="i-lucide-calendar"
       :name="s.title ?? dateTime(s.startsAt)"
       :description="[s.title ? dateTime(s.startsAt) : null, s.spaceName ?? s.placeNote, places(s)].filter(Boolean).join(' · ')"
-    />
+    >
+      <StatusBadge
+        v-if="s.mine"
+        :tone="s.mine === 'waiting' ? 'info' : 'success'"
+        :label="t(`training.place-states.${s.mine}`)"
+      />
+    </RecordListItem>
   </RecordList>
 </template>

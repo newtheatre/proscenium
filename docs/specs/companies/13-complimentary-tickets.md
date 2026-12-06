@@ -52,8 +52,16 @@ counts per company and a renamed or merged company still reads right in history.
   `offers(companyRef)`, `request(unit, ...)`, `cancel(unit, ...)` and `list(companyRef)`. Companies
   never imports Box office; with Box office off, the tab says so and nothing can be asked for. A
   contact cancelling for the company may withdraw an ask another contact made.
-- **Routes** `GET`, `PUT /api/companies/:id/comps`, `POST /api/companies/:id/comps/end`,
-  `GET /api/companies/comps/ending`.
+- **Routes** for staff: `GET`, `PUT /api/companies/:id/comps`, `POST /api/companies/:id/comps/end`,
+  `GET /api/companies/comps/ending`. For contacts, under `companies.comps.ask`:
+  `GET /api/companies/:id/comps/asks` (the arrangement, the productions on offer with `used` and `left`,
+  and the asks), `POST /api/companies/:id/comps/asks` (performance, quantity, name, email) and
+  `POST /api/companies/:id/comps/asks/:request/cancel`. `GET /api/companies/mine` gains `tickets`: the
+  companies the person may ask for. It reads the date only when there is one, so a site with no time
+  zone yet still opens My account.
+- **Messages** (Box office): `box-office.company-comps-issued` and `box-office.company-comps-declined`
+  tell the contact who asked once an approver decides (CO-49). Tickets issued at once need no message
+  to the contact: the page says so when they ask.
 - **Home card** `companies.comps-ending` with count `companies.comps-ending` (CT10).
 
 ## Screens
@@ -62,11 +70,17 @@ counts per company and a renamed or merged company still reads right in history.
   fact strip (allowance, approval, end date) and the note, with Change and End. Set up and Change open
   one dialog: reason, tickets per production, needs approval, ends on, note. Below it, Asked for lists
   every ask its contacts made, newest first.
-- **My account > Companies > a company's tickets** (`/account/companies/tickets/:company`, slice 2).
-  The productions on sale with what is left of the allowance and Ask; the contact's asks with Withdraw
-  or Cancel tickets until the performance starts.
-- **Complimentary tickets page** (Box office, slice 2). A company's ask reads "2 tickets for Sam Reid,
-  for Midlands Courier"; a waiting one says how many the company has had for the production.
+- **My account > Your companies.** Complimentary tickets lists each company the person may ask for,
+  with its allowance and end date, above their engagements. A contact with no engagements sees it too.
+- **A company's tickets** (`/account/companies/tickets/:company`). A fact strip (allowance, how tickets
+  are sent, until when) and the theatre's note; On offer lists the productions with what is left of the
+  allowance and Ask; Asked for lists every ask the company's contacts made, with Withdraw (waiting) or
+  Cancel tickets (issued) until the performance starts, each confirmed. The ask dialog takes the
+  performance, the person's name and email and how many, and says before sending whether the tickets
+  go at once or wait for the box office.
+- **Complimentary tickets page** (Box office). A company's ask reads "2 tickets for Sam Reid, for
+  Midlands Courier"; a waiting one adds "Midlands Courier already has or has asked for 1 of its 2 for
+  this production", leaving the request itself out of the count.
 
 ## Settings and abilities
 
@@ -82,7 +96,7 @@ counts per company and a renamed or merged company still reads right in history.
 
 ## Stories
 
-Built in two pull requests: slice 1 (CO-47, CO-48) adds the arrangement, the point and the one migration; slice 2 (CO-49, CO-50) adds the contact's page and the company on the Complimentary tickets page.
+Built in two pull requests: slice 1 (CO-47, CO-48) added the arrangement, the point and the one migration; slice 2 (CO-49, CO-50) added the contact's page, the decision messages and the company on the Complimentary tickets page.
 
 | Id | As | I want | So that | Rules | Slice |
 | --- | --- | --- | --- | --- | --- |
