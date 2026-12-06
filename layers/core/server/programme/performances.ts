@@ -159,6 +159,14 @@ export async function listPerformances(query: PerformanceQuery): Promise<(Perfor
   return rows.map(r => ({ ...toPerformance(r), access: access.get(r.id) ?? [], effectsOff: off.get(r.id) ?? [] }))
 }
 
+/** The production playing now: its next show night's from `today` on, else the last one's; null with none. */
+export async function currentProduction(today: string): Promise<string | null> {
+  const row = await first<{ id: string | null }>(`SELECT coalesce(
+    (SELECT production_id FROM core_performances WHERE operating_day >= ? AND state IN ('scheduled', 'completed') ORDER BY operating_day, starts_at LIMIT 1),
+    (SELECT production_id FROM core_performances WHERE operating_day < ? AND state IN ('scheduled', 'completed') ORDER BY operating_day DESC, starts_at DESC LIMIT 1)) AS id`, today, today)
+  return row?.id ?? null
+}
+
 /** Everything on one operating day: front of house's "tonight". */
 export async function listPerformancesOnDay(operatingDay: string): Promise<Performance[]> {
   return (await all<PerformanceRow>(`SELECT *, ${SPACE_MANAGED} FROM core_performances WHERE operating_day = ? ORDER BY starts_at, id`, operatingDay)).map(toPerformance)
