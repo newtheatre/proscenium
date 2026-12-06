@@ -89,6 +89,7 @@ describe('paper ballots (EL-28)', () => {
   it('waits for the returning officer to finish paper entry before counting (C1)', async () => {
     await handOverMany(5)
     await papers(yes(5))
+    await req('POST', `/api/elections/contests/${election.hands}/tally`, { for: 3, against: 1, abstain: 0 }, teller)
     at(18 * DAY + 60_000)
     await run()
     expect((await req('POST', `/api/elections/contests/${election.ballot}/count`, {}, cast.officer)).body.code).toBe('elections.count.paper-entry-open')
@@ -98,6 +99,9 @@ describe('paper ballots (EL-28)', () => {
     expect((await papers(yes(1))).body.code).toBe('elections.paper-entry.finished')
     expect((await rows<{ figures: string }>('SELECT figures FROM elections_log WHERE election_id = ? AND action = \'paper-entry-finished\'', election.id)).map(r => JSON.parse(r.figures))).toEqual([{ handedOver: 5 }])
     expect((await req('POST', `/api/elections/contests/${election.ballot}/count`, {}, cast.officer)).status).toBe(200)
+    expect((await req('POST', `/api/elections/${election.id}/declare`, {}, cast.officer)).status).toBe(200)
+    const declared = (await req('GET', `/api/elections/${election.id}/results`)).body.results as { contestId: string, figures: unknown }[]
+    expect(declared.find(r => r.contestId === election.ballot)).toMatchObject({ carried: true, figures: { for: 5, against: 0, abstain: 0 } })
   })
 
   it('refuses paper entry before voting has closed for the returning officer', async () => {
@@ -120,5 +124,8 @@ describe('a show of hands (EL-29)', () => {
     await req('POST', `/api/elections/contests/${election.ballot}/count`, {}, cast.officer)
     expect((await req('POST', `/api/elections/${election.id}/declare`, {}, cast.officer)).status).toBe(200)
     expect(await rows('SELECT carried FROM elections_results WHERE contest_id = ?', election.hands)).toEqual([{ carried: 0 }])
+    const declared = (await req('GET', `/api/elections/${election.id}/results`)).body.results as { contestId: string, figures: unknown }[]
+    expect(declared.find(r => r.contestId === election.hands)).toMatchObject({ carried: false, figures: { for: 2, against: 30, abstain: 1 } })
+    expect(declared.find(r => r.contestId === election.ballot)).toMatchObject({ figures: { for: 0, against: 0, abstain: 0 } })
   })
 })
