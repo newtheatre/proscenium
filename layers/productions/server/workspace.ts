@@ -1,7 +1,7 @@
 // The members' side of a production (S13, S14, S17; PD-05 and PD-06): the productions I am on, one
 // production's workspace, and its schedule merged from every source by date.
 import { z } from 'zod'
-import { can, refuse, today, usePoint } from '#kit'
+import { can, nowMs, refuse, today, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import { getProduction, productionBySlug } from '#modules/core'
 import type { MyProduction, ScheduleEntry, ScheduleUnavailable, Workspace } from '../shared/productions'
@@ -15,12 +15,17 @@ const DAY_MS = 86_400_000 // not-policy: a day
 export async function myProductions(accountId: string): Promise<MyProduction[]> {
   const rows = await myTeamRows(accountId)
   const out = new Map<string, MyProduction>()
+  const now = nowMs()
   for (const r of rows) {
-    const p = out.get(r.productionId) ?? { id: r.productionId, slug: r.slug, title: r.title, firstStartsAt: r.firstStartsAt, lastEndsAt: r.lastEndsAt, positions: [] }
+    const over = r.lastEndsAt != null && r.lastEndsAt <= now
+    const p = out.get(r.productionId) ?? { id: r.productionId, slug: r.slug, title: r.title, firstStartsAt: r.firstStartsAt, lastEndsAt: r.lastEndsAt, over, positions: [] }
     p.positions.push(r.characterName ? `${r.positionName}, ${r.characterName}` : r.positionName)
     out.set(r.productionId, p)
   }
-  return [...out.values()].sort((a, b) => (a.firstStartsAt ?? Infinity) - (b.firstStartsAt ?? Infinity) || a.title.localeCompare(b.title))
+  // PD-51: runs still to come or under way first, soonest first; then finished runs, the latest first.
+  return [...out.values()].sort((a, b) => Number(a.over) - Number(b.over)
+    || (a.over ? (b.lastEndsAt ?? 0) - (a.lastEndsAt ?? 0) : (a.firstStartsAt ?? Infinity) - (b.firstStartsAt ?? Infinity))
+    || a.title.localeCompare(b.title))
 }
 
 interface Tab { id: string, ability: string | string[], component: string, order: number }
