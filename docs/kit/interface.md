@@ -135,7 +135,14 @@ contributes: {
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
   A panel closes clean (Cancel puts back what it opened with, a save keeps what was saved) and asks
-  again about whatever is typed into it the next time it is open.
+  again about whatever is typed into it the next time it is open. It is three parts: `FormFrame` (the
+  page or panel, the refusal or summary, the save bar and the leave guard), `PageFormField` (one field's
+  control by its kind) and PageForm itself (the values, the draft, the conflict and the save).
+- **FormFrame** on its own, for a form PageForm cannot lay out (a table of inputs, a field that needs a
+  picker of its own): put your `UForm` in its slot with `:id="formId"` and `@error="onError"` from the
+  slot's props, and pass `submit-label`, `dirty`, `:submitting="form?.loading"` (`useFormRef`) and the
+  save's `refusal`. It draws the "Please check" summary on a page (client and server problems, linked to
+  each field by its label), the Cancel and Save bar in view at the foot, and asks once before leaving.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
   summary, a Reset to default, who may change each (said only to someone who may not), and a tag where a content page quotes it.
 - **KeysCard**: the keys a page manages, by name, as one section: where each comes from now
@@ -249,7 +256,7 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  `PageForm` and `FormFrame` do this summary themselves. A field's problem is a catalogue key or a sentence; anything
   else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
   `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
