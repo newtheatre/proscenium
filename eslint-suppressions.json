@@ -485,12 +485,6 @@
   },
   "layers/core/app/components/PageForm.vue": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },

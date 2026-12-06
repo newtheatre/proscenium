@@ -33,6 +33,12 @@ test('credits move by the handle\'s arrow keys and from the row\'s menu, and the
   await page.getByRole('button', { name: 'Drag to move Cy Third' }).focus()
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => order(page)).toEqual(['Ada First', 'Cy Third', 'Ben Second'])
+  // The kit's SortableRow steps the row and keeps the keyboard on its handle.
+  await expect(page.getByRole('button', { name: 'Drag to move Cy Third' })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => order(page)).toEqual(['Cy Third', 'Ada First', 'Ben Second'])
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => order(page)).toEqual(['Ada First', 'Cy Third', 'Ben Second'])
   await page.getByRole('button', { name: 'Actions for Ada First' }).click()
   await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
   await page.getByRole('menuitem', { name: 'Move down' }).click()

@@ -125,10 +125,11 @@ async function remove(credit: Credit) {
   await act(() => $api<{ id: string }>(`${base.value}/${credit.id}` as string, { method: 'DELETE', body: {} }), t('core.production-credits.removed'))
 }
 
-// A credit moves within its section: dragged by its handle, with the arrow keys on the handle, or
-// from its menu. The list is put in the new order at once and the saved order follows.
+// A credit moves by drag, arrow keys or menu; the list reorders at once and saves follow one at a time,
+// unreloaded: a reload landing after a quicker second move would put the list back a step.
 type Grouped = { id: string, credits: Credit[] }
 const moved = ref('')
+let saving: Promise<unknown> = Promise.resolve()
 async function place(section: Grouped, from: number, to: number) {
   if (to < 0 || to >= section.credits.length || from === to) return
   const ids = section.credits.map(c => c.id)
@@ -139,16 +140,17 @@ async function place(section: Grouped, from: number, to: number) {
     const rest = data.value.credits.filter(c => c.sectionTermId !== section.id)
     data.value = { ...data.value, credits: [...rest, ...ids.map(i => section.credits.find(c => c.id === i)!)] }
   }
-  const ok = await act(() => $api<{ id: string }>(`${base.value}/order` as string, { method: 'PUT', body: { sectionTermId: section.id, ids, performanceId: props.performanceId ?? null } }))
-  if (ok) moved.value = t('core.production-credits.moved', { name: credit.creditedName, place: to + 1, count: ids.length })
-  else await refresh()
-}
-function onHandleKey(event: KeyboardEvent, section: Grouped, index: number): Promise<void> | undefined {
-  const by = handleKeyMove(event)
-  if (!by) return
-  event.preventDefault()
-  const id = section.credits[index]!.id
-  return moveKeepingFocus(id, () => place(section, index, index + by))
+  refusal.value = null
+  const save = saving.then(() => $api<{ id: string }>(`${base.value}/order` as string, { method: 'PUT', body: { sectionTermId: section.id, ids, performanceId: props.performanceId ?? null } }))
+  saving = save.catch(() => undefined)
+  try {
+    await save
+    moved.value = t('core.production-credits.moved', { name: credit.creditedName, place: to + 1, count: ids.length })
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+    await refresh()
+  }
 }
 function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
   return [
@@ -234,7 +236,6 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
                   class="cursor-grab touch-none"
                   :label="t('core.production-credits.drag', { name: c.creditedName })"
                   aria-describedby="credits-order-help"
-                  @keydown="onHandleKey($event, section, i)"
                 />
               </template>
               <StatusBadge
