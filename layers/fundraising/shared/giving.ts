@@ -22,3 +22,10 @@ export function publicThanks(campaign: ListingLike | null | undefined, name: str
   const asksName = !!campaign?.listNames
   return { asksName, mayShowAmount: asksName && campaign!.listAmounts !== 'none' && !!name.trim() }
 }
+
+/** P3: the amount a link to Give starts on (`?amount=` in pence): its amount button, or Other with it typed in. */
+export function startingAmount(raw: string | undefined, presets: readonly number[]): { amountMinor: number | null, other: boolean } {
+  const amountMinor = raw && /^\d{1,9}$/.test(raw) ? Number(raw) : 0
+  if (!amountMinor) return { amountMinor: null, other: false }
+  return { amountMinor, other: !presets.includes(amountMinor) }
+}

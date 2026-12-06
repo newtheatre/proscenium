@@ -458,5 +458,8 @@
   "availability.production-tab.clear": "Nothing marked",
   "availability.production-tab.clear-help": "You have not said you are busy or might be on any of these days.",
   "availability.production-tab.all-day": "All day",
-  "availability.production-tab.between": "{from} to {until}"
+  "availability.production-tab.between": "{from} to {until}",
+  "availability.records.request": "Availability request",
+  "availability.records.find": "Time poll",
+  "availability.records.meeting": "Meeting"
 }

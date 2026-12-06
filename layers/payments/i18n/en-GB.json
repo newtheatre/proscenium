@@ -76,5 +76,12 @@
   "payments.refund-sent.how.other": "the way you paid",
   "payments.refund-sent.what": "your payment for {reference}",
   "payments.refund-sent.what-unnamed": "your payment",
-  "payments.setup-steps.first-provider": "Add a way to take payments"
+  "payments.setup-steps.first-provider": "Add a way to take payments",
+  "payments.records.provider-account": "Payment provider account",
+  "payments.records.intent": "Payment",
+  "payments.records.attempt": "Payment attempt",
+  "payments.records.refund": "Refund",
+  "payments.records.session": "Checkout",
+  "payments.records.payee": "Payee",
+  "payments.records.disbursement": "Payment out"
 }

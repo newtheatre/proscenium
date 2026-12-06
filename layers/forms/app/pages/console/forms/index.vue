@@ -1,5 +1,5 @@
-<!-- Forms (FB-201, FB-208): the forms this person may build, and New form: blank, from a template
-     (forms', another module's or the theatre's own), or from an exported file. -->
+<!-- Forms (FB-201, FB-208): the forms this person may build, and New form, started from one choice:
+     blank, a template (forms', another module's or the theatre's own), or an exported file. -->
 <script setup lang="ts">
 interface Template { key: string, name: string, description: string | null, own: boolean, anonymous: boolean, questions: number, mode: 'submission' | 'record' | null }
 interface FormRow { canEdit?: boolean, canRead?: boolean, id: string, slug: string, title: string, status: 'draft' | 'live' | 'paused' | 'closed' | 'archived', published: boolean, mode: 'submission' | 'record', responses: number | null }
@@ -11,6 +11,7 @@ const { data, status, error, refresh } = await useAPI<{ forms: FormRow[] }>('/ap
 
 const open = ref(false)
 const BLANK = '-'
+const FILE = '+file' // not-policy: a choice no template key can be
 const state = reactive({ title: '', file: '', fileName: '', template: BLANK })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const picker = useTemplateRef<HTMLInputElement>('picker')
@@ -22,9 +23,11 @@ const nameOf = (tpl: Template) => tpl.own ? tpl.name : t(tpl.name)
 const startItems = computed(() => [
   { value: BLANK, label: t('forms.screens.templates.blank') },
   ...templates.value.map(tpl => ({ value: tpl.key, label: nameOf(tpl) })),
+  { value: FILE, label: t('forms.screens.templates.file') },
 ])
 const chosen = computed(() => templates.value.find(tpl => tpl.key === state.template))
 const chosenHelp = computed(() => {
+  if (state.template === FILE) return state.fileName ? t('forms.screens.templates.file-chosen', { name: state.fileName }) : t('forms.screens.list.from-file-help')
   const tpl = chosen.value
   if (!tpl) return t('forms.screens.templates.blank-help')
   const about = tpl.own ? tpl.description : t(tpl.description ?? '')
@@ -60,20 +63,22 @@ function start() {
   loadTemplates()
 }
 async function load(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
   state.file = await file.text()
   state.fileName = file.name
   try {
     const parsed = JSON.parse(state.file) as { title?: unknown }
-    if (!state.title.trim() && typeof parsed.title === 'string') state.title = parsed.title
+    if ((!state.title.trim() || state.title === offered) && typeof parsed.title === 'string') state.title = offered = parsed.title
   }
   catch { /* said when the form is created */ }
 }
 async function create() {
   refusal.value = null
   let definition: unknown
-  if (state.file) {
+  if (state.template === FILE) {
     try {
       const parsed = JSON.parse(state.file) as Record<string, unknown>
       definition = parsed.file === 'proscenium.form' ? parsed.definition : parsed
@@ -107,13 +112,17 @@ const about = (f: FormRow) => [
   f.mode !== 'record' && f.responses !== null && f.published ? t('forms.screens.responses.count', { count: f.responses }) : '',
 ].filter(Boolean).join(' · ')
 const badge = (f: FormRow) => f.mode === 'record' && f.status === 'live' ? t('forms.screens.list.in-use') : f.status === 'draft' || f.status === 'archived' ? t(`core.states.${f.status}`) : t(`forms.screens.status.${f.status}`)
-// The template's name is offered as the form's, until the person writes their own.
+// The template's name (or the file's title) is offered as the form's, until the person writes their own.
 let offered = ''
-watch(() => state.template, () => {
+watch(() => state.template, (now) => {
+  // Choosing "A file" opens the file picker at once; choosing anything else lets go of the file.
+  if (now === FILE && !state.file) picker.value?.click()
+  if (now !== FILE) Object.assign(state, { file: '', fileName: '' })
   if (state.title.trim() && state.title !== offered) return
   offered = chosen.value ? nameOf(chosen.value) : ''
   state.title = offered
 })
+const validate = () => [...needs({ title: state.title }), ...(state.template === FILE && !state.file ? [{ name: 'template', message: t('forms.screens.templates.file-needed') }] : [])]
 const tone = { draft: 'neutral', live: 'success', paused: 'neutral', closed: 'neutral', archived: 'neutral' } as const
 const formsNewForm = useFormRef('formsNewForm')
 </script>
@@ -199,14 +208,13 @@ const formsNewForm = useFormRef('formsNewForm')
           id="forms-new"
           ref="formsNewForm"
           :state="state"
-          :validate="() => needs({ title: state.title })"
+          :validate="validate"
           class="space-y-4"
           novalidate
           @submit="create"
         >
           <RefusalNotice :refusal="refusal" />
           <UFormField
-            v-if="!state.fileName"
             name="template"
             :label="t('forms.screens.templates.start-from')"
             :help="chosenHelp"
@@ -224,23 +232,12 @@ const formsNewForm = useFormRef('formsNewForm')
                 :label="t('forms.screens.templates.remove', { name: chosen.name })"
                 @click="removeTemplate(chosen)"
               />
-            </div>
-          </UFormField>
-          <UFormField
-            v-else
-            :label="t('forms.screens.list.from-file')"
-          >
-            <div class="flex items-center gap-2">
-              <UIcon
-                name="i-lucide-file-json"
-                class="shrink-0 text-muted"
-              />
-              <span class="min-w-0 truncate text-sm">{{ state.fileName }}</span>
               <IconButton
-                icon="i-lucide-x"
+                v-if="state.template === FILE"
+                icon="i-lucide-folder-open"
                 size="sm"
-                :label="t('forms.screens.list.clear-file')"
-                @click="Object.assign(state, { file: '', fileName: '' })"
+                :label="t('forms.screens.templates.choose-file')"
+                @click="picker?.click()"
               />
             </div>
           </UFormField>
@@ -256,20 +253,6 @@ const formsNewForm = useFormRef('formsNewForm')
               autofocus
             />
           </UFormField>
-          <p
-            v-if="!state.fileName"
-            class="flex flex-wrap items-center gap-x-2 text-sm text-muted"
-          >
-            <UButton
-              :label="t('forms.screens.list.from-file')"
-              icon="i-lucide-folder-open"
-              color="neutral"
-              variant="link"
-              class="px-0"
-              @click="picker?.click()"
-            />
-            <span>{{ t('forms.screens.list.from-file-help') }}</span>
-          </p>
           <input
             ref="picker"
             type="file"

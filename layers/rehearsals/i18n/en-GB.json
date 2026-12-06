@@ -88,6 +88,7 @@
   "rehearsals.breakdown.called": "Called",
   "rehearsals.breakdown.tick": "{name} in {unit}",
   "rehearsals.navigation.kinds.label": "Call kinds and rooms",
+  "rehearsals.kinds.edit-list": "Edit call kinds",
   "rehearsals.kinds.help": "The room purpose each kind of call books its room for, which sets its priority in Spaces. Rename or add call kinds in Admin's lists.",
   "rehearsals.kinds.purpose": "Room purpose for {kind}",
   "rehearsals.kinds.saved": "{kind} now books rooms for that purpose",
@@ -164,6 +165,10 @@
   "rehearsals.planner.units-help": "The units rehearsed, in order. Everyone in them is called.",
   "rehearsals.planner.people": "Also called",
   "rehearsals.planner.people-help": "People from the team called directly, as well as those in the units.",
+  "rehearsals.planner.called-away": "Not free on {day}",
+  "rehearsals.planner.called-away-help": "Of the people called, as their availability says for the usual call time.",
+  "rehearsals.planner.called-away-line": "{name}: {word}",
+  "rehearsals.planner.not-free": "Not free that day",
   "rehearsals.planner.own-times": "Own times",
   "rehearsals.planner.own-times-help": "A later start or an earlier finish for someone than the call's. Leave empty for the call's times.",
   "rehearsals.planner.own-from": "{name} from",
@@ -273,6 +278,9 @@
   "rehearsals.console.no-match": "Nothing to show this week",
   "rehearsals.console.no-match-help": "No call this week matches the filter: {show}.",
   "rehearsals.console.show-every": "Show every call",
+  "rehearsals.legend.settled": "Room confirmed, or none needed",
+  "rehearsals.legend.unsettled": "Room not yet confirmed, or lost",
+  "rehearsals.legend.cancelled": "Call cancelled",
   "rehearsals.navigation.week.label": "Rehearsals this week",
   "rehearsals.attendance.title": "Who came",
   "rehearsals.attendance.for": "Attendance for {name}",
@@ -353,5 +361,8 @@
   "rehearsals.availability.sent": "The team has been asked",
   "rehearsals.availability.close": "Close the request",
   "rehearsals.availability.closed-toast": "Request closed. People can still update their availability.",
-  "rehearsals.setup-steps.call-kinds": "Check the call kinds and the room purpose each uses"
+  "rehearsals.setup-steps.call-kinds": "Check the call kinds and the room purpose each uses",
+  "rehearsals.records.schedule": "Rehearsal schedule",
+  "rehearsals.records.call": "Call",
+  "rehearsals.records.report": "Rehearsal report"
 }

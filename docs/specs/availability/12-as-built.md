@@ -191,3 +191,10 @@ AV-12 (best times) was built under "Find a time (AV-11 to AV-13)" above, and is 
 - **Your calendars** puts "Refresh now" and "Disconnect" in each connection's row menu beside the "Tentative events count as" choice, so a row stays on one line on a phone.
 - **Answering a request** shows the person's commitments on the grid and in the key, as My availability does.
 - **A request on a production's workspace tab** shows its state with the same colours as Asked of me.
+
+## Matt's rulings on UI/UX pass 3, 6 December 2026
+
+- **My availability is a rolling week.** On a computer the grid shows seven days from the day in the address, or from today when there is none, rather than the week from Monday, so on a Saturday the week ahead is in view; a phone still shows three days. Earlier and Later move by the days shown. The request page (S5) opens on the request's first day the same way. (Replaces "a week from Monday" above.)
+- **One menu entry for asking people when they are free.** Find a time is the members' menu entry for holders of `availability.find.use` or `availability.request.send`. Its page sends someone who may only send requests to Requests I have sent (the options read refuses them), and shows its own button to those requests only to someone who may send them (`requests` on `GET /api/availability/find/options`). Requests I have sent keeps its own entry, unlisted, so its address is still guarded by `availability.request.send`; the members' bar leaves unlisted entries out, and Find a time shows as current on the requests pages.
+
+Tests: `find.test.ts` ("lists Find a time for whoever may find or send requests…"); unit `my-availability.test.ts` ("shows a rolling week from the day asked…", "moves by the days shown").

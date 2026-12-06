@@ -1024,7 +1024,6 @@
   "box-office.production-tickets.run-seats.skipped.one": "1 performance was left as it was: it has sold more than that, or its space holds fewer.",
   "box-office.production-tickets.run-seats.skipped.other": "{count} performances were left as they were: they have sold more than that, or their spaces hold fewer.",
   "box-office.production-tickets.run-prices.description": "What each ticket type costs in each section at every performance, now or from a later date. Leave one empty not to sell it. To charge one night differently, open it below.",
-  "box-office.production-tickets.price": "price",
   "box-office.navigation.seating-layouts.label": "Seating layouts",
   "box-office.layouts.description": "The ways each space is set out. Each says how many seats it holds and how many wheelchair spaces it has. A show uses its space's usual layout unless another is chosen for a performance.",
   "box-office.layouts.new": "New layout",

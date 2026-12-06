@@ -161,13 +161,13 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/members/spaces/bookings',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const },
+      link: '/members/spaces/bookings/{{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'Your room request is confirmed: {{ room }}, {{ date }}',
           body: 'Your request for **{{ room }}** on {{ date }}, {{ when }}, for {{ title }}, has been confirmed.\n\n{{ note }}',
-          action: 'See my bookings',
+          action: 'See the booking',
         },
       },
     }, {
@@ -217,8 +217,9 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/console/spaces/requests',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const },
+      // The booking's own page, where it can be decided.
+      link: '/members/spaces/bookings/{{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'A room request to decide: {{ room }}, {{ date }}',
@@ -305,6 +306,8 @@ export default defineModule({
       ]),
       lane: 'bulk',
     }),
+    // A4: the booker is told of a confirm that could be undone once the Undo has passed.
+    'spaces.tell-confirmed': job({ payload: z.object({ bookingId: z.string(), decidedAt: z.number().int() }) }),
   },
 
   presets: {

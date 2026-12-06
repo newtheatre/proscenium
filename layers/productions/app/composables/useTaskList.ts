@@ -3,7 +3,8 @@ import type { TaskPage, TaskRow } from '../../shared/productions'
 import { useTaskTick } from './useTaskTick'
 
 export type TaskView = 'open' | 'mine' | 'milestones' | 'done'
-export type TaskDue = 'overdue' | 'week' | 'undated'
+export const DUES = ['overdue', 'week', 'undated'] as const
+export type TaskDue = typeof DUES[number]
 
 /** Who a task is owned by, as the owner filter keys it: a position, or a person by name. */
 export const ownerKey = (x: TaskRow) => x.ownerPositionId ? `position:${x.ownerPositionId}` : x.ownerAccountId ? `account:${x.ownerAccountId}` : null
@@ -11,11 +12,13 @@ export const ownerKey = (x: TaskRow) => x.ownerPositionId ? `position:${x.ownerP
 export async function useTaskList(productionId: () => string) {
   // Before the await: the Nuxt instance is only to hand until then.
   const { toggle: tickIn } = useTaskTick(() => refresh())
+  // PD-48: the address may name a due filter (the overdue home card opens a production's tasks on `?due=overdue`).
+  const asked = DUES.find(d => d === useRoute().query.due)
   const { data, status, error, refresh } = await useAPI<TaskPage>(() => `/api/productions/${encodeURIComponent(productionId())}/tasks`, { key: `productions:tasks:${productionId()}` })
   // Somebody who works tasks but does not run the production starts on their own.
-  const view = ref<TaskView>(data.value && !data.value.canManage && data.value.tasks.some(x => x.state === 'open' && x.mine) ? 'mine' : 'open')
+  const view = ref<TaskView>(!asked && data.value && !data.value.canManage && data.value.tasks.some(x => x.state === 'open' && x.mine) ? 'mine' : 'open')
   const search = ref('')
-  const filters = reactive({ department: undefined as string | undefined, owner: undefined as string | undefined, due: undefined as TaskDue | undefined })
+  const filters = reactive({ department: undefined as string | undefined, owner: undefined as string | undefined, due: asked })
   const filtersOn = computed(() => Object.values(filters).filter(Boolean).length)
   const clearFilters = () => Object.assign(filters, { department: undefined, owner: undefined, due: undefined })
   const DUE: Record<TaskDue, (x: TaskRow) => boolean> = {

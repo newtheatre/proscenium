@@ -2,7 +2,7 @@
 // manager uploads and removes them; whoever may see the application may read them; never public (GR7).
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
 import { call, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import access from '../../server/contributions/core.file-access/grant'
@@ -11,6 +11,7 @@ import listPost from '../../server/api/fundraising/grants/index.post'
 import oneGet from '../../server/api/fundraising/grants/[id]/index.get'
 import filesPost from '../../server/api/fundraising/grants/[id]/files/index.post'
 import fileDelete from '../../server/api/fundraising/grants/[id]/files/[fileId].delete'
+import fileRestore from '../../../core/server/api/core/files/[id]/restore.post'
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
 const handle = server({
@@ -18,6 +19,7 @@ const handle = server({
   'GET /api/fundraising/grants/:id': oneGet,
   'POST /api/fundraising/grants/:id/files': filesPost,
   'DELETE /api/fundraising/grants/:id/files/:fileId': fileDelete,
+  'POST /api/core/files/:id/restore': fileRestore,
 })
 const lead = person(['fundraising.grant.manage'])
 const committee = person(['fundraising.grant.view'])
@@ -77,6 +79,34 @@ describe('FR-49: files on a grant application', () => {
     expect((await req('DELETE', `/api/fundraising/grants/${grant}/files/fil_missing`, {})).status).toBe(404)
     expect((await req('DELETE', `/api/fundraising/grants/${grant}/files/${id}`, {})).status).toBe(200)
     expect((await req('GET', `/api/fundraising/grants/${grant}`)).body.files.map((f: { id: string }) => f.id)).not.toContain(id)
+  })
+
+  it('puts a removed file back through the kit\'s restore route, for a manager only (finding 18)', async () => {
+    const id = (await upload(grant)).body.id
+    await deliver()
+    expect((await req('DELETE', `/api/fundraising/grants/${grant}/files/${id}`, {})).status).toBe(200)
+    expect((await req('POST', `/api/core/files/${id}/restore`, {}, committee)).status).toBe(403)
+    const restored = await req('POST', `/api/core/files/${id}/restore`, {})
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200)
+    expect((await req('GET', `/api/fundraising/grants/${grant}`)).body.files).toContainEqual({ id, name: 'letter.pdf', state: 'ready', mediaType: 'application/pdf' })
+    expect((await req('POST', `/api/core/files/${id}/restore`, {})).status).toBe(404)
+  })
+
+  it('cannot put back a file removed before it was checked, nor one whose restore period has passed', async () => {
+    const unchecked = (await upload(grant)).body.id
+    expect((await req('DELETE', `/api/fundraising/grants/${grant}/files/${unchecked}`, {})).status).toBe(200)
+    await deliver()
+    expect((await req('POST', `/api/core/files/${unchecked}/restore`, {})).status).toBe(404)
+    const old = (await upload(grant)).body.id
+    await deliver()
+    expect((await req('DELETE', `/api/fundraising/grants/${grant}/files/${old}`, {})).status).toBe(200)
+    setClock(nowMs() + 400 * 86_400_000) // not-policy: well past any restore period
+    try {
+      expect((await req('POST', `/api/core/files/${old}/restore`, {})).status).toBe(410)
+    }
+    finally {
+      setClock(NOV_29)
+    }
   })
 
   it('removes the files of a finished application once its retention has passed', async () => {
