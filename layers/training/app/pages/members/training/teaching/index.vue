@@ -60,7 +60,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.to-mark')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.toMark"
@@ -84,7 +83,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.tries-used')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.triesUsed"
@@ -112,7 +110,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.upcoming')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.upcoming"
@@ -132,7 +129,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.part-way')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.partWay"
@@ -156,7 +152,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.shadowed')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.shadowed"

@@ -88,7 +88,6 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
         >
           <RecordList
             :label="t('training.person.in-progress')"
-            flush
           >
             <RecordListItem
               v-for="c in p.inProgress"
@@ -111,7 +110,6 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
         >
           <RecordList
             :label="t('training.person.evidence')"
-            flush
           >
             <RecordListItem
               v-for="e in p.evidence"

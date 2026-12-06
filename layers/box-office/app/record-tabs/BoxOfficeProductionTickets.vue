@@ -363,7 +363,6 @@ async function openRun() {
         <PageSection :title="t('box-office.production-tickets.nights')">
           <RecordList
             :label="t('box-office.production-tickets.nights')"
-            flush
           >
             <RecordListItem
               v-for="row in data.performances"

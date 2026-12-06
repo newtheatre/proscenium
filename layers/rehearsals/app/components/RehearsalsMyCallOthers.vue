@@ -20,7 +20,6 @@ const own = (o: OtherCalled) => o.fromAt || o.untilAt
   >
     <RecordList
       :label="t('rehearsals.mine.others')"
-      flush
     >
       <RecordListItem
         v-for="(o, i) in others"

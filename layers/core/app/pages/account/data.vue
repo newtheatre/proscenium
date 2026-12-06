@@ -130,7 +130,6 @@ async function cancel(request: Request) {
         >
           <RecordList
             :label="t('core.me.data.requests')"
-            flush
           >
             <RecordListItem
               v-for="r in data.requests"

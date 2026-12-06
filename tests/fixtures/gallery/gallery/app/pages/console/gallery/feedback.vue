@@ -98,6 +98,14 @@ async function cancel() {
           <p>Loaded {{ data.total }} rows.</p>
         </template>
       </DataBoundary>
+      <PageSection title="Sample lone list">
+        <RecordList label="Lone list">
+          <RecordListItem
+            name="Main house"
+            description="200 seats"
+          />
+        </RecordList>
+      </PageSection>
     </div>
   </PageFrame>
 </template>

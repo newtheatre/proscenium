@@ -56,7 +56,6 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
           >
             <RecordList
               :label="t('box-office.comps.waiting')"
-              flush
             >
               <RecordListItem
                 v-for="r in d.waiting"
@@ -95,7 +94,6 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
           >
             <RecordList
               :label="t('box-office.comps.mine')"
-              flush
             >
               <RecordListItem
                 v-for="r in yours"

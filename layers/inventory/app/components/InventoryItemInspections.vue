@@ -84,7 +84,6 @@ function dueActions(d: (typeof dues.value)[number]) {
       :title="t('inventory.inspection.results')"
     >
       <RecordList
-        flush
         :label="t('inventory.inspection.results')"
       >
         <RecordListItem

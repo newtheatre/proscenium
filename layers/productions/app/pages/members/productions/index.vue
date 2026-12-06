@@ -42,7 +42,6 @@ const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firs
             <RecordList
               v-if="current.length"
               :label="t('productions.navigation.mine.label')"
-              flush
             >
               <RecordListItem
                 v-for="p in current"
