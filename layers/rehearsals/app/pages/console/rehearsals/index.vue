@@ -43,7 +43,7 @@ const legend = rehearsalsLegend(t)
           :items="shows"
           :aria-label="t('rehearsals.console.show.label')"
           class="w-56"
-          @update:model-value="go({ show: $event === 'all' ? undefined : String($event) })"
+          @update:model-value="go({ show: String($event) })"
         />
       </div>
     </template>
@@ -58,7 +58,7 @@ const legend = rehearsalsLegend(t)
         icon="i-lucide-filter-x"
         :title="t('rehearsals.console.no-match')"
         :description="t('rehearsals.console.no-match-help', { show: t(`rehearsals.console.show.${show}`) })"
-        :action="{ label: t('rehearsals.console.show-every'), color: 'neutral', variant: 'outline', onClick: () => go({ show: undefined }) }"
+        :action="{ label: t('rehearsals.console.show-every'), color: 'neutral', variant: 'outline', onClick: () => go({ show: 'all' }) }"
       />
       <CalendarBoard
         v-else

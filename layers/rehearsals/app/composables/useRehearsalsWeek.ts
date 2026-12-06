@@ -1,5 +1,5 @@
 // Rehearsals this week (C2): every production's calls for one week from Monday on the shared calendar,
-// filtered to rooms not yet confirmed or rooms lost; the week and the filter live in the address.
+// filtered to rooms not yet confirmed (the default on a Monday) or rooms lost; week and filter live in the address.
 import { parseDate, today } from '@internationalized/date'
 import type { WeekCall } from '../../shared/week'
 
@@ -18,7 +18,9 @@ export async function useRehearsalsWeek() {
   const asked = computed(() => DATE.test(one(route.query.week) ?? '') ? one(route.query.week)! : today(dates.zone.value).toString())
   const days = computed(() => Array.from({ length: 7 }, (_, i) => shift(mondayOf(asked.value), i)))
   const heading = computed(() => dates.range(days.value[0]!, days.value[6]!))
-  const show = computed<Show>(() => REHEARSALS_WEEK_SHOWS.find(s => s === one(route.query.show)) ?? 'all')
+  // On a Monday the job people come for is the rooms not yet confirmed, so that is the filter unless the address names one.
+  const usual = computed<Show>(() => new Date(`${today(dates.zone.value).toString()}T12:00:00Z`).getUTCDay() === 1 ? 'unconfirmed' : 'all') // not-policy: midday, clear of any zone's edge; Monday
+  const show = computed<Show>(() => REHEARSALS_WEEK_SHOWS.find(s => s === one(route.query.show)) ?? usual.value)
   const go = (query: Record<string, string | undefined>) => router.replace({ query: { ...route.query, ...query } })
   const step = (weeks: 1 | -1) => go({ week: shift(days.value[0]!, weeks * 7) })
 

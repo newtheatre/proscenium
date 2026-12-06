@@ -307,7 +307,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   registry refuses a personal, free-text or special column there, since anyone holding the address
   reads them. `siteMarker()` gives the marker (the host the feed was first served from, kept in
   `core.calendar.site-marker`); `icsFile(name, events)` from `#modules/calendar-feed` writes any
-  other calendar file with the same escaping and folding.
+  other calendar file with the same escaping and folding, and `hasFeed(accountId)` says whether the
+  person has made their address yet (a page can then show a link in place of the panel).
 - Busy elsewhere (C-66): `personBusy(accountId, from, to)` and `personsBusy(accountIds, from, to)`
   from the support module `person-busy` (require it, import `#modules/person-busy`) merge every
   `core.person-busy` contribution overlapping `[from, to)` into `{ accountId, kind, from, to, firm,
