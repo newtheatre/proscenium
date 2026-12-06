@@ -1,5 +1,6 @@
 // The Tasks tab's state (S2, S16; PD-14, PD-15): the views, the search, the Filters, and ticking with Undo.
 import type { TaskPage, TaskRow } from '../../shared/productions'
+import { useTaskTick } from './useTaskTick'
 
 export type TaskView = 'open' | 'mine' | 'milestones' | 'done'
 export type TaskDue = 'overdue' | 'week' | 'undated'
@@ -8,13 +9,11 @@ export type TaskDue = 'overdue' | 'week' | 'undated'
 export const ownerKey = (x: TaskRow) => x.ownerPositionId ? `position:${x.ownerPositionId}` : x.ownerAccountId ? `account:${x.ownerAccountId}` : null
 
 export async function useTaskList(productionId: () => string) {
-  const { t } = useT()
-  const { $api } = useNuxtApp()
-  const { toRefusal } = useRefusal()
-  const { offer } = useUndo()
-  const toast = useToast()
+  // Before the await: the Nuxt instance is only to hand until then.
+  const { toggle: tickIn } = useTaskTick(() => refresh())
   const { data, status, error, refresh } = await useAPI<TaskPage>(() => `/api/productions/${encodeURIComponent(productionId())}/tasks`, { key: `productions:tasks:${productionId()}` })
-  const view = ref<TaskView>('open')
+  // Somebody who works tasks but does not run the production starts on their own.
+  const view = ref<TaskView>(data.value && !data.value.canManage && data.value.tasks.some(x => x.state === 'open' && x.mine) ? 'mine' : 'open')
   const search = ref('')
   const filters = reactive({ department: undefined as string | undefined, owner: undefined as string | undefined, due: undefined as TaskDue | undefined })
   const filtersOn = computed(() => Object.values(filters).filter(Boolean).length)
@@ -40,26 +39,6 @@ export async function useTaskList(productionId: () => string) {
   const tasks = computed(() => (data.value?.tasks ?? []).filter(x => IN_VIEW[view.value](x) && matches(x) && filtered(x)))
   const counts = computed(() => Object.fromEntries((Object.keys(IN_VIEW) as TaskView[]).map(v => [v, (data.value?.tasks ?? []).filter(IN_VIEW[v]).length])) as Record<TaskView, number>)
 
-  const tick = (x: TaskRow, to: 'done' | 'open') => $api(`/api/productions/${encodeURIComponent(productionId())}/tasks/${x.id}/tick` as string, { method: 'POST', body: { to } })
-  async function toggle(x: TaskRow) {
-    try {
-      if (x.state === 'open') {
-        await tick(x, 'done')
-        offer(t('productions.tasks.done-toast', { title: x.title }), async () => {
-          await tick(x, 'open')
-          await refresh()
-        })
-      }
-      else {
-        await tick(x, 'open')
-        toast.add({ title: t('productions.tasks.reopened', { title: x.title }), color: 'neutral' })
-      }
-    }
-    catch (e) {
-      const r = toRefusal(e)
-      toast.add({ title: r.reason, description: r.remedy, color: 'error' })
-    }
-    await refresh()
-  }
+  const toggle = (x: TaskRow) => tickIn(productionId(), x)
   return { data, status, error, refresh, view, search, filters, filtersOn, clearFilters, tasks, counts, toggle }
 }

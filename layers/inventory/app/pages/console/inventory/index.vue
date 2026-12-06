@@ -130,6 +130,9 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
         >
           <UButton
             to="/console/inventory/items/new"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
             :label="t('inventory.items.add')"
           />
           <UButton
