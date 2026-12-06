@@ -14,7 +14,7 @@ const DATE_TEXT = ['useDates.ts']
 /** The kit's formatters, which hold the theatre's language and fall back to one. */
 const LANGUAGE = ['useDates.ts', 'useMoneyText.ts']
 const ICON_BUTTON = ['IconButton.vue']
-const NUMBER_BOX = ['FieldNumber.vue', 'FieldMoney.vue', 'DurationInput.vue', 'PageForm.vue']
+const NUMBER_BOX = ['FieldNumber.vue', 'FieldMoney.vue', 'DurationInput.vue', 'PageFormField.vue']
 const QR = ['QrCode.vue']
 const PRINT = ['usePrint.ts']
 const FIELD_GROUP = ['FieldGroup.vue', 'PageForm.vue']
