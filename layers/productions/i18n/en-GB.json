@@ -623,5 +623,11 @@
   "productions.my-tasks.empty-help": "Tasks for your position, or set for you by name, appear here with their dates.",
   "productions.my-tasks.all": "All tasks",
   "productions.workspace.whole-schedule": "Whole schedule",
-  "productions.report.title-of": "Show report: {production}"
+  "productions.report.title-of": "Show report: {production}",
+  "productions.records.team-member": "Team member",
+  "productions.records.position": "Position",
+  "productions.records.template": "Production template",
+  "productions.records.licence": "Licence",
+  "productions.records.rights-holder": "Rights holder",
+  "productions.records.show-report": "Show report"
 }

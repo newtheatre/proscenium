@@ -691,5 +691,9 @@
   "elections.photo.added": "Photo uploaded",
   "elections.photo.checking": "It shows here once it has been checked. Voters see it from the close of nominations.",
   "elections.photo.removed": "Photo removed",
-  "elections.photo.not-added": "{name} was not added: {reason}"
+  "elections.photo.not-added": "{name} was not added: {reason}",
+  "elections.records.election": "Election",
+  "elections.records.contest": "Contest",
+  "elections.records.nomination": "Nomination",
+  "elections.records.result": "Result"
 }

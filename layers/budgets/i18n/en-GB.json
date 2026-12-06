@@ -455,8 +455,8 @@
   "budgets.screens.claims.no-vat": "No VAT on the receipt",
   "budgets.screens.claims.vat": "VAT on the receipt",
   "budgets.screens.claims.vat-help": "Left empty, it is worked out at the rate from the amount.",
-  "budgets.records.claim": "Claims",
-  "budgets.records.budget": "Budgets",
+  "budgets.records.claim": "Expense claim",
+  "budgets.records.budget": "Budget",
   "budgets.told.decision.approved": "approved",
   "budgets.told.decision.paid": "paid",
   "budgets.told.decision.declined": "declined",
@@ -523,5 +523,10 @@
   "budgets.screens.list.yours": "Your budgets",
   "budgets.screens.list.yours-help": "The budgets you hold: you approve spending on their lines.",
   "budgets.screens.list.yours-empty": "You hold no budgets for this year",
-  "budgets.screens.list.yours-empty-help": "Whoever manages budgets names the people who hold each one."
+  "budgets.screens.list.yours-empty-help": "Whoever manages budgets names the people who hold each one.",
+  "budgets.records.line": "Budget line",
+  "budgets.records.category": "Budget category",
+  "budgets.records.request": "Spending request",
+  "budgets.records.claim-item": "Claim item",
+  "budgets.records.award": "Funding award"
 }

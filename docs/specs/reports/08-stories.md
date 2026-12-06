@@ -145,12 +145,14 @@ rules are `scope` (a production's first to last show night, a season's dates), `
 `core.organisation.week-start`), `last-month`, `committee-year` and `last-committee-year` (from
 `core.organisation.year-end`) and `chosen`, all in operating days. `GET /api/reports/figures` reads one
 figure through `readMeasure`, names performances, productions, seasons and venues through
-`core.record-resolver` and gives each performance its start; a figure the reader may not see answers
+`core.record-resolver` and gives each performance its start (on a report about one production a
+performance is named by its start alone, K6); a figure the reader may not see answers
 `hidden` and the page counts it rather than showing nought (M3). The page reads every figure by the
 breakdown and again as a total, in parallel, and writes nothing. Box office contributes Sales and
 attendance (scope production, breakdown performance, seven figures, a bar chart). The page offers the
 breakdowns its figures share among performance, production, season, venue, day and month; module keys
-such as channel wait for the builder. See `layers/reports/tests/integration/ready-made.test.ts`.
+such as channel wait for the builder. A report about a production or a season whose address names no record
+opens on the one playing now (K5, core's `currentProduction`). See `layers/reports/tests/integration/ready-made.test.ts`.
 
 REP-09 to REP-11 are built in Reports. "Keep a copy" and "Download CSV" on a report page post to
 `POST /api/reports/runs`, which works out the question (figures the reader may see, breakdown,
