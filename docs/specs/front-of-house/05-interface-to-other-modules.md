@@ -46,6 +46,7 @@ Rules for contributors:
 - `read` must answer within the live-data budget the interface sets; a slow or failing figure shows as unavailable.
 - `compile` returns numbers and ids only. No names, no free text: the snapshot is never erased.
 - A figure names the ability needed to see it. The board hides a figure the viewer may not see, so a steward does not see takings.
+- `to` is where the figure comes from (the door, the till). The board makes the whole tile a link to it; a figure without one is a plain tile.
 
 ## Services
 
