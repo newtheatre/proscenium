@@ -187,7 +187,7 @@ async function send(kept: Answers): Promise<boolean> {
           {{ form.anonymous ? t('forms.screens.answer.keep.anonymous') : t('forms.screens.answer.keep.none') }}
         </template>
         <template v-if="form.closesAt">
-          {{ t('forms.screens.answer.closes', { when: dateTime(form.closesAt) }) }}
+          {{ ` ${t('forms.screens.answer.closes', { when: dateTime(form.closesAt) })}` }}
         </template>
       </p>
       <RefusalNotice :refusal="failure" />

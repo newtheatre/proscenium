@@ -35,7 +35,7 @@ async function claim() {
   refusal.value = null
   try {
     const { claimId } = await $api<{ claimId: string }>(`/api/budgets/funding/${id.value}/claims` as string, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { title: award.value!.title } })
-    await navigateTo(`/account/funding/claims/${claimId}`)
+    await navigateTo(`/account/funding/claims/${claimId}?add=item`)
   }
   catch (e) {
     refusal.value = toRefusal(e)

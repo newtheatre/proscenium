@@ -8,9 +8,11 @@ import { OPEN, account, ready as formsReady, req as forms } from '../../../forms
 import call from '../../server/contributions/forms.template/call'
 import offeredSlots from '../../server/contributions/forms.source/offered-slot'
 import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
+import proposalGet from '../../server/api/programme-planning/entries/[entry]/proposal.get'
 import { programmer, season, started, venue } from './stage'
 
 const decide = server({ 'POST /api/programme-planning/plans/:id/entries/:entry/:decision': decisionPost })
+const proposalOf = server({ 'GET /api/programme-planning/entries/:entry/proposal': proposalGet })
 
 const mover = person(['forms.response.move', 'forms.response.decide'], { name: 'Mia Mover' })
 const proposer = person([], { name: 'Pat Proposer' })
@@ -241,5 +243,20 @@ describe('the call', () => {
     expect(await stageOf(turned)).toBe('declined')
     await deliver()
     expect(await entryOf(turned)).toMatchObject({ state: 'declined' })
+  })
+
+  it('reads an entry\'s proposal back, as sent, only to somebody who may read the call\'s responses (screen 6)', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const entry = await entryOf(await proposed(at))
+    const read = async (actor: typeof programmer) => {
+      const r = await callRoute(proposalOf, 'GET', `/api/programme-planning/entries/${entry.id}/proposal`, { actor })
+      return { status: r.status, body: await r.json() as any }
+    }
+    const shown = await read(person(['programme-planning.entry.view', 'forms.response.read'], { name: 'Rae Reader' }))
+    expect(shown.status, JSON.stringify(shown.body)).toBe(200)
+    expect(shown.body.proposal.definition).toBeTruthy()
+    expect(JSON.stringify(shown.body.proposal.answers)).toContain('The Long Night')
+    expect((await read(person(['programme-planning.entry.view'], { name: 'Nell Viewer' }))).body).toEqual({ proposal: null })
   })
 })

@@ -7,7 +7,7 @@
 // as Released, so the door can send its buyer to the till to be seated again if seats are free.
 import { and, count, eq, or, sql } from 'drizzle-orm'
 import { getQuery, getRouterParam } from 'h3'
-import { defineRoute, readListQuery, searchWords, useDb } from '#kit'
+import { defineRoute, inAccountScope, notSetAside, readListQuery, searchWords, useDb } from '#kit'
 import { accountLabel, findAccounts, getPerformance } from '#modules/core'
 import { orders } from '../../../../db/schema'
 import source, { unusedTickets } from '../../../../lists/door-list'
@@ -35,9 +35,10 @@ export default defineRoute({
     AND l.kind = 'ticket' AND l.state = 'live' AND (box_office_orders.state IN ('reserved', 'awaiting_payment')
       OR (box_office_orders.state = 'expired' AND box_office_orders.reserved_at IS NOT NULL)))`
   // BO-19: a buyer on the access scheme who shares with front of house on the night (core's on-the-night
-  // purpose, as Needs tonight reads it). Only the mark: what they need stays with that panel's audited read.
+  // purpose, as Needs tonight reads it), through the scope. Only the mark: the needs stay with that panel.
   const access = sql<number>`EXISTS (SELECT 1 FROM core_access_shares s JOIN core_access_profiles p ON p.account_id = s.account_id
-    WHERE s.account_id = box_office_orders.account_id AND s.purpose = 'box-office.on-the-night' AND p.status = 'accepted')`
+    WHERE ${inAccountScope(sql`s.account_id`, sql`box_office_orders.account_id`)} AND s.purpose = 'box-office.on-the-night' AND p.status = 'accepted'
+      AND ${notSetAside('core_access_shares', 's.rowid')} AND ${notSetAside('core_access_profiles', 'p.rowid')})`
   const arrived = read.filters.arrived
   const where = and(
     read.where(),

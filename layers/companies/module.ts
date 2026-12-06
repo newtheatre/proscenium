@@ -70,6 +70,8 @@ export default defineModule({
     'people.manage-own': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     // Part 13: setting up a company's complimentary tickets arrangement.
     'comps.manage': ability({ on: 'companies.company', implies: ['company.view'] }),
+    // Part 13, CT4: held only through the fact companies.comps-contact.
+    'comps.ask': ability({ on: 'companies.company' }),
   }),
 
   // Part 4, "Fact": read live from the contacts table, so ending a contact ends their access at once (CO-05).
@@ -78,6 +80,8 @@ export default defineModule({
       on: 'companies.engagement',
       defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.people.manage-own', 'companies.agreement.answer', 'companies.settlement.answer'],
     }),
+    // Part 13, CT4: a fact of its own, as new defaults on contact-of would never reach a site already running.
+    'comps-contact': factDecl({ on: 'companies.company', defaults: ['companies.comps.ask'] }),
   }),
 
   tables: { ...tables, compArrangements },

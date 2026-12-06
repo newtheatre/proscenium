@@ -26,7 +26,9 @@ under cash accounting it is each payment, in proportion to the money. The ledger
 So a module whose documents have their own tax point contributes to the code point
 `finance.vat-figures` (`figures({ from, to, scheme })` returning sales and purchases by code), and
 Finance leaves that module's postings out of what it reads from the ledger
-(`taxTotals(range, { exceptModules })`). Invoices is the one such module today (rule I-46). Nothing is
+(`taxTotals(range, { exceptModules })`). A module may answer `null` for a scheme, and its postings are
+then read from the ledger under that scheme. Invoices gives its figures under both schemes (rule I-46);
+Budgets only under cash accounting, where a claim's input VAT counts as it is paid (ruling R8). Nothing is
 counted twice and nothing is missed: a module either gives its figures or is read from the ledger.
 
 **Other VAT.** Movement on the two VAT accounts beyond the coded entries is shown as its own line,

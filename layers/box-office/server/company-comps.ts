@@ -3,10 +3,11 @@
 // left for an approver; the allowance is checked by the statement that inserts, so two asks cannot both
 // take the last ticket.
 import { sql } from 'drizzle-orm'
-import { all, first, newId, nowMs, refuse, useContext, useSetting, type UnitView } from '#kit'
-import { accountLabels, getPerformance, listPerformances } from '#modules/core'
+import { all, first, newId, nowMs, refuse, theatreTimeZone, useContext, useSetting, type UnitView } from '#kit'
+import { accountLabels, getPerformance, listPerformances, notify } from '#modules/core'
 import { cancelLines } from './cancel'
 import { announceRequested, closeComps, compById, issueComps, prepareRequest } from './comps'
+import { say } from './orders'
 import { poolsOf } from './setup'
 
 const MOST = 200 // not-policy: how many performances are offered at once
@@ -30,7 +31,7 @@ export interface CompanyAsk {
   needsApproval: boolean
 }
 
-async function usedOn(companyRef: string, productionId: string): Promise<number> {
+export async function usedOn(companyRef: string, productionId: string): Promise<number> {
   return (await first<{ n: number }>(USED, companyRef, productionId))?.n ?? 0
 }
 
@@ -122,4 +123,29 @@ export async function asksOfCompany(companyRef: string) {
     createdAt: r.created_at,
     cancellable: (r.state === 'requested' || r.state === 'issued') && r.starts_at > now,
   }))
+}
+
+/** CO-49: the contact who asked for a company is told what an approver decided; other requests tell nobody. */
+export async function tellCompany(unit: UnitView, requestId: string, outcome: 'issued' | 'declined'): Promise<void> {
+  const row = await first<{ company_name: string, requested_by: string, for_account_id: string, quantity: number, performance_id: string }>(
+    'SELECT company_name, requested_by, for_account_id, quantity, performance_id FROM box_office_comp_requests WHERE id = ? AND company_ref IS NOT NULL', requestId)
+  if (!row) return
+  const [performance, names, locale, timeZone] = await Promise.all([
+    getPerformance(row.performance_id),
+    accountLabels([row.for_account_id]),
+    useSetting('core.locale.language') as Promise<string | null>,
+    theatreTimeZone(),
+  ])
+  await notify(unit, `box-office.company-comps-${outcome}`, {
+    to: row.requested_by,
+    variables: {
+      company: row.company_name,
+      tickets: say('box-office.email.tickets', { count: row.quantity }),
+      forName: names[row.for_account_id] ?? '',
+      show: performance.productionTitle,
+      when: new Intl.DateTimeFormat(locale ?? 'en-GB', { dateStyle: 'full', timeStyle: 'short', timeZone }).format(performance.startsAt),
+    },
+    subject: ['box-office.comp-request', requestId],
+    dedupeKey: `box-office:company-comps:${requestId}`,
+  })
 }

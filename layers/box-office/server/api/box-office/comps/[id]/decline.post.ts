@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute, refuse } from '#kit'
 import { closeComps, compById } from '../../../../comps'
+import { tellCompany } from '../../../../company-comps'
 
 export default defineRoute({
   ability: 'box-office.comp.approve',
@@ -13,5 +14,6 @@ export default defineRoute({
   const request = await compById(record!.id!)
   if (!request) refuse('box-office.comp.not-found', 'There is no such request.', { status: 404 })
   await closeComps(unit.view(), request, 'declined')
+  await tellCompany(unit.view(), request.id, 'declined')
   return { state: 'declined' }
 })

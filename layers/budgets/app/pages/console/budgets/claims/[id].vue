@@ -29,17 +29,27 @@ watch(data, (now) => {
 const late = computed(() => new Set(data.value?.review?.marks.lateItems ?? []))
 const over = computed(() => data.value?.review?.overMinor ?? 0)
 const mayApprove = computed(() => !over.value || !!data.value?.review?.any)
-const lineItems = computed(() => (choices.value?.lines ?? []).map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
+// An award's claim stays on the award's line; a holder moves an item only within the budgets they decide.
+const offered = computed(() => {
+  const claim = data.value
+  const all = choices.value?.lines ?? []
+  if (claim?.award) return all.filter(l => l.id === claim.award!.lineId)
+  if (claim?.review?.any) return all
+  const budgets = new Set((claim?.items ?? []).filter(i => yours.value.has(i.id)).map(i => i.budgetId))
+  return all.filter(l => budgets.has(l.budgetId))
+})
+const lineItems = computed(() => offered.value.map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
 const categoryItems = computed(() => (choices.value?.categories ?? []).map(c => ({ value: c.id, label: c.name })))
 const money = (minor: number) => text.money(minor, data.value?.claim.currency ?? 'GBP')
 
 function describe(i: ClaimItem) {
   return [i.description, i.supplier, day(i.spentOn), i.lineName ? `${i.budgetName}: ${i.lineName}` : null, i.noReceiptReason ? t('budgets.screens.claims.no-receipt-because', { reason: i.noReceiptReason }) : null].filter(Boolean).join(' · ')
 }
+// A decided claim leaves the queue, so the approver goes back to what is still waiting.
+const backToQueue = () => navigateTo('/console/budgets/approvals')
 async function approve() {
-  if (second.value) return act('/approve', { version: data.value!.claim.version, items: [] }, 'budgets.screens.claims.approved')
-  const items = Object.entries(decisions).map(([itemId, d]) => ({ id: itemId, lineId: d.lineId, categoryId: d.categoryId ?? null, approvedMinor: d.approvedMinor ?? 0, partReason: d.partReason.trim() || null }))
-  await act('/approve', { version: data.value!.claim.version, items }, 'budgets.screens.claims.approved')
+  const items = second.value ? [] : Object.entries(decisions).map(([itemId, d]) => ({ id: itemId, lineId: d.lineId, categoryId: d.categoryId ?? null, approvedMinor: d.approvedMinor ?? 0, partReason: d.partReason.trim() || null }))
+  if (await act('/approve', { version: data.value!.claim.version, items }, 'budgets.screens.claims.approved')) await backToQueue()
 }
 const approveLabel = computed(() => second.value ? t('budgets.screens.claims.approve-second') : over.value ? t('budgets.screens.approvals.approve-over', { amount: money(over.value) }) : t('budgets.screens.approvals.approve'))
 
@@ -52,7 +62,9 @@ function openNote(kind: NoteKind) {
 }
 async function sendNote() {
   const kind = noting.value!
-  if (await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`)) noting.value = null
+  if (!await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`)) return
+  noting.value = null
+  if (kind !== 'void') await backToQueue()
 }
 const actions = computed(() => [
   ...((deciding.value && mayApprove.value) || second.value ? [{ label: approveLabel.value, icon: 'i-lucide-check', onSelect: approve }] : []),
@@ -67,7 +79,7 @@ const menu = computed(() => [
 <template>
   <PageFrame
     :title="title"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }, { label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
+    :trail="[{ label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
   >
     <template #primary>
       <PageActions
