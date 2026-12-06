@@ -277,8 +277,10 @@ Any module may import core's services without listing core: `import { notifyAddr
   production's running time when it was made earlier in the same unit; the statement checks it
   exists); `movePerformance(unit, id, { spaceId, startsAt, endsAt })`; `schedulePerformances(unit,
   ids)` answers `{ scheduled, refused: { id, reason }[] }`, reason `space-taken`, `closed`,
-  `not-draft` or `started`, and catches drafts that clash with each other;
-  `setProductionCompanyName(unit, productionId, name)`; `listCredits(productionId)`,
+  `not-draft` or `started`, and catches drafts that clash with each other; `publishProduction(unit,
+  id)` and `publishProductions(unit, ids)` refuse a production that is not ready, as its page does.
+  Scheduling and publishing many are one statement each, whatever the count, so a festival-sized plan
+  publishes in one unit; `setProductionCompanyName(unit, productionId, name)`; `listCredits(productionId)`,
   `addCredit(unit, { productionId, creditedName, role, sectionTermId, accountId?, visibility? })`,
   `updateCredit(unit, creditId, patch)` (never visibility) and `removeCredit(unit, creditId)`.
 - `isSpaceFree(spaceId, from, to, { except? })`: no scheduled performance or blocking closure, and

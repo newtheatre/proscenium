@@ -9,6 +9,19 @@ definePageMeta({ layout: 'live' })
 const { t } = useT()
 const { range } = useDates()
 const { mode, code, loan, collector, overrideReason, choices, refusal, busy, waiting, ticked, unmet, scan, send } = useKitDesk()
+const route = useRoute()
+// The loan page and the item page send people here with the loan or the tag to open.
+onMounted(() => {
+  const asked = [route.query.code, route.query.loan].find((v): v is string => typeof v === 'string')
+  if (asked) void scanned(asked)
+})
+// The camera stays open for a run of labels, saying what each one did under the picture.
+const cameraSaid = ref<{ text: string, color: 'success' | 'error' } | null>(null)
+async function scanned(read: string) {
+  code.value = read
+  const answer = await scan()
+  cameraSaid.value = answer ? { text: answer.said, color: answer.ok ? 'success' : 'error' } : null
+}
 const modes = computed(() => [{ value: 'out', label: t('inventory.desk.mode.out') }, { value: 'back', label: t('inventory.desk.mode.back') }])
 const reasonItems = computed(() => OVERRIDE_REASONS.map(r => ({ value: r, label: t(`inventory.desk.override-reasons.${r}`) })))
 const blocked = computed(() => unmet.value.length > 0 && !overrideReason.value)
@@ -53,6 +66,13 @@ const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out
           color="neutral"
           variant="outline"
           :label="t('inventory.desk.find')"
+        />
+        <CodeScanButton
+          icon-only
+          continuous
+          :status="cameraSaid?.text"
+          :status-color="cameraSaid?.color"
+          @scanned="scanned"
         />
       </UForm>
       <RefusalNotice :refusal="refusal" />
@@ -117,7 +137,10 @@ const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out
             :placeholder="t('inventory.desk.override-choose')"
           />
         </UFormField>
-        <div class="flex justify-end">
+        <div
+          v-if="waiting.length"
+          class="flex justify-end"
+        >
           <UButton
             :label="action"
             :loading="busy"

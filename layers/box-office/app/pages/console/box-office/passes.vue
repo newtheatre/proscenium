@@ -76,6 +76,7 @@ const editing = ref(false)
 const editId = ref<string | null>(null)
 const moreOpen = ref(false)
 const formRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const passForm = useFormRef('passForm')
 const asForm = (p: PassType): Form => ({
   name: p.name, description: p.description ?? '', covers: p.covers, productionIds: [...p.productionIds], seasonId: p.seasonId ?? undefined, coversFrom: p.coversFrom, coversUntil: p.coversUntil,
   perShow: p.perShow, uses: p.uses, holder: p.holder, reserveUnpaid: p.reserveUnpaid, bookAhead: p.bookAhead, recheck: p.recheck, channel: p.channel, onSale: p.onSale, saleFrom: p.saleFrom, saleUntil: p.saleUntil,
@@ -230,6 +231,7 @@ const actions = (p: PassType) => [[
       <template #body>
         <UForm
           id="pass-form"
+          ref="passForm"
           :state="form"
           :validate="validate"
           class="space-y-5"
@@ -521,6 +523,7 @@ const actions = (p: PassType) => [[
         <UButton
           type="submit"
           form="pass-form"
+          :loading="passForm?.loading"
           :label="t('box-office.passes.save')"
         />
       </template>

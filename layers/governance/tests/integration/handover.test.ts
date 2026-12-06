@@ -195,7 +195,7 @@ describe('writing and ready (GV-13, H2, H3)', () => {
     const { postId, packId } = await openedFor(outgoing)
     const termId = (await rows<{ id: string }>('SELECT id FROM governance_terms WHERE post_id = ?', postId))[0]!.id
     const live = (await req('GET', `/api/governance/handover/${packId}`, undefined, outgoing)).body.sections
-    expect(live).toEqual([expect.objectContaining({ section: 'governance.terms', takenAt: null, blocks: [{ kind: 'figures', rows: [{ label: '1 August 2026 to 31 July 2027', value: 'elected' }] }] })])
+    expect(live).toEqual([expect.objectContaining({ section: 'governance.terms', takenAt: null, blocks: [{ kind: 'figures', rows: [{ label: '1 August 2026 to 31 July 2027', value: 'Elected' }] }] })])
 
     expect((await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)).status).toBe(200)
     expect((await req('POST', `/api/governance/terms/${termId}/end`, { endedOn: '2027-06-30', reason: 'resigned' }, { ...manager, reassertedAt: JUNE_25 })).status).toBe(200)

@@ -90,6 +90,7 @@ async function send() {
           <URadioGroup
             v-model="form.when"
             :items="whens"
+            :legend="t('communications.send.when')"
             orientation="horizontal"
           />
         </UFormField>

@@ -112,6 +112,7 @@ const actions = (p: Promotion) => [[
     ? { label: t('promotions.retire'), icon: 'i-lucide-archive', onSelect: () => setActive(p, false) }
     : { label: t('promotions.restore'), icon: 'i-lucide-archive-restore', onSelect: () => setActive(p, true) },
 ]]
+const row = (p: Promotion) => ({ id: p.id, name: p.name, description: describe(p), uses: usesOf(p), codes: codesOf(p), actions: actions(p) })
 </script>
 
 <template>
@@ -146,39 +147,11 @@ const actions = (p: Promotion) => [[
           v-if="active.length"
           :label="t('promotions.navigation.promotions.label')"
         >
-          <RecordListItem
+          <PromotionsListRow
             v-for="p in active"
             :key="p.id"
-            :name="p.name"
-            :description="describe(p)"
-          >
-            <template
-              v-if="codesOf(p).length"
-              #below
-            >
-              <ul
-                class="flex flex-wrap gap-1.5"
-                :aria-label="t('promotions.field.codes')"
-              >
-                <li
-                  v-for="c in codesOf(p)"
-                  :key="c.id"
-                >
-                  <UBadge
-                    :label="c.maxUses !== null ? t('promotions.words.code-uses', { code: c.code, used: c.used, max: c.maxUses }) : c.code"
-                    color="neutral"
-                    variant="subtle"
-                    class="font-mono"
-                  />
-                </li>
-              </ul>
-            </template>
-            <span class="text-sm text-muted tabular-nums">{{ usesOf(p) }}</span>
-            <RowActions
-              :items="actions(p)"
-              :label="t('promotions.actions', { name: p.name })"
-            />
-          </RecordListItem>
+            v-bind="row(p)"
+          />
         </RecordList>
         <CollapsibleDivider
           v-model:open="retiredOpen"
@@ -186,40 +159,12 @@ const actions = (p: Promotion) => [[
           :count="retired.length"
         >
           <RecordList :label="t('promotions.retired-heading')">
-            <RecordListItem
+            <PromotionsListRow
               v-for="p in retired"
               :key="p.id"
-              :name="p.name"
-              :description="describe(p)"
+              v-bind="row(p)"
               muted
-            >
-              <template
-                v-if="codesOf(p).length"
-                #below
-              >
-                <ul
-                  class="flex flex-wrap gap-1.5"
-                  :aria-label="t('promotions.field.codes')"
-                >
-                  <li
-                    v-for="c in codesOf(p)"
-                    :key="c.id"
-                  >
-                    <UBadge
-                      :label="c.maxUses !== null ? t('promotions.words.code-uses', { code: c.code, used: c.used, max: c.maxUses }) : c.code"
-                      color="neutral"
-                      variant="subtle"
-                      class="font-mono"
-                    />
-                  </li>
-                </ul>
-              </template>
-              <span class="text-sm text-muted tabular-nums">{{ usesOf(p) }}</span>
-              <RowActions
-                :items="actions(p)"
-                :label="t('promotions.actions', { name: p.name })"
-              />
-            </RecordListItem>
+            />
           </RecordList>
         </CollapsibleDivider>
       </div>

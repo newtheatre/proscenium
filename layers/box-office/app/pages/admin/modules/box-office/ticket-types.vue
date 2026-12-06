@@ -30,6 +30,7 @@ interface TicketType {
 interface Listing { ticketTypes: TicketType[], requirementOptions: { value: string, label: string }[], requirementLabels: Record<string, string> }
 
 const { t, te } = useT()
+const typeForm = useFormRef('typeForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
@@ -346,6 +347,7 @@ function describe(type: TicketType): string {
       <template #body>
         <UForm
           id="box-office-ticket-type"
+          ref="typeForm"
           class="space-y-4"
           :state="editForm"
           :validate="() => needs({ name: editForm.name })"
@@ -437,6 +439,7 @@ function describe(type: TicketType): string {
         <UButton
           type="submit"
           form="box-office-ticket-type"
+          :loading="typeForm?.loading"
           :label="editing ? t('box-office.ticket-types.save') : t('box-office.ticket-types.add.button')"
         />
       </template>

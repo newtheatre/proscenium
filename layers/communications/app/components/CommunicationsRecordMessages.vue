@@ -41,6 +41,7 @@ const created = (id: string) => navigateTo(`/console/communications/notices/${id
       <CommunicationsNoticeLines
         v-else
         :notices="data.notices"
+        flush
       />
     </DataBoundary>
     <CommunicationsNewNoticeDialog

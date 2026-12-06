@@ -70,6 +70,25 @@ describe('merging two accounts', () => {
     expect(await state(dup)).toMatchObject({ state: 'pending', end_reason: null, account_id: lose.accountId })
   })
 
+  it('lists a membership moved by a merge with its member number, and finds it by that number', async () => {
+    const free = await scheme()
+    expect((await req('POST', `/api/membership/schemes/${free}/state`, { to: 'open' })).status).toBe(200)
+    const keep = await applicant('Signed In Person')
+    const lose = await applicant('Numbered Guest')
+    const moved = (await req('POST', `/api/membership/schemes/${free}/join`, {}, lose)).body.membershipId as string
+    const shown = (await inContext(() => memberNumber(lose.accountId!)))!.label
+    const ref = await merge(keep.accountId!, lose.accountId!)
+    await run(unit => handler.merge(unit, ref))
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ? RETURNING id', keep.accountId, lose.accountId)
+    try {
+      expect((await req('GET', `/api/membership/members?scheme=${free}`)).body.rows).toMatchObject([{ id: moved, number: shown }])
+      expect((await req('GET', `/api/membership/members?q=${encodeURIComponent(shown)}&view=all`)).body.rows.map((r: { id: string }) => r.id)).toContain(moved)
+    }
+    finally {
+      await rows('UPDATE core_accounts SET merged_into_id = NULL WHERE id = ? RETURNING id', lose.accountId)
+    }
+  })
+
   it('leaves the application ended on undo when its account has opened another since', async () => {
     const checked = await staffChecked()
     const keep = await applicant('Undo Survivor')

@@ -117,6 +117,7 @@ const state = (form: Attached) => form.formStatus !== 'live' || form.status === 
             v-if="!fields"
             color="neutral"
             variant="link"
+            size="sm"
             :to="`/console/forms/${form.formId}/responses`"
             :label="t('forms.screens.link.responses', { count: form.responseCount })"
           />
@@ -153,7 +154,6 @@ const state = (form: Attached) => form.formStatus !== 'live' || form.status === 
       <UFormField
         v-if="room && (!fields || choices.length)"
         :label="t(fields ? 'forms.screens.fields.add' : 'forms.screens.slot.add')"
-        :help="choices.length ? undefined : t('forms.screens.slot.nothing-published')"
       >
         <template
           v-if="!choices.length"

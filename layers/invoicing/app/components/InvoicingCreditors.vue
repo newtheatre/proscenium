@@ -9,7 +9,8 @@ const { t } = useT()
 const { day } = useDates()
 const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<{ currency: string | null, owedMinor: number, overdueMinor: number, bills: Creditor[], parentBody: ParentBodyPayment[] }>('/api/invoicing/creditors', { key: 'invoicing:creditors' })
-const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, data.value?.currency ?? theatreCurrency.value)
 const show = ref<'owed' | 'parent-body'>('owed')
 const showItems = computed(() => [
   { value: 'owed', label: t('invoicing.screens.owed.show-owed') },
