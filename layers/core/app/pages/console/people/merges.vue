@@ -35,6 +35,7 @@ const trail = computed(() => navigation.value?.groups.some(g => g.everyday.some(
   : undefined)
 
 const { dateTime: when } = useDates()
+const { nameOf: moduleName, listOf } = useModuleWords()
 const nameOf = (a: { name: string | null }) => a.name ?? t('core.merges.unnamed')
 const TONE: Record<State, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = { moving: 'info', complete: 'success', undoing: 'info', undone: 'neutral', closed: 'neutral' }
 const refusal = ref<RefusalView | null>(null)
@@ -108,7 +109,7 @@ async function undo(merge: Merge) {
               <span
                 v-if="m.waitingOn.length"
                 class="block text-warning"
-              >{{ t('core.merges.waiting-on', { modules: m.waitingOn.join(', ') }) }}</span>
+              >{{ t('core.merges.waiting-on', { modules: listOf(m.waitingOn.map(moduleName)) }) }}</span>
               <span
                 v-for="kept in m.notRestored"
                 :key="kept.handler"

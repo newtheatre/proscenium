@@ -1,4 +1,5 @@
-<!-- A lesson (M10) or a quiz (M11) of a course the person is taking, at the step's own address. -->
+<!-- A lesson (M10) or a quiz (M11) of a course the person is taking, at the step's own address. Finishing
+     one leads straight on to the next lesson or quiz not yet done, or back to the course. -->
 <script setup lang="ts">
 import type { LearnerCourse } from '../../../../../../../server/learner'
 
@@ -9,6 +10,7 @@ const stepId = computed(() => String(route.params.step))
 const { data, status, error, refresh } = await useAPI<LearnerCourse>(() => `/api/training/me/courses/${encodeURIComponent(slug.value)}`, { key: `training:course:${slug.value}` })
 const step = computed(() => data.value?.steps.find(s => s.id === stepId.value))
 const back = computed(() => `/members/training/courses/${encodeURIComponent(slug.value)}`)
+const onward = computed(() => data.value ? onlineStepAfter(data.value, stepId.value) : null)
 const trail = computed(() => [
   { label: t('training.navigation.home.label'), to: '/members/training' },
   { label: t('training.courses.title'), to: '/members/training/courses' },
@@ -30,6 +32,8 @@ const trail = computed(() => [
         :step-id="stepId"
         :trail="trail"
         :back="back"
+        :onward="onward"
+        :course-title="c.course.title"
       />
       <TrainingQuiz
         v-else-if="step?.action.kind === 'quiz'"
@@ -38,6 +42,7 @@ const trail = computed(() => [
         :step-id="stepId"
         :trail="trail"
         :back="back"
+        :onward="onward"
       />
       <PageFrame
         v-else

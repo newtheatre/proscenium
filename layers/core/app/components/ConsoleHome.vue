@@ -8,7 +8,9 @@ import type { ShownFigure } from './HomeFigureTile.vue'
 defineProps<{ title: string }>()
 const { t } = useT()
 interface Home { cards: HomeCard[], actions: { id: string, to: string, icon: string, labelKey: string }[], figures: ShownFigure[] }
-const { data } = await useAPI<Home>('/api/core/home', { query: { home: 'console' }, key: 'core:home:console', default: () => ({ cards: [], actions: [], figures: [] }) })
+const { data, status, error, refresh } = await useAPI<Home>('/api/core/home', { query: { home: 'console' }, key: 'core:home:console', default: () => ({ cards: [], actions: [], figures: [] }) })
+// A home that could not be read says so, rather than "nothing is waiting".
+const failed = computed(() => error.value ? toRefusal(error.value) : null)
 const cards = computed(() => data.value?.cards ?? [])
 const actions = computed(() => data.value?.actions ?? [])
 const figures = computed(() => data.value?.figures ?? [])
@@ -20,7 +22,19 @@ const nothing = computed(() => !cards.value.length && !actions.value.length && !
     :title="title"
     width="full"
   >
-    <div class="space-y-8">
+    <PageFailed
+      v-if="failed"
+      :reason="failed.reason"
+      :status="failed.status"
+      :code="failed.code"
+      :remedy="failed.remedy"
+      :retrying="status === 'pending'"
+      @retry="refresh()"
+    />
+    <div
+      v-else
+      class="space-y-8"
+    >
       <HomeCards
         v-if="cards.length"
         :cards="cards"

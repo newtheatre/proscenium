@@ -17,16 +17,15 @@ const { $api } = useNuxtApp()
 const dates = useDates()
 const { data, status, error, refresh } = await useAPI<Collection>(() => `/api/core/collections/${id.value}`, { key: `core:collection:${id.value}` })
 const { data: seasons } = await useAPI<{ rows: Season[] }>('/api/core/seasons', { key: 'core:seasons', query: { size: 100 } })
-const { toRefusal, fieldErrors } = useRefusal()
+const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const { offer } = useUndo()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const TONES = { draft: 'neutral', published: 'success', archived: 'info' } as const
 const collection = computed(() => data.value ?? null)
 const members = computed(() => data.value?.members ?? [])
-const ANY = 'any' // the season select's value for a collection open to any season
 
-async function run(fn: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>, form?: { setErrors: (errors: { name: string, message: string }[]) => void } | null) {
+async function run(fn: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>) {
   refusal.value = null
   try {
     await fn()
@@ -39,7 +38,6 @@ async function run(fn: () => Promise<unknown>, done?: string, undo?: () => Promi
   }
   catch (e) {
     refusal.value = toRefusal(e)
-    form?.setErrors(fieldErrors(refusal.value))
     return false
   }
 }
@@ -94,23 +92,6 @@ const summary = computed(() => collection.value
     ]
   : [])
 const tabs = computed(() => [{ id: 'productions', label: t('core.collections.productions') }, { id: 'details', label: t('core.collections.details') }])
-
-// Details
-const details = reactive({ name: '', slug: '', colour: '', seasonId: ANY, summary: '', description: '' })
-watch(collection, (c) => {
-  if (c) Object.assign(details, { name: c.name, slug: c.slug, colour: c.colour, seasonId: c.seasonId ?? ANY, summary: c.summary ?? '', description: c.description ?? '' })
-}, { immediate: true })
-const seasonItems = computed(() => [
-  { value: ANY, label: t('core.collections.any-season') },
-  ...(seasons.value?.rows ?? []).filter(s => s.state !== 'archived' || s.id === collection.value?.seasonId).map(s => ({ value: s.id, label: s.name })),
-])
-const detailsForm = useTemplateRef<{ setErrors: (errors: { name: string, message: string }[]) => void }>('detailsForm')
-async function saveDetails() {
-  const before = collection.value!
-  const body = { name: details.name, slug: details.slug, colour: details.colour, seasonId: details.seasonId === ANY ? null : details.seasonId, summary: details.summary, description: details.description }
-  const back = { name: before.name, colour: before.colour, seasonId: before.seasonId, summary: before.summary ?? '', description: before.description ?? '' }
-  await run(() => $api(`/api/core/collections/${id.value}` as string, { method: 'PATCH', body }), t('core.collections.saved'), () => $api(`/api/core/collections/${id.value}` as string, { method: 'PATCH', body: back }), detailsForm.value)
-}
 
 // Productions: added from a search, in this collection's season when it has one.
 const picked = ref<Choice | undefined>()
@@ -267,98 +248,11 @@ const describeMember = (m: Member) => [
       </template>
 
       <template #tab-details>
-        <PageSection :title="t('core.collections.details')">
-          <UForm
-            id="collection-details"
-            ref="detailsForm"
-            :state="details"
-            :validate="() => needs({ name: details.name, slug: details.slug, colour: details.colour })"
-            class="space-y-4"
-            novalidate
-            @submit="saveDetails"
-          >
-            <RefusalNotice :refusal="refusal" />
-            <UFormField
-              name="name"
-              :label="t('core.collections.name')"
-              required
-            >
-              <UInput
-                v-model="details.name"
-                maxlength="80"
-              />
-            </UFormField>
-            <UFormField
-              name="slug"
-              :label="t('core.collections.address')"
-              :help="t('core.collections.address-help')"
-              required
-            >
-              <UInput
-                v-model="details.slug"
-                maxlength="60"
-              >
-                <template #leading>
-                  <span class="text-sm text-muted">/collections/</span>
-                </template>
-              </UInput>
-            </UFormField>
-            <UFormField
-              name="colour"
-              :label="t('core.collections.colour')"
-              :help="t('core.collections.colour-help')"
-              required
-            >
-              <div class="flex flex-wrap items-center gap-3">
-                <FieldColour v-model="details.colour" />
-                <CollectionChip
-                  v-if="/^#[0-9a-f]{6}$/i.test(details.colour)"
-                  :name="details.name || t('core.collections.preview')"
-                  :colour="details.colour"
-                />
-              </div>
-            </UFormField>
-            <UFormField
-              name="seasonId"
-              :label="t('core.collections.season')"
-              :help="t('core.collections.season-help')"
-            >
-              <USelect
-                v-model="details.seasonId"
-                :items="seasonItems"
-              />
-            </UFormField>
-            <UFormField
-              name="summary"
-              :label="t('core.collections.summary')"
-              :help="t('core.collections.summary-help')"
-            >
-              <UTextarea
-                v-model="details.summary"
-                :rows="2"
-                maxlength="300"
-              />
-            </UFormField>
-            <UFormField
-              name="description"
-              :label="t('core.collections.page')"
-              :help="t('core.collections.page-help')"
-            >
-              <UTextarea
-                v-model="details.description"
-                :rows="8"
-                maxlength="5000"
-              />
-            </UFormField>
-          </UForm>
-          <template #footer>
-            <UButton
-              type="submit"
-              form="collection-details"
-              :label="t('core.collections.save')"
-            />
-          </template>
-        </PageSection>
+        <CollectionDetails
+          :collection="collection"
+          :seasons="seasons?.rows ?? []"
+          @changed="refresh()"
+        />
         <CollectionImage
           :collection="collection"
           @changed="refresh()"

@@ -25,8 +25,6 @@
   "core.sign-in-providers.redirect": "Redirect URI",
   "core.sign-in-providers.calendar-redirect": "Redirect URI for calendars",
   "core.sign-in-providers.calendar-redirect.help": "Add this address too if members will connect their {provider} calendars. A calendar asks for its own consent and never signs anyone in.",
-  "core.sign-in-providers.copy": "Copy",
-  "core.sign-in-providers.copied": "Copied the redirect URI",
   "core.sign-in-providers.client.title": "2. Save its client ID and secret",
   "core.sign-in-providers.client-id": "Client ID",
   "core.sign-in-providers.client-id-help.google": "It ends in .apps.googleusercontent.com.",

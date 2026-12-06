@@ -44,10 +44,17 @@ function memberPrimary(d: MeetingDetail) {
   if (d.access.mine === 'apologies') return { label: t('governance.meeting-record.withdraw-apologies'), icon: 'i-lucide-calendar-check' }
   return undefined
 }
-const primary = computed(() => data.value ? (manage.value ? managerPrimary(data.value) : undefined) ?? memberPrimary(data.value) : undefined)
+// Online, the link is the main thing once nothing else is asked of the reader.
+const join = computed(() => {
+  const mt = m.value
+  return mt?.onlineLink && !mt.past && mt.state !== 'cancelled' ? [[{ label: t('governance.meeting-record.join'), icon: 'i-lucide-video', to: mt.onlineLink, target: '_blank' }]] : []
+})
+const joinPrimary = computed(() => join.value.length ? { label: t('governance.meeting-record.join'), icon: 'i-lucide-video' } : undefined)
+const primary = computed(() => data.value ? (manage.value ? managerPrimary(data.value) : undefined) ?? memberPrimary(data.value) ?? joinPrimary.value : undefined)
 async function onPrimary() {
   const d = data.value
   if (!d) return
+  if (primary.value === joinPrimary.value) return navigateTo(d.meeting.onlineLink!, { external: true, open: { target: '_blank' } })
   const s = d.meeting.state
   if (s === 'draft') {
     if (d.notice?.late) late.value = true
@@ -67,12 +74,15 @@ async function cancel(reason: string) {
   if (await meeting.cancel(reason)) cancelling.value = false
 }
 
-const actions = computed(() => manage.value && changeable.value
-  ? [
-      [{ label: t('governance.meeting-record.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = true } }],
-      [{ label: t('governance.meeting-record.cancel'), icon: 'i-lucide-calendar-off', color: 'error' as const, onSelect: () => { cancelling.value = true } }],
-    ]
-  : [])
+const actions = computed(() => [
+  ...primary.value === joinPrimary.value ? [] : join.value,
+  ...manage.value && changeable.value
+    ? [
+        [{ label: t('governance.meeting-record.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = true } }],
+        [{ label: t('governance.meeting-record.cancel'), icon: 'i-lucide-calendar-off', color: 'error' as const, onSelect: () => { cancelling.value = true } }],
+      ]
+    : [],
+])
 const summary = computed(() => {
   const d = data.value
   if (!d) return []
@@ -120,7 +130,7 @@ const editAction = (a: ActionRow | null) => {
             <GovernanceMeetingNotices :detail="d" />
             <GovernanceMeetingAgenda
               :items="d.items"
-              :arising="d.arising"
+              :arising="d.arising.filter(a => a.meetingId !== d.meeting.id)"
               :editable="manage && changeable"
               @add="editItem(null)"
               @edit="editItem"

@@ -23,7 +23,7 @@ export async function turnaroundMs(): Promise<number> {
  * performance must end at least that long before this starts, and start that long after it ends. A
  * statement predicate.
  */
-export function noClash(spaceId: string | SQL, from: number | SQL, to: number | SQL, options: { except?: string | null, gap?: number } = {}): SQL {
+export function noClash(spaceId: string | SQL, from: number | SQL, to: number | SQL, options: { except?: string | SQL | null, gap?: number } = {}): SQL {
   const { except = null, gap = 0 } = options
   return sql`((SELECT exclusive FROM core_spaces WHERE id = ${spaceId}) = 0 OR NOT EXISTS (SELECT 1 FROM core_performances o
     WHERE o.space_id = ${spaceId} AND o.state = 'scheduled' AND o.starts_at < ${to} + ${gap} AND o.ends_at + ${gap} > ${from} AND o.id IS NOT ${except}))`

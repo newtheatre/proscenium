@@ -100,6 +100,12 @@ const restricted = computed(() => !!choice.value?.price.restricted)
 // A price only some people may have needs someone who qualifies, or their reference; a pass in one
 // person's name needs them named; an open one may be anyone's.
 const ready = computed(() => !!choice.value && (restricted.value ? !!qualified.value || !!reference.value.trim() : !needsHolder.value || !!holder.value))
+// What Add to sale still needs, said beside each field rather than by greying the button out.
+const missing = () => needs({
+  pass: choice.value,
+  qualified: restricted.value ? qualified.value ?? reference.value : true,
+  holder: !restricted.value && needsHolder.value ? holder.value : true,
+})
 // Tickets the person found already has for other shows this pass covers, ticked to begin with (Matt, 19 November).
 const holderAccount = computed(() => restricted.value ? qualified.value?.accountId : holder.value && 'accountId' in holder.value ? holder.value.accountId : undefined)
 const coverChoices = ref<{ choices: CoverChoice[], others: number }>({ choices: [], others: 0 })
@@ -210,7 +216,6 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
       mode="staff"
       :holder="found.holder"
     />
-
     <UAlert
       v-if="swaps.length && !notNow && !selling && !locked"
       color="info"
@@ -220,7 +225,6 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
       :description="t('box-office.screens.panel.pass.swap-help')"
       :actions="swapActions"
     />
-
     <ul
       v-if="entries.length || buys.length || collect.length"
       class="space-y-1 text-sm"
@@ -269,7 +273,6 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
         />
       </li>
     </ul>
-
     <UButton
       v-if="!selling"
       icon="i-lucide-id-card"
@@ -280,9 +283,12 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
       :disabled="locked"
       @click="openSelling()"
     />
-    <div
+    <UForm
       v-else
       class="space-y-3 rounded-lg border border-default p-3"
+      :validate="missing"
+      novalidate
+      @submit="addSale"
     >
       <h4 class="text-sm font-medium">
         {{ t(upgrading ? 'box-office.screens.panel.upgrade' : 'box-office.screens.panel.pass.sell') }}
@@ -301,7 +307,10 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
         {{ t('box-office.screens.panel.pass.none-on-sale') }}
       </p>
       <template v-else-if="options.length">
-        <UFormField :label="t('box-office.screens.panel.pass.which')">
+        <UFormField
+          name="pass"
+          :label="t('box-office.screens.panel.pass.which')"
+        >
           <USelect
             v-model="chosen"
             :items="options"
@@ -309,9 +318,9 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
             class="min-w-64"
           />
         </UFormField>
-        <div
+        <UFormField
           v-if="choice && restricted"
-          class="space-y-2"
+          name="qualified"
         >
           <BoxOfficeHolderPicker
             v-if="!reference.trim()"
@@ -329,9 +338,9 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
             :disabled="locked"
             autocomplete="off"
             maxlength="64"
-            class="block w-64"
+            class="mt-2 block w-64"
           />
-        </div>
+        </UFormField>
         <UFormField
           v-if="choice && restricted && !qualified && reference.trim()"
           :label="t('box-office.screens.panel.pass.holder')"
@@ -345,6 +354,7 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
         </UFormField>
         <UFormField
           v-else-if="!restricted"
+          name="holder"
           :label="t('box-office.screens.panel.pass.holder')"
           :help="needsHolder ? t('box-office.screens.panel.pass.holder-needed') : t('box-office.screens.panel.pass.holder-help')"
         >
@@ -377,9 +387,9 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
       </template>
       <div class="flex flex-wrap gap-2">
         <UButton
+          type="submit"
           :label="t('box-office.screens.panel.pass.add-sale')"
-          :disabled="!ready"
-          @click="addSale"
+          :disabled="!options.length"
         />
         <UButton
           color="neutral"
@@ -388,6 +398,6 @@ const buyerLabel = (b: Buyer | undefined) => (!b ? t('box-office.screens.panel.p
           @click="closeSelling"
         />
       </div>
-    </div>
+    </UForm>
   </div>
 </template>

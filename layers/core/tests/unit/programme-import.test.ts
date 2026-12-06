@@ -121,6 +121,13 @@ describe('reading a pretalx schedule', () => {
     expect(unscheduled).toBe(2)
     expect(refused).toEqual([{ line: 4, reason: 'bad-date' }])
   })
+  it('takes a session\'s track as its category when the schedule has no submission types', () => {
+    const json = { schedule: { conference: { acronym: 'wsaf', days: [{ rooms: { Stage: [
+      { code: 'GIG', title: 'Gig', date: '2027-06-01T18:00:00+01:00', duration: '00:30', room: 'Stage', type: '', track: 'Music' },
+      { code: 'TALK', title: 'Talk', date: '2027-06-01T19:00:00+01:00', duration: '00:30', room: 'Stage', type: 'Talk', track: 'Music' },
+    ] } }] } } }
+    expect(readPretalx(json).items.map(i => [i.category, i.track])).toEqual([['Music', 'Music'], ['Talk', 'Music']])
+  })
   it('refuses something that is not a schedule', () => {
     expect(() => readPretalx({ hello: 'world' })).toThrow()
   })
