@@ -88,6 +88,9 @@ function complain(e: unknown) {
   const r = toRefusal(e)
   toast.add({ title: r.reason, description: r.remedy, color: 'error' })
 }
+async function renameBudget(name: string) {
+  await $api(`/api/budgets/budgets/${id.value}` as string, { method: 'PATCH', body: { name } })
+}
 async function reload() {
   await Promise.all([refresh(), refreshNuxtData('budgets:list')])
 }
@@ -302,8 +305,9 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
     <BudgetsRenameDialog
       v-if="b"
       v-model:open="renaming"
-      :budget-id="b.id"
       :name="b.name"
+      :label="t('budgets.screens.new.name')"
+      :save-name="renameBudget"
       @renamed="reload()"
     />
   </PageFrame>

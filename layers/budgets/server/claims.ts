@@ -8,6 +8,7 @@ import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
 import { lockedTo, withinAward } from './award-limits'
 import { itemTax } from './claim-vat'
+import { titleFrom } from './claim-input'
 
 export type ClaimState = 'draft' | 'submitted' | 'returned' | 'approved' | 'declined' | 'withdrawn' | 'voided' | 'paid'
 
@@ -152,16 +153,18 @@ async function checkRoute(route: string | undefined): Promise<void> {
 }
 
 /** Starts a claim as a draft (BC-19), paid by the default route unless the claimant chose another. It is numbered when first submitted. */
-export async function createClaim(unit: UnitView, actor: Actor, input: { title: string, requestId?: string | null, payRoute?: string }): Promise<string> {
+/** Starts a draft (BC-19), with its first item when one is given; untitled, it takes the item's description. */
+export async function createClaim(unit: UnitView, actor: Actor, input: { title?: string, requestId?: string | null, payRoute?: string, item?: ItemInput }): Promise<{ claimId: string, itemId?: string }> {
   await checkRequest(actor, input.requestId)
   await checkRoute(input.payRoute)
+  const opening = input.item ? { input: input.item, checked: await checkItem(input.item) } : null
   const id = newId('ecl')
   unit.add({
     sql: "INSERT INTO budgets_claims (id, claimant_id, request_id, title, state, currency, pay_route, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?)",
-    params: [id, actor.accountId ?? null, input.requestId ?? null, input.title, await theatreCurrency(), input.payRoute ?? (await payRoutes()).preset, nowMs(), nowMs()],
+    params: [id, actor.accountId ?? null, input.requestId ?? null, input.title ?? titleFrom(input.item?.description ?? ''), await theatreCurrency(), input.payRoute ?? (await payRoutes()).preset, nowMs(), nowMs()],
   })
   unit.audit({ action: 'create', record: ['budgets.claim', id] })
-  return id
+  return opening ? { claimId: id, itemId: insertItem(unit, id, opening.input, opening.checked) } : { claimId: id }
 }
 
 export async function updateClaim(unit: UnitView, actor: Actor, claim: Claim, input: { title: string, requestId?: string | null, payRoute?: string }): Promise<void> {
@@ -217,15 +220,20 @@ const whileEditable = "claim_id IN (SELECT id FROM budgets_claims WHERE id = ? A
 export async function addItem(unit: UnitView, actor: Actor, claim: Claim, sent: ItemInput): Promise<string> {
   await requireOwnEditable(actor, claim)
   const input = await lockedTo(claim, sent)
-  const { categoryId, taxCode, taxMinor } = await checkItem(input)
+  return insertItem(unit, claim.id, input, await checkItem(input))
+}
+
+/** Adds a checked item to a draft or returned claim, which may be made earlier in the same unit. */
+function insertItem(unit: UnitView, claimId: string, input: ItemInput, checked: { categoryId: string | null, taxCode: string, taxMinor: number }): string {
+  const { categoryId, taxCode, taxMinor } = checked
   const id = newId('eci')
   unit.add({
     sql: `INSERT INTO budgets_claim_items (id, claim_id, spent_on, description, supplier, amount_minor, line_id, category_id, no_receipt_reason, tax_code, tax_minor, sort_order, created_at, updated_at)
           SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM budgets_claim_items WHERE claim_id = ?), ?, ? FROM budgets_claims WHERE id = ? AND state IN ('draft', 'returned')`,
-    params: [id, input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, taxCode, taxMinor, claim.id, nowMs(), nowMs(), claim.id],
+    params: [id, input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, taxCode, taxMinor, claimId, nowMs(), nowMs(), claimId],
   }).expect(1, changed())
-  retotal(unit, claim.id)
-  unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemAdded: id, amountMinor: input.amountMinor } })
+  retotal(unit, claimId)
+  unit.audit({ action: 'update', record: ['budgets.claim', claimId], detail: { itemAdded: id, amountMinor: input.amountMinor } })
   return id
 }
 
