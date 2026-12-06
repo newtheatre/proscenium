@@ -1,5 +1,5 @@
 <!-- The person picker (identity spec part 6, rule 3; `searchAccounts`): a person is chosen, never
-     typed. It searches by name or full address as the user types, two characters or more, and shows
+     typed. It searches by name or full address as the user types, three characters or more, and shows
      only a name and enough to tell two people apart, never contact details. Unclaimed accounts are
      found too. The value is the chosen account's id. Needs core.account.search, unless `endpoint`
      names a module's own search for one narrow screen, under its own ability. -->

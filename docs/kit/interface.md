@@ -164,19 +164,31 @@ bordered list of records. Use these two for headings and lists; do not hand-buil
 holds what belongs under it (a short form, a detail). A row that is a link takes a second link or a
 button in its `trailing` slot, which is drawn beside the link and never inside it; `label` gives the
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
-with the name when the description runs to several lines. A RecordList that fills a PageSection is
-`flush`: no border of its own inside the card's. **FactStrip** (`facts: { label, value }[]`) is the
+with the name when the description runs to several lines. A row with `@select` and no `to` is a
+button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
+nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
+`flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
+or bottom only where it is the first or last thing in the card, so a line or an alert above it keeps
+its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
+sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
-holds it, and a long value takes two columns. **FieldGroup** (`title`, `description`, `first`) is a
+holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
+needs someone: its value is coloured, marked with a shape and read out as needing attention. **FieldGroup** (`title`, `description`, `first`) is a
 titled group of fields inside one form or card: a real heading, with a rule above every group but the
 first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-model:open`, `clear`) is the Filters button for a screen that is not
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the
 screen's own fields in its slot. **TabStrip** wraps a row of tabs that scrolls sideways and fades the
 edge that has more. **EmptyState** takes one `action` (`label`, `to` or `onClick`, `icon`) for the usual
-single button, or the `actions` slot for more.
+single button, or the `actions` slot for more. The action is solid primary unless it says otherwise:
+`color: 'neutral', variant: 'outline'` for a quieter one (where the page's primary action already sits
+in its header), `external` for an address outside the app's pages (sign-in, a file), and an `onClick`
+that returns a promise keeps the button spinning.
 
 A first load that fails shows the reason and "Try again"; when the answer is one a retry cannot change
 (not found, not allowed, gone) it shows the way back instead: the page's parent, or the address one step up.
+A page whose only content is one record does the same: it wraps the record in `DataBoundary` (or
+shows `PageFailed` from the load's `error`) rather than throwing `createError` from a failed load,
+which turns a dropped connection into a full-page "not found".
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
@@ -357,7 +369,10 @@ the server for actions and sources when it is first opened, not on every page.
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
   absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
-  needs the ability `core.history.view`.
+  needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
+  failed load says so with Try again (a refusal says the history is not available to you). The
+  `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
+  whole record must hear, such as a `RefusalNotice` for its primary action.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
   full, scrolling sideways when they do not fit rather than truncating. Filled pills are for a control
@@ -370,7 +385,8 @@ the server for actions and sources when it is first opened, not on every page.
   urgency, count? }`), components in the module's `app/home-cards/` folder that receive `count`. They
   sort overdue, today, information; a card whose count is zero is absent. With nothing waiting the page
   says so and offers up to three of the viewer's quick actions. The members', Tonight and Admin homes
-  use it.
+  use it. A home that could not be read shows the reason and Try again (`PageFailed`), never "nothing
+  is waiting"; `ConsoleHome` does the same.
 - **Shell tools.** A button a module puts in a shell's top bar beside the others (the console's
   bar, the members' bar, a Live page's strip) is a `core.shell-tool` contribution (`{ id, component,
   shells, ability?, shellsSetting? }`): a component in the module's `app/shell-tools/` folder that
@@ -397,7 +413,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date
-  (`2027-09-01`) is never shifted. Do not call `Intl.DateTimeFormat` in a screen.
+  (`2027-09-01`) is never shifted. A local date and time stored with no zone (`2027-07-01T19:30`)
+  goes through `dateTimeLocal`, which shows it as written. Do not call `Intl.DateTimeFormat` in a screen.
+- **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
+  until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
+  default). Reading `Date.now()` in setup draws one time on the server and another in the browser.
 - **Fields**: `FieldDate` (takes and gives `2027-09-01`), `FieldDateRange` (`{ start, end }`),
   `FieldDateTime` (an instant in milliseconds, entered in the theatre's time zone, which the field
   names when the viewer is somewhere else) and `FieldMoney` (the currency's minor unit, typed in its
@@ -414,6 +434,12 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 - `IconButton`: a button that is only an icon. Its one `label` is the accessible name and a tooltip,
   so a person with a pointer is told what the arrow or the bin does. `bun run check:conformance`
   refuses an icon-only `UButton`.
+- `CopyField`: something to copy, such as an invitation link or the redirect address another service
+  asks for: the `value` in a read-only box that selects itself when focused, and Copy, which says
+  Copied for a moment (and tells a screen reader) or, where the browser refuses, says to copy it by
+  hand. Inside a `UFormField` the box takes the field's label; otherwise `label` names it. `mono`
+  sets a code or an address in a fixed-width face; `copy-label` words the button ("Copy link").
+  Do not write `navigator.clipboard` and a "Copied" flag by hand for this.
 - `RowActions`: the ellipsis menu a row or a record ends with. It takes `items` and a `label`
   ("Actions for Hamlet") and draws nothing when there are no items.
 - **Right-click menus.** A row's right-click menu is its ellipsis menu, never a second list: a
@@ -438,7 +464,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
   one "More actions" menu (`more-label` names it), so the bar never overflows. Use it in place of
   hiding buttons by hand with `max-sm:hidden` and a second menu. `menu` takes lesser items that
   always sit behind an ellipsis; on a phone they share the one menu with the folded buttons, so a
-  page never shows two. An `onSelect` that returns a promise keeps its button spinning.
+  page never shows two. An `onSelect` that returns a promise keeps its button spinning. An action
+  that opens a window (an export, a licence form) sets a ref the page owns, `onSelect: () => {
+  exportOpen.value = true }`, and the window's component sits in the page with
+  `v-model:open="exportOpen"`, so a window that used to bring its own button can still sit among
+  the page's actions and fold into the phone's menu.
 - `TableOrList`: rows as a `UTable` from 640 pixels and a `RecordList` on a phone, chosen after
   hydration so only one is drawn. It takes `rows`, `columns`, a `label` (the caption and the list's
   name) and `to` (where a row leads, in both forms); the table's cells are UTable's slots
@@ -551,7 +581,8 @@ for any other screen:
   nobody types `30m` by hand.
 - `colour`: `FieldColour`, a swatch that opens a picker beside the hex value.
 - `reference`: `FieldRecord`, which searches the record type's `core.search-source` and keeps the
-  record's id. A record type nothing searches falls back to the id as text.
+  record's id. Its list says what to do before two letters are typed, when nothing matches and when
+  the search failed. A record type nothing searches falls back to the id as text.
 - `list` of text: tags (`UInputTags`), a value kept when it is typed and left or pasted. A list that
   names a `choices` route (a GET answering `{ items: { value, label }[] }`) is `FieldListChoices`
   instead, a multiple `UInputMenu` of those values, such as the policies a site has.

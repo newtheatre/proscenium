@@ -24,6 +24,8 @@ export interface ItemRow {
   away: boolean
   nextDueOn: string | null
   onLoan: boolean
+  // Where its first photo is served from, so a list shows what the thing looks like.
+  photo: string | null
 }
 
 export interface ItemDetail extends ItemRow {
@@ -62,9 +64,16 @@ export interface ItemsList extends DueWindow {
   locations: Place[]
 }
 
+/** The loan an item is out on, for a reader who may see that loan. */
+export interface ItemLoan { id: string, borrower: string, dueBackOn: string, dueBackAt: number }
+
 export interface ItemPage extends DueWindow {
   item: ItemDetail
   editable: boolean
+  loan: ItemLoan | null
+  // Whether the reader hands kit out at the desk, and lends this department's kit (S6, INV-21).
+  issuing: boolean
+  lending: boolean
   inspecting: boolean
   inspections: InspectionRow[]
   reporting: boolean

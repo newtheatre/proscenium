@@ -23,27 +23,24 @@ interface Person { id: string, label: string }
 
 const props = defineProps<{ productionId: string, creditsPublic: boolean, performanceId?: string, acts?: { id: string, name: string }[] }>()
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const base = computed(() => `/api/core/productions/${props.productionId}/credits`)
 const { data, status, error, refresh } = await useAPI<{ credits: Credit[], sections: Section[] }>(base, {
   key: `core:production:${props.productionId}:credits${props.performanceId ? `:${props.performanceId}` : ''}`,
   query: props.performanceId ? { performanceId: props.performanceId } : undefined,
 })
-const actName = (c: Credit) => c.lineUpId ? props.acts?.find(a => a.id === c.lineUpId)?.name ?? 'An act no longer listed' : null
+const actName = (c: Credit) => c.lineUpId ? props.acts?.find(a => a.id === c.lineUpId)?.name ?? t('core.production-credits.act-gone') : null
 const WHOLE = '' // the act select's value for a credit for the whole performance
-const actItems = computed(() => [{ value: WHOLE, label: 'The whole performance' }, ...(props.acts ?? []).map(a => ({ value: a.id, label: a.name }))])
+const actItems = computed(() => [{ value: WHOLE, label: t('core.production-credits.whole') }, ...(props.acts ?? []).map(a => ({ value: a.id, label: a.name }))])
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
-const VISIBILITY = [
-  { value: 'public', label: 'Anyone' },
-  { value: 'members', label: 'Members only' },
-  { value: 'hidden', label: 'Hidden' },
-] as const
+const VISIBILITY = computed(() => (['public', 'members', 'hidden'] as const).map(value => ({ value, label: t(`core.production-credits.visibility.${value}`) })))
 const TONES = { public: 'success', members: 'info', hidden: 'neutral' } as const
-const visibilityLabel = (v: Visibility) => VISIBILITY.find(o => o.value === v)!.label
+const visibilityLabel = (v: Visibility) => t(`core.production-credits.visibility.${v}`)
 
 /** The sections in the vocabulary's order, each with its credits; a retired section shows while it has some. */
 const grouped = computed(() => (data.value?.sections ?? [])
@@ -66,6 +63,7 @@ async function act(fn: () => Promise<unknown>, done?: string) {
 }
 
 // Adding and editing
+const creditForm = useFormRef('creditForm')
 const open = ref(false)
 const editing = ref<Credit | null>(null)
 const form = ref({ creditedName: '', role: '', sectionTermId: '', visibility: 'public' as Visibility, person: undefined as Person | undefined, act: WHOLE })
@@ -73,7 +71,7 @@ function start(credit?: Credit, sectionTermId?: string) {
   editing.value = credit ?? null
   refusal.value = null
   form.value = credit
-    ? { creditedName: credit.creditedName, role: credit.role, sectionTermId: credit.sectionTermId, visibility: credit.visibility, person: credit.accountId ? { id: credit.accountId, label: credit.accountLabel ?? 'Unnamed person' } : undefined, act: credit.lineUpId ?? WHOLE }
+    ? { creditedName: credit.creditedName, role: credit.role, sectionTermId: credit.sectionTermId, visibility: credit.visibility, person: credit.accountId ? { id: credit.accountId, label: credit.accountLabel ?? t('core.production-credits.unnamed') } : undefined, act: credit.lineUpId ?? WHOLE }
     : { creditedName: '', role: '', sectionTermId: sectionTermId ?? sectionItems.value[0]?.value ?? '', visibility: 'public', person: undefined, act: WHOLE }
   open.value = true
 }
@@ -117,14 +115,14 @@ async function save() {
   }
   const scope = form.value.act ? { lineUpId: form.value.act } : { performanceId: props.performanceId ?? null }
   const ok = editing.value
-    ? await act(() => $api<{ id: string }>(`${base.value}/${editing.value!.id}` as string, { method: 'PATCH', body }), 'Credit saved')
-    : await act(() => $api<{ id: string }>(base.value as string, { method: 'POST', body: { ...body, ...scope } }), 'Credit added')
+    ? await act(() => $api<{ id: string }>(`${base.value}/${editing.value!.id}` as string, { method: 'PATCH', body }), t('core.production-credits.saved'))
+    : await act(() => $api<{ id: string }>(base.value as string, { method: 'POST', body: { ...body, ...scope } }), t('core.production-credits.added'))
   if (ok) open.value = false
 }
 
 async function remove(credit: Credit) {
-  if (!await confirm({ verb: 'Remove', thing: `${credit.creditedName}, ${credit.role}`, consequence: 'The credit leaves this production\'s list.', button: 'Remove credit' })) return
-  await act(() => $api<{ id: string }>(`${base.value}/${credit.id}` as string, { method: 'DELETE', body: {} }), 'Credit removed')
+  if (!await confirm({ verb: t('core.production-credits.remove'), thing: `${credit.creditedName}, ${credit.role}`, consequence: t('core.production-credits.remove.consequence'), button: t('core.production-credits.remove.button') })) return
+  await act(() => $api<{ id: string }>(`${base.value}/${credit.id}` as string, { method: 'DELETE', body: {} }), t('core.production-credits.removed'))
 }
 
 // A credit moves within its section: dragged by its handle, with the arrow keys on the handle, or
@@ -142,7 +140,7 @@ async function place(section: Grouped, from: number, to: number) {
     data.value = { ...data.value, credits: [...rest, ...ids.map(i => section.credits.find(c => c.id === i)!)] }
   }
   const ok = await act(() => $api<{ id: string }>(`${base.value}/order` as string, { method: 'PUT', body: { sectionTermId: section.id, ids, performanceId: props.performanceId ?? null } }))
-  if (ok) moved.value = `${credit.creditedName} is now ${to + 1} of ${ids.length}`
+  if (ok) moved.value = t('core.production-credits.moved', { name: credit.creditedName, place: to + 1, count: ids.length })
   else await refresh()
 }
 function onHandleKey(event: KeyboardEvent, section: Grouped, index: number): Promise<void> | undefined {
@@ -154,26 +152,24 @@ function onHandleKey(event: KeyboardEvent, section: Grouped, index: number): Pro
 }
 function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
   return [
-    [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => start(c) }],
+    [{ label: t('core.production-credits.edit'), icon: 'i-lucide-pencil', onSelect: () => start(c) }],
     [
-      { label: 'Move up', icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => { void place(section, i, i - 1) } },
-      { label: 'Move down', icon: 'i-lucide-arrow-down', disabled: i === section.credits.length - 1, onSelect: () => { void place(section, i, i + 1) } },
+      { label: t('core.production-credits.move-up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => { void place(section, i, i - 1) } },
+      { label: t('core.production-credits.move-down'), icon: 'i-lucide-arrow-down', disabled: i === section.credits.length - 1, onSelect: () => { void place(section, i, i + 1) } },
     ],
-    [{ label: 'Remove', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void remove(c) } }],
+    [{ label: t('core.production-credits.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void remove(c) } }],
   ]
 }
 </script>
 
 <template>
   <PageSection
-    :title="performanceId ? 'Credits for this date' : 'Credits'"
-    :description="performanceId
-      ? 'People credited at this performance only, such as an understudy going on or an act\'s company. The production\'s own credits are on its Credits tab.'
-      : 'Who made the show. A credit linked to someone\'s account tells them, and they can choose who sees it.'"
+    :title="performanceId ? t('core.production-credits.title.date') : t('core.production-credits.title')"
+    :description="performanceId ? t('core.production-credits.description.date') : t('core.production-credits.description')"
   >
     <template #actions>
       <UButton
-        label="Add credit"
+        :label="t('core.production-credits.add')"
         icon="i-lucide-plus"
         color="neutral"
         variant="outline"
@@ -196,13 +192,13 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
           v-if="!props.creditsPublic && data?.credits.length"
           color="neutral"
           icon="i-lucide-eye-off"
-          title="This production's credits are not shown on its public page."
+          :title="t('core.production-credits.not-public')"
         />
         <EmptyState
           v-if="data && !data.credits.length"
           icon="i-lucide-scroll-text"
-          title="No credits yet"
-          :description="performanceId ? 'Add anyone credited at this performance only.' : 'Add the cast, creative team and crew.'"
+          :title="t('core.production-credits.empty')"
+          :description="performanceId ? t('core.production-credits.empty.date') : t('core.production-credits.empty.description')"
         />
         <section
           v-for="section in grouped.filter(s => s.credits.length)"
@@ -227,7 +223,7 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
               :index="i"
               :icon="c.accountId ? 'i-lucide-user-round-check' : 'i-lucide-user-round'"
               :name="`${c.creditedName}, ${c.role}`"
-              :description="[actName(c) && `For ${actName(c)}`, c.accountId ? `Linked to ${c.accountLabel ?? 'an account'}` : 'Not linked to an account'].filter(Boolean).join(' · ')"
+              :description="[actName(c) && t('core.production-credits.for-act', { act: actName(c)! }), c.accountId ? t('core.production-credits.linked', { name: c.accountLabel ?? t('core.production-credits.an-account') }) : t('core.production-credits.not-linked')].filter(Boolean).join(' · ')"
             >
               <template #leading>
                 <IconButton
@@ -236,7 +232,7 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
                   icon="i-lucide-grip-vertical"
                   size="sm"
                   class="cursor-grab touch-none"
-                  :label="`Drag to move ${c.creditedName}`"
+                  :label="t('core.production-credits.drag', { name: c.creditedName })"
                   aria-describedby="credits-order-help"
                   @keydown="onHandleKey($event, section, i)"
                 />
@@ -248,7 +244,7 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
               />
               <RowActions
                 :items="actions(section, c, i)"
-                :label="`Actions for ${c.creditedName}`"
+                :label="t('core.production-credits.actions', { name: c.creditedName })"
               />
             </SortableRow>
           </SortableList>
@@ -256,7 +252,7 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
         <span
           id="credits-order-help"
           class="sr-only"
-        >Press the up or down arrow to move this credit, or drag it.</span>
+        >{{ t('core.production-credits.order-help') }}</span>
         <span
           class="sr-only"
           aria-live="polite"
@@ -266,12 +262,13 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
 
     <UModal
       v-model:open="open"
-      :title="editing ? 'Edit credit' : 'Add credit'"
-      description="The printed name and role appear as they would in a printed programme."
+      :title="editing ? t('core.production-credits.edit-title') : t('core.production-credits.add')"
+      :description="t('core.production-credits.form-description')"
     >
       <template #body>
         <UForm
           id="credit-form"
+          ref="creditForm"
           :state="form"
           :validate="() => needs({ creditedName: form.creditedName, role: form.role, sectionTermId: form.sectionTermId })"
           class="space-y-4"
@@ -281,8 +278,8 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
           <RefusalNotice :refusal="refusal" />
           <UFormField
             v-if="performanceId && acts?.length"
-            label="For"
-            :help="editing ? 'To credit a different act, remove this credit and add it again.' : undefined"
+            :label="t('core.production-credits.for')"
+            :help="editing ? t('core.production-credits.for.help') : undefined"
           >
             <USelect
               v-model="form.act"
@@ -291,8 +288,8 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
             />
           </UFormField>
           <UFormField
-            label="Person"
-            help="Optional. Linking tells them and lets them choose who sees the credit."
+            :label="t('core.production-credits.person')"
+            :help="t('core.production-credits.person.help')"
           >
             <UInputMenu
               v-model="form.person"
@@ -300,13 +297,13 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
               :items="personItems"
               :loading="searching"
               ignore-filter
-              placeholder="Search by name or email address"
+              :placeholder="t('core.production-credits.person.placeholder')"
               class="w-full"
             />
           </UFormField>
           <UFormField
             name="creditedName"
-            label="Printed name"
+            :label="t('core.production-credits.printed-name')"
             required
           >
             <UInput
@@ -316,8 +313,8 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
           </UFormField>
           <UFormField
             name="role"
-            label="Role"
-            help="Such as Director or Ophelia."
+            :label="t('core.production-credits.role')"
+            :help="t('core.production-credits.role.help')"
             required
           >
             <UInput
@@ -328,17 +325,17 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField
               name="sectionTermId"
-              label="Section"
+              :label="t('core.production-credits.section')"
             >
               <USelect
                 v-model="form.sectionTermId"
                 :items="sectionItems"
               />
             </UFormField>
-            <UFormField label="Who sees it">
+            <UFormField :label="t('core.production-credits.who-sees')">
               <USelect
                 v-model="form.visibility"
-                :items="[...VISIBILITY]"
+                :items="VISIBILITY"
               />
             </UFormField>
           </div>
@@ -347,7 +344,7 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
       <template #footer>
         <div class="flex w-full justify-end gap-2">
           <UButton
-            label="Cancel"
+            :label="t('core.production-credits.cancel')"
             color="neutral"
             variant="ghost"
             @click="open = false"
@@ -355,7 +352,8 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
           <UButton
             type="submit"
             form="credit-form"
-            :label="editing ? 'Save credit' : 'Add credit'"
+            :loading="creditForm?.loading"
+            :label="editing ? t('core.production-credits.save') : t('core.production-credits.add')"
           />
         </div>
       </template>

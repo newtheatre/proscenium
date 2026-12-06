@@ -42,6 +42,7 @@ const editing = ref(false)
 const editId = ref<string | null>(null)
 const form = reactive({ name: '', rows: [] as SlotRow[] })
 const slots = computed(() => rowSlots(form.rows))
+const presetForm = useFormRef('presetForm')
 function open(p?: Preset) {
   editId.value = p?.id ?? null
   form.name = p?.name ?? ''
@@ -136,6 +137,7 @@ const actions = (p: Preset) => [[
       <template #body>
         <UForm
           id="run-preset-form"
+          ref="presetForm"
           :state="form"
           :validate="() => needs({ name: form.name, slots: slots.length > 0 })"
           class="space-y-4"
@@ -167,6 +169,7 @@ const actions = (p: Preset) => [[
         <UButton
           type="submit"
           form="run-preset-form"
+          :loading="presetForm?.loading"
           :label="editId ? t('core.run-presets.save-preset') : t('core.run-presets.add-preset')"
         />
       </template>
