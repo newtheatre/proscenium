@@ -6,16 +6,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('front-of-house.home-card.unrostered', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/console/front-of-house/rota?unfilled=1"
-      :label="t('front-of-house.home-card.unrostered-action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('front-of-house.home-card.unrostered', { count: count ?? 0 })"
+    to="/console/front-of-house/rota?unfilled=1"
+    :action="t('front-of-house.home-card.unrostered-action')"
+  />
 </template>
