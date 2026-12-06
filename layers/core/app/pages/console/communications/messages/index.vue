@@ -40,7 +40,10 @@ function describe(type: MessageTypeView): string {
         :key="group.module"
         :title="group.name"
       >
-        <RecordList :label="group.name">
+        <RecordList
+          :label="group.name"
+          flush
+        >
           <RecordListItem
             v-for="type in group.types"
             :key="type.id"

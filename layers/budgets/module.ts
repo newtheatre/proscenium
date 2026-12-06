@@ -249,6 +249,8 @@ export default defineModule({
     ],
     // Warns, never blocks, of claims still undecided with items spent in the period (BC-36).
     'finance.period-close-check': [{ id: 'budgets.claims-to-come', file: 'claims-to-come' }],
+    // Ruling R8: under cash accounting a claim's input VAT counts as it is paid.
+    'finance.vat-figures': [{ id: 'budgets' }],
     // Approved claims paid through Payments: the part clears claims payable and raises paid (BC-30, BC-31).
     'payments.disbursement': [{ id: 'budgets' }],
     // A bill line charged to a budget line, warning when over, fulfilling a request on approval (IE-24).

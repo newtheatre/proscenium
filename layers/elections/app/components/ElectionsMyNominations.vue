@@ -35,39 +35,53 @@ const href = (n: MyNomination) => `/elections/${encodeURIComponent(n.electionId)
         :description="describe(n)"
       >
         <StatusBadge v-bind="nominationStatus(n.state)" />
-        <ElectionsNominationPhoto
-          v-if="mayWithdraw(n) || n.state === 'awaiting-acceptance'"
-          :nomination="n"
-          @changed="emit('changed')"
-        />
-        <template v-if="n.state === 'awaiting-acceptance'">
-          <UButton
-            :label="t('elections.mine.accept')"
-            size="sm"
-            @click="accept(n)"
-          />
-          <UButton
-            :label="t('elections.mine.decline')"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            @click="decline(n)"
-          />
+        <template
+          v-if="mayWithdraw(n) || n.state === 'awaiting-acceptance' || n.state === 'awaiting-support'"
+          #below
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <ElectionsNominationPhoto
+              v-if="mayWithdraw(n) || n.state === 'awaiting-acceptance'"
+              :nomination="n"
+              @changed="emit('changed')"
+            />
+            <template v-if="n.state === 'awaiting-acceptance'">
+              <UButton
+                :label="t('elections.mine.accept')"
+                :aria-label="t('elections.mine.accept-for', { contest: n.contest })"
+                size="sm"
+                loading-auto
+                @click="accept(n)"
+              />
+              <UButton
+                :label="t('elections.mine.decline')"
+                :aria-label="t('elections.mine.decline-for', { contest: n.contest })"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                loading-auto
+                @click="decline(n)"
+              />
+            </template>
+            <UButton
+              v-if="n.state === 'awaiting-support'"
+              :label="t('elections.support.ask')"
+              :aria-label="t('elections.support.ask-for', { contest: n.contest })"
+              size="sm"
+              @click="asking = n"
+            />
+            <UButton
+              v-if="mayWithdraw(n)"
+              :label="t('elections.mine.withdraw')"
+              :aria-label="t('elections.mine.withdraw-for', { contest: n.contest })"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              loading-auto
+              @click="withdraw(n)"
+            />
+          </div>
         </template>
-        <UButton
-          v-if="n.state === 'awaiting-support'"
-          :label="t('elections.support.ask')"
-          size="sm"
-          @click="asking = n"
-        />
-        <UButton
-          v-if="mayWithdraw(n)"
-          :label="t('elections.mine.withdraw')"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          @click="withdraw(n)"
-        />
       </RecordListItem>
     </RecordList>
     <ElectionsAskSupportDialog

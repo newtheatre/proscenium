@@ -23,6 +23,12 @@ const facts = computed<Fact[]>(() => {
   ]
   return all.filter((f): f is Fact => !!f)
 })
+// Submit stays pressable: pressed too soon, it says what is still to record (Matt's ruling on validity).
+const tried = ref(false)
+function trySubmit() {
+  tried.value = true
+  if (!missing.value) void submit(houseCount.value)
+}
 const saveSummary = () => send('', 'PATCH', { summary: summary.value.trim() || null }, t('productions.report.summary-saved'))
 const relay = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object, message?: string) => send(path, method, body, message)
 </script>
@@ -89,8 +95,9 @@ const relay = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object, 
       >
         <div class="space-y-3">
           <p
-            v-if="missing"
+            v-if="tried && missing"
             class="text-sm text-error"
+            role="alert"
           >
             {{ t('productions.report.still-to-record', { list: missing }) }}
           </p>
@@ -107,9 +114,8 @@ const relay = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object, 
           </UFormField>
           <UButton
             :label="t('productions.report.submit')"
-            :disabled="!!missing"
             :loading="busy"
-            @click="submit(houseCount)"
+            @click="trySubmit"
           />
         </div>
       </PageSection>

@@ -24,7 +24,7 @@ Every route is tried, so `until` can take the latest held route; nothing is stor
 
 | Step kind | How it is delivered | Signed off by | Sign-off kind | Guard |
 | --- | --- | --- | --- | --- |
-| Session | In person, at a dated session | A place marked attended | `attendance` | Same unit as the mark (S6) |
+| Session | In person, at a dated session | A place marked attended, one session per session step | `attendance` | Same unit as the mark (S6, as amended below) |
 | Practical | On the job, watched by a trainer | A trainer of the course | `trainer` | Never the person (S4) |
 | Activity | On shift, alongside someone, reported by another module | The source's confirmed occurrences, `times_required` of them | `activity` | Confirmed by somebody other than the person (H3) |
 | Reading | Material on a page or file | The person confirming they read it | `self` | The material was opened in this session |
@@ -34,6 +34,7 @@ Every route is tried, so `until` can take the latest held route; nothing is stor
 | Declaration | Experience gained elsewhere, stated with optional evidence | The declaration approved | `evidence` | Never approved by its subject (S4) |
 
 - **W1. Ways to learn** are derived from the live version's steps: *in person* (session, practical), *on shift* (activity), *online* (reading, lesson, quiz) and *from outside* (certificate, declaration). A course may show several. The catalogue filters by them.
+- **S6, amended 5 December 2026.** Marking a place attended signs off one session step: the person's first session step not yet met, in the order of the steps. A course taught over three sessions therefore needs three attended sessions, and the person's places to come count for its unmet session steps in date order. (Before, one attended session signed off every session step of the version.) A session held under an earlier version signs off that version's next session step, counting those already met. Marking absent voids the one sign-off. Tying a session to a particular step needs a column on `training_sessions`, proposed in the December UI/UX review.
 - **W2.** Steps have a suggested order (their position) and the course page shows them in it, but nothing enforces it. A person who passes the quiz before reading the lesson has shown what the quiz asks.
 
 ## Online lessons

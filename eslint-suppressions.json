@@ -90,28 +90,12 @@
       "count": 1
     }
   },
-  "layers/bar/app/pages/admin/modules/bar/stock.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/bar/allergens.vue": {
     "max-params": {
       "count": 1
     }
   },
   "layers/bar/app/pages/console/bar/age-checks.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/bar/app/pages/console/bar/stock/index.vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
       "count": 1
     }
