@@ -5,7 +5,7 @@
 import type { CommitteePost, Holder } from '../../server/committee'
 import type { PostRow } from '../../shared/governance'
 
-const props = withDefaults(defineProps<{ posts: CommitteePost[], mayEditPosts: boolean, mayManageTerms: boolean, label: string, /** False on an archived body, which takes no new terms. */ takesTerms?: boolean }>(), { takesTerms: true })
+const props = withDefaults(defineProps<{ posts: CommitteePost[], mayEditPosts: boolean, mayManageTerms: boolean, label: string, /** False on an archived body, which takes no new terms. */ takesTerms?: boolean, flush?: boolean }>(), { takesTerms: true })
 const emit = defineEmits<{ record: [post: PostRow], end: [post: PostRow, holder: Holder], edit: [post: PostRow] }>()
 const { t } = useT()
 const { day } = useDates()
@@ -32,6 +32,7 @@ function actionsOf(row: CommitteePost) {
   <RecordList
     v-if="posts.length"
     :label="label"
+    :flush="flush"
   >
     <RecordListItem
       v-for="row in posts"
