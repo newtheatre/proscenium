@@ -168,6 +168,13 @@ A review of the sweep found two things it did not do. Both are now built in `swe
 
 Integration tests: `booking.test.ts` ("withdraws a suspended booker's open requests", "withdraws a request its booker made once they hold no standing") and `series.test.ts` ("the sweep ends a spent series").
 
+## Console and Admin screens after the UI review, 6 December 2026
+
+- **Requests.** Each row's Confirm is a soft button, so the queue has no competing solid buttons, and Confirm and Decline name the request to a screen reader. The empty queue says what waits there.
+- **Rooms and resources.** Lists sit flush in their cards. A bookable space's row is its link, with no menu repeating it; an archived one keeps Open in its menu. With no spaces and no resources, only the empty state shows. The add dialog (`SpacesNewBookableDialog`) has Cancel.
+- **A bookable's page.** The details form (`SpacesBookableDetails`) and the opening hours (`SpacesBookableHours`, over `shared/hours.ts`) are components with their own refusals; a refusal to pause or archive shows above the tabs. The midnight note shows only while hours are being set.
+- **Purposes.** Each tier's list sits flush in its card. The purpose dialog (`SpacesPurposeDialog`) puts its limits under a "Limits and rules" heading and has Cancel.
+
 ## Screens after the UI pass, 5 December 2026
 
 - **Deciding where the request is read.** `GET /api/spaces/bookings/<id>` also answers `decide`: true when the booking is Requested and the viewer may decide it (never its booker, A2). The booking's page then offers Confirm as its main action and Decline beside it, in the same dialog as the requests queue (`SpacesDecideDialog`), so a request opened from the console home card or the queue can be finished on its own page. Each row of the queue now opens its booking.
