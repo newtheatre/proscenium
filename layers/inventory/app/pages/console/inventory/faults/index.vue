@@ -34,7 +34,10 @@ const { groups } = useFaultList(data)
           :title="g.name"
           :description="t('inventory.faults.count', { count: g.faults.length })"
         >
-          <RecordList :label="g.name">
+          <RecordList
+            flush
+            :label="g.name"
+          >
             <RecordListItem
               v-for="f in g.faults"
               :key="f.id"
