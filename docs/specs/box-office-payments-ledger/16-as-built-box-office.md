@@ -55,7 +55,7 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
   - Not built: `box-office.order.reserve`, `.resend` and `.export`. Reserving at the desk needs `box-office.order.sell` on the performance. Resending tickets needs `box-office.order.view`. The sales export needs `box-office.report.export`.
   - `box-office.promo.manage` is Promotions' `promotions.promotion.manage` (see [14-promotions.md](14-promotions.md)).
   - `box-office.plan.manage`: seating layouts are managed with `box-office.pricing.manage`.
-  - `box-office.order.view-access-note` was not built. The purpose is `box-office.on-the-night`, agreed when applying and read by whoever leads that night (BO-19, part 5).
+  - `box-office.order.view-access-note` was not built. The purpose is `box-office.on-the-night`, agreed when applying and read by whoever leads that night (BO-19, part 5). The door's access mark and Needs tonight read the buyer through the account scope, so a booking made on an account since merged away keeps its mark and its needs, read from the person it became; an application a merge set aside is not read.
 - **Vocabularies.** `box-office.door-reason` is `box-office.override-reason`, the reasons for admitting anyway. Box office also declares `box-office.comp-reason`.
 - **Tables.**
   - `box_office_seating_plans`, `box_office_plan_seats` and `box_office_performance_seats`: allocated seating is not built. A layout is `box_office_seating_layouts`, used by a run through `box_office_run_layouts`.

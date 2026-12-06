@@ -15,6 +15,16 @@ defineProps<{
 const emit = defineEmits<{ send: [], next: [] }>()
 const to = defineModel<ReceiptTo | undefined>('to')
 const { t } = useT()
+// Send can be pressed with the box empty: the box then says who is missing.
+const missing = ref(false)
+watch(to, () => { missing.value = false })
+function send() {
+  if (!to.value) {
+    missing.value = true
+    return
+  }
+  emit('send')
+}
 </script>
 
 <template>
@@ -47,6 +57,7 @@ const { t } = useT()
       v-else-if="!split"
       :label="t('payments.screens.till.receipt-after')"
       :hint="t('payments.screens.optional')"
+      :error="missing ? t('payments.screens.till.receipt-who') : undefined"
     >
       <div class="flex gap-2">
         <PaymentsReceiptTo
@@ -59,9 +70,8 @@ const { t } = useT()
           variant="outline"
           icon="i-lucide-send"
           :loading="sending"
-          :disabled="!to"
           :label="t('payments.screens.till.receipt-send')"
-          @click="emit('send')"
+          @click="send"
         />
       </div>
     </UFormField>

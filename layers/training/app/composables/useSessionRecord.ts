@@ -66,7 +66,7 @@ function useSessionSummary(data: Ref<AttendanceView | undefined>) {
     const waiting = (d.places ?? []).filter(p => p.state === 'waiting').length
     const trainers = d.trainers.map(x => nameOf(x.accountId, x.name, t('training.teaching.no-name'))).join(', ')
     return [
-      { label: t('training.session-record.course'), value: s.courseTitle },
+      { label: t('training.session-record.course'), value: s.courseTitle, to: `/console/training/courses/${encodeURIComponent(s.courseId)}` },
       { label: t('training.session-record.when'), value: t('training.session-record.when-value', { starts: dateTime(s.startsAt), ends: time(s.endsAt) }) },
       { label: t('training.session-record.where'), value: s.spaceName ?? s.placeNote ?? t('training.sessions-list.no-space') },
       { label: t('training.session-record.places'), value: t('training.sessions-list.places', { taken: s.placesTaken, capacity: s.capacity }) },

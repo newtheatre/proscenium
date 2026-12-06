@@ -3,6 +3,6 @@
 export interface VatLine { code: string, netMinor: number, taxMinor: number }
 
 export interface VatFigures {
-  /** Sales and purchases by code for the days `from` to `to` inclusive, credit notes taking away; VAT with no code beside. */
-  figures: (range: { from: string, to: string, scheme: 'standard' | 'cash' }) => Promise<{ sales: VatLine[], purchases: VatLine[], otherOutputMinor?: number, otherInputMinor?: number }>
+  /** Sales and purchases by code for the days `from` to `to` inclusive, credit notes taking away; VAT with no code beside. Null leaves the module's postings to count by the ledger under that scheme. */
+  figures: (range: { from: string, to: string, scheme: 'standard' | 'cash' }) => Promise<{ sales: VatLine[], purchases: VatLine[], otherOutputMinor?: number, otherInputMinor?: number } | null>
 }

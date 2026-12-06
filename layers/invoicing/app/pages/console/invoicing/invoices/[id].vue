@@ -71,7 +71,8 @@ const { toRefusal } = useRefusal()
 const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<InvoiceView>(() => `/api/invoicing/invoices/${id.value}`, { key: `invoicing:invoice:${id.value}` })
 const invoice = computed(() => data.value?.invoice)
-const money = (minor: number) => text.money(minor, invoice.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, invoice.value?.currency ?? theatreCurrency.value)
 const title = computed(() => invoice.value?.kind === 'credit_note'
   ? t('invoicing.screens.credit.numbered', { number: invoice.value.number ?? '' })
   : invoice.value?.number

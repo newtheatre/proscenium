@@ -34,19 +34,14 @@ function openItem(item: ClaimItem | null) {
   editing.value = item
   itemOpen.value = true
 }
-const { $api } = useNuxtApp()
-async function removeItem(item: ClaimItem) {
-  await $api(`/api/budgets/claims/${id.value}/items/${item.id}` as string, { method: 'DELETE', body: {} }).catch(() => undefined)
-  await refresh()
-}
+// A claim just started from Expenses opens straight on its first item.
+const route = useRoute()
+onMounted(() => {
+  if (route.query.add === 'item' && editable.value) openItem(null)
+})
+const { problems, removeItem, setRoute, withdraw, submit } = useClaimantActions(id, data, refresh, act)
 const routeItems = computed(() => (props.choices?.routes?.offered ?? []).map(r => ({ value: r, label: t(`budgets.settings.claims.routes.options.${r}`) })))
-async function setRoute(payRoute: PayRoute) {
-  const claim = data.value!.claim
-  await $api(`/api/budgets/claims/${id.value}` as string, { method: 'PATCH', body: { title: claim.title, requestId: claim.requestId, payRoute } }).catch(() => undefined)
-  await refresh()
-}
-const submit = () => act('/submit', { declared: true }, 'budgets.screens.claims.submitted')
-const withdraw = () => act('/withdraw', {}, 'budgets.screens.claims.withdrawn')
+const declaredCheck = () => declared.value ? [] : [{ name: 'declared', message: t('budgets.screens.claims.declare-needed') }]
 
 function describe(i: ClaimItem) {
   return [i.description, i.supplier, day(i.spentOn), i.lineName ? `${i.budgetName}: ${i.lineName}` : t('budgets.screens.claims.no-line'), i.noReceiptReason ? t('budgets.screens.claims.no-receipt-because', { reason: i.noReceiptReason }) : null].filter(Boolean).join(' · ')
@@ -57,7 +52,7 @@ function decided(i: ClaimItem) {
   return i.partReason ? t('budgets.screens.claims.approved-part', { amount, reason: i.partReason }) : t('budgets.screens.claims.approved-amount', { amount })
 }
 const actions = computed(() => [
-  ...(editable.value ? [{ label: t('budgets.screens.claims.item-add'), icon: 'i-lucide-plus', onSelect: () => openItem(null) }] : []),
+  ...(editable.value && data.value?.items.length ? [{ label: t('budgets.screens.claims.item-add'), icon: 'i-lucide-plus', onSelect: () => openItem(null) }] : []),
 ])
 const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.claims.withdraw'), icon: 'i-lucide-x', onSelect: withdraw }] : [])
 </script>
@@ -105,6 +100,7 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
             icon="i-lucide-receipt"
             :title="t('budgets.screens.claims.no-items')"
             :description="t('budgets.screens.claims.no-items-help')"
+            :action="editable ? { label: t('budgets.screens.claims.item-add'), icon: 'i-lucide-plus', onClick: () => openItem(null) } : undefined"
           />
           <RecordList
             v-else
@@ -123,6 +119,13 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
                   class="text-sm"
                 >
                   {{ decided(i) }}
+                </p>
+                <p
+                  v-if="problems[i.id]"
+                  class="text-sm text-error"
+                  role="alert"
+                >
+                  {{ problems[i.id] }}
                 </p>
                 <BudgetsClaimReceipts
                   :claim-id="data.claim.id"
@@ -179,18 +182,25 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
           v-if="editable && data.items.length"
           :title="t('budgets.screens.claims.declare-title')"
         >
-          <div class="space-y-4">
-            <UCheckbox
-              v-model="declared"
-              :label="t('budgets.screens.claims.declare')"
-            />
+          <UForm
+            :state="{ declared }"
+            :validate="declaredCheck"
+            class="space-y-4"
+            novalidate
+            @submit="submit"
+          >
+            <UFormField name="declared">
+              <UCheckbox
+                v-model="declared"
+                :label="t('budgets.screens.claims.declare')"
+              />
+            </UFormField>
             <UButton
-              :disabled="!declared"
+              type="submit"
               icon="i-lucide-send"
               :label="t('budgets.screens.claims.submit')"
-              @click="submit"
             />
-          </div>
+          </UForm>
         </PageSection>
         <PageSection
           v-if="data.events.length"

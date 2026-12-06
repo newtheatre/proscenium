@@ -22,12 +22,13 @@ interface Upload { id: string, state: 'pending' | 'ready' | 'rejected' | 'delete
 
 const LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml'
 const REFUSED: Record<string, string> = {
-  'type-not-accepted': 'This is not a PNG, JPEG, WebP or SVG image.',
-  'too-large': 'This logo is larger than the theatre allows.',
-  'damaged': 'This image could not be read.',
-  'upload-timeout': 'This upload did not finish in time.',
+  'type-not-accepted': 'core.brand-logo.refused.type',
+  'too-large': 'core.brand-logo.refused.too-large',
+  'damaged': 'core.production-media.refused.damaged',
+  'upload-timeout': 'core.production-media.refused.timeout',
 }
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
@@ -98,7 +99,7 @@ async function use() {
   })
   if (!done) return
   upload.value = null
-  toast.add({ title: props.current ? `${props.label} replaced` : `${props.label} added`, color: 'success', icon: 'i-lucide-circle-check' })
+  toast.add({ title: t(props.current ? 'core.brand-logo.replaced' : 'core.brand-logo.added', { logo: props.label }), color: 'success', icon: 'i-lucide-circle-check' })
   emit('changed')
 }
 
@@ -116,22 +117,20 @@ async function describeCurrent() {
   const id = file.url.split('/').pop()!
   const done = await run('describe', () => $api(`/api/core/files/${id}`, { method: 'PATCH', body: { altText: text } }))
   if (!done) return
-  toast.add({ title: 'Description saved', color: 'success', icon: 'i-lucide-circle-check' })
+  toast.add({ title: t('core.production-media.description-saved'), color: 'success', icon: 'i-lucide-circle-check' })
   emit('changed')
 }
 
 async function remove() {
   if (!await confirm({
-    verb: 'Remove',
-    thing: props.field === 'logo' ? 'the logo' : 'the logo for dark mode',
-    consequence: props.field === 'logo'
-      ? 'The theatre\'s name is shown in its place, in the site\'s header, on emails and on PDFs.'
-      : 'The main logo is shown on dark backgrounds instead.',
-    button: 'Remove logo',
+    verb: t('core.brand-logo.remove'),
+    thing: t(props.field === 'logo' ? 'core.brand-logo.the-logo' : 'core.brand-logo.the-dark-logo'),
+    consequence: t(props.field === 'logo' ? 'core.brand-logo.remove.consequence' : 'core.brand-logo.remove-dark.consequence'),
+    button: t('core.brand-logo.remove.button'),
   })) return
   const done = await run('remove', () => $api('/api/core/branding', { method: 'PUT', body: { [props.field]: null } }))
   if (!done) return
-  toast.add({ title: `${props.label} removed`, color: 'success', icon: 'i-lucide-circle-check' })
+  toast.add({ title: t('core.brand-logo.removed', { logo: props.label }), color: 'success', icon: 'i-lucide-circle-check' })
   emit('changed')
 }
 </script>
@@ -160,8 +159,8 @@ async function remove() {
         >
       </figure>
       <UFormField
-        label="Description"
-        help="What someone who cannot see the logo needs to know, usually the theatre's name."
+        :label="t('core.brand-logo.description')"
+        :help="t('core.brand-logo.description.help')"
         :name="`${field}-alt`"
       >
         <div class="flex flex-wrap items-start gap-2">
@@ -173,7 +172,7 @@ async function remove() {
           />
           <UButton
             v-if="currentDescription.trim() && currentDescription.trim() !== current.alt"
-            label="Save description"
+            :label="t('core.brand-logo.save-description')"
             color="neutral"
             variant="outline"
             :loading="busy === 'describe'"
@@ -197,17 +196,17 @@ async function remove() {
           name="i-lucide-loader-circle"
           class="size-4 animate-spin"
         />
-        Checking the new logo…
+        {{ t('core.brand-logo.checking') }}
       </p>
       <template v-else-if="upload.state === 'rejected' || upload.state === 'deleted'">
         <UAlert
           color="error"
           variant="subtle"
           icon="i-lucide-circle-alert"
-          :description="REFUSED[upload.rejectedReason ?? ''] ?? 'This file was refused.'"
+          :description="t(REFUSED[upload.rejectedReason ?? ''] ?? 'core.production-media.refused.other')"
         />
         <UButton
-          label="Dismiss"
+          :label="t('core.brand-logo.dismiss')"
           color="neutral"
           variant="ghost"
           size="sm"
@@ -226,10 +225,10 @@ async function remove() {
           >
         </figure>
         <UFormField
-          label="Describe the new logo"
-          help="What someone who cannot see it needs to know, usually the theatre's name."
+          :label="t('core.brand-logo.describe-new')"
+          :help="t('core.brand-logo.describe-new.help')"
           :name="`${field}-new-alt`"
-          :error="undescribed ? 'Describe the logo, for people who cannot see it.' : undefined"
+          :error="undescribed ? t('core.brand-logo.undescribed') : undefined"
           required
         >
           <UInput
@@ -240,13 +239,13 @@ async function remove() {
         </UFormField>
         <div class="flex flex-wrap gap-2">
           <UButton
-            :label="field === 'logo' ? 'Use as the logo' : 'Use for dark mode'"
+            :label="field === 'logo' ? t('core.brand-logo.use') : t('core.brand-logo.use-dark')"
             :loading="busy === 'use'"
             :disabled="busy !== null"
             @click="use()"
           />
           <UButton
-            label="Discard"
+            :label="t('core.brand-logo.discard')"
             color="neutral"
             variant="ghost"
             :disabled="busy !== null"
@@ -270,7 +269,7 @@ async function remove() {
         @update:model-value="send"
       >
         <UButton
-          :label="current ? 'Replace' : 'Upload a logo'"
+          :label="current ? t('core.brand-logo.replace') : t('core.brand-logo.upload')"
           icon="i-lucide-upload"
           color="neutral"
           variant="outline"
@@ -281,7 +280,7 @@ async function remove() {
       </UFileUpload>
       <UButton
         v-if="current"
-        label="Remove"
+        :label="t('core.brand-logo.remove')"
         color="neutral"
         variant="ghost"
         :loading="busy === 'remove'"
@@ -293,7 +292,7 @@ async function remove() {
       v-if="!disabled && !current && !upload"
       class="text-xs text-muted"
     >
-      PNG, JPEG, WebP or SVG. It is checked and cleaned before it is used.
+      {{ t('core.brand-logo.types') }}
     </p>
   </div>
 </template>

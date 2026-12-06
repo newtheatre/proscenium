@@ -1,7 +1,7 @@
 // One loan (S5): who has it, its window and its lines, each saying whether its item is free then.
 // The department's people see it through their grants, a production's through its pull list (L5).
 import { getRouterParam } from 'h3'
-import { defineRoute } from '#kit'
+import { can, defineRoute } from '#kit'
 import { loanDetail } from '../../../../loan-reading'
 import { requireView } from '../../../../loan-access'
 import { loanOf } from '../../../../lending'
@@ -19,6 +19,8 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
       submit: access.listEditor && loan.state === 'draft',
       extend: access.approve && ['requested', 'approved', 'out'].includes(loan.state),
       askMoreTime: !access.approve && ['approved', 'out'].includes(loan.state),
+      // The desk hands it out and takes it back (S6), so the loan page links there.
+      issue: ['approved', 'out'].includes(loan.state) && (await can(actor, 'inventory.loan.issue', ['inventory.department', loan.departmentId])).allowed,
     }),
   }
 })

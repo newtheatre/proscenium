@@ -16,7 +16,8 @@ const toast = useToast()
 const METHODS = ['bank-transfer', 'cheque', 'petty-cash', 'parent-body'] as const
 const paidBy = ref<typeof METHODS[number]>('bank-transfer')
 const methods = computed(() => METHODS.map(value => ({ value, label: t(`payments.screens.attention.paid-by.${value}`) })))
-const busy = ref(false)
+// The button pressed spins; both wait until it is done.
+const busy = ref<'retry' | 'paid-otherwise' | null>(null)
 const amount = computed(() => money(props.refund.amountMinor, props.refund.currency))
 
 async function act(kind: 'retry' | 'paid-otherwise') {
@@ -27,7 +28,7 @@ async function act(kind: 'retry' | 'paid-otherwise') {
     button: t(`payments.screens.attention.${kind}-button`),
   })
   if (!ok) return
-  busy.value = true
+  busy.value = kind
   try {
     await $api(`/api/payments/refunds/${props.refund.id}/${kind}` as string, { method: 'POST', body: kind === 'retry' ? {} : { method: paidBy.value } })
     toast.add({ title: t(`payments.screens.attention.${kind}-done`), color: 'success' })
@@ -38,7 +39,7 @@ async function act(kind: 'retry' | 'paid-otherwise') {
     toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
   }
   finally {
-    busy.value = false
+    busy.value = null
   }
 }
 </script>
@@ -57,7 +58,8 @@ async function act(kind: 'retry' | 'paid-otherwise') {
         color="neutral"
         variant="outline"
         size="sm"
-        :loading="busy"
+        :loading="busy === 'retry'"
+        :disabled="busy !== null"
         @click="act('retry')"
       />
       <USelect
@@ -72,7 +74,8 @@ async function act(kind: 'retry' | 'paid-otherwise') {
         color="neutral"
         variant="outline"
         size="sm"
-        :loading="busy"
+        :loading="busy === 'paid-otherwise'"
+        :disabled="busy !== null"
         @click="act('paid-otherwise')"
       />
     </div>

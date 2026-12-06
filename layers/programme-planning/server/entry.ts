@@ -7,7 +7,7 @@ import { listCollections, listTerms } from '#modules/core'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
-import { peopleOf } from './people'
+import { onEntry, peopleOf } from './people'
 import { raiseVersion, requirePlan } from './plans'
 import { STANDING } from './standing'
 
@@ -48,9 +48,9 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
   const found = await findEntry(id)
   const entry = (await first<EntryDetail['entry']>(`SELECT e.id, e.plan_id AS planId, s.slug AS seasonSlug, s.name AS seasonName, coalesce(p.title, e.title) AS title, e.kind, e.shape, e.state, e.source,
       e.production_id AS productionId, coalesce(p.running_minutes, e.minutes) AS minutes, e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes,
-      e.performances_wanted AS performancesWanted, e.rights_status AS rightsStatus, e.staff_note AS staffNote
+      e.performances_wanted AS performancesWanted, e.rights_status AS rightsStatus, e.staff_note AS staffNote, a.name AS applicantName
     FROM programme_planning_entries e JOIN programme_planning_plans pl ON pl.id = e.plan_id JOIN core_seasons s ON s.id = pl.season_id
-    LEFT JOIN core_productions p ON p.id = e.production_id WHERE e.id = ?`, found.id))!
+    LEFT JOIN core_productions p ON p.id = e.production_id LEFT JOIN core_accounts a ON a.id = e.applicant_account_id WHERE e.id = ?`, found.id))!
   const windows = await all<EntryDetail['windows'][number]>('SELECT id, kind, starts_at AS startsAt, ends_at AS endsAt FROM programme_planning_entry_windows WHERE entry_id = ? ORDER BY starts_at, id', found.id)
   const needs = await all<EntryDetail['needs'][number]>(`SELECT n.term_id AS termId, t.label, n.level FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id
     WHERE n.entry_id = ? ORDER BY n.level DESC, lower(t.label)`, found.id)
@@ -63,11 +63,20 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []
-  const ownCollections = manage && !found.productionId ? await collectionChoices((await requirePlan(found.planId)).seasonId) : []
+  const plan = await requirePlan(found.planId)
+  const ownCollections = manage && !found.productionId ? await collectionChoices(plan.seasonId) : []
   return {
     entry, windows, needs, choices, people: await peopleOf(found.id), placed, collections: await collectionsOf(found),
-    may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options, collectionOptions: ownCollections.map(c => ({ id: c.value, label: c.label })),
+    plan: { version: plan.version, state: plan.state },
+    may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted'), decide: plan.state !== 'closed' && await mayDecide(actor, found.id) },
+    needOptions: options, collectionOptions: ownCollections.map(c => ({ id: c.value, label: c.label })),
   }
+}
+
+/** PP-07: who may accept, decline or withdraw it from its page; never somebody on it. */
+async function mayDecide(actor: Actor, entryId: string): Promise<boolean> {
+  if (!(await can(actor, 'programme-planning.entry.decide', ['programme-planning.entry', entryId])).allowed) return false
+  return !actor.accountId || !(await onEntry(entryId, actor.accountId))
 }
 
 /** The collections an entry of a plan for this season could be in: the season's and those of no season, not archived. */

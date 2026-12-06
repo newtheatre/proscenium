@@ -30,7 +30,7 @@ useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }, { name: 'robots',
 const changing = ref(false)
 const answers = ref<Answers>({})
 const challenge = ref('')
-const failure = ref<{ reason: string, remedy?: string } | null>(null)
+const failure = ref<ReturnType<typeof toRefusal> | null>(null)
 const sent = ref<{ reference: string, status: string } | null>(null)
 function start() {
   answers.value = JSON.parse(JSON.stringify(data.value?.values ?? {})) as Answers
@@ -47,8 +47,7 @@ async function send(kept: Answers): Promise<boolean> {
     })
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    failure.value = { reason: refusal.reason, remedy: refusal.remedy }
+    failure.value = toRefusal(e)
     return false
   }
   changing.value = false
@@ -108,14 +107,7 @@ async function send(kept: Answers): Promise<boolean> {
           :title="t('forms.screens.mine.note')"
           :description="data.progress.note"
         />
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :title="failure.reason"
-          :description="failure.remedy"
-        />
+        <RefusalNotice :refusal="failure" />
         <FormsFill
           v-model="answers"
           :definition="data.definition"

@@ -1,58 +1,47 @@
-<!-- M3 A course (training-records part 5; amended part 5): a strip of how it is learnt, how long it
-     lasts and where the person stands, then tabs for the steps with an action each, the sessions to
-     come and what changed between versions. The primary action follows the first step not yet done. -->
+<!-- M3 A course (training-records part 5; amended part 5): a strip of how it is learnt and how long it
+     lasts, a line when it is held or has no session to book, then the steps with an action each, and
+     tabs for sessions and changes only where the course has them. The primary action follows the first
+     step not yet done. -->
 <script setup lang="ts">
 import type { LearnerCourse } from '../../../../../../server/learner'
 import type { EvidenceStep } from '../../../../../composables/useEvidenceForm'
 
 const { t } = useT()
 const { day, dayLong } = useDates()
-const { status: word, ways, validFor } = useTrainingWords()
+const { ways, validFor } = useTrainingWords()
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug))
 const { data, status, error, refresh } = await useAPI<LearnerCourse>(() => `/api/training/me/courses/${encodeURIComponent(slug.value)}`, { key: `training:course:${slug.value}` })
 
 const tab = computed({
-  get: () => ['steps', 'sessions', 'changes'].includes(String(route.query.tab)) ? String(route.query.tab) : 'steps',
+  get: () => tabs.value.some(x => x.value === route.query.tab) ? String(route.query.tab) : 'steps',
   set: v => router.replace({ query: { ...route.query, tab: v === 'steps' ? undefined : v } }),
 })
-const tabs = computed(() => [
-  { value: 'steps', label: t('training.course.steps') },
-  { value: 'sessions', label: t('training.course.sessions'), badge: data.value?.sessions.length || undefined },
-  { value: 'changes', label: t('training.course.changes') },
-])
+// Sessions only for a course taught at them, and what changed only once there is a change to tell.
+const tabs = computed(() => {
+  const c = data.value
+  if (!c) return []
+  return [
+    { value: 'steps', label: t('training.course.steps') },
+    ...(c.steps.some(s => s.kind === 'session') || c.sessions.length ? [{ value: 'sessions', label: t('training.course.sessions'), badge: c.sessions.length || undefined }] : []),
+    ...(c.changes.length > 1 ? [{ value: 'changes', label: t('training.course.changes') }] : []),
+  ]
+})
 const panel = ref<EvidenceStep | null>(null)
 async function sent() {
   panel.value = null
   await refresh()
 }
+const { primary, lead } = useCourseNext(data, (step) => { panel.value = step })
 
 const summary = computed(() => {
   const c = data.value
   if (!c) return []
-  const mine = c.mine
   return [
     { label: t('training.course.ways'), value: ways(c.ways) || t('training.course.no-ways') },
     { label: t('training.course.valid-for'), value: validFor(c.course) },
-    ...(mine ? [{ label: t('training.course.my-status'), value: word(mine.status, mine.done, mine.of).label }] : []),
-    ...(mine?.record?.expiresAt ? [{ label: t('training.course.expires'), value: day(mine.record.expiresAt) }] : []),
   ]
-})
-const next = computed(() => data.value?.steps.find(s => !s.met))
-const primary = computed(() => {
-  const c = data.value
-  const s = next.value
-  if (!c || !s) return null
-  if (s.action.kind === 'session' && s.action.place) return { label: t('training.steps.view-place'), to: `/members/training/sessions/${encodeURIComponent(s.action.place.sessionId)}` }
-  if (s.action.kind === 'session' && c.sessions.length) return { label: t('training.steps.sign-up'), to: `/members/training/sessions/${encodeURIComponent((c.sessions.find(x => x.placesLeft) ?? c.sessions[0]!).id)}` }
-  const online = onlineStep(s, slug.value)
-  if (online) return { label: t(online.label), to: online.to }
-  if ((s.action.kind === 'certificate' || s.action.kind === 'declaration') && !s.action.waiting && !(s.action.kind === 'declaration' && s.action.hasQuestions)) {
-    const step: EvidenceStep = { id: s.id, title: s.title, action: s.action }
-    return { label: t(s.action.kind === 'certificate' ? 'training.steps.send-certificate' : 'training.steps.declare'), run: () => { panel.value = step } }
-  }
-  return null
 })
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }, { label: t('training.courses.title'), to: '/members/training/courses' }])
 </script>
@@ -91,9 +80,17 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           />
         </template>
         <div class="space-y-6">
+          <UAlert
+            v-if="lead"
+            :color="lead.tone"
+            variant="subtle"
+            :icon="lead.tone === 'success' ? 'i-lucide-award' : 'i-lucide-calendar-x'"
+            :title="t(lead.key, { date: lead.expiresAt ? day(lead.expiresAt) : '' })"
+          />
           <FactStrip :facts="summary" />
           <TrainingFirstCourses :courses="c.first" />
           <UTabs
+            v-if="tabs.length > 1"
             v-model="tab"
             :items="tabs"
             :content="false"
@@ -105,7 +102,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             :course-id="c.course.id"
             :slug="c.course.slug"
             :steps="c.steps"
-            :sessions="c.sessions.length"
+            :sessions="c.sessions"
             @sessions="tab = 'sessions'"
             @evidence="s => { panel = s }"
             @changed="refresh()"

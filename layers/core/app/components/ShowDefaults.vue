@@ -15,6 +15,7 @@ const props = defineProps<{
   sellsHere: boolean
 }>()
 const model = defineModel<ShowOverrides>({ required: true })
+const { t } = useT()
 
 /** A fresh set of overrides: everything at the show's defaults. */
 const changed = computed(() => {
@@ -33,18 +34,18 @@ const seats = computed(() => model.value.capacity ?? props.defaults.capacity)
 const locked = computed(() => !props.sellsHere || !!props.defaults.externalBookingUrl)
 const elsewhere = computed(() => locked.value || model.value.bookedElsewhere)
 const elsewhereHelp = computed(() => !props.sellsHere
-  ? 'Nothing here sells tickets, so every performance is booked on another website.'
+  ? t('core.show-defaults.elsewhere.nothing-sells')
   : props.defaults.externalBookingUrl
-    ? 'The production is booked on another website. Give a link here only if this one differs.'
-    : 'Tickets are sold on another website, not here.')
+    ? t('core.show-defaults.elsewhere.production')
+    : t('core.show-defaults.elsewhere.help'))
 
 const summary = computed(() => [
   ...(props.dropIn ? [] : [minutesInWords(running.value)]),
-  ...(props.dropIn ? [] : [intervals.value ? `${intervals.value} interval${intervals.value === 1 ? '' : 's'} of ${minutesInWords(each.value)}` : 'no interval']),
-  ...(props.dropIn ? [] : [`doors ${minutesInWords(doors.value)} before`]),
-  ...(seats.value !== null ? [`${seats.value} seats`] : []),
+  ...(props.dropIn ? [] : [intervals.value ? t('core.show-defaults.summary.intervals', { count: intervals.value, each: minutesInWords(each.value) }) : t('core.show-defaults.summary.no-interval')]),
+  ...(props.dropIn ? [] : [t('core.show-defaults.summary.doors', { time: minutesInWords(doors.value) })]),
+  ...(seats.value !== null ? [t('core.show-defaults.summary.seats', { count: seats.value })] : []),
   ...(model.value.label.trim() ? [model.value.label.trim()] : []),
-  ...(elsewhere.value ? ['booked elsewhere'] : []),
+  ...(elsewhere.value ? [t('core.show-defaults.summary.elsewhere')] : []),
 ].join(' · '))
 </script>
 
@@ -62,10 +63,10 @@ const summary = computed(() => [
         class="size-4 shrink-0 text-muted"
       />
       <span class="min-w-0 flex-1">
-        <span class="block text-sm font-medium">The show's defaults</span>
+        <span class="block text-sm font-medium">{{ t('core.show-defaults.title') }}</span>
         <span class="block text-sm text-muted">{{ summary }}</span>
       </span>
-      <span class="shrink-0 text-sm text-muted max-sm:hidden">{{ open ? 'Hide' : run ? 'Change for this run' : 'Change for this one' }}</span>
+      <span class="shrink-0 text-sm text-muted max-sm:hidden">{{ open ? t('core.show-defaults.hide') : run ? t('core.show-defaults.change-run') : t('core.show-defaults.change-one') }}</span>
       <UIcon
         :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         class="size-4 shrink-0 text-muted"
@@ -76,31 +77,31 @@ const summary = computed(() => [
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField
             v-if="!dropIn"
-            label="Running time"
+            :label="t('core.show-defaults.running')"
             name="runningMinutes"
           >
             <MinutesInput
               v-model="model.runningMinutes"
               :placeholder="defaults.runningMinutes"
               :min="1"
-              label="Running time"
+              :label="t('core.show-defaults.running')"
             />
           </UFormField>
           <UFormField
             v-if="!dropIn"
-            label="Doors open before"
+            :label="t('core.show-defaults.doors')"
             name="doorsBeforeMinutes"
           >
             <MinutesInput
               v-model="model.doorsBeforeMinutes"
               :placeholder="defaults.doorsBeforeMinutes"
               :max="180"
-              label="Doors open before"
+              :label="t('core.show-defaults.doors')"
             />
           </UFormField>
           <UFormField
             v-if="!dropIn"
-            label="Intervals"
+            :label="t('core.show-defaults.intervals')"
             name="intervalCount"
           >
             <FieldNumber
@@ -112,18 +113,18 @@ const summary = computed(() => [
           </UFormField>
           <UFormField
             v-if="!dropIn"
-            label="Each interval"
+            :label="t('core.show-defaults.each-interval')"
             name="intervalMinutes"
           >
             <MinutesInput
               v-model="model.intervalMinutes"
               :placeholder="defaults.intervalMinutes"
               :max="120"
-              label="Each interval"
+              :label="t('core.show-defaults.each-interval')"
             />
           </UFormField>
           <UFormField
-            label="Capacity"
+            :label="t('core.show-defaults.capacity')"
             name="capacity"
           >
             <FieldNumber
@@ -134,20 +135,20 @@ const summary = computed(() => [
           </UFormField>
           <UFormField
             v-if="!run"
-            label="Label"
+            :label="t('core.show-defaults.label')"
             name="label"
-            help="A few words shown beside this performance's date on the website and in the box office, such as Press night or Relaxed."
+            :help="t('core.show-defaults.label.help')"
           >
             <UInput
               v-model="model.label"
-              placeholder="Such as Press night"
+              :placeholder="t('core.show-defaults.label.placeholder')"
               maxlength="40"
             />
           </UFormField>
           <UCheckbox
             :model-value="elsewhere"
             :disabled="locked"
-            label="Booked elsewhere"
+            :label="t('core.show-defaults.booked-elsewhere')"
             :description="elsewhereHelp"
             class="sm:col-span-1"
             @update:model-value="model.bookedElsewhere = !!$event"
@@ -155,7 +156,7 @@ const summary = computed(() => [
         </div>
         <UFormField
           v-if="elsewhere"
-          label="Booking link"
+          :label="t('core.show-defaults.booking-link')"
           name="externalBookingUrl"
           :required="!defaults.externalBookingUrl && sellsHere"
         >

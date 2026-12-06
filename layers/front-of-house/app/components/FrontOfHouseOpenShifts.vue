@@ -60,7 +60,7 @@ const row = (s: OpenShift) => [
   ...(s.placesFree > 0 ? [t('front-of-house.open-shifts.places', { count: s.placesFree })] : []),
   ...(s.coverFor ? [t('front-of-house.open-shifts.cover-place')] : []),
 ].join(' · ')
-const name = (s: { dutyName: string, productionTitle: string | null, title: string | null }) => s.productionTitle ? t('front-of-house.shift.of-show', { duty: s.dutyName, show: s.productionTitle }) : s.title ? t('front-of-house.shift.of-occasion', { duty: s.dutyName, title: s.title }) : s.dutyName
+const name = useShiftName()
 // The requirement sources' own sentences where they gave them, else what is needed; then the way forward.
 const why = (s: OpenShift) => [
   ...(s.eligible
@@ -107,7 +107,10 @@ const why = (s: OpenShift) => [
       :key="g.key"
       :title="g.label"
     >
-      <RecordList :label="g.label">
+      <RecordList
+        :label="g.label"
+        flush
+      >
         <RecordListItem
           v-for="s in g.shifts"
           :key="s.id"

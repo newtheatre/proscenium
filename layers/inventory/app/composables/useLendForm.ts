@@ -13,6 +13,15 @@ export function useLendForm(departments: Ref<{ id: string, name: string }[]>) {
   })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   watch(() => form.departmentId, () => { form.itemIds = [] })
+  // "Lend" on an item's page arrives with that item chosen, in its department.
+  const asked = useRoute().query.item
+  watch(catalogue, async (c) => {
+    const item = typeof asked === 'string' ? c?.items.find(i => i.id === asked) : undefined
+    if (!item || form.itemIds.length || !departments.value.some(d => d.id === item.departmentId)) return
+    form.departmentId = item.departmentId
+    await nextTick()
+    form.itemIds = [item.id]
+  }, { immediate: true })
 
   const itemItems = computed(() => (catalogue.value?.items ?? [])
     .filter(i => i.departmentId === form.departmentId && i.lendable && i.state === 'active')
@@ -20,6 +29,17 @@ export function useLendForm(departments: Ref<{ id: string, name: string }[]>) {
   const kindItems = computed(() => (['outside', 'member'] as const).map(v => ({ value: v, label: t(`inventory.lend.kind.${v}`) })))
   // The items in the way, by name, from the refusal's detail.
   const clashes = computed(() => Object.keys(refusal.value?.detail ?? {}).map(id => itemItems.value.find(i => i.value === id)?.label ?? id))
+
+  // A label scanned at the counter joins the items, switching to its department while nothing is chosen.
+  function addScanned(code: string): boolean {
+    const read = readLabel(code)
+    const item = catalogue.value?.items.find(i => 'itemId' in read ? i.id === read.itemId : i.tag === read.tag)
+    if (!item || !item.lendable || item.state !== 'active' || !departments.value.some(d => d.id === item.departmentId)) return false
+    if (item.departmentId !== form.departmentId && form.itemIds.length) return false
+    form.departmentId = item.departmentId
+    void nextTick(() => { if (!form.itemIds.includes(item.id)) form.itemIds = [...form.itemIds, item.id] })
+    return true
+  }
 
   async function send(): Promise<string | null> {
     refusal.value = null
@@ -37,5 +57,5 @@ export function useLendForm(departments: Ref<{ id: string, name: string }[]>) {
     }
   }
 
-  return { form, refusal, itemItems, kindItems, clashes, send }
+  return { form, refusal, itemItems, kindItems, clashes, addScanned, send }
 }

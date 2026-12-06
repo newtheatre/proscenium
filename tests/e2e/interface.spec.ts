@@ -257,6 +257,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('answer')).toHaveText('restored')
     })
 
+    test('a choice row is a button, a figure that needs someone says so, and a flush list keeps the gap under the words above it', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample choices' })
+      await expect(section.getByRole('definition').filter({ hasText: 'Needs attention' })).toContainText('3')
+      const above = (await section.getByTestId('above-list').boundingBox())!
+      const list = (await section.getByRole('list', { name: 'Pass holders' }).boundingBox())!
+      expect(list.y).toBeGreaterThanOrEqual(above.y + above.height + 12)
+      await section.getByRole('button', { name: /Rosa Diaz/ }).click()
+      await expect(page.getByTestId('answer')).toHaveText('picked Rosa')
+      await noViolations(page)
+    })
+
     test('a failed first load shows only the reason and Retry, or the way back when a retry cannot help', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const failed = page.getByRole('alert').filter({ hasText: 'The sample service is not answering.' })
@@ -310,13 +322,22 @@ for (const scheme of ['light', 'dark'] as const) {
       const title = page.getByLabel('Show title', { exact: true })
       await title.fill('Macbeth')
       await expect(page.getByText('1 change')).toBeVisible()
+      // A quoted setting states the change and asks first (journey 10, step 3); Go back saves nothing.
       await page.getByRole('button', { name: 'Save changes' }).click()
+      const asking = page.getByRole('dialog', { name: 'Save this change?' })
+      await expect(asking).toContainText('Show title goes from Hamlet to Macbeth.')
+      await expect(asking).toContainText('Public pages that quote it will show the new value at once.')
+      await asking.getByRole('button', { name: 'Go back' }).click()
+      await expect(page.getByText('Saved 1 change')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Save changes' }).click()
+      await asking.getByRole('button', { name: 'Save the change' }).click()
       await expect(page.getByText('Saved 1 change').first()).toBeVisible()
       await visit(page, '/console/gallery/list?settings=gallery') // waits for hydration, as a bare reload does not
       await expect(page.getByLabel('Show title', { exact: true })).toHaveValue('Macbeth')
       await expect(page.getByText('Default: Hamlet.')).toBeVisible()
       await page.getByRole('button', { name: /Reset Show title to its default/ }).click()
       await page.getByRole('button', { name: 'Save changes' }).click()
+      await asking.getByRole('button', { name: 'Save the change' }).click()
       await expect(page.getByText('Saved 1 change').first()).toBeVisible()
     })
 

@@ -61,8 +61,7 @@ async function act(path: string, body: Record<string, unknown>, done: string) {
   }
 }
 
-const nameOf = (s: { dutyName: string, productionTitle: string | null, title: string | null }) =>
-  s.productionTitle ? t('front-of-house.shift.of-show', { duty: s.dutyName, show: s.productionTitle }) : s.title ? t('front-of-house.shift.of-occasion', { duty: s.dutyName, title: s.title }) : s.dutyName
+const nameOf = useShiftName()
 const name = computed(() => (data.value ? nameOf(data.value) : ''))
 // The notice rule in the words a person thinks in: days from two days up, else hours.
 const noticeLabel = computed(() => {
@@ -261,6 +260,7 @@ const trail = computed(() => [{ label: t('front-of-house.navigation.shifts.label
             <RecordList
               v-else
               :label="t(s.mine ? 'front-of-house.shift.who-else-too' : 'front-of-house.shift.who-else')"
+              flush
             >
               <RecordListItem
                 v-for="(p, i) in s.people"

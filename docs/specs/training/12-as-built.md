@@ -386,3 +386,37 @@ This replaces the old system's prerequisites, but as advice only: nothing is ref
 - **The vocabulary** `training.course-category` ("Course categories") is declared with five starting terms (Safety, Front of house, Technical, Stage management, Production), edited on Training's Lists tab in Admin. `GET /api/training/course-categories` gives the live terms to anyone with `training.course.view`.
 - **Saving.** K1's "New course" and K2's "Edit details" offer the category, or none. The insert or update carries the predicate that the term is a live term of this vocabulary, so a retired term or another vocabulary's is refused `training.course.bad-category` (422 by the unit); a course keeps a category retired since it was given, as long as the change leaves it alone.
 - **Lists.** K1 has a Category column and filter; M2 filters by category and names it on each course. The catalogue row carries `category: { id, label } | null`, labelled from retired terms too.
+
+## UI/UX pass (5 December 2026)
+
+- **One session per session step (S6, amended).** Attendance signs off the person's next session step
+  not yet met, rather than every session step at once. M3 gives the person's places to come to the
+  unmet session steps in date order, so each session step names the place that will count for it,
+  the first one without a place offers "Choose a session" with the next date, and the course's primary
+  action reads "Book session 2" when the course has several. Its Sessions tab marks the person's own
+  places.
+- **In progress** now also counts a lesson section reached, a quiz tried, or evidence waiting to be
+  checked, so an online course part-way through no longer says "Not started" on M2 and M3.
+- **M1** puts urgent news (lapsed, running out, not approved) first as alerts, then lists "Coming up"
+  (the person's places) and "Part-way through" (each course with how far, its next session and one
+  "Carry on" that opens the lesson in progress or the course), then "What you hold" with a link to M5.
+- **M2** says for a course not begun when it can be started: "Online, start any time", "Next session"
+  with the date, or "No sessions planned". The catalogue now answers `nextSession` and `needsSession`.
+- **M3** drops the "You" fact (the badge says it), shows "You hold this until ..." when held and "No
+  sessions are planned yet" when the next step needs one, and shows the Sessions tab only for a course
+  taught at sessions and What changed only once there is a second version.
+- **M10 and M11 lead on.** Finishing a lesson goes straight to the next lesson or quiz not yet done; a
+  passed quiz offers "Next: ..." the same way. When the step completes the course, the screen says
+  "You now hold ...".
+- **M4** tells someone who already holds the course so before they book; the session route answers
+  `held`.
+- **K1** shows the ways to learn of a course not yet published from its version in preparation. **K2**
+  shows the Sessions tab and the next session only for a course taught at sessions. **K4**'s course
+  fact links to the course.
+- **Marking a whole register at once (T4).** `PUT /api/training/sessions/:id/attendance` writes every
+  change set-wise: one statement for the places, one for the sign-offs, one for any voids, and the
+  records earned (with their supersedes, events, audit and notices) as one set. Before, each place took
+  several statements, and a register of more than about eight attended was refused as too large.
+- **M10** shows a progress bar under "3 of 4". The section it opens on (the first not yet reached) is now
+  worked out the same on the server as in the browser; before, the server always rendered the first.
+- **M2** says "Start any time" for a course with no session to come to and no online step.
