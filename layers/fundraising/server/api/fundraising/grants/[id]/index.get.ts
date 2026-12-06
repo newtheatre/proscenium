@@ -1,5 +1,5 @@
 // Screen 28, Grant application: its details, the award, the payments received and the reports it owes.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute } from '#kit'
 import { outsideAccounts, paymentsOf } from '#modules/payments'
 import { requireGrant } from '../../../../grants'
@@ -8,7 +8,7 @@ import { filesOf } from '../../../../grant-files'
 
 export default defineRoute({
   ability: 'fundraising.grant.view',
-  record: event => ['fundraising.grant', getRouterParam(event, 'id')],
+  record: event => ['fundraising.grant', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const grant = await requireGrant(record!.id)

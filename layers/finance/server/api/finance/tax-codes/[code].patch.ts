@@ -1,7 +1,7 @@
 // Renames a tax code, or stops or restarts its use. Its rate and scope change only while no entry
 // uses it; the database refuses the rest (F-A2). none is always in use.
 import { z } from 'zod'
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, first, refuse } from '#kit'
 import { TAX_CODE_INPUT } from '../../../../shared/tax'
 
@@ -10,7 +10,7 @@ export default defineRoute({
   rateLimit: 'write',
   input: z.object({ label: TAX_CODE_INPUT.label.optional(), rateBasisPoints: TAX_CODE_INPUT.rate.optional(), inScope: z.boolean().optional(), active: z.boolean().optional() }),
 }, async (event, { input, unit }) => {
-  const code = getRouterParam(event, 'code') ?? ''
+  const code = getRouterParam(event, 'code', { decode: true }) ?? ''
   const row = await first<{ code: string, label: string, rate_basis_points: number, active: number, in_scope: number, used: number }>(
     "SELECT code, label, rate_basis_points, active, in_scope, (code = 'none' OR EXISTS (SELECT 1 FROM finance_entries WHERE tax_code = ?)) AS used FROM finance_tax_codes WHERE code = ?", code, code)
   if (!row) refuse('core.not-found', 'There is no such tax code.', { status: 404 })

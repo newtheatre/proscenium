@@ -1,11 +1,11 @@
 // Rule L4 (CO-28): a contact withdraws a guest before the deadline, the box office at any time; their tickets are cancelled.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { can, defineRoute, refuse } from '#kit'
 import { requireGuest, withdrawGuest } from '../../../../guests'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'write', idempotent: true, input: z.object({}).strict() }, async (event, { actor, unit }) => {
-  const guest = await requireGuest(getRouterParam(event, 'id') ?? '')
+  const guest = await requireGuest(getRouterParam(event, 'id', { decode: true }) ?? '')
   const record = ['companies.engagement', guest.engagementId] as const
   const staff = (await can(actor, 'companies.allocation.manage', record)).allowed
   if (!staff && !(await can(actor, 'companies.guest.name', record)).allowed)

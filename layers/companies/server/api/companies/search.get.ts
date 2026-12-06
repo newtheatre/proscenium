@@ -1,6 +1,6 @@
 // The search for companies by name or legal name (core.search-source), answering ids for the resolver:
 // what the palette and a company picker use. Merged companies are left out; archived ones come last.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { all, defineRoute } from '#kit'
 
 const MOST = 20 // not-policy: one page of search results

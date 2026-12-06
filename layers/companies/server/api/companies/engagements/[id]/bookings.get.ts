@@ -1,12 +1,12 @@
 // CO-14: the room bookings a hire is for, as Spaces has them now, and whether this person may change them.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute } from '#kit'
 import { requireEngagement } from '../../../../engagements'
 import { hireBookings, hireSource } from '../../../../hires'
 
 export default defineRoute({
   ability: 'companies.engagement.view',
-  record: event => ['companies.engagement', getRouterParam(event, 'id')],
+  record: event => ['companies.engagement', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const engagement = await requireEngagement(record!.id)

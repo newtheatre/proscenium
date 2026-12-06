@@ -1,5 +1,5 @@
 // K8 Competencies: each with the courses its routes name, how many routes and how many hold it now.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, readListQuery } from '#kit'
 import { competencyRows } from '../../../console-competencies'
 import source from '../../../lists/competencies'

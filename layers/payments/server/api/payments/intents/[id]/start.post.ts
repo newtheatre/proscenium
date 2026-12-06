@@ -1,7 +1,7 @@
 // Starts a payment with an integrated provider for a desk sale, such as a card reader.
 import { z } from 'zod'
 import { receiptTo, resolveReceipt } from '../../../../receipt-input'
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, idSchema, siteOrigin } from '#kit'
 import { RETURN_PATH, startAttempt } from '../../../../start'
 
@@ -20,4 +20,4 @@ export default defineRoute({
     returnTo: z.string().max(200).regex(RETURN_PATH).optional(), // not-policy: a path's bound
     contactless: z.boolean().optional(),
   }).strict(),
-}, async (event, { input }) => startAttempt(getRouterParam(event, 'id') ?? '', { ...input, receipt: await resolveReceipt(input.receipt), origin: await siteOrigin() }))
+}, async (event, { input }) => startAttempt(getRouterParam(event, 'id', { decode: true }) ?? '', { ...input, receipt: await resolveReceipt(input.receipt), origin: await siteOrigin() }))

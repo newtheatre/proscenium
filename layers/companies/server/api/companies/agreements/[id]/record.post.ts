@@ -1,12 +1,12 @@
 // Rule A3 (CO-21): an answer given on paper, recorded for a live contact by someone who did not draft the version.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { recordAnswer, recordInput, requireAgreement } from '../../../../agreements'
 import { requireEngagement } from '../../../../engagements'
 
 export default defineRoute({
   ability: 'companies.agreement.record',
-  record: event => ['companies.agreement', getRouterParam(event, 'id')],
+  record: event => ['companies.agreement', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: recordInput,

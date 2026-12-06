@@ -1,11 +1,11 @@
 // Part 7: a grant of campaign.manage on a production covers the campaigns tied to that production only.
-import { getRouterParam, type H3Event } from 'h3'
+import { getRouterParam, type RequestEvent } from 'nuxt/server'
 import { can, requireAbility, type Actor } from '#kit'
 import { listCampaigns, type CampaignLine } from './campaigns'
 
 const MANAGE = 'fundraising.campaign.manage'
 
-export const campaignRecord = (event: H3Event) => ['fundraising.campaign', getRouterParam(event, 'id')] as const
+export const campaignRecord = (event: RequestEvent) => ['fundraising.campaign', getRouterParam(event, 'id', { decode: true })] as const
 
 /** Refuses unless the actor may manage campaigns for this production, or site-wide for one tied to none. */
 export async function requireForProduction(actor: Actor, productionId: string | null): Promise<void> {

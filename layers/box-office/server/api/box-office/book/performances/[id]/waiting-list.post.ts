@@ -1,6 +1,6 @@
 // Joining the waiting list for a sold-out performance (BO-60): a party size and an address, only for a
 // party the house cannot seat. The address is emailed to confirm the place.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, idSchema } from '#kit'
 import { joinWaitingList } from '../../../../../waiting-list'
@@ -18,5 +18,5 @@ export default defineRoute({
   }).strict(),
 }, async (event, { input, unit }) => {
   await fromRequest(event)
-  return joinWaitingList(unit.view(), { performanceId: getRouterParam(event, 'id')!, ...input })
+  return joinWaitingList(unit.view(), { performanceId: getRouterParam(event, 'id', { decode: true })!, ...input })
 })

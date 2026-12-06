@@ -86,11 +86,9 @@ async function firstLoad(): Promise<{ entryKB: number, pageKB: number }> {
 async function measure(): Promise<Record<string, Metric>> {
   if (mode === 'worker') {
     if (!existsSync('.output/server')) throw new Error('No .output/server; run bun run build first')
-    const nitro = '.output/server/chunks/nitro/nitro.mjs'
     const { entryKB, pageKB } = await firstLoad()
     return {
       workerGzipKB: { value: Math.round(gzipSize('.output/server') / 1024), better: 'lower', label: 'Worker code, gzipped', unit: 'KB' },
-      nitroGzipKB: { value: Math.round(gzipSync(readFileSync(nitro)).length / 1024), better: 'lower', label: 'nitro.mjs, gzipped', unit: 'KB' },
       browserGzipKB: { value: Math.round(gzipSize('.output/public/_nuxt') / 1024), better: 'lower', label: 'Browser JavaScript, gzipped', unit: 'KB' },
       entryGzipKB: { value: entryKB, better: 'lower', label: 'Browser entry and its imports, gzipped', unit: 'KB' },
       pageGzipKB: { value: pageKB, better: 'lower', label: 'Most one page adds to the entry, gzipped', unit: 'KB' },

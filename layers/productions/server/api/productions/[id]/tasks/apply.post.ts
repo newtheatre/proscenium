@@ -1,5 +1,5 @@
 // PD-12: apply a production template; items already made from it are skipped.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { getProduction } from '#modules/core'
@@ -8,7 +8,7 @@ import { requireTemplate } from '../../../../templates'
 
 export default defineRoute({
   ability: 'productions.task.manage',
-  record: event => ['core.production', getRouterParam(event, 'id')],
+  record: event => ['core.production', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: z.object({ templateId: z.string().min(1) }),

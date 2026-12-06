@@ -1,5 +1,5 @@
 // The command palette's search for claims, by number or title (core.search-source), answering ids for the resolver.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { searchClaims } from '../../../search'
 

@@ -1,6 +1,6 @@
 // Core's practice gate (Practice mode, part 3): the four checks before a marked request reaches the
 // person's store (M1, M3), and the backstop for a practice page that forgot the mark (M2).
-import { getHeader, type H3Event } from 'h3'
+import { getRequestHeader, type RequestEvent } from 'nuxt/server'
 import { log, nowMs, refuse, useContext, usePoint, type Actor, type PracticeAnswer, type PracticeChecks } from '#kit'
 import { practiceEnv } from '#kit/practice/env'
 import { bundleHash } from '#kit/migrations'
@@ -24,8 +24,8 @@ async function endingReason(row: SessionRow, at: number): Promise<EndReason | nu
 }
 
 /** The path of the page a request came from, when it came from this site. */
-function refererPath(event: H3Event): string | null {
-  const referer = getHeader(event, 'referer')
+function refererPath(event: RequestEvent): string | null {
+  const referer = getRequestHeader(event, 'referer')
   if (!referer) return null
   try {
     return new URL(referer).pathname
@@ -63,10 +63,10 @@ export const practiceGate: PracticeGate = {
   },
 
   unmarked(event) {
-    const method = event.method.toUpperCase()
+    const method = event.req.method.toUpperCase()
     if (method === 'GET' || method === 'HEAD') return
     if (!refererPath(event)?.startsWith('/practice/')) return
-    log.error('core.practice.unmarked-request', { path: event.path.split('?')[0], method })
+    log.error('core.practice.unmarked-request', { path: event.url.pathname, method })
     refuse('core.practice.unmarked-request', 'This change came from a practice page without the practice mark, so nothing was saved.', { status: 409, remedy: 'Reload the page, then try again.' })
   },
 

@@ -1,6 +1,6 @@
 // What the "make bookable" offer shows for another module's record (SP-49): its description from
 // that module, and the bookable already made from it, if any.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, refuse } from '#kit'
 import { bookableOfOrigin, describeOrigin } from '../../../origins'
 

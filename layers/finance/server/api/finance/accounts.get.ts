@@ -1,6 +1,6 @@
 // The chart of accounts, with each account's balance across every sealed posting; `?only=choices`
 // leaves the balances out, for a filter that needs only names.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { all, defineRoute } from '#kit'
 import { useRegistry } from '#kit/registry'
 import { balances } from '../../ledger'

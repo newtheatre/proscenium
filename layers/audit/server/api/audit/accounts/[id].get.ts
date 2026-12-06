@@ -1,6 +1,6 @@
 // A person's Activity tab: what they did and what was done to their records, newest first, from
 // the audit entries (which go back further than the unit records). Merged accounts count as one.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { accountScopeIds, all, defineRoute } from '#kit'
 import { accountLabels } from '#modules/core'
 import type { FieldChange, PersonEntry } from '../../../../shared/activity'
@@ -16,7 +16,7 @@ const IN_SCOPE = 'IN (SELECT value FROM json_each(?1))'
 
 export default defineRoute({
   ability: 'core.audit.view',
-  record: event => ['core.account', getRouterParam(event, 'id')],
+  record: event => ['core.account', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record }) => {
   const scope = await accountScopeIds(record!.id)

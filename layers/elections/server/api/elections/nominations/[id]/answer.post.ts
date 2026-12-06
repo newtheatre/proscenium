@@ -1,5 +1,5 @@
 // EL-12 (N3): the nominee accepts or declines a nomination someone else made for them.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { requireContest } from '../../../../contests'
 import { nominationAnswerInput } from '../../../../input'
@@ -8,7 +8,7 @@ import { requireOwnNomination } from '../../../../nominations'
 
 export default defineRoute({
   ability: 'signed-in',
-  record: event => ['elections.nomination', getRouterParam(event, 'id')],
+  record: event => ['elections.nomination', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: nominationAnswerInput,

@@ -1,5 +1,5 @@
 // C2 Donations: gifts newest first, filtered from the address and searched by reference or donor.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, readListQuery, searchWords } from '#kit'
 import source from '../../../lists/donations'
 import { listDonations } from '../../../donations'

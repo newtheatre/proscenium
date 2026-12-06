@@ -1,5 +1,5 @@
 // One item (S2, INV-16): what it is, where it is, whether it is safe to lend, and its history.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute } from '#kit'
 import { itemDisposal } from '../../../../disposal-reading'
 import { itemFaults } from '../../../../fault-reading'
@@ -11,10 +11,10 @@ import type { ItemPage } from '../../../../../shared/items'
 
 export default defineRoute({
   ability: 'inventory.item.view',
-  record: event => ['inventory.item', getRouterParam(event, 'id')],
+  record: event => ['inventory.item', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (event, { actor, unit }) => {
-  const id = getRouterParam(event, 'id')!
+  const id = getRouterParam(event, 'id', { decode: true })!
   const editable = (await can(actor, 'inventory.item.edit', ['inventory.item', id])).allowed
   const inspecting = (await can(actor, 'inventory.inspection.record', ['inventory.item', id])).allowed
   const item = await itemDetail(id, editable || (await can(actor, 'inventory.item.export', ['inventory.item', id])).allowed)

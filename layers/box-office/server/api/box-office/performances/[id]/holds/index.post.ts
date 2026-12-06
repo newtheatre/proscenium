@@ -1,13 +1,13 @@
 // Holds places back from sale in one part of the house (BO-36), all of them or none, with a label
 // and, if given, the time they go back on sale by themselves.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { holdSeats } from '../../../../../staff-holds'
 
 export default defineRoute({
   ability: 'box-office.hold.manage',
-  record: event => ['core.performance', getRouterParam(event, 'id')],
+  record: event => ['core.performance', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: z.object({
     bandId: z.string().min(1).max(64), // not-policy: an id

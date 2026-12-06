@@ -1,6 +1,6 @@
 // Withdraws one's own application before it is active (J6): it ends with reason by-holder, its charge
 // is voided with any payment still being taken for it, and its form response is withdrawn.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, first, nowMs, refuse } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
@@ -9,7 +9,7 @@ import { charger } from '../../../../charge'
 import { APPLICATION_SLOT } from '../../../../schemes'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'write', input: z.object({}) }, async (event, { actor, unit }) => {
-  const id = getRouterParam(event, 'id')
+  const id = getRouterParam(event, 'id', { decode: true })
   const mine = await first<{ responseId: string | null }>(`SELECT response_id AS responseId FROM membership_memberships WHERE id = ?1 AND state = 'pending' AND account_id IN (${accountScopeSql('?2')})`, id, actor.accountId)
   if (!mine) refuse('core.not-found', 'You have no open application with that reference.', { status: 404 })
   const at = nowMs()

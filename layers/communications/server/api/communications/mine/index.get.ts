@@ -1,5 +1,5 @@
 // S12, S13 (COM-06): the signed-in person's lists, a side at a time.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { myLists } from '../../../mine'
 

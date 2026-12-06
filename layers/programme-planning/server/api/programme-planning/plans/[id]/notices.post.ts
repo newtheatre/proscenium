@@ -1,6 +1,6 @@
 // Screen 10, N5: Tell acts. Everything owed is sent now, gathering or not, against the count the dialog showed;
 // an act with nobody to tell stays owed.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, refuse } from '#kit'
 import { dueNotices, sendNotice } from '../../../../notices'
@@ -8,7 +8,7 @@ import { requirePlan } from '../../../../plans'
 
 export default defineRoute({
   ability: 'programme-planning.plan.publish',
-  record: event => ['programme-planning.plan', getRouterParam(event, 'id')],
+  record: event => ['programme-planning.plan', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: z.object({ count: z.number().int().min(0) }),

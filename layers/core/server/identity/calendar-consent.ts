@@ -1,6 +1,6 @@
 // Calendar consent (ID-48): read access to a person's own Google or Microsoft calendar, asked through
 // the client set up for sign-in. It never creates, links or changes a sign-in (0008, Availability I1).
-import type { H3Event } from 'h3'
+import type { RequestEvent } from 'nuxt/server'
 import { credential, isRefusal, log, nowMs, openSpecial, refuse, sealSpecial, siteUrl, usePoint, useSetting, type UnitView } from '#kit'
 import type { CalendarConsent, CalendarProvider } from '../points/calendar-consent'
 import { base64url, openValue, randomToken, sealValue } from './crypto'
@@ -66,7 +66,7 @@ async function timedPost(url: string, body: URLSearchParams): Promise<Response> 
 }
 
 /** The address to send the signed-in person to at the provider, for one module's contribution. */
-export async function startCalendarConsent(event: H3Event, providerId: string, input: { accountId: string, for: string, back: string }): Promise<string> {
+export async function startCalendarConsent(event: RequestEvent, providerId: string, input: { accountId: string, for: string, back: string }): Promise<string> {
   if (!isCalendarProvider(providerId)) refuse('core.not-found', 'There is nothing here.', { status: 404 })
   const module = await contributor(input.for)
   if (!(await module.offers(providerId))) refuse('core.calendar-consent.not-offered', 'This calendar cannot be connected here.', { status: 403 })
@@ -132,7 +132,7 @@ interface Answer { provider: string, accountId: string | null, code?: string, st
  * The provider's answer, for the person who started it in this browser: the module keeps the sealed
  * token and names where to go. Every refusal goes back to the module's page with its code.
  */
-export async function finishCalendarConsent(unit: UnitView, event: H3Event, answer: Answer): Promise<string> {
+export async function finishCalendarConsent(unit: UnitView, event: RequestEvent, answer: Answer): Promise<string> {
   const flow = await openValue<Flow>('calendar-consent', readCookie(event, CONSENT_COOKIE))
   clearCookie(event, CONSENT_COOKIE)
   if (!flow) return answer.accountId ? '/' : '/sign-in'

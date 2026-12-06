@@ -1,12 +1,12 @@
 // EL-06: the returning officer marks a nomination valid, or rejected with a reason for the nominee (N5).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { decideInput } from '../../../../input'
 import { decide, requireNomination } from '../../../../nominations'
 
 export default defineRoute({
   ability: 'elections.election.run',
-  record: event => ['elections.nomination', getRouterParam(event, 'id')],
+  record: event => ['elections.nomination', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: decideInput,
