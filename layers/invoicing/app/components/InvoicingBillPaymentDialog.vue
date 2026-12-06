@@ -112,6 +112,7 @@ async function save() {
       <UButton
         type="submit"
         form="invoicing-bill-payment"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.bill-payment.save')"
       />
     </template>
