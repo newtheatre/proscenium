@@ -11,7 +11,7 @@ const { t } = useT()
 const { time } = useDates()
 const { nameOf, listOf } = useModuleWords()
 const { confirm } = useConfirm()
-const { start } = usePracticeActions()
+const { remember, start } = usePracticeActions()
 const { data: list, status, refresh } = usePracticeList()
 onMounted(() => refresh())
 
@@ -37,6 +37,7 @@ async function begin(id: string, options: { again?: boolean } = {}) {
   }))) return
   busy.value = id
   try {
+    remember('/practice')
     await start(id, { ...options, replace: !!other })
   }
   finally {
@@ -48,8 +49,14 @@ async function begin(id: string, options: { again?: boolean } = {}) {
 <template>
   <PageLive :title="t('core.practice.title')">
     <div class="flex flex-col gap-4">
+      <p
+        v-if="scenarios.length"
+        class="text-pretty text-muted"
+      >
+        {{ t('core.practice.list.intro') }}
+      </p>
       <UAlert
-        v-if="list?.checking"
+        v-if="list?.checking && scenarios.length"
         color="info"
         variant="subtle"
         icon="i-lucide-shield-check"
@@ -95,14 +102,8 @@ async function begin(id: string, options: { again?: boolean } = {}) {
                 <p class="text-pretty text-muted">
                   {{ t(s.summary) }}
                 </p>
-                <p
-                  v-if="s.openedBy"
-                  class="text-sm text-muted"
-                >
-                  {{ t('core.practice.list.opened-by', { course: s.openedBy.course, lesson: s.openedBy.lesson }) }}
-                </p>
                 <p class="text-sm text-muted">
-                  {{ t('core.practice.list.minutes', { count: s.minutes }) }}
+                  {{ [t('core.practice.list.minutes', { count: s.minutes }), s.openedBy ? t('core.practice.list.opened-by', { course: s.openedBy.course, lesson: s.openedBy.lesson }) : null].filter(Boolean).join(' · ') }}
                 </p>
               </div>
               <p

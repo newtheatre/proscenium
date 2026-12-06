@@ -18,7 +18,7 @@ const term = ref('')
 const itemId = ref<string | undefined>()
 const found = ref<Candidate[]>([])
 const loading = ref(false)
-const busy = ref(false)
+const matchForm = useFormRef('matchForm')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const items = computed(() => found.value.map(c => ({
   id: c.id, label: `${c.tag} · ${c.name}`, description: c.free ? t('inventory.loan.free') : t('inventory.loan.unfree.taken'),
@@ -47,7 +47,6 @@ watchDebounced(term, async (q) => {
 async function match() {
   if (!itemId.value || !line.value) return
   refusal.value = null
-  busy.value = true
   try {
     await $api(`/api/inventory/loans/${props.loanId}/lines/${line.value.id}/match`, { method: 'POST', body: { itemId: itemId.value } })
     toast.add({ title: t('inventory.loan.matched'), color: 'success' })
@@ -56,9 +55,6 @@ async function match() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -69,9 +65,18 @@ async function match() {
     :title="t('inventory.loan.match-title', { wanted: line?.wanted ?? '' })"
   >
     <template #body>
-      <div class="space-y-4">
+      <UForm
+        id="inventory-match"
+        ref="matchForm"
+        class="space-y-4"
+        :state="{ itemId }"
+        :validate="() => needs({ itemId })"
+        novalidate
+        @submit="match"
+      >
         <RefusalNotice :refusal="refusal" />
         <UFormField
+          name="itemId"
           :label="t('inventory.loan.match-item')"
           :help="t('inventory.loan.match-help')"
           required
@@ -88,14 +93,14 @@ async function match() {
             class="min-w-72"
           />
         </UFormField>
-      </div>
+      </UForm>
     </template>
     <template #footer>
       <UButton
-        :loading="busy"
-        :disabled="!itemId"
+        type="submit"
+        form="inventory-match"
+        :loading="matchForm?.loading"
         :label="t('inventory.loan.match')"
-        @click="match"
       />
     </template>
   </UModal>

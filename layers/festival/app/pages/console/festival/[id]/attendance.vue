@@ -69,7 +69,7 @@ useSeoMeta({ title: () => t('festival.attendance.title') })
             <FestivalAttendanceTable
               :rows="d.tables[by]"
               :label="t(`festival.attendance.by.${by}`)"
-              :heading="t(`festival.attendance.by.${by}`)"
+              :heading="t(`festival.attendance.column.${by}`)"
               :day="by === 'day'"
               :link="by === 'production' ? r => `/console/programme/productions/${r.key}` : undefined"
             />

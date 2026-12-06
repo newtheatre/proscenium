@@ -294,6 +294,11 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The plan page (screen 2).** One primary action, "Open the board", then All entries and Call and slots; adding an entry, bringing a production, telling acts and closing the plan are in the menu, so the season's name is never cut short. Tray rows open their entry.
 - **My entries (screen 12).** An open call is offered at the top ("Propose a show"). A proposal sent back for changes reads "Changes asked for" and leads to the response with "Send the changes"; any other proposal sent through the call offers "What you sent". `MyEntry.responseId` is the applicant's own response, never another person's.
 
+## As built: the board's menus and panels (6 December 2026)
+
+- **Menus.** What a tray entry, a row of "Placed on this day" and a warning offer is worked out in `useBoardMenus` (unit tested), so the board page only owns its dialogues. Acknowledging stays with whoever may manage the plan.
+- **The warnings panel and the publish review** head each group with a real heading: the panel by kind (with "Will not publish" beside a hard kind), the review's "Stops the publish", "Worth a look" and "Stay as drafts". The tray, the day's list and each group's list carry their names for a screen reader.
+
 ## As built: the entry page's windows (6 December 2026)
 
 - **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.

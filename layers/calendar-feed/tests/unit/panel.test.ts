@@ -31,6 +31,14 @@ describe('useCalendarFeed', () => {
     expect(app.toasts.map(x => x.title)).toEqual(['calendar-feed.panel.reset-done'])
   })
 
+  it('offers the address to subscribe to in one press, in a calendar app or in Google Calendar', async () => {
+    const feed = useCalendarFeed()
+    expect(feed.subscribe.value).toBeNull()
+    await feed.show()
+    expect(feed.subscribe.value).toBe('webcal://x/calendar/old.ics')
+    expect(feed.google.value).toBe('https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fx%2Fcalendar%2Fold.ics')
+  })
+
   it('says so when the browser will not copy', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('Denied') } } })
     const feed = useCalendarFeed()

@@ -13,6 +13,8 @@ const resigning = ref<MyTerm | null>(null)
 const listingOpen = ref(false)
 const resignOpen = ref(false)
 const TONES = { 'in-office': 'success', 'upcoming': 'info', 'ended': 'neutral' } as const
+const current = computed(() => (data.value?.terms ?? []).filter(term => term.state !== 'ended'))
+const ended = computed(() => (data.value?.terms ?? []).filter(term => term.state === 'ended'))
 
 function dates(term: MyTerm): string {
   const to = term.lastDay ? day(term.lastDay) : t('governance.post-record.open-ended')
@@ -75,7 +77,7 @@ function resign(term: MyTerm) {
         class="space-y-6"
       >
         <PageSection
-          v-for="term in data.terms"
+          v-for="term in current"
           :key="term.id"
           :title="term.postName"
           :description="dates(term)"
@@ -86,31 +88,47 @@ function resign(term: MyTerm) {
               :label="t(`governance.term-states.${term.state}`)"
             />
           </template>
-          <div
-            v-if="term.state !== 'ended'"
-            class="space-y-3"
-          >
-            <p>{{ listedAs(term) }}</p>
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-eye"
-                :label="t('governance.mine.change-listing')"
-                :aria-label="t('governance.mine.change-listing-for', { post: term.postName })"
-                @click="changeListing(term)"
-              />
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-log-out"
-                :label="t('governance.mine.resign')"
-                :aria-label="t('governance.mine.resign-from', { post: term.postName })"
-                @click="resign(term)"
-              />
-            </div>
+          <p>{{ listedAs(term) }}</p>
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-eye"
+              :label="t('governance.mine.change-listing')"
+              :aria-label="t('governance.mine.change-listing-for', { post: term.postName })"
+              @click="changeListing(term)"
+            />
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-log-out"
+              :label="t('governance.mine.resign')"
+              :aria-label="t('governance.mine.resign-from', { post: term.postName })"
+              @click="resign(term)"
+            />
           </div>
         </PageSection>
+        <p
+          v-if="!current.length"
+          class="text-sm text-muted"
+        >
+          {{ t('governance.mine.none-now') }}
+        </p>
+        <CollapsibleDivider
+          :label="t('governance.mine.past-terms')"
+          :count="ended.length"
+        >
+          <RecordList :label="t('governance.mine.past-terms')">
+            <RecordListItem
+              v-for="term in ended"
+              :key="term.id"
+              icon="i-lucide-id-card"
+              :name="term.postName"
+              :description="dates(term)"
+              muted
+            />
+          </RecordList>
+        </CollapsibleDivider>
       </div>
     </DataBoundary>
     <GovernanceListingDialog
