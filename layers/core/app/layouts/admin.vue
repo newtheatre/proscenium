@@ -7,9 +7,8 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 const { t } = useT()
 const route = useRoute()
-const { data: brandData } = await useBrand()
+const [{ data: brandData }, { data: navigation }] = await Promise.all([useBrand(), useNavigation('admin')])
 const brand = computed(() => ({ name: brandData.value?.name ?? t('core.public.default-name') }))
-const { data: navigation } = await useNavigation('admin')
 const open = ref(false)
 provide(DASHBOARD_SHELL, true)
 provide(ADMIN_SHELL, true)

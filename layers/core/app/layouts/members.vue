@@ -8,8 +8,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 const { t } = useT()
 const route = useRoute()
 const { viewer } = useViewer()
-const { data: brandData } = await useBrand()
-const { data: navigation } = await useNavigation('members')
+const [{ data: brandData }, { data: navigation }] = await Promise.all([useBrand(), useNavigation('members')])
 const name = computed(() => brandData.value?.name ?? t('core.public.default-name'))
 const area = computed(() => viewer.value.membersName ?? t('core.menu.members'))
 
