@@ -25,6 +25,15 @@ const rowActions = (i: number) => [[
   { label: t('festival.columns.right'), icon: 'i-lucide-arrow-down', disabled: i === columns.value.length - 1, onSelect: () => move(i, i + 1) },
 ]]
 
+const EARLIER = ['ArrowUp', 'ArrowLeft']
+const LATER = ['ArrowDown', 'ArrowRight']
+function onHandleKey(event: KeyboardEvent, i: number) {
+  if (EARLIER.includes(event.key)) move(i, i - 1)
+  else if (LATER.includes(event.key)) move(i, i + 1)
+  else return
+  event.preventDefault()
+}
+
 const describe = (c: Editing) => [c.venueName, t('festival.columns.performances', { count: c.performances })].join(' · ')
 
 async function save() {
@@ -68,6 +77,7 @@ async function save() {
             size="sm"
             class="cursor-grab touch-none"
             :label="t('festival.columns.handle', { space: c.spaceName })"
+            @keydown="onHandleKey($event, i)"
           />
         </template>
         <template #below>

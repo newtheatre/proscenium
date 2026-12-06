@@ -41,7 +41,10 @@ const forHmrc = computed(() => data.value && c.value
 </script>
 
 <template>
-  <PageFrame :title="c ? title(c) : t('fundraising.navigation.claims.label')">
+  <PageFrame
+    :title="c ? title(c) : t('fundraising.navigation.claims.label')"
+    :trail="[{ label: t('fundraising.navigation.claims.label'), to: '/console/fundraising/gift-aid/claims' }]"
+  >
     <template
       v-if="c"
       #status
@@ -92,17 +95,7 @@ const forHmrc = computed(() => data.value && c.value
           :title="t('fundraising.claim.for-hmrc')"
           :description="t('fundraising.claim.for-hmrc-help')"
         >
-          <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[14rem_1fr]">
-            <template
-              v-for="[label, value] in forHmrc"
-              :key="label"
-            >
-              <dt class="text-muted">
-                {{ label }}
-              </dt>
-              <dd>{{ value }}</dd>
-            </template>
-          </dl>
+          <FundraisingDetailList :details="forHmrc.map(([label, value]) => ({ label: label!, value: value! }))" />
         </PageSection>
         <FundraisingClaimSmallDonations
           v-if="c.smallDonations.taxYear"

@@ -94,6 +94,8 @@ const facts = computed(() => {
             #actions
           >
             <UButton
+              color="neutral"
+              variant="outline"
               icon="i-lucide-clipboard-paste"
               :label="t('rehearsals.breakdown.paste')"
               @click="importing = true"

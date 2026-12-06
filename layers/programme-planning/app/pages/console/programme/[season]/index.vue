@@ -172,6 +172,7 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
             />
             <RecordList
               v-else
+              :label="t('programme-planning.tray.title')"
               flush
             >
               <RecordListItem

@@ -54,6 +54,8 @@ async function closeIt() {
         />
         <UButton
           v-else
+          color="neutral"
+          variant="outline"
           icon="i-lucide-mail-question"
           :label="t(request ? 'rehearsals.availability.ask-again' : 'rehearsals.availability.ask')"
           @click="asking = true"

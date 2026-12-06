@@ -10,6 +10,7 @@ interface Tab { from: string, to: string, days: { date: string, pieces: { start:
 const props = defineProps<{ productionId: string }>()
 const { t } = useT()
 const dates = useDates()
+const states = useRequestStates()
 const { data, status, error, refresh } = await useAPI<Tab>(() => `/api/availability/productions/${encodeURIComponent(props.productionId)}`, { key: `availability:production:${props.productionId}` })
 const DAY_MINUTES = 1440 // not-policy: a whole day
 const times = (p: { start: number, end: number }) => p.start === 0 && p.end >= DAY_MINUTES ? t('availability.production-tab.all-day') : t('availability.production-tab.between', { from: clockOf(p.start), until: clockOf(p.end % DAY_MINUTES) })
@@ -40,10 +41,9 @@ const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p
               :description="t('availability.production-tab.answer-by', { due: dates.dayBrief(r.dueOn) })"
               :to="`/members/availability/requests/${encodeURIComponent(r.id)}`"
             >
-              <UBadge
-                :color="r.state === 'answered' ? 'success' : 'warning'"
-                variant="subtle"
-                :label="t(`availability.asked.states.${r.state}`)"
+              <StatusBadge
+                :tone="states.tone(r.state)"
+                :label="states.label(r.state)"
               />
             </RecordListItem>
           </RecordList>

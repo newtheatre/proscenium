@@ -71,24 +71,8 @@
       "count": 1
     }
   },
-  "layers/bar/app/components/BarAddProduct.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/bar/allergens.vue": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "layers/bar/app/pages/console/bar/stock/deliveries/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },
@@ -1596,20 +1580,10 @@
       "count": 1
     }
   },
-  "layers/front-of-house/app/pages/admin/modules/front-of-house/checklists.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/front-of-house/app/pages/console/front-of-house/incidents/[id].vue": {
     "max-lines": {
       "count": 1
     },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/console/front-of-house/night-reports/[id].vue": {
     "vue/max-lines-per-block": {
       "count": 1
     }
@@ -2022,17 +1996,9 @@
       "count": 1
     }
   },
-  "layers/spaces/app/pages/console/spaces/requests.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/spaces/app/pages/members/spaces/book.vue": {
     "max-lines": {
       "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
     }
   },
   "layers/spaces/app/pages/members/spaces/index.vue": {

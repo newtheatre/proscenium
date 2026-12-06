@@ -1,4 +1,4 @@
-<!-- Sponsorship (C12, FR-30 to FR-33): its state with the next step (agree, or renew once agreed),
+<!-- Sponsorship (C12, FR-30 to FR-33): its state with the next step (agree; record a payment while one is owed; renew),
      its terms, the benefits checklist, its money (by invoice, or banked), its logo and the terms either side. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -48,17 +48,20 @@ async function renew() {
 }
 
 const RENEWABLE = ['agreed', 'active', 'ended', 'lapsed']
+const renewable = computed(() => !!s.value && !!data.value?.canManage && RENEWABLE.includes(s.value.state) && !s.value.renewedById)
+// While the sponsor still owes money banked here, recording it is the next step; renewing waits in the menu.
 const primary = computed(() => {
   if (!s.value || !data.value?.canManage) return undefined
   if (s.value.state === 'proposed') return { label: t('fundraising.sponsorship.step.agree'), run: () => step('agree') }
-  if (RENEWABLE.includes(s.value.state) && !s.value.renewedById) return { label: t('fundraising.sponsorship.step.renew'), run: renew }
+  if (takesPayment.value) return { label: t('fundraising.grant.record-payment'), run: () => { paying.value = true } }
+  if (renewable.value) return { label: t('fundraising.sponsorship.step.renew'), run: renew }
   return undefined
 })
 const actions = computed<DropdownMenuItem[][]>(() => {
   if (!s.value || !data.value?.canManage) return []
   const groups: DropdownMenuItem[][] = []
   if (s.value.state !== 'withdrawn' && s.value.state !== 'lapsed') groups.push([{ label: t('fundraising.sponsorship.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = s.value } }])
-  if (takesPayment.value) groups.push([{ label: t('fundraising.grant.record-payment'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }])
+  if (takesPayment.value && renewable.value) groups.push([{ label: t('fundraising.sponsorship.step.renew'), icon: 'i-lucide-refresh-ccw', onSelect: () => { void renew() } }])
   if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { void step('withdraw') } }])
   return groups
 })

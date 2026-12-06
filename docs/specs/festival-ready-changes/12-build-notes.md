@@ -13,7 +13,7 @@ What the build settled that the parts above leave open, and where it differs fro
 - **CF6.** Each contributor is asked in turn; one that throws is logged (`calendar-feed.contributor-failed`) and the rest are served. Erasure deletes the row through the plan (`onErasure: 'delete-row'`).
 - **Front of house's events.** Places on published, completed or cancelled shifts in the window: requested is tentative; a cancelled shift or a place declined, withdrawn, released or removed is cancelled. Titles are the duty with the show or occasion; the briefing and the curtain time stay out of the feed and stay in the single-shift "Add to calendar" file, which now uses the feed's UID so adding both gives one event.
 - **Window.** 30 days back to a year ahead; the contract leaves cancelled events to each contributor within that window.
-- **Reset asks first** (corrected 1 December 2026). Making a new address stops the old one at once and cannot be undone, so the panel confirms with the kit's dialog, saying a subscribed calendar app stops updating. A copy the browser refuses says to copy from the box. The panel's logic is `useCalendarFeed`.
+- **Reset asks first** (corrected 1 December 2026). Making a new address stops the old one at once and cannot be undone, so the panel confirms with the kit's dialog, saying a subscribed calendar app stops updating. The address box is the kit's `CopyField` (Copy says Copied; a copy the browser refuses says so). If asking for the address is refused, the panel offers the ask again. The panel's logic is `useCalendarFeed`.
 
 ## FH-49: crew calls and sign-up questions
 

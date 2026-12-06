@@ -61,6 +61,7 @@ const tab = (name: string) => router.resolve({ query: { ...route.query, tab: nam
       </template>
       <EmptyState
         v-if="!next.length"
+        icon="i-lucide-calendar-days"
         :title="t('productions.schedule.empty')"
       />
       <RecordList
@@ -94,11 +95,13 @@ const tab = (name: string) => router.resolve({ query: { ...route.query, tab: nam
       <ProductionsShowReportList
         :rows="worth"
         :to="reportLink"
+        flush
       />
     </PageSection>
     <PageSection :title="t('productions.workspace.who-to-ask')">
       <EmptyState
         v-if="!leads.length"
+        icon="i-lucide-users"
         :title="t('productions.team.no-lead')"
       />
       <RecordList

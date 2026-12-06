@@ -120,7 +120,7 @@ async function answer() {
           <UAlert
             v-if="!v.request.open"
             :title="t('availability.asked.closed-help')"
-            icon="i-lucide-lock-open"
+            icon="i-lucide-lock"
             color="neutral"
             variant="subtle"
           />
@@ -142,10 +142,11 @@ async function answer() {
                   :today="d.today"
                   :horizon="d.horizon"
                   :patterns="patternLabels"
+                  :commitments="d.commitments"
                   :readonly="saving"
                   @paint="m.paint"
                 />
-                <AvailabilityLegend />
+                <AvailabilityLegend :commitments="Object.keys(d.commitments).length > 0" />
               </div>
             </template>
           </DataBoundary>

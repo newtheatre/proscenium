@@ -7,6 +7,7 @@ const route = useRoute()
 const mine = useMyRehearsals()
 const { data, status, error, refresh, refusal } = mine
 const call = computed(() => data.value?.calls.find(c => c.id === route.params.id) ?? null)
+const title = computed(() => call.value ? mine.name(call.value) : data.value ? t('rehearsals.mine.not-found') : t('rehearsals.navigation.mine.label'))
 const facts = computed(() => {
   const c = call.value
   if (!c) return []
@@ -19,16 +20,22 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <DataBoundary
-    :data="data"
-    :status="status"
-    :error="error"
-    @retry="refresh"
+  <PageFrame
+    :title="title"
+    :trail="[{ label: t('rehearsals.navigation.mine.label'), to: '/account/rehearsals' }]"
+    width="reading"
   >
-    <PageFrame
-      :title="call ? mine.name(call) : t('rehearsals.mine.not-found')"
-      :trail="[{ label: t('rehearsals.navigation.mine.label'), to: '/account/rehearsals' }]"
-      width="reading"
+    <template
+      v-if="call"
+      #status
+    >
+      <RehearsalsMyCallStatus :call="call" />
+    </template>
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh"
     >
       <EmptyState
         v-if="!call"
@@ -57,6 +64,10 @@ const facts = computed(() => {
           :title="t('rehearsals.mine.changed-help')"
         />
         <FactStrip :facts="facts" />
+        <RehearsalsMyCallAnswer
+          :call="call"
+          :mine="mine"
+        />
         <PageSection
           v-if="call.order.length"
           :title="t('rehearsals.mine.running-order')"
@@ -82,14 +93,7 @@ const facts = computed(() => {
             {{ call.notes }}
           </p>
         </PageSection>
-        <div class="flex flex-wrap items-center gap-3">
-          <RehearsalsMyCallStatus :call="call" />
-          <RehearsalsMyCallAnswer
-            :call="call"
-            :mine="mine"
-          />
-        </div>
       </div>
-    </PageFrame>
-  </DataBoundary>
+    </DataBoundary>
+  </PageFrame>
 </template>

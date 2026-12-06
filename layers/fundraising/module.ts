@@ -401,7 +401,13 @@ export default defineModule({
     'core.account-section': [
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
+    'core.count': [{ id: 'fundraising.mine', file: 'mine' }, { id: 'fundraising.collections-to-check', file: 'collections-to-check' }, { id: 'fundraising.claims-open', file: 'claims-open' }, { id: 'fundraising.grant-reports-due', file: 'grant-reports-due' }],
+    // The console home's queue: a count, a card for the person who can act on it, gone once it is done.
+    'core.home-card': [
+      { id: 'fundraising.collections', home: 'console' as const, ability: 'fundraising.collection.record', component: 'FundraisingCollectionsCard', urgency: 'today' as const, count: 'fundraising.collections-to-check' },
+      { id: 'fundraising.claims', home: 'console' as const, ability: 'fundraising.claim.prepare', component: 'FundraisingClaimsCard', urgency: 'info' as const, count: 'fundraising.claims-open' },
+      { id: 'fundraising.grant-reports', home: 'console' as const, ability: 'fundraising.grant.manage', component: 'FundraisingGrantReportsCard', urgency: 'today' as const, count: 'fundraising.grant-reports-due' },
+    ],
     // FR-35: past donors, for an appeal; nothing until Communications is on.
     'communications.audience-source': [{ id: 'fundraising.donors', file: 'donors' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }, { id: 'fundraising.ledger-agrees', file: 'ledger-agrees' }],
@@ -414,7 +420,7 @@ export default defineModule({
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.claims', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/claims', icon: 'i-lucide-landmark', ability: 'fundraising.claim.prepare', order: 95 },
       { id: 'fundraising.collections', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/collections', icon: 'i-lucide-coins', ability: 'fundraising.collection.record', order: 97 },
-      { id: 'fundraising.grants', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/grants', icon: 'i-lucide-landmark', ability: 'fundraising.grant.view', order: 98 },
+      { id: 'fundraising.grants', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/grants', icon: 'i-lucide-scroll-text', ability: 'fundraising.grant.view', order: 98 },
       { id: 'fundraising.sponsorships', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/sponsorships', icon: 'i-lucide-handshake', ability: 'fundraising.sponsorship.view', order: 96 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },

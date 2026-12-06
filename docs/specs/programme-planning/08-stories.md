@@ -298,3 +298,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **Menus.** What a tray entry, a row of "Placed on this day" and a warning offer is worked out in `useBoardMenus` (unit tested), so the board page only owns its dialogues. Acknowledging stays with whoever may manage the plan.
 - **The warnings panel and the publish review** head each group with a real heading: the panel by kind (with "Will not publish" beside a hard kind), the review's "Stops the publish", "Worth a look" and "Stay as drafts". The tray, the day's list and each group's list carry their names for a screen reader.
+
+## As built: the entry page's windows (6 December 2026)
+
+- **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.

@@ -8,7 +8,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useT()
-const { address, subscribe, google, refusal, show, reset, copy } = useCalendarFeed()
+const { address, subscribe, google, refusal, show, reset } = useCalendarFeed()
 onMounted(() => {
   if (props.immediate) void show()
 })
@@ -20,8 +20,9 @@ onMounted(() => {
       {{ t('calendar-feed.panel.description') }}
     </p>
     <RefusalNotice :refusal="refusal" />
+    <!-- Also after a refusal on Your calendar, which asks at once and would otherwise leave no way to try again. -->
     <UButton
-      v-if="!address && !immediate"
+      v-if="!address && (!immediate || refusal)"
       color="neutral"
       variant="outline"
       icon="i-lucide-calendar-sync"
@@ -29,10 +30,17 @@ onMounted(() => {
       loading-auto
       @click="show"
     />
-    <USkeleton
-      v-else-if="!address && !refusal"
-      class="h-24 w-full"
-    />
+    <div
+      v-else-if="!address"
+      class="space-y-4"
+      aria-hidden="true"
+    >
+      <div class="flex flex-wrap gap-2">
+        <USkeleton class="h-8 w-52" />
+        <USkeleton class="h-8 w-48" />
+      </div>
+      <USkeleton class="h-8 w-full" />
+    </div>
     <template v-else-if="address">
       <div class="flex flex-wrap gap-2">
         <UButton
@@ -54,19 +62,7 @@ onMounted(() => {
         :label="t('calendar-feed.panel.address')"
         :help="t('calendar-feed.panel.copy-help')"
       >
-        <UFieldGroup class="w-full">
-          <UInput
-            :model-value="address"
-            readonly
-          />
-          <UButton
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-copy"
-            :label="t('calendar-feed.panel.copy')"
-            @click="copy"
-          />
-        </UFieldGroup>
+        <CopyField :value="address" />
       </UFormField>
       <UButton
         color="neutral"

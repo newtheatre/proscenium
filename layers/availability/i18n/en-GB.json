@@ -417,6 +417,7 @@
   "availability.calendars.states.active": "Working",
   "availability.calendars.states.failing": "Not answering",
   "availability.calendars.states.broken": "Stopped",
+  "availability.calendars.actions": "Actions for {label}",
   "availability.calendars.refresh": "Refresh now",
   "availability.calendars.refreshed": "Calendar read again",
   "availability.calendars.saved": "Saved",

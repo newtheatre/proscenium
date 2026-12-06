@@ -27,16 +27,6 @@ const rows = computed(() => {
     :title="t('fundraising.claim.small.title')"
     :description="t('fundraising.claim.small.help')"
   >
-    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[14rem_1fr]">
-      <template
-        v-for="[label, value] in rows"
-        :key="label"
-      >
-        <dt class="text-muted">
-          {{ label }}
-        </dt>
-        <dd>{{ value }}</dd>
-      </template>
-    </dl>
+    <FundraisingDetailList :details="rows.map(([label, value]) => ({ label: label!, value: value! }))" />
   </PageSection>
 </template>
