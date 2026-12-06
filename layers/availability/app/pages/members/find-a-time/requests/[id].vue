@@ -6,9 +6,6 @@ import type { AskedState, RequestView } from '../../../../composables/useRequest
 const route = useRoute()
 const { t } = useT()
 const dates = useDates()
-const { $api } = useNuxtApp()
-const toast = useToast()
-const { toRefusal, phrase } = useRefusal()
 const { confirm } = useConfirm()
 const states = useRequestStates()
 
@@ -19,17 +16,7 @@ const ORDER: AskedState[] = ['asked', 'lapsed', 'answered', 'withdrawn']
 const facts = computed(() => ORDER.map(s => ({ label: states.label(s), value: String(data.value?.counts[s] ?? 0) })))
 const people = computed(() => [...data.value?.people ?? []].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state)))
 
-async function act(path: string, body: object, done: string) {
-  try {
-    await $api(`/api/availability/requests/${id.value}/${path}`, { method: 'POST', body })
-    toast.add({ title: done, color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: phrase(refusal.reason) ?? t('availability.mine.failed'), description: phrase(refusal.remedy), color: 'error' })
-  }
-}
+const act = useAvailabilityAct(() => `/api/availability/requests/${id.value}`, refresh)
 
 const marking = ref<{ accountId: string, name: string } | null>(null)
 function actions(p: { accountId: string, name: string, state: AskedState }) {

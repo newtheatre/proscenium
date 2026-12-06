@@ -66,13 +66,16 @@ const facts = computed(() => g.value
   ? [
       { label: t('fundraising.grant.lead'), value: g.value.leadName ?? t('fundraising.grant.none') },
       { label: t('fundraising.grant.contact-name'), value: g.value.contactName ?? t('fundraising.grant.none') },
-      { label: t('fundraising.grant.contact-email'), value: g.value.contactEmail ?? t('fundraising.grant.none') },
-      { label: t('fundraising.grant.production'), value: g.value.productionTitle ?? t('fundraising.grant.none') },
+      { label: t('fundraising.grant.contact-email'), value: g.value.contactEmail ?? t('fundraising.grant.none'), to: g.value.contactEmail ? `mailto:${g.value.contactEmail}` : undefined },
+      { label: t('fundraising.grant.production'), value: g.value.productionTitle ?? t('fundraising.grant.none'), to: g.value.productionId ? `/console/programme/productions/${g.value.productionId}` : undefined },
       ...(g.value.submittedOn ? [{ label: t('fundraising.grant.submitted-on'), value: day(g.value.submittedOn) }] : []),
       ...(g.value.decidedOn ? [{ label: t('fundraising.grant.decided-on'), value: day(g.value.decidedOn) }] : []),
     ]
   : [])
-const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'files', label: t('fundraising.grant-files.label') }, { id: 'details', label: t('fundraising.grant.details') }])
+// Reports and payments only begin with an award; before it, the application's details and files come first.
+const tabs = computed(() => ['awarded', 'closed'].includes(g.value?.state ?? '')
+  ? [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'files', label: t('fundraising.grant-files.label') }, { id: 'details', label: t('fundraising.grant.details') }]
+  : [{ id: 'details', label: t('fundraising.grant.details') }, { id: 'files', label: t('fundraising.grant-files.label') }])
 </script>
 
 <template>
@@ -95,8 +98,13 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
       :trail="[{ label: t('fundraising.navigation.grants.label'), to: '/console/fundraising/grants' }]"
       @primary="primary?.run()"
     >
-      <template #tab-reports>
+      <template
+        v-if="refusal"
+        #notice
+      >
         <RefusalNotice :refusal="refusal" />
+      </template>
+      <template #tab-reports>
         <FundraisingGrantReports
           :grant="g"
           :reports="data?.reports ?? []"

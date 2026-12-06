@@ -1,5 +1,5 @@
 // The calendar address on My account (C-70, CF1): shown on first ask, replaced only once confirmed
-// since the old address stops at once, and a copy the browser refuses says so.
+// since the old address stops at once.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
 import { useCalendarFeed } from '../../app/composables/useCalendarFeed'
@@ -31,11 +31,25 @@ describe('useCalendarFeed', () => {
     expect(app.toasts.map(x => x.title)).toEqual(['calendar-feed.panel.reset-done'])
   })
 
-  it('says so when the browser will not copy', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('Denied') } } })
+  it('offers the address to subscribe to in one press, in a calendar app or in Google Calendar', async () => {
+    const feed = useCalendarFeed()
+    expect(feed.subscribe.value).toBeNull()
+    await feed.show()
+    expect(feed.subscribe.value).toBe('webcal://x/calendar/old.ics')
+    expect(feed.google.value).toBe('https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fx%2Fcalendar%2Fold.ics')
+  })
+
+  it('keeps a refusal to show until the next ask, which clears it', async () => {
+    let refuse = true
+    vi.stubGlobal('useAct', () => async () => {
+      if (refuse) throw { reason: 'Not now' }
+      return { url: 'https://x/calendar/old.ics' }
+    })
     const feed = useCalendarFeed()
     await feed.show()
-    await feed.copy()
-    expect(app.toasts.map(x => [x.title, x.color])).toEqual([['calendar-feed.panel.copy-failed', 'error']])
+    expect([feed.address.value, feed.refusal.value]).toEqual([null, { reason: 'Not now' }])
+    refuse = false
+    await feed.show()
+    expect([feed.address.value, feed.refusal.value]).toEqual(['https://x/calendar/old.ics', null])
   })
 })

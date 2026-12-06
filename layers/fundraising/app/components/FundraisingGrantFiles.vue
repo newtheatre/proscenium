@@ -8,6 +8,8 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
+const { confirm } = useConfirm()
+const toast = useToast()
 const input = useTemplateRef<HTMLInputElement>('input')
 const base = computed(() => `/api/fundraising/grants/${props.grantId}/files`)
 const { busy, problem, upload } = useFileUploads(() => base.value, (name, reason) => t('fundraising.grant-files.not-added', { name, reason }))
@@ -19,8 +21,10 @@ async function add(event: Event) {
 }
 async function remove(f: GrantFile) {
   problem.value = ''
+  if (!(await confirm({ verb: t('fundraising.grant-files.remove-verb'), thing: nameOf(f), consequence: t('fundraising.grant-files.remove-consequence'), button: t('fundraising.grant-files.remove-button') }))) return
   try {
     await $api(`${base.value}/${f.id}` as string, { method: 'DELETE', body: {} })
+    toast.add({ title: t('fundraising.grant-files.removed'), color: 'success' })
   }
   catch (e) {
     problem.value = toRefusal(e).reason

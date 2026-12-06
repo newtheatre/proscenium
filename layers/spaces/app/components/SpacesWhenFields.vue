@@ -1,19 +1,13 @@
 <!-- The day and the from and to times of a booking, as Book a room and the change dialogs ask them. An
      end at or before the start is read by the parent as past midnight. Without `day`, times only. -->
 <script setup lang="ts">
-import { parseTime } from '@internationalized/date'
+import { clockOf, timeOf } from '../../shared/when'
 
 defineProps<{ withDay?: boolean }>()
 const day = defineModel<string>('day', { default: '' })
 const start = defineModel<string>('start', { required: true })
 const end = defineModel<string>('end', { required: true })
 const { t } = useT()
-
-function timeOf(value: string) {
-  try { return value ? parseTime(value) : undefined }
-  catch { return undefined }
-}
-const clockOf = (value: unknown) => value ? String(value).slice(0, 5) : '' // not-policy: HH:MM
 </script>
 
 <template>

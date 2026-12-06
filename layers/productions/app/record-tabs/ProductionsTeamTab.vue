@@ -85,19 +85,18 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
             :title="t('productions.team.empty')"
             :description="d.canManage ? t('productions.team.empty-help') : undefined"
           />
-          <div
-            v-else
-            class="space-y-4"
-          >
-            <div
+          <template v-else>
+            <template
               v-for="g in groups"
               :key="g.id"
-              class="space-y-2"
             >
               <h3 class="text-sm font-semibold text-highlighted">
                 {{ g.label }}
               </h3>
-              <RecordList :label="g.label">
+              <RecordList
+                :label="g.label"
+                flush
+              >
                 <RecordListItem
                   v-for="m in g.members"
                   :key="m.teamMemberId"
@@ -121,32 +120,39 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
                     color="neutral"
                     variant="outline"
                   />
-                  <UTooltip
+                  <UBadge
                     v-if="d.training[m.teamMemberId]"
-                    :text="d.training[m.teamMemberId]!.map(g => g.reason ?? g.label).join(' ')"
-                  >
-                    <UBadge
-                      :label="t('productions.team.training-needed')"
-                      color="warning"
-                      variant="subtle"
-                      icon="i-lucide-graduation-cap"
-                    />
-                  </UTooltip>
+                    :label="t('productions.team.training-needed')"
+                    color="warning"
+                    variant="subtle"
+                    icon="i-lucide-graduation-cap"
+                  />
                   <RowActions
                     :items="actions(m)"
                     :label="t('productions.team.actions', { name: m.name })"
                   />
+                  <template
+                    v-if="d.training[m.teamMemberId]"
+                    #below
+                  >
+                    <p class="text-sm text-muted">
+                      {{ d.training[m.teamMemberId]!.map(g => g.reason ?? g.label).join(' ') }}
+                    </p>
+                  </template>
                 </RecordListItem>
               </RecordList>
-            </div>
-          </div>
+            </template>
+          </template>
         </PageSection>
         <PageSection
           v-if="d.credited.length"
           :title="t('productions.team.credited-title', { count: d.credited.length })"
           :description="t('productions.team.credited-help')"
         >
-          <RecordList :label="t('productions.team.credited-label')">
+          <RecordList
+            :label="t('productions.team.credited-label')"
+            flush
+          >
             <RecordListItem
               v-for="c in d.credited"
               :key="c.creditId"

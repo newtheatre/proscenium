@@ -14,11 +14,9 @@ const toast = useToast()
 const path = computed(() => `/api/productions/${encodeURIComponent(props.productionId)}/licences/${props.licence.id}/return`)
 const { data, refresh } = await useAPI<{ panel: ReturnPanel | null }>(path, { key: `productions:return:${props.licence.id}` })
 const typed = reactive<Record<string, number | null>>({})
-const busy = ref(false)
 const total = computed(() => data.value?.panel?.totalMinor)
 
 async function send() {
-  busy.value = true
   try {
     const figures = Object.fromEntries(Object.entries(typed).filter((e): e is [string, number] => e[1] != null))
     await $api(path.value, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { figures } })
@@ -30,20 +28,14 @@ async function send() {
     const r = toRefusal(e)
     toast.add({ title: r.reason, description: r.remedy, color: 'error' })
   }
-  finally {
-    busy.value = false
-  }
 }
 </script>
 
 <template>
-  <div
+  <FieldGroup
     v-if="data?.panel"
-    class="space-y-2"
+    :title="data.panel.sent ? t('productions.return.sent-title') : t('productions.return.title')"
   >
-    <p class="text-sm font-medium text-highlighted">
-      {{ data.panel.sent ? t('productions.return.sent-title') : t('productions.return.title') }}
-    </p>
     <RecordList :label="t('productions.return.title')">
       <RecordListItem
         v-for="line in data.panel.lines"
@@ -70,9 +62,9 @@ async function send() {
       <UButton
         v-if="canManage && !data.panel.sent"
         :label="t('productions.return.mark-sent')"
-        :loading="busy"
+        loading-auto
         @click="send"
       />
     </div>
-  </div>
+  </FieldGroup>
 </template>

@@ -38,7 +38,10 @@ const sections = computed(() => [
           :key="s.id"
           :title="s.title"
         >
-          <RecordList :label="s.title">
+          <RecordList
+            flush
+            :label="s.title"
+          >
             <RecordListItem
               v-for="d in s.rows"
               :key="d.id"

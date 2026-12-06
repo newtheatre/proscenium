@@ -23,15 +23,16 @@ one row per change, newest first:
 | Who | The person, or the kind of actor (background work, the system, setup, a visitor) |
 | What | The first audit entry naming a record ("Changed: Production Hamlet"), how many more, and the ability used |
 | When | Date and time in the theatre's time zone |
-| Allowed by | What let the actor do it: their role, a direct grant, being the owner, their own record |
+| Allowed by | What let the actor do it: their role, a direct grant, being the owner, their own record; a refused attempt shows a red Refused badge |
 
 Filters: person (a lookup), module, done by (someone on the site, background job, follow-on job,
-scheduled task) and date, with views Everything, By people and In the background. Search matches the
+scheduled task) and date, with views By people (the one it opens on, since background work echoes each
+person's change several times), Everything, In the background and Refused. Search matches the
 route, job or ability behind a change. Export is offered to holders of `audit.log.export`.
 
 **One change** (`/admin/audit/<id>`, the record type `core.change`). Who, when, module, what did it,
 the ability and what allowed it; each audit entry with its record (a link where the record's module
-contributes a `core.record-resolver`) and its detail; the tables written with what was done to each;
+contributes a `core.record-resolver`) and its detail; the tables written with what was done to each ("Nothing was written" when none, as for a refusal);
 the chain of changes that led to it (up to ten, nearest first), and the background work it caused.
 
 **A person's Activity** (the Activity tab on a person's console page, `core.record-tab`, needs
@@ -113,7 +114,7 @@ the attempt before refusing it: a unit record and an entry with the action `refu
 asked for, `allowed_by` `refused`, the refusal's code in the detail, and the record when its id looks
 like an id (an address can hold anything, so anything else is left out). A visitor who is not signed
 in is not recorded; that is the rate limit's work. The log's view **Refused** and its **Allowed by**
-filter show them, headed "Refused: <what they asked for>".
+filter show them, headed "Refused: <what they asked for>", and the change's page carries a Refused status badge.
 
 ## In a person's download
 

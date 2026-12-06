@@ -24,8 +24,11 @@ function go(change: Record<string, string | undefined>) {
   router.replace({ query: { ...route.query, ...change } })
 }
 
+// A week starts on the theatre's first day (core.organisation.week-start), counted as JavaScript does from Sunday.
+const { data: settings } = usePublicSettings()
+const firstDay = computed(() => ({ sunday: 0, saturday: 6 } as Record<string, number>)[String(settings.value?.['core.organisation.week-start']?.value)] ?? 1)
 const shift = (d: string, days: number) => parseDate(d).add({ days }).toString()
-const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7)) // not-policy: midday, clear of any zone's edge; weeks from Monday
+const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 7 - firstDay.value) % 7)) // not-policy: midday, clear of any zone's edge
 const days = computed(() => view.value === 'day' ? [day.value] : Array.from({ length: 7 }, (_, i) => shift(weekOf(day.value), i)))
 const heading = computed(() => view.value === 'day' ? dates.dayLong(day.value) : dates.range(days.value[0]!, days.value[6]!))
 const step = (direction: 1 | -1) => go({ day: parseDate(day.value).add(view.value === 'day' ? { days: direction } : { weeks: direction }).toString() })
@@ -33,11 +36,11 @@ const step = (direction: 1 | -1) => go({ day: parseDate(day.value).add(view.valu
 const query = computed(() => ({ from: days.value[0], to: days.value[days.value.length - 1], bookables: chosen.value.join(',') || undefined }))
 const { data, status, error, refresh } = await useAPI<{ bookables: Bookable[], items: Item[] }>('/api/spaces/calendar', { key: 'spaces:calendar', query, watch: [query] })
 
-const roomItems = computed(() => (data.value?.bookables ?? []).map(b => ({ value: b.id, label: b.name })))
-const shown = computed(() => {
-  const all = data.value?.bookables ?? []
-  return chosen.value.length ? all.filter(b => chosen.value.includes(b.id)) : all
-})
+const roomItems = computed(() => bookables.value.map(b => ({ value: b.id, label: b.name })))
+// Rooms first, then resources such as a piano or a van, each in the order the server gives.
+const bookables = computed(() => [...(data.value?.bookables ?? [])].sort((a, b) => Number(a.kind === 'resource') - Number(b.kind === 'resource')))
+const shown = computed(() => chosen.value.length ? bookables.value.filter(b => chosen.value.includes(b.id)) : bookables.value)
+const bookHere = (id: string, on: string) => data.value?.bookables.find(b => b.id === id)?.request ? `/members/spaces/book?room=${encodeURIComponent(id)}&day=${on}` : null
 const canBook = computed(() => (data.value?.bookables ?? []).some(b => b.request))
 const nameOf = (id: string | null) => data.value?.bookables.find(b => b.id === id)?.name ?? ''
 
@@ -164,7 +167,21 @@ const columns = computed(() => shown.value.map(b => ({ id: b.id, label: b.name }
           :columns="columns"
           :empty="t('spaces.calendar.empty')"
           @day="go({ view: 'day', day: $event })"
-        />
+        >
+          <template #column-note="{ column, day: on }">
+            <UButton
+              v-if="bookHere(column, on)"
+              :to="bookHere(column, on)!"
+              icon="i-lucide-plus"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              class="mb-2"
+              :label="t('spaces.calendar.book-here')"
+              :aria-label="t('spaces.calendar.book-here-label', { room: nameOf(column), day: dates.dayNamed(on) })"
+            />
+          </template>
+        </CalendarBoard>
       </template>
     </DataBoundary>
   </PageFrame>

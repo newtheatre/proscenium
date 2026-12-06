@@ -9,7 +9,8 @@ const props = defineProps<{ table: PeopleTable, caption: string }>()
 const { t } = useT()
 const { text } = useFigureText()
 const UTooltip = resolveComponent('UTooltip')
-const right = { class: { th: 'text-right', td: 'text-right tabular-nums', tf: 'text-right tabular-nums' } }
+// A totals row needs the same edge as its column; figureColumn has no footer of its own.
+const right = { class: { ...figureColumn.class, tf: 'text-end tabular-nums' } }
 const search = ref('')
 const rows = computed(() => {
   const words = search.value.trim().toLowerCase()

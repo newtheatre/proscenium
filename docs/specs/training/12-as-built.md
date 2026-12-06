@@ -351,6 +351,22 @@ From the documentation correctness pass. The specs (Training records and this on
 - **The queue (T4)** reads each piece's person and course in the one statement and each distinct step
   once, instead of three reads a row.
 
+## Notes for trainers, 5 December 2026
+
+A course carries notes for trainers: how to run it, what to prepare, what to cover and what to look
+for before signing anyone off. They are Markdown, up to 20,000 characters, in `training_courses.trainer_notes`.
+
+- **Who sees them.** `GET /api/training/courses/:id/notes` answers the course's managers
+  (`training.course.manage`) and anyone who runs its sessions or signs off its steps
+  (`training.session.run` or `training.sign-off.record` at the course, which the course-trainer fact
+  grants). Anyone else is refused with `core.access.denied`. The course itself (`GET /api/training/courses/:id`)
+  never carries them, so learners cannot read them.
+- **Who writes them.** `PUT /api/training/courses/:id/notes` with `{ notes }` (null clears them), for
+  `training.course.manage`. They are not versioned with the steps: a change applies at once to every
+  version. The audit records that the notes changed, not what they say.
+- **Where they show.** K2 has a "Notes for trainers" tab for a manager or a trainer, where a manager
+  edits them. M8 (marking attendance) shows them folded above the people, for whoever runs the session.
+
 ## Course categories, 5 December 2026
 
 - **The vocabulary** `training.course-category` ("Course categories") is declared with five starting terms (Safety, Front of house, Technical, Stage management, Production), edited on Training's Lists tab in Admin. `GET /api/training/course-categories` gives the live terms to anyone with `training.course.view`.

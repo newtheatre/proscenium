@@ -2,10 +2,10 @@
 // the caller's unit of work and never commit; reads are plain functions.
 export { postEntries, reversePosting, accountCodes, accountFor, accountsOf, incomeSources, ledgerAccounts, balances, performanceBalances, budgetLineTotals, ensureSystemAccounts, ensureScopedAccount } from './ledger'
 export type { PostingInput, EntryInput, PostingKind, PostingPurpose, AccountRef, AccountSummary, Balance, BalanceFilter } from './ledger'
-export { entryRows, entryCounts, settlementsIn, taxTotals, listTaxCodes, splitVat, defaultTaxCode, vatRates, vatIn, ENTRY_PAGE_MAX } from './tax'
+export { entryRows, entryCounts, settlementsIn, taxTotals, listTaxCodes, splitVat, splitVatGiven, defaultTaxCode, vatRates, vatIn, ENTRY_PAGE_MAX } from './tax'
 export type { LedgerRange, EntryRow, EntryCount, TaxTotal, TaxCode, InclusiveEntry } from './tax'
 export { ledgerRangeOf, rangeOf, toCsv } from './reports'
-export { isPeriodOpen, listPeriods, rangeClosed, financeYearOf } from './periods'
+export { filedWithinSql, isPeriodOpen, listPeriods, rangeClosed, financeYearOf } from './periods'
 export type { PeriodState } from './periods'
 export type { PeriodBounds, PeriodCloseCheck } from './points/period-close-check'
 export { accountMovements, moduleTakings, performanceTotals, productionTakings } from './reports'

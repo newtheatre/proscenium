@@ -6,8 +6,17 @@ import type { LicenceListRow, LicenceState } from '../../../../shared/rights'
 
 const { t } = useT()
 const { day } = useDates()
-const state = ref<LicenceState | 'all'>('all')
-const returnDue = ref(false)
+const route = useRoute()
+const router = useRouter()
+// The filters live in the address, so a link, Back and a reload keep them.
+const state = computed<LicenceState | 'all'>({
+  get: () => (LICENCE_STATES as readonly string[]).includes(String(route.query.state)) ? route.query.state as LicenceState : 'all',
+  set: v => router.replace({ query: { ...route.query, state: v === 'all' ? undefined : v } }),
+})
+const returnDue = computed({
+  get: () => route.query.return === '1',
+  set: v => router.replace({ query: { ...route.query, return: v ? '1' : undefined } }),
+})
 const { data, status, error, refresh } = await useAPI<{ licences: LicenceListRow[] }>('/api/productions/licences', {
   key: 'productions:licences',
   query: computed(() => ({ ...(state.value === 'all' ? {} : { state: state.value }), ...(returnDue.value ? { returnDue: '1' } : {}) })),
@@ -16,7 +25,6 @@ const states = computed(() => [{ value: 'all', label: t('productions.licences.al
 const describe = (l: LicenceListRow) => [
   l.productionTitle,
   l.rightsHolderName,
-  t(`productions.licences.states.${l.state}`),
   l.returnDueOn && !l.returnSentOn ? t('productions.licences.return-due-on', { date: day(l.returnDueOn) }) : null,
 ].filter(Boolean).join(' · ')
 </script>
@@ -60,7 +68,12 @@ const describe = (l: LicenceListRow) => [
           :name="l.workTitle"
           :description="describe(l)"
           :to="`/console/programme/productions/${l.productionId}?tab=productions.rights`"
-        />
+        >
+          <StatusBadge
+            :tone="licenceTone(l.state)"
+            :label="t(`productions.licences.states.${l.state}`)"
+          />
+        </RecordListItem>
       </RecordList>
     </DataBoundary>
   </PageFrame>

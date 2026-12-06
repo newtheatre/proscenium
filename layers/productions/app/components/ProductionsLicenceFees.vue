@@ -38,20 +38,19 @@ const actions = (f: FeeRow): DropdownMenuItem[] => props.canManage
 </script>
 
 <template>
-  <div class="space-y-2">
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-sm font-medium text-highlighted">
-        {{ t('productions.fees.title') }}
-      </p>
+  <FieldGroup :title="t('productions.fees.title')">
+    <template
+      v-if="canManage"
+      #actions
+    >
       <UButton
-        v-if="canManage"
         size="sm"
         variant="ghost"
         icon="i-lucide-plus"
         :label="t('productions.fees.new')"
         @click="dialog = true"
       />
-    </div>
+    </template>
     <p
       v-if="!live.length"
       class="text-sm text-muted"
@@ -66,7 +65,6 @@ const actions = (f: FeeRow): DropdownMenuItem[] => props.canManage
       :row-key="f => f.id"
       :row-actions="canManage ? actions : undefined"
       :row-label="label"
-      flush
     >
       <template #item="{ row: f, actions: menu }">
         <RecordListItem
@@ -99,5 +97,5 @@ const actions = (f: FeeRow): DropdownMenuItem[] => props.canManage
       :licence="licence"
       @saved="emit('changed')"
     />
-  </div>
+  </FieldGroup>
 </template>

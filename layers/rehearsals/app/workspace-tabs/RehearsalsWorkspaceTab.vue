@@ -8,6 +8,7 @@ const breakdown = await useBreakdown(() => props.productionId)
 const { data, status, error, refresh } = breakdown
 const editing = ref(false)
 const importing = ref(false)
+const rooms = await useUsualRooms()
 
 const facts = computed(() => {
   const s = data.value?.schedule
@@ -15,6 +16,7 @@ const facts = computed(() => {
   return [
     { label: t('rehearsals.schedule.period'), value: span(s.firstDate, s.lastDate) },
     ...(s.defaultStart ? [{ label: t('rehearsals.schedule.usual-start'), value: s.defaultStart }] : []),
+    ...(s.defaultBookableId ? [{ label: t('rehearsals.schedule.usual-room'), value: rooms.nameOf(s.defaultBookableId) ?? t('rehearsals.schedule.room-hidden') }] : []),
     ...(s.defaultPlace ? [{ label: t('rehearsals.schedule.usual-place'), value: s.defaultPlace }] : []),
   ]
 })
@@ -92,6 +94,8 @@ const facts = computed(() => {
             #actions
           >
             <UButton
+              color="neutral"
+              variant="outline"
               icon="i-lucide-clipboard-paste"
               :label="t('rehearsals.breakdown.paste')"
               @click="importing = true"

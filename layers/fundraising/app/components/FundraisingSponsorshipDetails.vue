@@ -5,14 +5,18 @@ import type { Sponsorship } from '../composables/useSponsorshipText'
 
 const props = defineProps<{ sponsorship: Sponsorship }>()
 const { t } = useT()
-const facts = computed(() => [
-  ...(props.sponsorship.companyName ? [{ label: t('fundraising.sponsorship.company'), value: props.sponsorship.companyName }] : []),
-  { label: t('fundraising.sponsorship.contact-name'), value: props.sponsorship.contactName ?? t('fundraising.sponsorship.none') },
-  { label: t('fundraising.sponsorship.contact-email'), value: props.sponsorship.contactEmail ?? t('fundraising.sponsorship.none') },
-  { label: t('fundraising.sponsorship.looked-after-by'), value: props.sponsorship.lookedAfterName ?? t('fundraising.sponsorship.none') },
-  { label: t('fundraising.sponsorship.thanks'), value: t(props.sponsorship.acknowledge ? 'fundraising.sponsorship.acknowledged' : 'fundraising.sponsorship.not-acknowledged') },
-  { label: t('fundraising.sponsorship.link'), value: props.sponsorship.link ?? t('fundraising.sponsorship.none') },
-])
+const none = () => t('fundraising.sponsorship.none')
+const facts = computed(() => {
+  const s = props.sponsorship
+  return [
+    ...(s.companyName ? [{ label: t('fundraising.sponsorship.company'), value: s.companyName, to: s.companyId ? `/console/companies/${s.companyId}` : undefined }] : []),
+    { label: t('fundraising.sponsorship.contact-name'), value: s.contactName ?? none() },
+    { label: t('fundraising.sponsorship.contact-email'), value: s.contactEmail ?? none(), to: s.contactEmail ? `mailto:${s.contactEmail}` : undefined },
+    { label: t('fundraising.sponsorship.looked-after-by'), value: s.lookedAfterName ?? none() },
+    { label: t('fundraising.sponsorship.thanks'), value: t(s.acknowledge ? 'fundraising.sponsorship.acknowledged' : 'fundraising.sponsorship.not-acknowledged') },
+    { label: t('fundraising.sponsorship.link'), value: s.link ?? none(), to: s.link ?? undefined },
+  ]
+})
 </script>
 
 <template>
@@ -24,9 +28,13 @@ const facts = computed(() => [
     >
       {{ sponsorship.note }}
     </p>
-    <div class="flex flex-wrap gap-2">
+    <div
+      v-if="sponsorship.renewalOfId || sponsorship.renewedById"
+      class="flex flex-wrap gap-2"
+    >
       <UButton
         v-if="sponsorship.renewalOfId"
+        color="neutral"
         variant="outline"
         icon="i-lucide-arrow-left"
         :label="t('fundraising.sponsorship.previous-term')"
@@ -34,6 +42,7 @@ const facts = computed(() => [
       />
       <UButton
         v-if="sponsorship.renewedById"
+        color="neutral"
         variant="outline"
         trailing-icon="i-lucide-arrow-right"
         :label="t('fundraising.sponsorship.next-term')"

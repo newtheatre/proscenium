@@ -47,7 +47,21 @@ const count = computed(() => filterCount({ ...filters.value, q: '' }))
       :aria-label="t('festival.filters.search')"
       class="sm:w-64"
       @update:model-value="v => set('q', String(v ?? ''))"
-    />
+      @keydown.esc="set('q', '')"
+    >
+      <template
+        v-if="filters.q"
+        #trailing
+      >
+        <IconButton
+          icon="i-lucide-x"
+          size="sm"
+          variant="link"
+          :label="t('festival.filters.clear-search')"
+          @click="set('q', '')"
+        />
+      </template>
+    </UInput>
     <USlideover
       v-model:open="open"
       :title="t('festival.filters.title')"
@@ -133,7 +147,7 @@ const count = computed(() => filterCount({ ...filters.value, q: '' }))
       </template>
     </USlideover>
     <UButton
-      v-if="filterCount(filters)"
+      v-if="filterCount(filters) && shown"
       color="neutral"
       variant="link"
       :label="t('festival.filters.clear')"

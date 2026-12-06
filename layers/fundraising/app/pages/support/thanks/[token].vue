@@ -7,6 +7,7 @@ interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', ref
 definePageMeta({ key: 'fundraising-thanks' })
 const { t } = useT()
 const { $api } = useNuxtApp()
+const { viewer } = useViewer()
 const { money } = useMoneyText()
 const { dayLong } = useDates()
 const route = useRoute()
@@ -51,9 +52,9 @@ onMounted(async () => {
             <p>{{ t('fundraising.thanks.body', { amount: money(gift.amountMinor, gift.currency), fund: gift.fund }) }}</p>
             <FactStrip
               :facts="[
-                { label: t('fundraising.thanks.reference'), value: gift.reference ?? '' },
+                ...(gift.reference ? [{ label: t('fundraising.thanks.reference'), value: gift.reference }] : []),
                 { label: t('fundraising.thanks.amount'), value: money(gift.amountMinor, gift.currency) },
-                { label: t('fundraising.thanks.date'), value: gift.receivedOn ? dayLong(gift.receivedOn) : '', strong: false },
+                ...(gift.receivedOn ? [{ label: t('fundraising.thanks.date'), value: dayLong(gift.receivedOn), strong: false }] : []),
               ]"
             />
             <p v-if="gift.giftAid === 'eligible'">
@@ -67,6 +68,21 @@ onMounted(async () => {
               :currency="gift.currency"
               @added="refresh()"
             />
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+              <ULink
+                v-if="viewer.signedIn"
+                to="/account/giving"
+                class="text-primary"
+              >
+                {{ t('fundraising.thanks.see-giving') }}
+              </ULink>
+              <ULink
+                to="/support"
+                class="text-primary"
+              >
+                {{ t('fundraising.thanks.back') }}
+              </ULink>
+            </div>
           </template>
           <p
             v-else-if="gift.state === 'pending' && asking"

@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { Campaign } from '../composables/useCampaignText'
 
-defineProps<{ campaign: Campaign, refusal: ReturnType<ReturnType<typeof useRefusal>['toRefusal']> | null }>()
+defineProps<{ campaign: Campaign }>()
 const { t } = useT()
 const { dateTime } = useDates()
 const text = useCampaignText()
@@ -11,7 +11,6 @@ const text = useCampaignText()
 
 <template>
   <div class="space-y-6">
-    <RefusalNotice :refusal="refusal" />
     <UAlert
       v-if="campaign.state === 'draft' && campaign.publishedAt"
       color="info"

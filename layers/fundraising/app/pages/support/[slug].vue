@@ -78,6 +78,15 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
           v-if="c.body"
           :text="c.body"
         />
+        <UButton
+          v-if="c.state === 'open'"
+          :to="`/support/give?campaign=${c.slug}`"
+          icon="i-lucide-hand-heart"
+          size="lg"
+          variant="subtle"
+          block
+          :label="t('fundraising.support.give-to-campaign', { campaign: c.title })"
+        />
         <PageSection
           v-if="c.names?.length"
           :title="t('fundraising.support.thanks-to')"
@@ -91,7 +100,7 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
               <span>{{ n.name }}</span>
               <span
                 v-if="beside(n, c.currency)"
-                class="text-muted"
+                class="text-end text-muted tabular-nums"
               >{{ beside(n, c.currency) }}</span>
             </li>
           </ul>

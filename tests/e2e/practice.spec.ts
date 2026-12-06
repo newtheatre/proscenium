@@ -49,7 +49,7 @@ test.describe('an administrator checking a practice', () => {
     await page.getByRole('button', { name: 'Stay here' }).click()
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
-    // The panel lists the tasks and the outbox, and leaving ends practice and goes back to live mode.
+    // The panel lists the tasks and the outbox, and leaving ends practice and goes back to the list it began on.
     await page.getByRole('button', { name: 'Practice panel' }).click()
     const panel = page.getByRole('dialog', { name: 'Practise the sample door' })
     await expect(panel.getByText('Admit someone')).toBeVisible()
@@ -57,8 +57,12 @@ test.describe('an administrator checking a practice', () => {
     // The page behind is dimmed under the panel, so only the panel itself is checked here.
     await noViolations(page, '[role="dialog"]')
     await panel.getByRole('button', { name: 'Leave practice' }).click()
-    await expect(page).toHaveURL(/\/live$/)
-    await expect(page.getByRole('status').filter({ hasText: 'Practice · not real' })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/practice$/)
+    // The list keeps its own banner, but nothing is running: no panel and no way out to offer.
+    await expect(page.getByRole('status').getByRole('button', { name: 'Leave practice' })).toHaveCount(0)
+    await expect(page.getByRole('status').getByRole('button', { name: 'Practice panel' })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Carry on' })).toHaveCount(0)
   })
 
   test('says why a practice ended, and starts it again', async ({ page }) => {

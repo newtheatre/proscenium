@@ -40,6 +40,7 @@ function when(c: CatalogueRow): { tone: 'info' | 'neutral', label: string } {
   if (!c.needsSession) return { tone: 'info', label: t(c.ways.includes('online') ? 'training.courses.any-time' : 'training.courses.start-any-time') }
   return c.nextSession ? { tone: 'info', label: t('training.courses.next-session', { when: dayNamed(c.nextSession.startsAt) }) } : { tone: 'neutral', label: t('training.courses.no-sessions') }
 }
+const showAll = () => router.replace({ query: { ...route.query, way: undefined, held: undefined, category: undefined } })
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
 
@@ -88,12 +89,13 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
               :label="t('training.courses.not-held')"
             />
           </div>
-          <p
+          <EmptyState
             v-if="!shown.length"
-            class="text-muted"
-          >
-            {{ t('training.courses.none-match') }}
-          </p>
+            icon="i-lucide-search-x"
+            :title="t('training.courses.none-match')"
+            :description="t('training.courses.none-match-help')"
+            :action="{ label: t('training.courses.show-all'), onClick: showAll }"
+          />
           <RecordList
             v-else
             :label="t('training.courses.title')"
