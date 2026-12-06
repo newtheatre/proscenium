@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { useModuleWords } from '../../../core/app/composables/useModuleWords'
+import { inSentence } from '../../../core/app/utils/sentence'
 import type { Activity } from '../../shared/activity'
 import { useAuditWords } from '../../app/composables/useAuditWords'
 
@@ -10,7 +11,8 @@ afterEach(() => vi.unstubAllGlobals())
 const catalogue: Record<string, string> = {
   'audit.actor.system': 'The system',
   'audit.actions.update': 'Changed',
-  'audit.entry': '{action}: {type} {record}',
+  'audit.entry': '{action} {type}: {record}',
+  'audit.entry-untitled': '{action} {type}',
   'audit.entry-changes': '{entry} ({changes})',
   'audit.change.empty': 'nothing',
   'audit.change.from-to': '{field} from {from} to {to}',
@@ -21,6 +23,8 @@ const catalogue: Record<string, string> = {
   'audit.verbs.i': 'added',
   'audit.verbs.u': 'changed',
   'productions.records.production': 'Production',
+  'productions.records.claim': 'Gift Aid claim',
+  'productions.records.pa': 'PA system',
   'productions.abilities.edit.label': 'Edit productions',
   'productions.history-fields.title': 'name',
   'productions.module.name': 'Productions',
@@ -31,6 +35,7 @@ function words() {
   vi.stubGlobal('useT', () => ({ t, te: (key: string) => key in catalogue }))
   vi.stubGlobal('useDates', () => ({ language: computed(() => 'en-GB') }))
   vi.stubGlobal('useModuleWords', useModuleWords)
+  vi.stubGlobal('inSentence', inSentence)
   return useAuditWords()
 }
 
@@ -76,11 +81,18 @@ describe('changes and entries', () => {
 
   it('says an entry with its record, and its changes after it', () => {
     const w = words()
-    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x', title: 'Hamlet' })).toBe('Changed: Production Hamlet')
-    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x' })).toBe('Changed: Production x')
-    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: null })).toBe('Changed: Production ')
+    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x', title: 'Hamlet' })).toBe('Changed production: Hamlet')
+    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x' })).toBe('Changed production: x')
+    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: null })).toBe('Changed production')
     expect(w.entry({ action: 'burn', recordType: null, recordId: null })).toBe('burn')
-    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x', title: 'Hamlet', changes: [{ field: 'title' }] })).toBe('Changed: Production Hamlet (name)')
+    expect(w.entry({ action: 'update', recordType: 'productions.production', recordId: 'x', title: 'Hamlet', changes: [{ field: 'title' }] })).toBe('Changed production: Hamlet (name)')
+  })
+
+  it('keeps a name or an abbreviation in the kind of record as it is written', () => {
+    const w = words()
+    expect(w.entry({ action: 'update', recordType: 'productions.claim', recordId: 'x', title: 'GAC-3' })).toBe('Changed Gift Aid claim: GAC-3')
+    expect(w.entry({ action: 'update', recordType: 'productions.pa', recordId: 'x', title: 'Main' })).toBe('Changed PA system: Main')
+    expect(w.entry({ action: 'update', recordType: 'productions.stage-plot', recordId: 'x', title: 'Act 1' })).toBe('Changed stage-plot: Act 1')
   })
 })
 
@@ -89,7 +101,7 @@ describe('headline', () => {
 
   it('leads with the first entry that names a record', () => {
     const w = words()
-    expect(w.headline(change({ entries: [{ action: 'touch', recordType: null, recordId: null }, entry] }))).toBe('Changed: Production Hamlet')
+    expect(w.headline(change({ entries: [{ action: 'touch', recordType: null, recordId: null }, entry] }))).toBe('Changed production: Hamlet')
     expect(w.headline(change({ entries: [{ action: 'touch', recordType: null, recordId: null }] }))).toBe('touch')
   })
 

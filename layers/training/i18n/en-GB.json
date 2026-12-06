@@ -1006,5 +1006,10 @@
   "training.courses.category": "Category",
   "training.courses.any-category": "Any category",
   "training.courses-list.column.category": "Category",
-  "training.courses-list.no-category": "None"
+  "training.courses-list.no-category": "None",
+  "training.records.course": "Course",
+  "training.records.session": "Training session",
+  "training.records.record": "Training record",
+  "training.records.competency": "Competency",
+  "training.records.evidence": "Evidence"
 }

@@ -341,7 +341,8 @@ the server for actions and sources when it is first opened, not on every page.
 - `core.search-source` (data point): `{ id, record, ability, route, shells }`. `route` is an `/api/`
   route taking `?q=` and returning `{ ids: string[] }`; the palette resolves the ids to titles and
   addresses through that type's `core.record-resolver`, so every kind of record looks the same. The
-  type's name is `<module>.records.<name>`.
+  type's name is `<module>.records.<name>`, singular ("Gift"). A module may name any record kind it
+  declares the same way, which the audit log and Fact pins use too.
 - Settings search (UI-15) sits above every generated settings page and in the palette. Every word
   typed must appear in a setting's label or help text; label matches come first; a result opens the
   page with the setting highlighted (`?setting=<key>`). Settings on pages the viewer may not open,

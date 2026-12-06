@@ -706,5 +706,14 @@
   "inventory.requirements.item-help": "Borrowers of this item must meet every one of these, on top of its category's and its department's.",
   "inventory.requirements.kind-help": "Whoever records this inspection must meet every one of these, unless it is done by a contractor.",
   "inventory.setup-steps.departments": "Add kit departments",
-  "inventory.setup-steps.locations": "Add a store for kit"
+  "inventory.setup-steps.locations": "Add a store for kit",
+  "inventory.records.department": "Department",
+  "inventory.records.category": "Item category",
+  "inventory.records.item": "Item",
+  "inventory.records.location": "Location",
+  "inventory.records.loan": "Loan",
+  "inventory.records.inspection-kind": "Kind of inspection",
+  "inventory.records.inspection": "Inspection",
+  "inventory.records.fault": "Fault",
+  "inventory.records.disposal": "Disposal"
 }
