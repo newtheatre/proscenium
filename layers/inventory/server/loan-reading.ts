@@ -1,6 +1,6 @@
 // Reading loans (S4, S5): the loans of the departments a person may see, and one loan with its lines,
 // each line saying whether its item is free over the window as the promise would ask it.
-import { all, first, refuse, useSetting } from '#kit'
+import { all, first, nowMs, refuse, useSetting } from '#kit'
 import type { ItemLoan } from '../shared/items'
 import type { LoanDetail, LoanLine, LoanRow } from '../shared/loans'
 import { windowFor } from './loans'
@@ -17,7 +17,7 @@ export interface Row { id: string, kind: LoanRow['kind'], state: LoanRow['state'
 
 export const toRow = (r: Row): LoanRow => ({
   id: r.id, kind: r.kind, state: r.state, departmentId: r.department_id, department: r.department, borrower: r.borrower,
-  startsAt: r.starts_at, dueBackOn: r.due_back_on, dueBackAt: r.due_back_at, lines: r.lines,
+  startsAt: r.starts_at, dueBackOn: r.due_back_on, dueBackAt: r.due_back_at, lines: r.lines, overdue: r.state === 'out' && r.due_back_at < nowMs(),
 })
 
 // Every loan of these departments, draft pull lists too so the department can start finding early (L5), newest window first.
