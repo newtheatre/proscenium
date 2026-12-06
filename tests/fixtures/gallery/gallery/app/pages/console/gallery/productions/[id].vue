@@ -9,10 +9,11 @@ const tabs = [{ id: 'overview', label: 'Overview' }, { id: 'details', label: 'De
   <PageRecord
     title="Hamlet"
     :trail="[{ label: 'Sample list', to: '/console/gallery/list' }]"
-    :status="{ label: 'On sale', tone: 'success' }"
+    :status="{ label: 'On sale', state: 'on-sale' }"
     :primary="id === 'prod-busy' ? { label: 'Publish', loading: true } : { label: 'Open the form', to: '/console/gallery/form' }"
     :actions="[[{ label: 'Duplicate' }], [{ label: 'Delete production', color: 'error' }]]"
-    :summary="[{ label: 'Performances', value: '12' }, { label: 'Seats sold', value: '348' }, { label: 'Opens', value: '3 March' }]"
+    :summary="[{ label: 'Performances', value: '12' }, { label: 'Seats sold', value: '348' }, { label: 'Opens', value: '3 March' }, { label: 'Unpaid', value: '3', tone: 'warning' }]"
+    :loading="id === 'prod-loading'"
     record-type="gallery.production"
     :record-id="id"
     :tabs="tabs"
