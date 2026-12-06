@@ -9,4 +9,5 @@ export default callTemplate({
   wanted: 'How many times would you like to perform it during the festival?',
   submit: 'Apply',
   thanks: 'Thank you. The festival team will read your application and let you know.',
+  company: true,
 })
