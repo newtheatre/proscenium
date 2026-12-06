@@ -1,7 +1,7 @@
 <!-- One crew call (festival-ready changes, part 5, "Crew call"): Details (dates, season, perks
      rules), Questions (the form volunteers answer once, in forms' slot, and which question is which),
      Crew (who signed up and whether they have answered), Shifts, and Perks (counts, FH-50). The
-     primary action follows the lifecycle: open, close, archive once it has ended. -->
+     primary action follows the lifecycle; a refusal shows above the tabs, whichever is open. -->
 <script setup lang="ts">
 import type { CrewCallPerks } from '../../../../components/FrontOfHouseCrewCallPerks.vue'
 
@@ -41,8 +41,10 @@ const { data: choices } = await useAPI<{ seasons: { id: string, name: string }[]
 const TONE = { draft: 'neutral', open: 'success', closed: 'warning', archived: 'neutral' } as const
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
+const moving = ref(false)
 async function move(to: State) {
   refusal.value = null
+  moving.value = true
   try {
     await write(`${path.value}/state`, { method: 'POST', body: { to } })
     toast.add({ title: t(`front-of-house.crew-calls.moved.${to}`), color: 'success' })
@@ -51,13 +53,17 @@ async function move(to: State) {
   catch (e) {
     refusal.value = toRefusal(e)
   }
+  finally {
+    moving.value = false
+  }
 }
 const primary = computed(() => {
   const d = data.value
   if (!d) return null
-  if (d.state === 'draft') return { label: t('front-of-house.crew-calls.open'), icon: 'i-lucide-circle-play', hint: d.questions ? undefined : t('front-of-house.crew-calls.open-without-questions'), run: () => move('open') }
-  if (d.state === 'open') return { label: t('front-of-house.crew-calls.close'), icon: 'i-lucide-circle-stop', run: () => move('closed') }
-  if (d.state === 'closed') return { label: t('front-of-house.crew-calls.archive'), icon: 'i-lucide-archive', run: () => move('archived') }
+  const loading = moving.value
+  if (d.state === 'draft') return { label: t('front-of-house.crew-calls.open'), icon: 'i-lucide-circle-play', hint: d.questions ? undefined : t('front-of-house.crew-calls.open-without-questions'), loading, run: () => move('open') }
+  if (d.state === 'open') return { label: t('front-of-house.crew-calls.close'), icon: 'i-lucide-circle-stop', loading, run: () => move('closed') }
+  if (d.state === 'closed') return { label: t('front-of-house.crew-calls.archive'), icon: 'i-lucide-archive', loading, run: () => move('archived') }
   return null
 })
 const actions = computed(() => data.value?.state === 'closed' ? [[{ label: t('front-of-house.crew-calls.reopen'), icon: 'i-lucide-rotate-ccw', onSelect: () => { void move('open') } }]] : [])
@@ -124,6 +130,12 @@ const shiftName = useShiftName()
         :primary="primary ?? undefined"
         @primary="primary?.run()"
       >
+        <template #notice>
+          <RefusalNotice
+            v-if="refusal"
+            :refusal="refusal"
+          />
+        </template>
         <template #tab-details>
           <FrontOfHouseCrewCallDetails
             v-model:refusal="refusal"
