@@ -15,6 +15,6 @@ export default defineRoute({
   const id = getRouterParam(event, 'id')!
   const words = await seriesWords(id)
   const done = await confirmSeries(unit.view(), actor, id, input.note || null)
-  await notify(unit.view(), 'spaces.request-confirmed', { to: done.bookedFor, variables: { ...words, note: input.note || noNote() }, dedupeKey: `series-decided:${id}` })
+  await notify(unit.view(), 'spaces.request-confirmed', { to: done.bookedFor, variables: { ...words, note: input.note || noNote(), booking: done.firstId }, dedupeKey: `series-decided:${id}` })
   return { confirmed: done.confirmed }
 })

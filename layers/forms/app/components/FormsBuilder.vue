@@ -28,6 +28,8 @@ const json = ref(false)
 const settings = ref(false)
 const sharing = ref(false)
 const stages = ref(false)
+// A problem with a move opens the Stages window on its Moves tab.
+const stagesTab = ref<'stages' | 'moves'>('stages')
 const templating = ref(false)
 provide(FORMS_SETTINGS, () => { settings.value = true })
 
@@ -57,7 +59,10 @@ const problemName = (at: string) => at === 'settings' ? t('forms.screens.setting
 function goTo(at: string) {
   if (at === 'settings') return void (settings.value = true)
   view.value = 'build'
-  if (at.startsWith('stage:') || at.startsWith('move:')) return void (stages.value = true)
+  if (at.startsWith('stage:') || at.startsWith('move:')) {
+    stagesTab.value = at.startsWith('move:') ? 'moves' : 'stages'
+    return void (stages.value = true)
+  }
   builder.select(at)
 }
 
@@ -394,6 +399,7 @@ const reload = () => window.location.reload()
     />
     <FormsStagesDialog
       v-model:open="stages"
+      v-model:tab="stagesTab"
       :reviewers="data.reviewers"
     />
     <FormsSettingsDialog

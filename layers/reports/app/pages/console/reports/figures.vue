@@ -85,7 +85,6 @@ const modules = computed(() => {
         >
           <RecordList
             :label="m.name"
-            flush
           >
             <RecordListItem
               v-for="f in m.figures"

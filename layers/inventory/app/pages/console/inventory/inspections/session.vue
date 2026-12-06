@@ -154,7 +154,6 @@ const outcome = (d: (typeof done.value)[number]) => d.answer.restored
         :title="t('inventory.inspections.done', { count: done.length })"
       >
         <RecordList
-          flush
           :label="t('inventory.inspections.done', { count: done.length })"
         >
           <RecordListItem

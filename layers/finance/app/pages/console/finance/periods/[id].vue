@@ -169,7 +169,6 @@ async function reopen() {
           >
             <RecordList
               :label="t('finance.screens.period.held')"
-              flush
             >
               <RecordListItem
                 v-for="h in held"

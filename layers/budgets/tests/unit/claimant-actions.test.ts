@@ -44,6 +44,18 @@ describe('useClaimantActions', () => {
     expect(app.toasts[0]).toMatchObject({ title: 'Finish the items', color: 'error' })
   })
 
+  it('renames the claim keeping its request and route, and lets a refusal reach the dialog', async () => {
+    const app = stubApp(null, { fail: () => app.calls.length > 1 ? { reason: 'Too long' } : undefined })
+    confirmWith(true)
+    let refreshed = 0
+    const named = { claim: { title: 'Paint', requestId: 'bsr_1', payRoute: 'cash' } } as unknown as ClaimView
+    const actions = useClaimantActions(ref('ecl_1'), ref(named), async () => { refreshed++ }, async () => true)
+    await actions.rename('Hamlet set dressing')
+    expect(app.calls[0]).toEqual({ path: '/api/budgets/claims/ecl_1', options: { method: 'PATCH', body: { title: 'Hamlet set dressing', requestId: 'bsr_1', payRoute: 'cash' } } })
+    expect(refreshed).toBe(1)
+    await expect(actions.rename('x')).rejects.toEqual({ reason: 'Too long' })
+  })
+
   it('asks before withdrawing', async () => {
     stubApp(null)
     const asked = confirmWith(true)

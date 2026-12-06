@@ -136,6 +136,25 @@ describe('show reports (PD-28 to PD-31)', () => {
     expect((await report(id)).report).toMatchObject({ state: 'submitted', showStopped: true, snapshot: { houseCount: 80, stopped: true } })
   })
 
+  it('know the show\'s acts from its first report that ran to the end, and call the last act down "Curtain down" (PD-49)', async () => {
+    const p = await production()
+    const first = await performance(p, NIGHT)
+    const second = await performance(p, NIGHT + 24 * HOUR)
+    expect((await report(second)).acts).toBeNull()
+    await played(first)
+    expect((await req('POST', `${base(first)}/submit`, { houseCount: 90 })).status).toBe(200)
+    expect(await report(second)).toMatchObject({ acts: 2, next: { kind: 'act-up', act: 1 } })
+    const night = NIGHT + 24 * HOUR
+    await tap(second, { kind: 'act-up', act: 1, at: night })
+    await tap(second, { kind: 'act-down', act: 1, at: night + HOUR })
+    await tap(second, { kind: 'act-up', act: 2, at: night + HOUR + HOUR / 4 })
+    expect((await report(second)).next).toEqual({ kind: 'act-down', act: 2, curtain: true })
+    await tap(second, { kind: 'act-down', act: 2, at: night + 2 * HOUR })
+    expect((await report(second)).next).toBeNull()
+    // Its own report does not count itself.
+    expect((await report(first)).acts).toBeNull()
+  })
+
   it('fix the report once submitted, refusing timings, the summary and corrections, but taking addenda', async () => {
     const id = await performance(await production(), NIGHT)
     await played(id)

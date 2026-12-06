@@ -157,6 +157,8 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     }
     for (const tab of contributed('core.record-tab')) need(`${id}.record-tabs.${String(tab.id).slice(id.length + 1)}.label`, 'the record tab\'s label')
     for (const source of contributed('core.search-source')) need(`${id}.records.${String(source.record).slice(id.length + 1)}`, 'the name of the kind of record the search finds')
+    // A module may name any kind of record it declares: the audit log says it rather than the code.
+    for (const [type, { module }] of (registry.records ?? new Map()) as Map<string, { module: string }>) if (module === id) keys.delete(`${id}.records.${type.slice(id.length + 1)}`)
     // The Figures catalogue explains every figure to a new reader, so none may go without (REP-17).
     for (const point of ['core.measure', 'core.person-measure']) {
       for (const figure of Object.values<{ label: string }>(m.handlers?.contributions?.[point] ?? {})) {

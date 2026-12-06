@@ -42,7 +42,6 @@ const { data, status, error, refresh } = await useAPI<{
         <PageSection :title="t('fundraising.support.funds')">
           <RecordList
             :label="t('fundraising.support.funds')"
-            flush
           >
             <RecordListItem
               v-for="f in data?.funds ?? []"

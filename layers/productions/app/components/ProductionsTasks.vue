@@ -3,7 +3,7 @@
      a production template; a task that closes itself says what closes it. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { TaskRow } from '../../shared/productions'
+import type { TaskPage, TaskRow } from '../../shared/productions'
 import { ownerKey, type TaskDue, type TaskView } from '../composables/useTaskList'
 
 const props = defineProps<{ productionId: string }>()
@@ -52,9 +52,9 @@ async function markedNotNeeded(x: TaskRow) {
 async function reopen(x: TaskRow) {
   await toggle(x)
 }
-async function apply(templateId: string) {
+async function apply(templateId: string, skipDuplicates = false) {
   try {
-    const { made } = await $api<{ made: number }>(`/api/productions/${encodeURIComponent(props.productionId)}/tasks/apply` as string, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { templateId } })
+    const { made } = await $api<{ made: number }>(`/api/productions/${encodeURIComponent(props.productionId)}/tasks/apply` as string, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { templateId, skipDuplicates } })
     toast.add({ title: t('productions.tasks.applied', { count: made }), color: 'success' })
     await refresh()
   }
@@ -63,7 +63,15 @@ async function apply(templateId: string) {
     toast.add({ title: r.reason, description: r.remedy, color: 'error' })
   }
 }
-const applyItems = computed<DropdownMenuItem[]>(() => (data.value?.templates ?? []).map(x => ({ label: x.name, onSelect: () => apply(x.id) })))
+// PD-47: a template with titles already here from another one asks first; any other applies at once.
+const applying = ref<TaskPage['templates'][number] | null>(null)
+const applyOpen = ref(false)
+function choose(x: TaskPage['templates'][number]) {
+  if (!x.duplicates.length) return apply(x.id)
+  applying.value = x
+  applyOpen.value = true
+}
+const applyItems = computed<DropdownMenuItem[]>(() => (data.value?.templates ?? []).map(x => ({ label: x.name, onSelect: () => choose(x) })))
 const actions = (x: TaskRow): DropdownMenuItem[][] => [
   [
     ...(x.canWork && x.state === 'open' ? [{ label: t('productions.tasks.not-needed'), icon: 'i-lucide-circle-slash', onSelect: () => { notNeeded.value = x; notNeededOpen.value = true } }] : []),
@@ -211,6 +219,11 @@ const actions = (x: TaskRow): DropdownMenuItem[][] => [
         :task="editing"
         :page="d"
         @saved="saved"
+      />
+      <ProductionsApplyTemplateDialog
+        v-model:open="applyOpen"
+        :template="applying"
+        @apply="skip => applying && apply(applying.id, skip)"
       />
       <ProductionsNotNeededDialog
         v-model:open="notNeededOpen"

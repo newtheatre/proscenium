@@ -93,7 +93,6 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
           >
             <RecordList
               :label="t('front-of-house.my-shifts.given-up')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.givenUp"
@@ -116,7 +115,6 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
           >
             <RecordList
               :label="t('front-of-house.my-shifts.past')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.past"

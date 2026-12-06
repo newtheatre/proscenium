@@ -2,7 +2,7 @@
 // (core.locale.language) and, for an instant, in the theatre's time zone (core.locale.time-zone),
 // whatever the viewer's. A value is an instant in milliseconds or a calendar date ("2027-09-01"),
 // which has no time zone and is never shifted by one.
-import { fromAbsolute, getLocalTimeZone, toCalendarDateTime } from '@internationalized/date'
+import { fromAbsolute, getLocalTimeZone, parseDate, toCalendarDateTime } from '@internationalized/date'
 
 export type DateInput = number | string | Date
 
@@ -113,6 +113,8 @@ export function useDates() {
   }
   /** Today in the theatre's zone ("2027-09-01"), as the day a calendar date is compared with. */
   const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the length of a date
+  /** A calendar date some days on (or back, when negative): ("2027-09-30", 2) gives "2027-10-02". */
+  const addDays = (date: string, days: number) => parseDate(date).add({ days }).toString()
 
-  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, timeSpan, weekStart, weekOf, toLocal, today }
+  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, timeSpan, weekStart, weekOf, toLocal, today, addDays }
 }

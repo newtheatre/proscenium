@@ -39,7 +39,6 @@ const sections = computed(() => [
           :title="s.title"
         >
           <RecordList
-            flush
             :label="s.title"
           >
             <RecordListItem

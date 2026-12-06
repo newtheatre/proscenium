@@ -90,7 +90,7 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 | `POST /api/elections/nominations/:id/answer` | The nominee | EL-12: `answer: 'accept'` or `'decline'` |
 | `POST /api/elections/nominations/:id/withdraw` | The nominee | EL-14: withdraw a live nomination |
 
-**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is found by a verified email address, never by a search, so nominating does not turn members into a directory of each other; an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
+**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is chosen by name (amended 6 December 2026, below); the route still takes a verified email address instead, and an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
 
 **Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections.
 
@@ -374,7 +374,7 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
   - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
   - Neither ever says how they voted. Every read goes through the account's scope.
 - **Screen 11** (`/account/elections`) shows its lists under headings, what waits on the person first:
-  - "Asked to support", each request with Answer;
+  - "Asked to support", each request a row that opens it (screen 5) to be answered, with no button of its own beside it (Matt, 6 December 2026);
   - "Your nominations", each named by its contest, with Accept and Decline while it awaits acceptance;
   - "Open to you", with Vote or Stand;
   - "Where you have voted".
@@ -449,3 +449,20 @@ From the documentation correctness pass; parts 3, 5 and 6 were corrected to matc
 - **Tasks.** Pruning is `elections.prune-elections`, one election per unit (no `elections.prune-ballots`).
 - **Realtime.** No `core.realtime` channel for turnout; see "No push for turnout yet" above.
 - **EL-24 (quorum)** is built: `quorate` in `server/results.ts` checks turnout against a count or a share of `eligible_at_close`, and an inquorate election leaves seats unfilled and motions not carried (part 4, C6; "Declaring and final results" above), and a quorum is set on the election form.
+
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Nominating by name (N3 amended).** Nominate someone chooses the nominee with a person picker
+  rather than their email address. `GET /api/elections/:id/nominees?q=` (signed in, at least three
+  letters) answers `{ people: [{ id, label, name }] }`: people found by name whom the election's
+  electorate includes now (facts and register, as turnout counts them), never the asker or a disabled
+  account, and never an address or how long they have been a member. Only a member of the electorate
+  may search, while nominations are open (`elections.not-entitled`, `elections.nomination.closed`).
+  This shows a member who else may vote, which Matt accepted for the electorate only.
+  `POST /api/elections/contests/:id/nominate` takes `{ accountId, ballotName }`; someone the
+  electorate does not include is refused `elections.nomination.not-in-electorate` on the field. The
+  older `{ email, ballotName }` still works; exactly one of the two is given. The ballot name starts
+  as the chosen person's name.
+- **Motion results with figures.** Each declared result carries `figures`: for a motion, its votes
+  for, against and abstaining, from the first stage of its count or, for a show of hands, the latest
+  tally; null for a seat contest. The results show them with the turnout under the motion's outcome.

@@ -159,6 +159,12 @@ export async function shiftsOf(performanceId: string): Promise<Shift[]> {
   return rows.map(toShift)
 }
 
+/** The draft shifts of several performances, read in one statement whatever their number. */
+export async function draftsOf(performanceIds: readonly string[]): Promise<Shift[]> {
+  const rows = await all<ShiftRow>(`${SHIFT} WHERE s.performance_id IN (SELECT value FROM json_each(?)) AND s.state = 'draft' ORDER BY s.call_at, d.sort_order, d.name`, JSON.stringify([...new Set(performanceIds)]))
+  return rows.map(toShift)
+}
+
 /**
  * The performance moved in time (part 3, rule 3): every shift keeps its offsets, the call and the
  * window's opening from the start, the end and the window's closing from the end. One statement for

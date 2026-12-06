@@ -1,5 +1,5 @@
 // Borrow kit in a real browser (S12 to S14; INV-20, INV-27): a member adds a costume to a request,
-// sends it, finds it under My loans and cancels it. Each screen has no accessibility violations.
+// sends it from the side panel, finds it under My loans and cancels it. Each screen has no accessibility violations.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -52,12 +52,13 @@ test('a member asks to borrow a gown, sees it under My loans and cancels it', as
   await expect(page.getByText('Free then').first()).toBeVisible()
   await noViolations(page)
   await page.getByRole('button', { name: `Add to request: Ball gown ${stamp}` }).click()
-  await page.getByRole('link', { name: 'Request 1 item' }).click()
+  await page.getByRole('button', { name: 'Request 1 item' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Request kit', level: 1 })).toBeVisible()
-  await page.getByLabel('What it is for').fill('Society ball')
+  const panel = page.getByRole('dialog', { name: 'Request kit' })
+  await expect(panel).toBeVisible()
+  await panel.getByLabel('What it is for').fill('Society ball')
   await noViolations(page)
-  await page.getByRole('button', { name: 'Send the request' }).click()
+  await panel.getByRole('button', { name: 'Send the request' }).click()
 
   await expect(page.getByRole('heading', { name: 'My loans', level: 1 })).toBeVisible()
   await page.getByRole('link', { name: new RegExp(department) }).click()

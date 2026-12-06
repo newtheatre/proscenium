@@ -42,7 +42,6 @@ function describe(type: MessageTypeView): string {
       >
         <RecordList
           :label="group.name"
-          flush
         >
           <RecordListItem
             v-for="type in group.types"

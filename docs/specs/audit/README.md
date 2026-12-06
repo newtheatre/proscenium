@@ -21,7 +21,7 @@ one row per change, newest first:
 | Column | Shows |
 | --- | --- |
 | Who | The person, or the kind of actor (background work, the system, setup, a visitor) |
-| What | The first audit entry naming a record ("Changed: Production Hamlet"), how many more, and the ability used |
+| What | The first audit entry naming a record ("Changed production: Hamlet"), how many more, and the ability used |
 | When | Date and time in the theatre's time zone |
 | Allowed by | What let the actor do it: their role, a direct grant, being the owner, their own record; a refused attempt shows a red Refused badge |
 
@@ -42,10 +42,16 @@ own) and when. Each opens its change where the change left a unit record (a read
 no tracked table, so leaves none). "Open in the audit log" shows the log filtered to them. Merged
 accounts count as one.
 
-**Which fields changed.** Each entry that recorded a change lists its fields in words ("Changed:
-Venue New Hall (name and state from active to archived)") on the change page, and the record's
+**Which fields changed.** Each entry that recorded a change lists its fields in words ("Changed
+venue: New Hall (name and state from active to archived)") on the change page, and the record's
 history panel says "Changed name and state". A module names a field with
 `<module>.history-fields.<field>`; otherwise the field's code is put into words ("starts at").
+
+**Kinds of record.** An entry names its record's kind as its module names it,
+`<module>.records.<kind>`, singular and in sentence case ("Saved copy", "Gift Aid claim"); a module
+may name any kind it declares, and every module names all of its own. Inside the sentence the kind
+is lower-cased unless it holds a name ("Changed saved copy: …", "Added Gift Aid claim: …"). A kind
+its module does not name is shown from its code.
 
 Nothing on any of these screens can be edited. Every read is itself recorded, since `core.audit.view` is
 audited on read.

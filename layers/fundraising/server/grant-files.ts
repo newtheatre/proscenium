@@ -1,7 +1,7 @@
 // Files on a grant application (FR-49): the funder's guidance, the bid sent, the award letter. Core
 // checks each upload; the application lists them and whoever may see it may read them (GR7).
 import { all, first, refuse, useSetting, type Actor, type UnitView } from '#kit'
-import { discardFiles, stageUpload } from '#modules/core'
+import { detachFile, discardFiles, stageUpload } from '#modules/core'
 import type { Grant } from './grants'
 
 export const GRANT_FILE_SLOT = 'fundraising.grant-file'
@@ -31,11 +31,17 @@ export async function uploadGrantFile(unit: UnitView, actor: Actor, g: Grant, in
   return { id, state: 'pending' }
 }
 
-export async function removeGrantFile(unit: UnitView, g: Grant, fileId: string): Promise<void> {
-  if (!(await filesOf(g.id)).some(f => f.id === fileId)) refuse('core.not-found', 'There is no such file on this application.', { status: 404 }) // not-policy: HTTP status
-  discardFiles(unit, { ownerType: OWNER, owners: { sql: '?1', params: [g.id] }, id: fileId })
-    .expect(1, { code: 'fundraising.grant.changed', reason: 'This application changed while you were looking at it.' })
+/** Removes a file: a checked one can be put back while core.files.deleted-retention lasts, one not yet checked or refused cannot. */
+export async function removeGrantFile(unit: UnitView, g: Grant, fileId: string): Promise<{ restorable: boolean }> {
+  const file = (await filesOf(g.id)).find(f => f.id === fileId) ?? refuse('core.not-found', 'There is no such file on this application.', { status: 404 }) // not-policy: HTTP status
+  const restorable = file.state === 'ready'
+  if (restorable) await detachFile(unit, fileId)
+  else {
+    discardFiles(unit, { ownerType: OWNER, owners: { sql: '?1', params: [g.id] }, id: fileId })
+      .expect(1, { code: 'fundraising.grant.changed', reason: 'This application changed while you were looking at it.' })
+  }
   unit.audit({ action: 'update', record: ['fundraising.grant', g.id], detail: { fileRemoved: fileId } })
+  return { restorable }
 }
 
 /** With the contact, a finished application's files go once its retention has passed. */

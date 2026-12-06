@@ -135,7 +135,15 @@ contributes: {
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
   A panel closes clean (Cancel puts back what it opened with, a save keeps what was saved) and asks
-  again about whatever is typed into it the next time it is open.
+  again about whatever is typed into it the next time it is open. `saved-action`, given what was saved,
+  names the next step the saved toast offers (`{ label, to, icon }`): "Print 3 labels" after adding kit.
+  It is three parts: `FormFrame` (the page or panel, the refusal or summary, the save bar and the leave guard), `PageFormField` (one field's
+  control by its kind) and PageForm itself (the values, the draft, the conflict and the save).
+- **FormFrame** on its own, for a form PageForm cannot lay out (a table of inputs, a field that needs a
+  picker of its own): put your `UForm` in its slot with `:id="formId"` and `@error="onError"` from the
+  slot's props, and pass `submit-label`, `dirty`, `:submitting="form?.loading"` (`useFormRef`) and the
+  save's `refusal`. It draws the "Please check" summary on a page (client and server problems, linked to
+  each field by its label), the Cancel and Save bar in view at the foot, and asks once before leaving.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
   summary, a Reset to default, who may change each (said only to someone who may not), and a tag where a content page quotes it.
 - **KeysCard**: the keys a page manages, by name, as one section: where each comes from now
@@ -166,13 +174,17 @@ bordered list of records. Use these two for headings and lists; do not hand-buil
 holds what belongs under it (a short form, a detail). A row that is a link takes a second link or a
 button in its `trailing` slot, which is drawn beside the link and never inside it; `label` gives the
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
-with the name when the description runs to several lines. A row with `@select` and no `to` is a
+with the name when the description runs to several lines. On a narrow screen what the row ends with
+(a badge, a count) wraps under the name, but a `RowActions` in it stays on the first line, at the end. A row with `@select` and no `to` is a
 button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
-nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
-`flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
-or bottom only where it is the first or last thing in the card, so a line or an alert above it keeps
-its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
-sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
+nothing interactive in its default slot, as a link does not. A RecordList (or SortableList) that is
+all of a PageSection is flush without saying so: the card is its frame, and it meets the card's edges.
+A list with words, an alert or a divider beside it in the card takes `flush` itself: it reaches the
+card's sides, and its top or bottom only where it is the first or last thing in the card, so a line or
+an alert above it keeps its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
+sit in one card. Rows in headed groups inside one card (a team by department, warnings by kind) are
+one **RecordListGroup** (`title`) each: a small heading, then a flush list it names, with no wrapper
+between them and the card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
 holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
 needs someone: its value is coloured, marked with a shape and read out as needing attention. **FieldGroup** (`title`, `description`, `first`) is a
@@ -181,7 +193,8 @@ first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-mo
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the
 screen's own fields in its slot. **TabStrip** wraps a row of tabs that scrolls sideways and fades the
 edge that has more. **EmptyState** takes one `action` (`label`, `to` or `onClick`, `icon`) for the usual
-single button, or the `actions` slot for more. The action is solid primary unless it says otherwise:
+single button, or the `actions` slot for more. While something is being made to fill it (an export,
+a first sync) it takes `working`: the icon spins and the state is announced. The action is solid primary unless it says otherwise:
 `color: 'neutral', variant: 'outline'` for a quieter one (where the page's primary action already sits
 in its header), `external` for an address outside the app's pages (sign-in, a file), and an `onClick`
 that returns a promise keeps the button spinning.
@@ -194,7 +207,7 @@ which turns a dropped connection into a full-page "not found".
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
-`reorder({ id, from, to })` and the page reorders its own array. `flush` drops its frame when it fills a PageSection, as RecordList's does. Every slot of the item passes through, so a row
+`reorder({ id, from, to })` and the page reorders its own array. It is flush when it is all of a PageSection, and takes `flush` beside other content, as RecordList does. Every slot of the item passes through, so a row
 can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
 the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
 
@@ -220,7 +233,7 @@ hand-built bordered list, no native date or time input, no date formatted by han
 - a control (`UButton`, `RowActions`, `UCheckbox`, a link and the like) inside a `RecordListItem` or
   `SortableRow` that is itself a link or a button (`to` or `@select`), in its default, `leading`, `name`
   or `description` slot: put it in `#trailing`, which sits beside the row's link, or make the row plain;
-- a `RecordList` or `SortableList` that is a `PageSection`'s only content without `flush`;
+- `flush` on a `RecordList` or `SortableList` that is a `PageSection`'s only content (it is flush already);
 - a `USkeleton` with no `aria-hidden` on it or on what holds it: a screen reader would read out shapes.
 
 The last three read the template as a tree of tags (`scripts/checks/template.ts`).
@@ -249,7 +262,7 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  `PageForm` and `FormFrame` do this summary themselves. A field's problem is a catalogue key or a sentence; anything
   else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
   `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
@@ -343,7 +356,8 @@ the server for actions and sources when it is first opened, not on every page.
 - `core.search-source` (data point): `{ id, record, ability, route, shells }`. `route` is an `/api/`
   route taking `?q=` and returning `{ ids: string[] }`; the palette resolves the ids to titles and
   addresses through that type's `core.record-resolver`, so every kind of record looks the same. The
-  type's name is `<module>.records.<name>`.
+  type's name is `<module>.records.<name>`, singular ("Gift"). A module may name any record kind it
+  declares the same way, which the audit log and Fact pins use too.
 - Settings search (UI-15) sits above every generated settings page and in the palette. Every word
   typed must appear in a setting's label or help text; label matches come first; a result opens the
   page with the setting highlighted (`?setting=<key>`). Settings on pages the viewer may not open,
@@ -356,7 +370,8 @@ the server for actions and sources when it is first opened, not on every page.
   `menu: 'members'`. With `core.members-area.enabled` off, or for anyone for whom the fact
   `core.member` is not true, every `/members` address answers "not found". The name shown is
   `core.members-area.name`. The home shows only the cards modules put on it; the bar is the way to
-  each section, so the home repeats none of them, and with no card it says nothing needs the person.
+  each section, so the home repeats none of them. It is a `PageHome`: the cards in bands by urgency,
+  and with no card it says nothing needs the person and offers up to three of their quick actions.
 - **My account** (`/account`): the same pages for everyone signed in. On a laptop every account page
   sits beside the account's menu (`AccountNavigation`, drawn by `PageFrame` for any address under
   `/account`): an Overview, then the `core.navigation` entries with `menu: 'account'` in two groups,
@@ -388,8 +403,9 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action (with
-  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
+- **`PageRecord`** (UI-12): `title`, `status` (always a word; its `state` key picks the colour), one `primary` action (with
+  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts
+  (a fact that needs someone takes FactStrip's `tone`), the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
@@ -397,9 +413,17 @@ the server for actions and sources when it is first opened, not on every page.
   absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
-  failed load says so with Try again (a refusal says the history is not available to you). The
+  failed load says so with Try again (a refusal says the history is not available to you). Two or more
+  changes by the system in a row fold into one line, "The system made 8 changes", which opens to list
+  them, so a person's change is not buried among the follow-on work (`RecordHistory`). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
-  whole record must hear, such as a `RefusalNotice` for its primary action. A notice
+  whole record must hear, such as a `RefusalNotice` for its primary action. While the record is still
+  being read, `loading` keeps the frame, title and trail (pass what the page already knows, such as
+  the name from the list it came from) with a skeleton for the strip and the tabs, so the page does
+  not go blank inside a `DataBoundary`; a failed first load is still the page's `PageFailed`.
+  The history panel is the record's one history. A module that keeps a history of its own that is not
+  the audit trail (stock movements, a document's versions) gives it a tab named for what it lists
+  ("Movements", "Versions"), never "History", so a record does not offer two things called History. A notice
   whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
@@ -450,7 +474,9 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
   goes through `dateTimeLocal`, which shows it as written. `timeSpan(from, to)` names the hours of one
   sitting ("19:30 to 22:00"). A week starts on the theatre's first day (`core.organisation.week-start`):
   `weekStart` is that day counted from Sunday as 0, and `weekOf(date)` is the first day of the week that
-  holds a calendar date. Do not call `Intl.DateTimeFormat` in a screen, or count back to a Monday by hand.
+  holds a calendar date. `addDays(date, days)` counts calendar days on (or back), across months and
+  years, so a default window is `today()` to `addDays(today(), n)`. Do not call `Intl.DateTimeFormat`
+  in a screen, or count back to a Monday or on by days by hand.
 - **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
   until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
   default). Reading `Date.now()` in setup draws one time on the server and another in the browser.
@@ -477,7 +503,13 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
   sets a code or an address in a fixed-width face; `copy-label` words the button ("Copy link").
   Do not write `navigator.clipboard` and a "Copied" flag by hand for this.
 - `RowActions`: the ellipsis menu a row or a record ends with. It takes `items` and a `label`
-  ("Actions for Hamlet") and draws nothing when there are no items.
+  ("Actions for Hamlet") and draws nothing when there are no items. An item that cannot be chosen
+  now stays in the menu with a `reason` ("It is taken, so it cannot be deleted."): it is disabled and
+  the reason is drawn under its label, so the person is told why rather than finding it missing.
+- **A link to a page the person may not open.** Offer it only where it will open:
+  `useViewer().opens('/admin/vocabularies/…')` answers from the navigation entries the server gave the
+  person (an entry's own page and those below it; a shell's home covers only itself). No component tests
+  a role or an ability in the browser.
 - **Right-click menus.** A row's right-click menu is its ellipsis menu, never a second list: a
   `RowActions` inside a `RecordListItem` (or a `SortableRow`) tells the row its items, and the row
   offers the same ones on a right click, followed by "Open in a new tab" where the row is a link.
@@ -534,9 +566,14 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
 - `AbilityPicker` folds each module to its count ("3 of 14 ticked") with Tick all on the module's
   row; Core and any module with a tick start open.
 - A status is named by the catalogue (`core.states.draft`), never by capitalising its key, and a
-  count comes from the catalogue's plural (`core.counts.records` with `count`).
+  count comes from the catalogue's plural (`core.counts.records` with `count`). Its colour comes from
+  the state too: `StatusBadge`'s `state` (or `stateTone(state)` where only a tone is wanted) gives one
+  state one tone in every module (draft, cancelled and withdrawn neutral; scheduled and submitted info;
+  requested and pending warning; declined and failed danger). Pass `tone` only where no state says it.
 - A select whose list grows with the theatre's data (accounts, periods, spaces, seasons) is a
   `USelectMenu` with `value-key="value"`, which can be searched. A short fixed list stays a `USelect`.
+  Items in headed groups are an array of arrays, typed `SelectMenuItem[][]` (from `@nuxt/ui`); a flat
+  `SelectMenuItem[]` type on grouped items makes the groups' labels type errors in the template.
 - A button whose click handler is `async` takes `loading-auto` in place of a flag of its own.
 - History is a `UTimeline`.
 
@@ -578,7 +615,11 @@ item is dropped on another day of the week; the page does the moving and must of
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
 who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
-heading in the day view, such as Room bookings' link to book that room on that day.
+heading in the day view, such as Room bookings' link to book that room on that day. `legend` (a
+list of `{ colour, label }`) draws a one-line key to the colours above the calendar wherever a colour
+means something on its own, such as Rehearsals' red for a room still to settle. Its own words ("Free"
+in an empty column, "All day", "3 more", the day view's column menu, and "Nothing in this period."
+when no `empty` is given) come from `core.calendar.*`.
 
 Four rules:
 
@@ -735,7 +776,8 @@ a layout, not a shell, and it has no navigation of its own.
   being on shift) counts. Whoever holds the ability of at least one live entry gets the `live` side in
   the viewer and "Tonight" first in the account menu; for anyone else `/live` does not exist.
 - **The Tonight hub** (`/live`) lists the performances of the theatre's operating day (so a show
-  that runs past midnight stays until `core.locale.day-start`), each with its start time and the
+  that runs past midnight stays until `core.locale.day-start`), each a `PageSection` headed by its
+  name, with its venue, its start time, when latecomers are let in, and in a `FactStrip` the
   figures modules give for it through `core.tonight-figure` (`label`, `ability`, `order`,
   `read(performanceId)` → `{ value, state, unit?, to? }`, or null to say nothing for that
   performance; a currency `unit` makes the value money in minor units): Box office gives sold, not

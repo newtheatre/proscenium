@@ -64,6 +64,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'gallery.list', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/list', icon: 'i-lucide-list', ability: 'gallery.sample.view', order: 10 },
       { id: 'gallery.form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/form', icon: 'i-lucide-square-pen', ability: 'gallery.sample.view', order: 20 },
+      { id: 'gallery.hand-form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/hand-form', icon: 'i-lucide-pencil-ruler', ability: 'gallery.sample.view', order: 22 },
       { id: 'gallery.record', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/productions/prod-1', match: '/console/gallery/productions', icon: 'i-lucide-theater', ability: 'gallery.sample.view', order: 27 },
       { id: 'gallery.choices', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/choices', icon: 'i-lucide-list-checks', ability: 'gallery.sample.view', order: 25 },
       { id: 'gallery.shows', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/shows', icon: 'i-lucide-drama', ability: 'gallery.sample.view', order: 12 },

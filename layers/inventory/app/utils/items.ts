@@ -10,3 +10,5 @@ export function readLabel(code: string): { itemId: string } | { tag: string } {
 }
 
 export const itemAddress = (origin: string, id: string) => `${origin}/console/inventory/items/${encodeURIComponent(id)}`
+
+export const labelsFor = (ids: string[]) => `/console/inventory/labels?items=${ids.map(encodeURIComponent).join(',')}`

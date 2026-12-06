@@ -193,7 +193,6 @@ const lineDescription = (l: BillView['lines'][number]) => [
           >
             <RecordList
               :label="t('invoicing.screens.bill.payments')"
-              flush
             >
               <RecordListItem
                 v-for="p in data.payments"

@@ -35,7 +35,7 @@
   "forms.abilities.response.read-special.label": "Open restricted answers",
   "forms.abilities.response.move.label": "Move responses between stages",
   "forms.abilities.response.decide.label": "Approve or decline responses, and release reviews",
-  "forms.records.response": "Form responses",
+  "forms.records.response": "Form response",
   "forms.form.address-taken": "Another form has that address, or used to.",
   "forms.form.address-shape": "Use lower-case letters, numbers and hyphens only.",
   "forms.link.dates": "The form must close after it opens.",
@@ -50,5 +50,7 @@
   "forms.settings.reminders.review.help": "How long a review may be outstanding before the reviewer is reminded, once each round. Nought sends no reminder.",
   "forms.settings-sections.changes": "Changes by email",
   "forms.settings.changes.link-lifetime.label": "How long a link to send changes works",
-  "forms.settings.changes.link-lifetime.help": "Somebody who answered without signing in is emailed a link when their response is sent back for changes. It works once, for this long."
+  "forms.settings.changes.link-lifetime.help": "Somebody who answered without signing in is emailed a link when their response is sent back for changes. It works once, for this long.",
+  "forms.records.form": "Form",
+  "forms.records.template": "Form template"
 }

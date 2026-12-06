@@ -1,5 +1,5 @@
-<!-- M3 A course (training-records part 5; amended part 5): a strip of how it is learnt and how long it
-     lasts, a line when it is held or has no session to book, then the steps with an action each, and
+<!-- M3 A course (training-records part 5; amended part 5): a strip of how it is learnt, how long it takes
+     and lasts, a line when it is held or has no session to book (ask for one), then the steps, and
      tabs for sessions and changes only where the course has them. The primary action follows the first
      step not yet done. -->
 <script setup lang="ts">
@@ -8,7 +8,7 @@ import type { EvidenceStep } from '../../../../../composables/useEvidenceForm'
 
 const { t } = useT()
 const { day, dayLong } = useDates()
-const { ways, validFor } = useTrainingWords()
+const { ways, validFor, duration } = useTrainingWords()
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug))
@@ -33,13 +33,29 @@ async function sent() {
   panel.value = null
   await refresh()
 }
-const { primary, lead } = useCourseNext(data, (step) => { panel.value = step })
+const act = useTrainingAct()
+const toast = useToast()
+const { toRefusal } = useRefusal()
+const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+async function ask() {
+  refusal.value = null
+  try {
+    await act(`/api/training/courses/${encodeURIComponent(data.value!.course.id)}/requests`, { method: 'POST', body: {} })
+    toast.add({ title: t('training.course.asked-toast'), color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+  }
+}
+const { primary, lead } = useCourseNext(data, { openEvidence: (step) => { panel.value = step }, ask })
 
 const summary = computed(() => {
   const c = data.value
   if (!c) return []
   return [
     { label: t('training.course.ways'), value: ways(c.ways) || t('training.course.no-ways') },
+    ...(c.course.durationMinutes ? [{ label: t('training.course.duration'), value: duration(c.course.durationMinutes) }] : []),
     { label: t('training.course.valid-for'), value: validFor(c.course) },
   ]
 })
@@ -80,12 +96,13 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           />
         </template>
         <div class="space-y-6">
+          <RefusalNotice :refusal="refusal" />
           <UAlert
             v-if="lead"
             :color="lead.tone"
             variant="subtle"
-            :icon="lead.tone === 'success' ? 'i-lucide-award' : 'i-lucide-calendar-x'"
-            :title="t(lead.key, { date: lead.expiresAt ? day(lead.expiresAt) : '' })"
+            :icon="lead.tone === 'success' ? 'i-lucide-award' : lead.tone === 'info' ? 'i-lucide-bell-ring' : 'i-lucide-calendar-x'"
+            :title="t(lead.key, { date: lead.date ? day(lead.date) : '' })"
           />
           <FactStrip :facts="summary" />
           <TrainingFirstCourses :courses="c.first" />

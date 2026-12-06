@@ -75,11 +75,18 @@ const verdict = computed(() => {
   if (checked.value.needsDecision) return { color: 'warning' as const, icon: 'i-lucide-hourglass', title: t('spaces.move-series.will-request'), description: undefined }
   return { color: 'success' as const, icon: 'i-lucide-circle-check', title: t('spaces.move-series.will-move'), description: undefined }
 })
-const ready = computed(() => !!body.value && !!checked.value && !counts.value.blocked && counts.value.kept > 0)
+// Why the dates cannot move as they stand, said beside the button rather than disabling it.
+const why = computed<ReturnType<typeof toRefusal> | null>(() => {
+  const local = (code: string, reason: string, remedy?: string) => ({ status: 0, code, reason, remedy })
+  if (!body.value) return local('spaces.move.unchanged', t('spaces.move.unchanged'), t('spaces.move.unchanged-remedy'))
+  if (counts.value.blocked) return local('spaces.move-series.blocked', t('spaces.move-series.blocked', { count: counts.value.blocked }), t('spaces.move-series.blocked-help'))
+  if (checked.value && !counts.value.kept) return local('spaces.move-series.none', t('spaces.move-series.none'), t('spaces.move-series.none-help'))
+  return null
+})
 
 async function save() {
-  if (!body.value) return
-  refusal.value = null
+  refusal.value = why.value
+  if (refusal.value || !body.value) return
   try {
     const result = await $api<{ changed: number, requested: number }>(`/api/spaces/series/${props.booking.seriesId}/change`, { method: 'POST', body: { ...body.value, leaveOut: leftOut.value } })
     open.value = false
@@ -147,7 +154,6 @@ async function save() {
         type="submit"
         form="spaces-move-series"
         :loading="formEl?.loading"
-        :disabled="!ready"
         :label="t(checked?.needsDecision ? 'spaces.move-series.send-request' : 'spaces.move-series.move', { n: counts.kept, m: counts.all })"
       />
       <UButton
