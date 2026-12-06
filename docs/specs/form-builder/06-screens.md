@@ -109,6 +109,8 @@ Ten templates are designed. Three ship with the first release, because they need
 | Expense claim | `finance.expense-claim` | File upload, a calculated total, an approval stage | Later, with its slot |
 | Production details | `forms.production-fields` | Custom fields in record mode | Later (FB-511) |
 
+**Starting a form.** The New form window has one place to choose how to start, Start from: a blank form, each template, then "A file…" last. Choosing a file opens the file picker at once; the help under the choice then names the file, a button beside it chooses another, and the form takes the file's title until the author writes their own. Creating the form with "A file…" chosen and no file says to choose one, beside the choice. Added 6 December 2026.
+
 ## Filling in a form
 
 - **One page at a time**, with the page title, a progress indicator and Back and Continue. A short form with one page shows no progress indicator.
