@@ -1,6 +1,7 @@
 <!-- The Giving tab on a person's account (FR-17): their gifts, each opening its own page, and their
      Gift Aid declarations for those who may see them. -->
 <script setup lang="ts">
+import { givenInAll } from '../../shared/giving'
 import type { DonationLine } from '../composables/useDonationText'
 import type { DeclarationLine } from '../components/FundraisingDeclarationList.vue'
 
@@ -10,10 +11,8 @@ const { money } = useMoneyText()
 const { data, status, error, refresh } = await useAPI<{ gifts: DonationLine[], declarations: DeclarationLine[] | null }>(() => `/api/fundraising/accounts/${props.recordId}/giving`, { key: `fundraising:account-giving:${props.recordId}` })
 // What they have given, net of refunds, in gifts received; nothing is summed across currencies.
 const total = computed(() => {
-  const kept = (data.value?.gifts ?? []).filter(g => g.state === 'received' || g.state === 'refunded')
-  const currency = kept[0]?.currency
-  if (!currency || kept.some(g => g.currency !== currency)) return undefined
-  return t('fundraising.account-giving.total', { amount: money(kept.reduce((sum, g) => sum + g.amountMinor - g.refundedMinor, 0), currency) })
+  const given = givenInAll(data.value?.gifts ?? [])
+  return given && t('fundraising.account-giving.total', { amount: money(given.minor, given.currency) })
 })
 </script>
 
