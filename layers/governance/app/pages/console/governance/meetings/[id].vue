@@ -154,6 +154,8 @@ const editAction = (a: ActionRow | null) => {
           <GovernanceMeetingMinutes
             :meeting="d.meeting"
             :manage="manage"
+            :state="d.minutes"
+            @signed="refresh()"
           />
         </template>
         <template #tab-actions>
