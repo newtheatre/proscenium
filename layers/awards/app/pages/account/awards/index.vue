@@ -141,6 +141,7 @@ async function showCard(award: Mine) {
           />
           <USkeleton
             v-if="signing"
+            aria-hidden="true"
             class="size-72"
           />
           <QrCode

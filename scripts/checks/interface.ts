@@ -5,11 +5,14 @@ import { join } from 'node:path'
 import { ROOT, rel } from '../lib/paths.ts'
 import type { Loaded } from '../lib/load.ts'
 import { walk } from './source.ts'
+import { templateProblems } from './template.ts'
 
 /** The kit's own components may use what they wrap. */
 const RAW_FORM = ['SettingsSections.vue', 'PageList.vue', 'ConfirmItsYouDialog.vue', 'PublicSiteFilterForm.vue']
 const HAND_LIST = ['RecordList.vue']
 const DATE_TEXT = ['useDates.ts']
+/** The kit's formatters, which hold the theatre's language and fall back to one. */
+const LANGUAGE = ['useDates.ts', 'useMoneyText.ts']
 const ICON_BUTTON = ['IconButton.vue']
 const NUMBER_BOX = ['FieldNumber.vue', 'FieldMoney.vue', 'DurationInput.vue', 'PageForm.vue']
 const QR = ['QrCode.vue']
@@ -37,7 +40,8 @@ export function interfaceProblems(name: string, source: string, path = name): { 
     if (classes.includes('divide-y') && classes.includes('border') && classes.some(c => c.startsWith('rounded')) && !HAND_LIST.includes(name)) problems.push({ line, problem: 'a hand-built bordered list; use RecordList and RecordListItem' })
     if (/type="(date|datetime-local|time)"|'datetime-local'/.test(text)) problems.push({ line, problem: 'a native date or time input; use FieldDate, FieldDateRange, FieldDateTime or UInputTime, which follow the theatre\'s language and time zone' })
     if (/new Intl\.DateTimeFormat\(|\.toLocale(Date|Time)String\(/.test(text) && !DATE_TEXT.includes(name)) problems.push({ line, problem: 'formats a date by hand; use useDates(), so every screen agrees on language and time zone' })
-    if (/^(pages|components)\//.test(path) && /Intl\.\w+\(\s*['"]en-GB['"]|\blocale="en-GB"/.test(text)) problems.push({ line, problem: 'names the language by hand; use useDates() for dates and useMoneyText() for money, which follow the theatre\'s language' })
+    if (/new Date\((\s*|Date\.now\(\)\s*)\)\.toISOString\(\)\.slice\(0,\s*10\)/.test(text) && !DATE_TEXT.includes(name)) problems.push({ line, problem: 'a day made from an instant in UTC, which is the day before in the small hours of a British summer; use useDates().today(), which follows the theatre\'s time zone' })
+    if (!LANGUAGE.includes(name) && /Intl\.\w+\(\s*['"]en-GB['"]|\.toLocale\w*String\(\s*['"]en-GB['"]|\blocale="en-GB"/.test(text)) problems.push({ line, problem: 'names the language by hand; use useDates() for dates and useMoneyText() for money, which follow the theatre\'s language' })
     if (/<UInputNumber\b/.test(text) && !NUMBER_BOX.includes(name)) problems.push({ line, problem: 'a UInputNumber; use FieldNumber for a count (or FieldMoney, DurationInput, DefaultedNumber), which the kit sizes for a few digits' })
     if (/^(pages|components)\//.test(path) && /from\s+['"]uqr['"]/.test(text) && !QR.includes(name)) problems.push({ line, problem: 'draws a QR code by hand; use QrCode' })
     if (/\buseSeoMeta\(\s*\{[^}]*\btitle:\s*['"`]/.test(text)) problems.push({ line, problem: 'a page title in English; pass it through t() (PageFrame sets the title from its own `title`)' })
@@ -90,7 +94,10 @@ export function checkInterface(modules: Loaded[]): string[] {
     const app = join(ROOT, m.found.root, 'app')
     if (!existsSync(app)) continue
     for (const file of walk(app)) {
-      for (const p of interfaceProblems(file.split('/').pop()!, readFileSync(file, 'utf8'), file.slice(app.length + 1))) out.push(`${rel(file)}:${p.line}: ${p.problem}`)
+      const source = readFileSync(file, 'utf8')
+      const name = file.split('/').pop()!
+      const found = [...interfaceProblems(name, source, file.slice(app.length + 1)), ...(file.endsWith('.vue') ? templateProblems(name, source) : [])]
+      for (const p of found) out.push(`${rel(file)}:${p.line}: ${p.problem}`)
     }
   }
   return out

@@ -105,10 +105,12 @@ const crewCallForm = useFormRef('crewCallForm')
                 :tone="TONE[c.state]"
                 :label="t(`front-of-house.crew-call-states.${c.state}`)"
               />
-              <RowActions
-                :items="actions(c)"
-                :label="t('front-of-house.actions-for', { name: c.name })"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="actions(c)"
+                  :label="t('front-of-house.actions-for', { name: c.name })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
           <CollapsibleDivider

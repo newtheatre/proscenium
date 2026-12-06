@@ -203,8 +203,10 @@ hand-built bordered list, no native date or time input, no date formatted by han
 
 - `loading-auto` on a button outside its form (`form="…"`), which never spins: use `useFormRef`;
 - a `UInputNumber` outside the kit's fields: use `FieldNumber` (or `FieldMoney`, `DurationInput`);
-- `'en-GB'` named in an `Intl` call or `locale="en-GB"` in a page or component: use `useDates()` or
-  `useMoneyText()`, which follow `core.locale.language`;
+- `'en-GB'` named in an `Intl` call, a `toLocale…String` call or `locale="en-GB"` anywhere in an
+  app outside `useDates` and `useMoneyText`: use those, which follow `core.locale.language`;
+- `new Date().toISOString().slice(0, 10)`, which is yesterday in the small hours of a British summer:
+  use `useDates().today()`, the theatre's day;
 - `uqr` imported outside `QrCode`;
 - a coloured accent bar down the side of a card (a thick `border-s-*` or `border-l-*` in a colour): draw a
   plain bordered card and say what matters in words or a badge;
@@ -212,7 +214,14 @@ hand-built bordered list, no native date or time input, no date formatted by han
 - an `EmptyState` whose `actions` slot is one plain button (label, icon, `to`, a click): pass `action`;
 - a `USeparator` followed by a heading: use `FieldGroup`;
 - a hand-written `sticky` with a `top-` offset in a console or Admin page: use `sticky-panel` or `sticky-bar`.
-- a `UTable` or `TableOrList` on a page of `width="reading"`, too narrow for its columns.
+- a `UTable` or `TableOrList` on a page of `width="reading"`, too narrow for its columns;
+- a control (`UButton`, `RowActions`, `UCheckbox`, a link and the like) inside a `RecordListItem` or
+  `SortableRow` that is itself a link or a button (`to` or `@select`), in its default, `leading`, `name`
+  or `description` slot: put it in `#trailing`, which sits beside the row's link, or make the row plain;
+- a `RecordList` or `SortableList` that is a `PageSection`'s only content without `flush`;
+- a `USkeleton` with no `aria-hidden` on it or on what holds it: a screen reader would read out shapes.
+
+The last three read the template as a tree of tags (`scripts/checks/template.ts`).
 
 The Translations check also refuses a key written out in `t('…')` that no catalogue holds (or holds
 only as `.one` and `.other`), which a screen would show raw.
@@ -413,7 +422,7 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date
-  (`2027-09-01`) is never shifted. A local date and time stored with no zone (`2027-07-01T19:30`)
+  (`2027-09-01`) is never shifted. `today()` is the theatre's day now. A local date and time stored with no zone (`2027-07-01T19:30`)
   goes through `dateTimeLocal`, which shows it as written. Do not call `Intl.DateTimeFormat` in a screen.
 - **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
   until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by

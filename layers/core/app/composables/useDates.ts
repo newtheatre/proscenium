@@ -95,6 +95,8 @@ export function useDates() {
     if (ms === null || ms === undefined) return ''
     return toCalendarDateTime(fromAbsolute(ms, zone.value)).toString().slice(0, 16) // not-policy: the length of a date and time to the minute
   }
+  /** Today in the theatre's zone ("2027-09-01"), as the day a calendar date is compared with. */
+  const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the length of a date
 
-  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, toLocal }
+  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, toLocal, today }
 }

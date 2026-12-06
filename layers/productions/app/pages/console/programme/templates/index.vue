@@ -93,10 +93,12 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
             :name="x.name"
             :description="describe(x)"
           >
-            <RowActions
-              :items="actions(x)"
-              :label="t('productions.templates.actions', { name: x.name })"
-            />
+            <template #trailing>
+              <RowActions
+                :items="actions(x)"
+                :label="t('productions.templates.actions', { name: x.name })"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider
@@ -113,10 +115,12 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
               :description="describe(x)"
               muted
             >
-              <RowActions
-                :items="actions(x)"
-                :label="t('productions.templates.actions', { name: x.name })"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="actions(x)"
+                  :label="t('productions.templates.actions', { name: x.name })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </CollapsibleDivider>
