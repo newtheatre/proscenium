@@ -143,6 +143,28 @@ describe('an application that goes before it is paid', () => {
     expect(await rows('SELECT state FROM payments_intents WHERE id = ?', opened.body.intentId)).toEqual([{ state: 'cancelled' }])
   })
 
+  it('expires a whole day of unpaid applications, each with its payment cancelled', async () => {
+    const id = await paid()
+    const made: { m: string, intentId: string }[] = []
+    for (let i = 0; i < 20; i++) {
+      const who = await applicant(`Unpaid ${i}`)
+      const m = (await req('POST', `/api/membership/schemes/${id}/join`, {}, who)).body.membershipId as string
+      made.push({ m, intentId: (await fees('POST', `/api/membership-fees/mine/${m}/checkout`, {}, who)).body.intentId })
+    }
+    setClock(NOV_17 + 15 * 86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      await expireApplications(unit.view(), { dueAt: Date.now() })
+      await unit.commit()
+    }, { kind: 'job' } as never)
+    setClock(NOV_17)
+    for (const { m, intentId } of made) {
+      expect((await membership(m)).state).toBe('expired')
+      expect(await charge(m)).toMatchObject({ state: 'void', intent_id: null })
+      expect(await rows('SELECT state FROM payments_intents WHERE id = ?', intentId)).toEqual([{ state: 'cancelled' }])
+    }
+  })
+
   it('settles nothing when the money arrives after the application was withdrawn', async () => {
     const id = await paid()
     const who = await applicant('Changed Mind')

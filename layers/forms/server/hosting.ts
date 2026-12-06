@@ -322,13 +322,15 @@ export async function recordFieldValues(slotId: string, recordIds: string[]): Pr
  * (a record of that id would start afresh) and leaves the set's count; its personal and free-text
  * answers are replaced by the erasure markers and special ones emptied, in every revision. Public
  * and internal answers stay as they are, as an erasure leaves them, since answers are kept
- * append-only. Safe to call twice: the second call finds nothing. Returns how many responses went.
+ * append-only. Takes one record or a set, read together. Safe to call twice: the second call finds
+ * nothing. Returns how many responses went.
  */
-export async function eraseRecordFields(unit: UnitView, slotId: string, recordId: string): Promise<number> {
+export async function eraseRecordFields(unit: UnitView, slotId: string, recordIds: string | readonly string[]): Promise<number> {
   const slot = await slotIn(slotId, 'record')
-  const gone = await all<{ id: string, formId: string }>(
-    `SELECT r.id, r.form_id AS formId FROM forms_responses r JOIN forms_placements p ON p.id = r.placement_id
-     WHERE p.slot_key = ? AND r.subject_type = ? AND r.subject_id = ? AND r.unique_key = ? AND r.state = 'submitted'`, slot.id, slot.subject, recordId, `record:${recordId}`)
+  const records = JSON.stringify(typeof recordIds === 'string' ? [recordIds] : recordIds)
+  const gone = await all<{ id: string, formId: string, recordId: string }>(
+    `SELECT r.id, r.form_id AS formId, r.subject_id AS recordId FROM forms_responses r JOIN forms_placements p ON p.id = r.placement_id
+     WHERE p.slot_key = ? AND r.subject_type = ? AND r.subject_id IN (SELECT value FROM json_each(?)) AND r.unique_key = 'record:' || r.subject_id AND r.state = 'submitted'`, slot.id, slot.subject, records)
   if (!gone.length) return 0
   const ids = JSON.stringify(gone.map(r => r.id))
   const these = 'SELECT value FROM json_each(?1)'
@@ -344,6 +346,6 @@ export async function eraseRecordFields(unit: UnitView, slotId: string, recordId
   })
   unit.add({ sql: `UPDATE forms_responses SET state = 'withdrawn', unique_key = NULL, calculated = NULL, score = NULL, passed = NULL, anonymised_at = ?2, updated_at = ?2 WHERE id IN (${these}) AND state = 'submitted'`, params: [ids, nowMs()] })
     .expect(gone.length, { code: 'forms.record.stale', reason: 'These fields changed while the record was being removed.', remedy: 'Try again.' })
-  unit.audit(gone.map(r => ({ action: 'update' as const, record: ['forms.response', r.id] as [string, string], detail: { formId: r.formId, slot: slot.id, subject: recordId, withdrawn: 'record-gone' } })))
+  unit.audit(gone.map(r => ({ action: 'update' as const, record: ['forms.response', r.id] as [string, string], detail: { formId: r.formId, slot: slot.id, subject: r.recordId, withdrawn: 'record-gone' } })))
   return gone.length
 }
