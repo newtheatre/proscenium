@@ -28,7 +28,7 @@ const menu = computed(() => {
   return rowMenu(actions.value?.items(), props.to, t('core.list.open-new-tab'))
 })
 // The row's own menu is drawn apart from what wraps, read from the slot on each render.
-const ending = () => rowEnding(slots.default?.() ?? [], RowActions)
+const ending = () => rowEnding((slots.default?.() ?? []) as VNode[], RowActions)
 const Nodes = (p: { nodes: VNode[] }) => p.nodes
 // A long press on a touch screen keeps the browser's own behaviour.
 const touch = useScreenQuery('(hover: none)')

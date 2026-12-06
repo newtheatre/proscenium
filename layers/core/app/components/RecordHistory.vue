@@ -36,8 +36,9 @@ const { dateTime: when } = useDates()
 const { listOf: list } = useModuleWords()
 const actionName = (action: string) => (te(`core.history.action.${action}`) ? t(`core.history.action.${action}`) : action)
 const fieldName = useFieldName(props.recordType)
+interface Line { value: number | string, title: string, description?: string, date: string, icon: string, fold?: string }
 // A person's change has a person's icon and the system's own a cog, so the two can be told apart down the line.
-const line = (entry: RecordHistoryEntry, index: number) => ({
+const line = (entry: RecordHistoryEntry, index: number): Line => ({
   value: index,
   title: entry.changes.length ? t('core.history.changed', { action: actionName(entry.action), fields: list(entry.changes.map(c => fieldName(c.field))) }) : actionName(entry.action),
   description: entry.who ?? t('core.history.system'),
@@ -50,9 +51,9 @@ function toggle(key: string) {
   if (!next.delete(key)) next.add(key)
   opened.value = next
 }
-const timeline = computed(() => foldSystemRuns(history.value ?? []).flatMap((l) => {
+const timeline = computed<Line[]>(() => foldSystemRuns(history.value ?? []).flatMap((l) => {
   if (l.kind === 'entry') return [line(l.entry, l.index)]
-  const fold = { value: l.key, fold: l.key, title: t('core.history.system-run', { count: l.entries.length }), date: when(l.entries[0]!.entry.at), icon: 'i-lucide-cog' }
+  const fold: Line = { value: l.key, fold: l.key, title: t('core.history.system-run', { count: l.entries.length }), date: when(l.entries[0]!.entry.at), icon: 'i-lucide-cog' }
   return [fold, ...(opened.value.has(l.key) ? l.entries.map(e => line(e.entry, e.index)) : [])]
 }))
 </script>
