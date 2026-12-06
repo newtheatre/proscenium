@@ -186,7 +186,8 @@ first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-mo
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the
 screen's own fields in its slot. **TabStrip** wraps a row of tabs that scrolls sideways and fades the
 edge that has more. **EmptyState** takes one `action` (`label`, `to` or `onClick`, `icon`) for the usual
-single button, or the `actions` slot for more. The action is solid primary unless it says otherwise:
+single button, or the `actions` slot for more. While something is being made to fill it (an export,
+a first sync) it takes `working`: the icon spins and the state is announced. The action is solid primary unless it says otherwise:
 `color: 'neutral', variant: 'outline'` for a quieter one (where the page's primary action already sits
 in its header), `external` for an address outside the app's pages (sign-in, a file), and an `onClick`
 that returns a promise keeps the button spinning.
@@ -394,8 +395,9 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action (with
-  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
+- **`PageRecord`** (UI-12): `title`, `status` (always a word; its `state` key picks the colour), one `primary` action (with
+  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts
+  (a fact that needs someone takes FactStrip's `tone`), the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
@@ -407,7 +409,13 @@ the server for actions and sources when it is first opened, not on every page.
   changes by the system in a row fold into one line, "The system made 8 changes", which opens to list
   them, so a person's change is not buried among the follow-on work (`RecordHistory`). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
-  whole record must hear, such as a `RefusalNotice` for its primary action. A notice
+  whole record must hear, such as a `RefusalNotice` for its primary action. While the record is still
+  being read, `loading` keeps the frame, title and trail (pass what the page already knows, such as
+  the name from the list it came from) with a skeleton for the strip and the tabs, so the page does
+  not go blank inside a `DataBoundary`; a failed first load is still the page's `PageFailed`.
+  The history panel is the record's one history. A module that keeps a history of its own that is not
+  the audit trail (stock movements, a document's versions) gives it a tab named for what it lists
+  ("Movements", "Versions"), never "History", so a record does not offer two things called History. A notice
   whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
@@ -550,9 +558,14 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
 - `AbilityPicker` folds each module to its count ("3 of 14 ticked") with Tick all on the module's
   row; Core and any module with a tick start open.
 - A status is named by the catalogue (`core.states.draft`), never by capitalising its key, and a
-  count comes from the catalogue's plural (`core.counts.records` with `count`).
+  count comes from the catalogue's plural (`core.counts.records` with `count`). Its colour comes from
+  the state too: `StatusBadge`'s `state` (or `stateTone(state)` where only a tone is wanted) gives one
+  state one tone in every module (draft, cancelled and withdrawn neutral; scheduled and submitted info;
+  requested and pending warning; declined and failed danger). Pass `tone` only where no state says it.
 - A select whose list grows with the theatre's data (accounts, periods, spaces, seasons) is a
   `USelectMenu` with `value-key="value"`, which can be searched. A short fixed list stays a `USelect`.
+  Items in headed groups are an array of arrays, typed `SelectMenuItem[][]` (from `@nuxt/ui`); a flat
+  `SelectMenuItem[]` type on grouped items makes the groups' labels type errors in the template.
 - A button whose click handler is `async` takes `loading-auto` in place of a flag of its own.
 - History is a `UTimeline`.
 
