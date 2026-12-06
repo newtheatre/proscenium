@@ -361,8 +361,8 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action, an
-  `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
+- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action (with
+  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
@@ -372,7 +372,8 @@ the server for actions and sources when it is first opened, not on every page.
   needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
   failed load says so with Try again (a refusal says the history is not available to you). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
-  whole record must hear, such as a `RefusalNotice` for its primary action.
+  whole record must hear, such as a `RefusalNotice` for its primary action. A notice
+  whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
   full, scrolling sideways when they do not fit rather than truncating. Filled pills are for a control
