@@ -33,11 +33,11 @@ const step = (direction: 1 | -1) => go({ day: parseDate(day.value).add(view.valu
 const query = computed(() => ({ from: days.value[0], to: days.value[days.value.length - 1], bookables: chosen.value.join(',') || undefined }))
 const { data, status, error, refresh } = await useAPI<{ bookables: Bookable[], items: Item[] }>('/api/spaces/calendar', { key: 'spaces:calendar', query, watch: [query] })
 
-const roomItems = computed(() => (data.value?.bookables ?? []).map(b => ({ value: b.id, label: b.name })))
-const shown = computed(() => {
-  const all = data.value?.bookables ?? []
-  return chosen.value.length ? all.filter(b => chosen.value.includes(b.id)) : all
-})
+const roomItems = computed(() => bookables.value.map(b => ({ value: b.id, label: b.name })))
+// Rooms first, then resources such as a piano or a van, each in the order the server gives.
+const bookables = computed(() => [...(data.value?.bookables ?? [])].sort((a, b) => Number(a.kind === 'resource') - Number(b.kind === 'resource')))
+const shown = computed(() => chosen.value.length ? bookables.value.filter(b => chosen.value.includes(b.id)) : bookables.value)
+const bookHere = (id: string, on: string) => data.value?.bookables.find(b => b.id === id)?.request ? `/members/spaces/book?room=${encodeURIComponent(id)}&day=${on}` : null
 const canBook = computed(() => (data.value?.bookables ?? []).some(b => b.request))
 const nameOf = (id: string | null) => data.value?.bookables.find(b => b.id === id)?.name ?? ''
 
@@ -164,7 +164,21 @@ const columns = computed(() => shown.value.map(b => ({ id: b.id, label: b.name }
           :columns="columns"
           :empty="t('spaces.calendar.empty')"
           @day="go({ view: 'day', day: $event })"
-        />
+        >
+          <template #column-note="{ column, day: on }">
+            <UButton
+              v-if="bookHere(column, on)"
+              :to="bookHere(column, on)!"
+              icon="i-lucide-plus"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              class="mb-2"
+              :label="t('spaces.calendar.book-here')"
+              :aria-label="t('spaces.calendar.book-here-label', { room: nameOf(column), day: dates.dayNamed(on) })"
+            />
+          </template>
+        </CalendarBoard>
       </template>
     </DataBoundary>
   </PageFrame>

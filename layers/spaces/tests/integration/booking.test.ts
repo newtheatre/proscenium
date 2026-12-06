@@ -177,6 +177,10 @@ describe('for someone else (P11) and the booker\'s own changes (X1, X4)', () => 
     expect(code(await req(staff, 'POST', `/api/spaces/bookings/${later}/cancel`, {}))).toBe('spaces.booking.note-needed')
     expect((await req(staff, 'POST', `/api/spaces/bookings/${later}/cancel`, { note: 'The room is needed for a get-in.' })).body).toMatchObject({ late: false })
     expect(await rows('SELECT closed_reason, late_cancel FROM spaces_bookings WHERE id IN (?, ?) ORDER BY starts_at', soon, later)).toEqual([{ closed_reason: 'by-booker', late_cancel: 1 }, { closed_reason: 'by-staff', late_cancel: 0 }])
+    // A request says on its own page whether the viewer may decide it there (A2: never the booker).
+    expect((await req(who, 'GET', `/api/spaces/bookings/${asked}`)).body.decide).toBe(false)
+    expect((await req(person(['spaces.booking.decide']), 'GET', `/api/spaces/bookings/${asked}`)).body.decide).toBe(true)
+    expect((await req(person(['spaces.booking.decide']), 'GET', `/api/spaces/bookings/${later}`)).body.decide).toBe(false)
     expect((await req(who, 'POST', `/api/spaces/bookings/${asked}/withdraw`, {})).status).toBe(200)
     expect(code(await req(who, 'POST', `/api/spaces/bookings/${asked}/withdraw`, {}))).toBe('spaces.booking.wrong-state')
   })

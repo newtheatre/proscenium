@@ -27,7 +27,7 @@ export async function useRehearsalsWeek() {
   const shown = computed(() => (fetched.data.value?.calls ?? []).filter(c => show.value === 'all' || (show.value === 'unconfirmed' ? c.roomState === 'requested' : c.roomState === 'lost')))
   const items = computed(() => shown.value.map(c => ({
     id: c.id,
-    title: `${c.production}: ${c.title ? `${c.kind}, ${c.title}` : c.kind}`,
+    title: `${c.production}: ${callHeading(c.kind, c.title, ', ')}`,
     detail: [c.place, c.roomState === 'none' ? null : t(`rehearsals.planner.room.${c.roomState}`)].filter(Boolean).join(' · ') || undefined,
     day: dates.toLocal(c.startsAt).slice(0, 10), // not-policy: the date part of a local date and time
     startsAt: c.startsAt,

@@ -13,7 +13,7 @@ import answerRequest from '../../server/api/availability/requests/[id]/answer.po
 import closeRequest from '../../server/api/availability/requests/[id]/close.post'
 import remind from '../../server/api/availability/requests/[id]/remind.post'
 import withdrawPerson from '../../server/api/availability/requests/[id]/withdraw.post'
-import { closeRequest as closeForSource, openRequest, sendReminders, sweepRequests } from '../../server/requests'
+import { closeRequest as closeForSource, openRequest, sendReminders, sweepRequests, waitingCount } from '../../server/requests'
 
 const app = server({
   'POST /api/availability/requests': newRequest,
@@ -150,6 +150,9 @@ describe('what each person sees (S4, S5, S11)', () => {
     crews.set('crews:seen', { label: 'Seen', members: [ana.accountId!, ben.accountId!], planners: [planner.accountId!] })
     const id = await open(planner, 'crews:seen', { title: 'Panto' })
     expect((await req(ben, 'POST', `/api/availability/requests/${id}/answer`, {})).status).toBe(200)
+    // The home card and the menu count only what still waits for an answer.
+    expect(await inContext(() => waitingCount(ana.accountId!))).toBe(1)
+    expect(await inContext(() => waitingCount(ben.accountId!))).toBe(0)
 
     const list = await req(planner, 'GET', '/api/availability/requests/sent')
     expect(list.body.groups).toContainEqual({ id: 'crews:seen', label: 'Seen' })

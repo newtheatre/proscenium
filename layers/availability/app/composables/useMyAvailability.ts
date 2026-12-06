@@ -46,7 +46,8 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
   })
   const from = computed(() => phone.value ? asked.value : mondayOf(asked.value))
   const query = computed(() => ({ from: from.value, to: addDays(from.value, length.value - 1) }))
-  const { data, status, error, refresh } = await useAPI<Mine>('/api/availability/me', { key: 'availability:me', query, watch: [query] })
+  // The range is in the key: a phone's range is known only after mount, and during hydration a fixed key is served from the server's (desktop) payload.
+  const { data, status, error, refresh } = await useAPI<Mine>('/api/availability/me', { key: computed(() => `availability:me:${query.value.from}:${query.value.to}`), query, watch: [query] })
 
   const go = (date: string | undefined) => router.replace({ query: { ...route.query, from: date } })
   const move = (direction: 1 | -1) => go(addDays(from.value, direction * length.value))
