@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { all, first, localDate, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import { balances, budgetLineTotals, financeYearOf, incomeSources, rangeOf } from '#modules/finance'
 import { listTerms } from '#modules/core'
+import { accountScopeSql } from '#kit/accounts'
 import { pendingOn } from './pending'
 
 export const SCOPES = ['production', 'department', 'season', 'general'] as const
@@ -187,21 +188,37 @@ export function totalsOf(lines: readonly Line[]): Totals {
 export interface BudgetSummary extends Budget { subject: string | null, totals: Totals }
 
 /** Every budget of a finance year, or of every year, with its totals: the Budgets list. */
-export async function listBudgets(filter: { yearStartsOn?: string } = {}): Promise<BudgetSummary[]> {
+/** Who the list is narrowed to: the budgets an account was named a holder of since a moment (BC-14). */
+export interface HeldBy { accountId: string, since: number }
+
+function budgetWhere(filter: { yearStartsOn?: string, heldBy?: HeldBy }): { sql: string, params: unknown[] } {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (filter.yearStartsOn) where.push(`b.year_starts_on = ?${params.push(filter.yearStartsOn)}`)
+  if (filter.heldBy) {
+    const account = params.push(filter.heldBy.accountId)
+    where.push(`b.id IN (SELECT budget_id FROM budgets_holders WHERE account_id IN (${accountScopeSql(`?${account}`)}) AND added_at >= ?${params.push(filter.heldBy.since)})`)
+  }
+  return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params }
+}
+
+export async function listBudgets(filter: { yearStartsOn?: string, heldBy?: HeldBy } = {}): Promise<BudgetSummary[]> {
+  const where = budgetWhere(filter)
   const rows = await all<Budget & { subject: string | null }>(
     `SELECT ${columns('b')},
        coalesce((SELECT title FROM core_productions WHERE id = b.production_id), (SELECT name FROM core_seasons WHERE id = b.season_id), (SELECT label FROM core_terms WHERE id = b.department_term_id)) AS subject
-     FROM budgets_budgets b ${filter.yearStartsOn ? 'WHERE b.year_starts_on = ?' : ''} ORDER BY b.state = 'closed', b.year_starts_on DESC, b.name`,
-    ...(filter.yearStartsOn ? [filter.yearStartsOn] : []))
+     FROM budgets_budgets b ${where.sql} ORDER BY b.state = 'closed', b.year_starts_on DESC, b.name`,
+    ...where.params)
   const out: BudgetSummary[] = []
   for (const row of rows) out.push({ ...row, totals: totalsOf((await budgetLines(row)).lines) })
   return out
 }
 
-/** The finance years budgets exist for, newest first, with the current one always there. */
-export async function budgetYears(): Promise<{ current: string, years: string[] }> {
+/** The finance years budgets exist for (those held, when narrowed), newest first, with the current one always there. */
+export async function budgetYears(heldBy?: HeldBy): Promise<{ current: string, years: string[] }> {
   const current = (await financeYearOf(await today())).startsOn
-  const rows = await all<{ year: string }>('SELECT DISTINCT year_starts_on AS year FROM budgets_budgets')
+  const where = budgetWhere({ heldBy })
+  const rows = await all<{ year: string }>(`SELECT DISTINCT b.year_starts_on AS year FROM budgets_budgets b ${where.sql}`, ...where.params)
   return { current, years: [...new Set([current, ...rows.map(r => r.year)])].sort().reverse() }
 }
 

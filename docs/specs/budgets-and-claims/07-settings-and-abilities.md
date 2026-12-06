@@ -14,7 +14,7 @@ Placement follows Foundations' settings format: the manifest declares groups `cl
 | `budgets.claims.routes` | choice, several | bank-transfer | bank-transfer, parent-body, cash, cheque | No | How claims may be paid. Each needs the matching Payments method |
 | `budgets.claims.default-route` | choice | bank-transfer | one of the offered routes | No | Preselected on a new claim. NNT: parent-body, if the SU pays (question 7) |
 | `budgets.requests.lapse-after` | duration | 60 days | 7 days to 1 year | No | An approved, unfulfilled request stops counting as committed after this |
-| `budgets.requests.expected-above` | money | unset | £1 to £10,000 | Yes | A claim above it with no request is marked "not asked first". Unset: never marked |
+| `budgets.requests.expected-above` | money | unset | £1 to £10,000 | Yes | A claim above it with no request (and not against an award) is marked "not asked first". Unset: never marked |
 | `budgets.reminders.approver-after` | duration | 7 days | 1 day to 60 days | No | When an undecided claim or request is chased |
 | `budgets.close.after` | duration | 60 days | 7 days to 1 year | No | After a production's last performance, its budget is offered for closing |
 | `budgets.retention.claims` | duration | 6 years | 2 to 10 years | No | How long a claim, its items and receipts are kept after its last event, then anonymised |

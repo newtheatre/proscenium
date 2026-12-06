@@ -40,8 +40,10 @@ test.beforeAll(async ({ playwright }) => {
 test.describe('as a member', () => {
   test.use({ extraHTTPHeaders: as(member) })
 
-  test('the members\' area home shows the membership card', async ({ page }) => {
+  test('the members\' area home shows the membership card under Good to know', async ({ page }) => {
     await visit(page, '/members')
+    // The home is a PageHome: its cards stand in bands by how pressing they are.
+    await expect(page.getByRole('heading', { level: 2, name: 'Good to know' })).toBeVisible()
     await expect(page.getByText(`Members ${stamp}`)).toBeVisible()
     await page.getByRole('button', { name: 'Show card' }).click()
     await expect(page.getByRole('dialog').getByText('Mo Member')).toBeVisible()

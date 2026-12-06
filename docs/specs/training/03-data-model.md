@@ -158,6 +158,20 @@ The answer to question 4 adds one table, `training_videos` (prefix `tvid`, realm
 
 `training_lesson_sections` gains `video_id` (nullable, references `training_videos`). A check constraint lets a section have `video_url` or `video_id`, never both. A `video_id` must name a video of the same course. Nothing personal is in this table, so erasure only anonymises `uploaded_by`. The download is unchanged.
 
+## Asking for a course, and a course's length, added 6 December 2026
+
+**`training_course_requests`** (prefix `tcrq`): a member asking for a course that has no session planned (part 5, M3). Realm members; subject `account_id`; no retention; not append-only. A partial unique index on (`course_id`, `account_id`) where `answered_at` is null keeps one open request a person and course; asking again changes nothing.
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | id | primary key | internal | delete row |  |
+| `course_id` | ref `training_courses` | not null | internal | delete row |  |
+| `account_id` | account | not null; alias on merge | internal | delete row | Who asked |
+| `created_at` | timestamp | not null | internal | delete row | When they asked |
+| `answered_at` | timestamp | nullable | internal | delete row | Set when a session of the course is published, in the same unit that tells them |
+
+**`training_course_versions`** gains `duration_minutes` (integer, nullable): about how long the course takes, for learners to plan by. It is set with the steps of the version in preparation, 1 to 6,000 (checked by the route, since a check constraint would rebuild the table), and copied to the next version when one is started.
+
 ## Rules the schema enforces, added
 
 | Rule | How |
@@ -172,7 +186,7 @@ The answer to question 4 adds one table, `training_videos` (prefix `tvid`, realm
 ## Erasure, download, retention and merge
 
 - **Download** adds lesson progress, quiz attempts with their scores, and declarations with their files. The quiz answers come from Forms' own download contribution.
-- **Erasure** deletes lesson progress, clears every personal column of a declaration with the evidence row deleted as before, redacts attempt notes, and keeps attempts as anonymous counts for the pass-rate figures.
+- **Erasure** deletes lesson progress and course requests, clears every personal column of a declaration with the evidence row deleted as before, redacts attempt notes, and keeps attempts as anonymous counts for the pass-rate figures.
 - **Retention.** Lesson progress and attempts follow `training.retention.attendance`. Declarations follow `training.retention.evidence`, as certificates do.
 - **Merge.** Every new account column is alias, read through the kit's account scope. Attempts from both accounts count towards one limit; lesson progress under either account counts for the survivor; nothing needs a merge handler.
 

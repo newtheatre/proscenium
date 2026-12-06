@@ -1,5 +1,5 @@
 <!-- A crew call's Details tab: its name, days and season, and the perks rules, saved together. The
-     rules are numbers left empty when the call gives none. The refusal is the page's, shown here. -->
+     rules are numbers left empty when the call gives none. The refusal is the page's, shown above its tabs. -->
 <script setup lang="ts">
 export interface CrewCallDetails { id: string, name: string, seasonId: string | null, startsOn: string, endsOn: string, tshirtMinShifts: number | null, mealMinMinutes: number | null, mealsOnRequest: boolean, state: 'draft' | 'open' | 'closed' | 'archived' }
 
@@ -52,7 +52,6 @@ async function save() {
     :disabled="call.state === 'archived'"
     @submit="save"
   >
-    <RefusalNotice :refusal="refusal" />
     <UFormField
       name="name"
       :label="t('front-of-house.crew-calls.name')"

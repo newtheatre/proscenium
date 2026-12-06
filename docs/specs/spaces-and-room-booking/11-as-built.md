@@ -200,3 +200,11 @@ Integration tests: `booking.test.ts` ("withdraws a suspended booker's open reque
 - **Counts count a series once (rule A7).** The console's Requests count and the home card's figure (`spaces.requests-waiting`), the home card's three soonest, and the daily `spaces.requests-waiting` reminder each count a series once, however many of its dates wait.
 
 Integration tests: `approval.test.ts` ("undoes a plain confirm before the booker is told…", and the confirm, outside-room and new-request tests, which check where each message leads) and `series.test.ts` ("sends a whole series for a decision…", which counts the series once). Unit tests: `deciding.test.ts`.
+
+## The UI review's proposals (Matt's approval), 6 December 2026
+
+- **Requests in groups by how soon they lapse.** The queue is three cards, each left out when empty: "Starts within the notice" (the server's `urgent`, a start inside `spaces.requests.remind-after`), "This week" (a start before the end of the theatre's week, `core.organisation.week-start`) and "Later". Each keeps soonest first, and a row no longer carries a "Starts soon" badge, since its group says so. The home card still marks urgent ones. Grouping is `byUrgency` in `app/utils/requests.ts`; each row is `SpacesRequestRow`.
+- **"What happened".** A booking's tab of its events is named "What happened", so it is not taken for the header's History button (the audit trail). Its address (`?tab=history`) is unchanged.
+- **Moving can always be pressed.** Change time or room (`SpacesMoveBooking`) and changing a series' dates (`SpacesMoveSeries`) no longer disable their button. A move that changes nothing, a series with dates that cannot move or with every date left out, says why beside the button; a single move the live check refuses is sent, and the server's refusal says why, as on Book a room.
+
+Tests: unit `request-groups.test.ts`; browser `spaces-requests.spec.ts`.

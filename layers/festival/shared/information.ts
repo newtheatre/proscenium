@@ -6,6 +6,5 @@ export interface EngagementInformation {
   announced: boolean
   info: string | null
   map: { url: string, altText: string | null } | null
-  days: { operatingDay: string, label: string | null }[]
   slots: { id: string, startsAt: number, endsAt: number, space: string, cancelled: boolean }[]
 }

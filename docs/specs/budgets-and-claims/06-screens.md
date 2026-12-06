@@ -11,11 +11,11 @@ Claimants work on a phone in the members' area; approvers and the treasurer work
 | Claim | Members, record | Its claimant | State, each item with its approved amount and reasons, the log, how and when it was paid. Edit while draft or returned; withdraw until decided |
 | Ask to spend | Members, form | `budgets.request.make` | Line, amount, what for, needed by |
 | Your bank details | Payments' payee form, linked | The claimant | Owned by Payments. Linked from a claim whose route is bank transfer |
-| Budgets | Console, list | `budgets.budget.view` | By finance year; filter by scope and state; budgeted, spent, remaining and a bar per budget; archived below the divider |
+| Budgets | Console, list | `budgets.budget.view`; a holder of any budget sees "Your budgets" | By finance year; filter by scope and state; budgeted, spent, remaining and a bar per budget; archived below the divider. "Your budgets" narrows it to the budgets the viewer holds, and is all a holder without `budgets.budget.view` sees |
 | Budget | Console, record | Same, on that budget | Wireframe B. Lines with budgeted, committed, pending, spent, remaining; income lines; holders; history; propose, approve, revise, close |
 | Budget editor | Console, form within the record | `budgets.budget.manage`, or the production's lead in draft | Lines added, dragged to order (`@dnd-kit/vue`), amounts typed; copy from another budget |
 | Approvals | Console, queue | Holders of any budget; `budgets.claim.approve-any` | Claims and requests waiting on me, oldest first, with over-budget and late marks; right-click to open, approve, send back |
-| Claim review | Console, record | Approvers of its lines, `budgets.claim.view-all` | Wireframe C. Receipt beside each item; line and category confirmed; part approval; approve, send back, decline |
+| Claim review | Console, record | Approvers of its lines, `budgets.claim.view-all` | Wireframe C. Receipt beside each item; line and category confirmed; part approval; approve, send back, decline. An approved claim still owed offers a holder of `budgets.claim.pay` (not its claimant) "Pay £x", or "Mark £x paid" while Payments is off, opening the same form as Payments to make |
 | Payments to make | Console, list | `budgets.claim.pay` | Approved unpaid claims grouped by claimant and route; select some, "Record payment" opens Payments' outgoing-payment form with the parts filled; "Download for the parent body" |
 | Parent-body schedule | Download from the list above | `budgets.claim.pay` | CSV: number, claimant's name, date approved, category, nominal code, amount, receipt count. Formula-injection guarded; audited |
 | Production "Budget" tab | Console, record tab on a production | `budgets.budget.view` on it | The production's budget page, embedded; income lines beside ticket income to date |
@@ -28,7 +28,7 @@ Claimants work on a phone in the members' area; approvers and the treasurer work
 
 _Diagram in the source doc: wireframe A · make a claim, phone_
 
-Adding an item opens the camera first; amount, date and shop are typed after. The line dropdown lists lines of approved budgets the person can charge, the production they are on first. An item without a photo asks why, inline. "Your bank details are on file" becomes "Add your bank details" when Payments has none.
+"Make a claim" opens the first item at once, with no title asked: saving it makes the draft, titled from what the item was ("Paint for the Hamlet set"), which the claimant can rename on the claim's page. Adding an item opens the camera first; amount, date and shop are typed after. The line dropdown lists lines of approved budgets the person can charge, the production they are on first, and starts on the line they charged last. An item without a photo asks why, inline. "Your bank details are on file" becomes "Add your bank details" when Payments has none.
 
 ## Wireframe B: a budget
 

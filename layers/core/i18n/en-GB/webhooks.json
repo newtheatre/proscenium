@@ -37,7 +37,6 @@
   "core.webhooks.copy": "Copy",
   "core.webhooks.copied": "Copied",
   "core.webhooks.done-secret": "I have kept it",
-  "core.webhooks.actions": "Actions",
   "core.webhooks.test": "Send a test",
   "core.webhooks.test-ok": "The test was received (answer {status})",
   "core.webhooks.test-failed": "The test was not received",

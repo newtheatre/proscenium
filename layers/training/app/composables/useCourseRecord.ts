@@ -81,7 +81,7 @@ export function useCourseRecord(id: Ref<string>, data: Ref<CourseView | undefine
 /** Whether the course is taught at sessions: a session step live or in preparation, or a session planned. */
 export const hasSessions = (d: CourseView) => [...d.live, ...d.preparing?.steps ?? []].some(s => s.kind === 'session') || !!d.overview?.nextSession
 
-/** The facts above K2's tabs: version, how long training lasts, and for a manager holders, those lapsing and, when it is taught at sessions, the next. */
+/** The facts above K2's tabs: version, how long training lasts, and for a manager holders, those lapsing, the next session and how many asked for one. */
 function useCourseSummary(data: Ref<CourseView | undefined>) {
   const { t } = useT()
   const { dateTime } = useDates()
@@ -102,6 +102,7 @@ function useCourseSummary(data: Ref<CourseView | undefined>) {
             { label: t('training.course-record.holders'), value: String(o.holders) },
             { label: t('training.course-record.lapsing'), value: String(o.lapsing) },
             ...(hasSessions(d) ? [{ label: t('training.course-record.next-session'), value: o.nextSession ? dateTime(o.nextSession.startsAt) : t('training.course-record.no-session') }] : []),
+            ...(o.requests ? [{ label: t('training.course-record.requests'), value: String(o.requests) }] : []),
           ]
         : []),
     ]

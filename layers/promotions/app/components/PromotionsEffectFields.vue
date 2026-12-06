@@ -1,6 +1,8 @@
 <!-- What a promotion takes off: the kind of reduction, then the figures that kind needs (a percentage,
      an amount, or a multi-buy's group and what is free or its price). -->
 <script setup lang="ts">
+import { PROMOTION_LIMITS } from '../../shared/promotion-checks'
+
 const form = defineModel<PromotionForm>({ required: true })
 const { t } = useT()
 const EFFECTS: PromotionEffect[] = ['percent_off', 'amount_off', 'set_price', 'multi_buy', 'basket_amount_off']
@@ -43,7 +45,7 @@ const multiBuyItems = computed(() => [{ value: 'free', label: t('promotions.fiel
         <FieldNumber
           :model-value="form.buyQuantity ?? undefined"
           :min="2"
-          :max="50"
+          :max="PROMOTION_LIMITS.group"
           @update:model-value="form.buyQuantity = $event ?? null"
         />
       </UFormField>
@@ -68,7 +70,7 @@ const multiBuyItems = computed(() => [{ value: 'free', label: t('promotions.fiel
       <FieldNumber
         :model-value="form.freeQuantity ?? undefined"
         :min="1"
-        :max="49"
+        :max="PROMOTION_LIMITS.group - 1"
         @update:model-value="form.freeQuantity = $event ?? null"
       />
     </UFormField>
