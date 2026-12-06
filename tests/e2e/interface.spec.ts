@@ -242,7 +242,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await summary.getByRole('link', { name: 'Name' }).click()
       await expect(page.getByLabel('Name')).toBeFocused()
       await noViolations(page)
-      await page.getByRole('link', { name: 'Sample list' }).click()
+      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Sample list' }).click()
       await expect(page.getByRole('dialog')).toContainText('Leave this page?')
       await page.getByRole('dialog').getByRole('button', { name: 'Go back' }).click()
       await page.getByRole('button', { name: 'Cancel' }).click()
