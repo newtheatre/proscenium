@@ -51,6 +51,7 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
         >
           <RecordList
             :label="t('elections.mine.requests')"
+            flush
           >
             <RecordListItem
               v-for="r in data.requests"
