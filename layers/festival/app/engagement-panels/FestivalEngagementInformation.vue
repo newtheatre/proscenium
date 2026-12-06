@@ -1,12 +1,11 @@
-<!-- FE-26: the festival on a festival act's engagement page, for the act's contacts and for staff:
-     the festival's days, the act's own slots, the visitor information, the map and the public timetable. -->
+<!-- FE-26, FE-39: the festival on a festival act's engagement page, for the act's contacts and for staff:
+     the act's own slots, the visitor information, the map and the public timetable, which has the festival's days. -->
 <script setup lang="ts">
 import type { EngagementInformation } from '../../shared/information'
 
-const props = defineProps<{ data: EngagementInformation | null }>()
+defineProps<{ data: EngagementInformation | null }>()
 const { t } = useT()
 const { dayNamed, time } = useDates()
-const days = computed(() => (props.data?.days ?? []).map(d => d.label ? t('festival.information.day', { day: dayNamed(d.operatingDay), label: d.label }) : dayNamed(d.operatingDay)).join(', '))
 </script>
 
 <template>
@@ -17,7 +16,6 @@ const days = computed(() => (props.data?.days ?? []).map(d => d.label ? t('festi
     <FactStrip
       :facts="[
         { label: t('festival.information.festival'), value: data.name },
-        { label: t('festival.information.days'), value: days || t('festival.information.no-days') },
       ]"
     />
     <RecordList

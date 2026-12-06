@@ -1,7 +1,6 @@
-// FE-26: the festival's days, the act's own slots, the visitor information and the map, on an engagement whose
-// season is a festival that is not archived. Companies checks the viewer before this is read.
+// FE-26, FE-39: the act's own slots, the visitor information and the map, on an engagement whose season is a
+// festival that is not archived (the festival's days are on its timetable). Companies checks the viewer first.
 import { all, first } from '#kit'
-import { daysOf } from '../../festivals'
 import { mapOf } from '../../map'
 import type { EngagementInformation } from '../../../shared/information'
 
@@ -21,8 +20,7 @@ export default {
   async read(e: Engagement): Promise<EngagementInformation | null> {
     const f = await festivalOf(e.seasonId)
     if (!f) return null
-    const [days, slots, map] = await Promise.all([
-      daysOf(f.id),
+    const [slots, map] = await Promise.all([
       e.productionId
         ? all<{ id: string, startsAt: number, endsAt: number, space: string, cancelled: number }>(`SELECT p.id, p.starts_at AS startsAt, p.ends_at AS endsAt, s.name AS space, p.state = 'cancelled' AS cancelled
           FROM core_performances p JOIN core_spaces s ON s.id = p.space_id WHERE p.production_id = ? ORDER BY p.starts_at`, e.productionId)
@@ -35,7 +33,6 @@ export default {
       announced: f.state === 'announced',
       info: f.info,
       map: map ? { url: map.url, altText: map.altText } : null,
-      days: days.map(d => ({ operatingDay: d.operatingDay, label: d.label })),
       slots: slots.map(s => ({ ...s, cancelled: Boolean(s.cancelled) })),
     }
   },
