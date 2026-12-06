@@ -154,6 +154,8 @@ export const prices = defineTable('box_office_prices', {
   appendOnly: true,
   extra: t => [
     index('box_office_prices_lookup').on(t.productionId, t.bandId, t.ticketTypeId, t.effectiveFrom),
+    // Every price read starts from the bands pooled at a performance.
+    index('box_office_prices_band').on(t.bandId, t.ticketTypeId, t.effectiveFrom),
     check('box_office_prices_amount', sql`${t.amountMinor} IS NULL OR ${t.amountMinor} >= 0`),
   ],
 })
@@ -401,6 +403,7 @@ export const passes = defineTable('box_office_passes', {
     uniqueIndex('box_office_passes_alias').on(t.aliasHash).where(sql`alias_hash IS NOT NULL`),
     index('box_office_passes_account').on(t.accountId).where(sql`account_id IS NOT NULL`),
     index('box_office_passes_type').on(t.passTypeId, t.state),
+    index('box_office_passes_price').on(t.passPriceId),
     uniqueIndex('box_office_passes_line').on(t.orderLineId).where(sql`order_line_id IS NOT NULL`),
     check('box_office_passes_state', sql`${t.state} IN ('active', 'void')`),
     check('box_office_passes_amount', sql`${t.amountMinor} >= 0`),
