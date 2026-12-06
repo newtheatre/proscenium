@@ -12,9 +12,6 @@ interface Category { id: string, name: string, description: string }
 interface TaxCode { code: string, label: string, rateBp: number }
 
 const { t } = useT()
-const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
-const { confirm } = useConfirm()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ canClaim: boolean, canRequest: boolean, claims: MyClaim[], requests: MyRequest[], lines: OfferedLine[], categories: Category[], taxCodes: TaxCode[] }>('/api/budgets/expenses', { key: 'budgets:expenses' })
 const { currency } = await useMoney()
@@ -34,19 +31,7 @@ const actions = computed(() => [
   ...(data.value?.canRequest ? [{ label: t('budgets.screens.requests.ask'), icon: 'i-lucide-hand-coins', disabled: !data.value.lines.length, onSelect: () => { asking.value = true } }] : []),
 ])
 
-async function withdraw(r: MyRequest) {
-  const sure = await confirm({ verb: t('budgets.screens.requests.withdraw'), thing: r.description, consequence: t('budgets.screens.requests.withdraw-consequence'), button: t('budgets.screens.requests.withdraw') })
-  if (!sure) return
-  try {
-    await $api(`/api/budgets/requests/${r.id}/withdraw` as string, { method: 'POST', body: {} })
-    toast.add({ title: t('budgets.screens.requests.withdrawn'), color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
-  }
-}
+const { withdraw } = useBudgetsRequestDecision(refresh)
 async function asked() {
   toast.add({ title: t('budgets.screens.requests.sent'), color: 'success' })
   await refresh()

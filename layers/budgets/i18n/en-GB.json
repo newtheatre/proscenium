@@ -528,5 +528,15 @@
   "budgets.records.category": "Budget category",
   "budgets.records.request": "Spending request",
   "budgets.records.claim-item": "Claim item",
-  "budgets.records.award": "Funding award"
+  "budgets.records.award": "Funding award",
+  "budgets.screens.approvals.open-budget": "Open the budget",
+  "budgets.screens.approvals.approve-this": "{action}: {request}",
+  "budgets.screens.request.budget": "Budget",
+  "budgets.screens.request.asked-by": "Asked by",
+  "budgets.screens.request.nobody": "No longer kept",
+  "budgets.screens.request.asked-on": "Asked on",
+  "budgets.screens.request.line-tab": "The line",
+  "budgets.screens.request.line-title": "{line} in {budget}",
+  "budgets.screens.request.decided-because": "Note from whoever decided",
+  "budgets.screens.request.set-aside": "Set aside until {day}."
 }
