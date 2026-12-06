@@ -74,7 +74,6 @@ const facts = computed(() => {
         >
           <RecordList
             :label="t('rehearsals.mine.running-order')"
-            flush
           >
             <RecordListItem
               v-for="u in call.order"

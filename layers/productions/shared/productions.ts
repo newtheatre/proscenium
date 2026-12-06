@@ -79,7 +79,7 @@ export interface TeamPage {
   underEighteen: string[]
 }
 
-export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }
+export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, over: boolean, positions: string[] }
 
 export interface Workspace {
   production: { id: string, slug: string, title: string, moved: boolean }
@@ -148,7 +148,8 @@ export interface TaskRow {
 export interface TaskPage {
   tasks: TaskRow[]
   canManage: boolean
-  templates: { id: string, name: string }[]
+  /** Live templates; `duplicates` are its items' titles this production already has from another template (PD-47). */
+  templates: { id: string, name: string, duplicates: string[] }[]
   positions: { id: string, name: string }[]
   team: { accountId: string, name: string }[]
   departments: { id: string, name: string }[]

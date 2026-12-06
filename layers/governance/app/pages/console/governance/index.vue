@@ -1,15 +1,25 @@
 <!-- Committee (part 5): the screen a secretary opens in August. Each body with its posts in order, who
-     holds each and until when, what is empty, and whose name is not shown publicly. -->
+     holds each and until when, who takes over next, what is empty, and whose name is not shown
+     publicly. A body's settings open in a side panel (`?body=<id>`); archived bodies fold away below. -->
 <script setup lang="ts">
 import type { CommitteeBody } from '../../../../server/committee'
+import type { BodyRow } from '../../../../shared/governance'
 
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
-const { data, status, error, refresh } = await useAPI<{ bodies: CommitteeBody[], mayManageBodies: boolean }>('/api/governance/committee', { key: 'governance:committee' })
+const route = useRoute()
+const { data, status, error, refresh } = await useAPI<{ bodies: CommitteeBody[], archived: BodyRow[], mayManageBodies: boolean }>('/api/governance/committee', { key: 'governance:committee' })
 const dialogs = useTemplateRef('dialogs')
 const creatingBody = ref(false)
-const bodyTo = (id: string) => `/console/governance/bodies/${encodeURIComponent(id)}`
+const showArchived = ref(false)
+const settingsOf = ref<string | null>(typeof route.query.body === 'string' ? route.query.body : null)
+const settingsOpen = computed({ get: () => !!settingsOf.value && !!data.value?.mayManageBodies, set: (v) => { if (!v) settingsOf.value = null } })
+const panelBody = computed(() => {
+  const d = data.value
+  return d?.bodies.find(b => b.body.id === settingsOf.value)?.body ?? d?.archived.find(b => b.id === settingsOf.value) ?? null
+})
+const panelPosts = computed(() => data.value?.bodies.find(b => b.body.id === settingsOf.value)?.posts ?? [])
 </script>
 
 <template>
@@ -53,11 +63,13 @@ const bodyTo = (id: string) => `/console/governance/bodies/${encodeURIComponent(
                 @click="dialogs?.add(b.body.id)"
               />
               <UButton
+                v-if="d.mayManageBodies"
                 color="neutral"
                 variant="ghost"
-                :to="bodyTo(b.body.id)"
-                :label="t('governance.committee.open-body')"
-                :aria-label="t('governance.committee.open-body-named', { body: b.body.name })"
+                icon="i-lucide-settings-2"
+                :label="t('governance.body-panel.open')"
+                :aria-label="t('governance.body-panel.open-named', { body: b.body.name })"
+                @click="settingsOf = b.body.id"
               />
             </template>
             <GovernancePostRows
@@ -71,7 +83,32 @@ const bodyTo = (id: string) => `/console/governance/bodies/${encodeURIComponent(
               @edit="p => dialogs?.edit(p)"
             />
           </PageSection>
+          <CollapsibleDivider
+            v-model:open="showArchived"
+            :label="t('governance.body-panel.archived-divider')"
+            :count="d.archived.length"
+          />
+          <RecordList
+            v-if="showArchived && d.archived.length"
+            :label="t('governance.body-panel.archived-divider')"
+          >
+            <RecordListItem
+              v-for="b in d.archived"
+              :key="b.id"
+              icon="i-lucide-landmark"
+              :name="b.name"
+              :description="b.description ?? undefined"
+              muted
+              @select="settingsOf = b.id"
+            />
+          </RecordList>
         </div>
+        <GovernanceBodyPanel
+          v-model:open="settingsOpen"
+          :body="panelBody"
+          :posts="panelPosts"
+          @changed="refresh()"
+        />
         <GovernanceBodyDialog
           v-model:open="creatingBody"
           @saved="refresh()"

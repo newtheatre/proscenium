@@ -152,7 +152,7 @@ Only an awarded application takes money and owes reports; a declined or withdraw
 - **GR3. Stopping.** A planned, drafting or submitted application can be withdrawn with a reason; a submitted one withdrawn says the funder was told.
 - **GR4. The award.** The awarded amount may differ from the amount asked. Conditions are kept as text and shown on the fund it is credited to, so spending staff see them.
 - **GR5. Money.** A payment from the funder is recorded through Payments' bank receipt service, posts M7 and raises `received_minor`. Receiving more than the award asks for confirmation and a reason. A grant is never a donation and never carries Gift Aid.
-- **GR6. Reports owed.** On award, staff add each report the funder asks for. A due report reminds the lead `fundraising.grants.report-notice` before `due_on`; an overdue one shows on the overview and in a health check. A report is marked sent, with the date, or waived, with a reason.
+- **GR6. Reports owed.** On award, staff add each report the funder asks for. A due report reminds the lead `fundraising.grants.report-notice` before `due_on`; an overdue one shows on the console home and in a health check. A report is marked sent, with the date, or waived, with a reason.
 - **GR7. Internal only.** Applications, amounts asked and declines are never public. Thanking a funder publicly is done by recording a sponsorship with acknowledgement (S4).
 
 ## Money

@@ -1,8 +1,9 @@
-// The promotion form: its blank state, the way to and from the server's shape, and what it checks first.
+// The promotion form: its blank state, the way to and from the server's shape, and the schema it checks with.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { needs } from '../../../core/app/utils/needs'
 import { blankBatch, batchBody, type PromotionBatchForm } from '../../app/utils/promotion-batches'
-import { blankPromotion, promotionAsForm, promotionBody, promotionErrors, type Promotion, type PromotionForm } from '../../app/utils/promotion-form'
+import { blankPromotion, promotionAsForm, promotionBody, type Promotion, type PromotionForm } from '../../app/utils/promotion-form'
+import { PROMOTION_LIMITS, promotionCodeText, promotionFormProblems } from '../../shared/promotion-checks'
 import { ANY_IN_SCOPE, fieldOptions, pickInScope, savedScope, shownFields, type PromotionFormTarget, type PromotionKind } from '../../app/utils/promotion-targets'
 
 vi.stubGlobal('translate', (key: string) => key)
@@ -147,16 +148,25 @@ describe('promotionBody', () => {
   })
 })
 
-describe('promotionErrors', () => {
+describe('the form\'s schema', () => {
   const valid = (over: Partial<PromotionForm> = {}): PromotionForm => ({ ...blankPromotion('ticket'), name: 'Offer', codes: [{ code: 'SPRING', maxUses: null }], ...over })
-  const names = (f: PromotionForm, batched = false) => promotionErrors(f, batched).map(e => e.name)
+  const problems = (f: PromotionForm, batched = false) => promotionFormProblems(f, { batched })
+  const names = (f: PromotionForm, batched = false) => problems(f, batched).map(e => e.name)
 
   it('accepts a complete form', () => {
-    expect(promotionErrors(valid(), false)).toEqual([])
+    expect(problems(valid())).toEqual([])
   })
 
-  it('asks for a name', () => {
-    expect(names(valid({ name: '  ' }))).toContain('name')
+  it('asks for a name, and holds the name, label and note to the route\'s lengths', () => {
+    expect(names(valid({ name: '  ' }))).toEqual(['name'])
+    expect(names(valid({ name: 'x'.repeat(PROMOTION_LIMITS.name + 1) }))).toEqual(['name'])
+    expect(names(valid({ label: 'x'.repeat(PROMOTION_LIMITS.label + 1) }))).toEqual(['label'])
+    expect(names(valid({ note: 'x'.repeat(PROMOTION_LIMITS.note + 1) }))).toEqual(['note'])
+  })
+
+  it('holds the limits to the route\'s bounds', () => {
+    expect(names(valid({ maxUses: 0, maxPerSale: PROMOTION_LIMITS.perSale + 1, maxPerPerson: PROMOTION_LIMITS.perPerson + 1 }))).toEqual(['maxUses', 'maxPerSale', 'maxPerPerson'])
+    expect(names(valid({ maxUses: 40, maxPerSale: 2, maxPerPerson: 1 }))).toEqual([])
   })
 
   it('asks for a code unless a batch will make them, and checks each one', () => {
@@ -164,8 +174,8 @@ describe('promotionErrors', () => {
     expect(names(valid({ codes: [] }), true)).toEqual([])
     expect(names(valid({ codes: [], batch: { count: 5, prefix: '' } as PromotionBatchForm }))).toEqual([])
     expect(names(valid({ codes: [], batch: { count: null, prefix: '' } }))).toEqual(['count'])
-    expect(promotionErrors(valid({ codes: [{ code: 'a$b', maxUses: null }] }), false)).toEqual([{ name: 'codes', message: 'promotions.field.code-invalid' }])
-    expect(promotionErrors(valid({ codes: [{ code: 'a b', maxUses: null }] }), false)).toEqual([{ name: 'codes', message: 'promotions.field.code-short' }])
+    expect(problems(valid({ codes: [{ code: 'a$b', maxUses: null }] }))).toEqual([{ name: 'codes', message: 'promotions.field.code-invalid' }])
+    expect(problems(valid({ codes: [{ code: 'a b', maxUses: null }] }))).toEqual([{ name: 'codes', message: 'promotions.field.code-short' }])
     expect(names(valid({ trigger: 'automatic', codes: [] }))).toEqual([])
   })
 
@@ -178,10 +188,24 @@ describe('promotionErrors', () => {
     expect(names(valid({ effect: 'multi_buy', multiBuy: 'price', buyQuantity: 3, amount: null }))).toEqual(['value'])
   })
 
-  it('needs a target, an end after the start and a complete schedule', () => {
+  it('needs a target, an end after the start and a complete schedule, all at once', () => {
     expect(names(valid({ targets: [] }))).toEqual(['targets'])
     expect(names(valid({ validFrom: 10, validUntil: 10 }))).toEqual(['validUntil'])
     expect(names(valid({ validFrom: 10, validUntil: 11 }))).toEqual([])
     expect(names(valid({ schedule: [{ days: [], from: '', until: '20:00' }, { days: ['1'], from: '18:00', until: '20:00' }] }))).toEqual(['schedule.0.days', 'schedule.0.times'])
+    expect(names(valid({ name: '', targets: [], effect: 'percent_off', percent: null }))).toEqual(['name', 'targets', 'value'])
+  })
+
+  it('words its problems through the catalogue it is given', () => {
+    expect(promotionFormProblems(valid({ codes: [] }), { batched: false, say: key => `said: ${key}` })).toEqual([{ name: 'codes', message: 'said: promotions.field.codes-needed' }])
+  })
+})
+
+describe('a code, as the route and the form both check it', () => {
+  it('takes letters, numbers, hyphens and underscores, three at least once spaces go', () => {
+    expect(promotionCodeText().safeParse('SPRING_25').success).toBe(true)
+    expect(promotionCodeText().safeParse('a$b').error?.issues.map(i => i.message)).toEqual(['promotions.field.code-invalid'])
+    expect(promotionCodeText().safeParse('a b').error?.issues.map(i => i.message)).toEqual(['promotions.field.code-short'])
+    expect(promotionCodeText().safeParse('x'.repeat(PROMOTION_LIMITS.codeLongest + 1)).success).toBe(false)
   })
 })

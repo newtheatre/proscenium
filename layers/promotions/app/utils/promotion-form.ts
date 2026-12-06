@@ -1,5 +1,5 @@
-// A promotion as the server lists it, and as its page's form holds it: the two ways between them, and
-// what the form checks before it is sent.
+// A promotion as the server lists it, and as its page's form holds it, and the two ways between them.
+// What the form checks is shared/promotion-checks.ts, with the route's own bounds.
 
 export type PromotionEffect = 'percent_off' | 'amount_off' | 'set_price' | 'multi_buy' | 'basket_amount_off'
 export type PromotionTrigger = 'automatic' | 'code' | 'staff'
@@ -115,40 +115,3 @@ export const promotionBody = (f: PromotionForm) => ({
   requirementRefs: f.trigger === 'staff' ? [] : f.requirementRefs, maxPerPerson: f.trigger === 'staff' ? null : f.maxPerPerson,
   combines: f.combines, notWithRequirements: f.notWithRequirements, needsReason: f.trigger === 'staff' && f.needsReason, validFrom: f.validFrom, validUntil: f.validUntil, schedule: f.schedule.length ? f.schedule.map(w => ({ days: w.days.map(Number).sort((a, b) => a - b), from: w.from, until: w.until })) : null, note: f.note.trim() || null,
 })
-
-const stored = (typed: string) => typed.replace(/\s+/g, '').toUpperCase()
-// `batched`: a batch of codes, made now or already, is enough on its own.
-function codeErrors(f: PromotionForm, batched: boolean) {
-  const errors: { name: string, message: string }[] = []
-  const typed = f.codes.filter(c => c.code.trim())
-  if (!typed.length && !batched) errors.push({ name: 'codes', message: translate('promotions.field.codes-needed') })
-  if (f.batch && !f.batch.count) errors.push({ name: 'count', message: translate('promotions.batch.count-needed') })
-  for (const c of typed) {
-    if (!/^[A-Za-z0-9 _-]+$/.test(c.code)) errors.push({ name: 'codes', message: translate('promotions.field.code-invalid') })
-    else if (stored(c.code).length < 3) errors.push({ name: 'codes', message: translate('promotions.field.code-short') }) // not-policy: the server's shortest code
-  }
-  return errors
-}
-function effectErrors(f: PromotionForm) {
-  const errors: { name: string, message: string }[] = []
-  if (f.effect === 'percent_off' && !f.percent) errors.push({ name: 'value', message: translate('promotions.field.value-needed') })
-  if (['amount_off', 'set_price', 'basket_amount_off'].includes(f.effect) && f.amount === null) errors.push({ name: 'value', message: translate('promotions.field.value-needed') })
-  if (f.effect === 'multi_buy') {
-    if (!f.buyQuantity || f.buyQuantity < 2) errors.push({ name: 'buyQuantity', message: translate('promotions.field.buy-needed') })
-    if (f.multiBuy === 'free' && (!f.freeQuantity || (f.buyQuantity && f.freeQuantity >= f.buyQuantity))) errors.push({ name: 'freeQuantity', message: translate('promotions.field.free-fewer') })
-    if (f.multiBuy === 'price' && !f.amount) errors.push({ name: 'value', message: translate('promotions.field.value-needed') })
-  }
-  return errors
-}
-export function promotionErrors(f: PromotionForm, batched: boolean) {
-  const errors = needs({ name: f.name.trim() })
-  if (f.trigger === 'code') errors.push(...codeErrors(f, batched || !!f.batch))
-  errors.push(...effectErrors(f))
-  if (!f.targets.length) errors.push({ name: 'targets', message: translate('promotions.field.targets-needed') })
-  if (f.validFrom && f.validUntil && f.validUntil <= f.validFrom) errors.push({ name: 'validUntil', message: translate('promotions.field.until-after') })
-  f.schedule.forEach((w, i) => {
-    if (!w.days.length) errors.push({ name: `schedule.${i}.days`, message: translate('promotions.field.schedule-days-needed') })
-    if (!w.from || !w.until) errors.push({ name: `schedule.${i}.times`, message: translate('promotions.field.schedule-times-needed') })
-  })
-  return errors
-}

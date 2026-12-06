@@ -81,7 +81,6 @@ const actions = (p: PositionRow): DropdownMenuItem[] => [
         >
           <RecordList
             :label="d.label"
-            flush
           >
             <RecordListItem
               v-for="p in d.positions"

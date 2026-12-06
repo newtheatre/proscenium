@@ -3,41 +3,7 @@
      applies to, and is limited by uses, dates and where it is sold. Each is made and changed on a
      page of its own. Retired promotions fold away. -->
 <script setup lang="ts">
-type Effect = 'percent_off' | 'amount_off' | 'set_price' | 'multi_buy' | 'basket_amount_off'
-type Trigger = 'automatic' | 'code' | 'staff'
-type Channel = 'all' | 'online' | 'till'
-type Scope = Record<string, string>
-interface Field { id: string, label: string, options: { value: string, label: string, parent?: string }[], parent?: string, needsParent?: boolean }
-interface Kind { kind: string, label: string, fields: Field[] }
-interface Code { id: string, code: string, maxUses: number | null, used: number, active: boolean, note: string | null }
-interface Target { role: 'applies' | 'requires', kind: string, scope: Scope, quantity: number, words: string | null }
-interface Promotion {
-  id: string
-  name: string
-  label: string
-  trigger: Trigger
-  effect: Effect
-  value: number
-  buyQuantity: number | null
-  freeQuantity: number | null
-  channel: Channel
-  validFrom: number | null
-  validUntil: number | null
-  schedule: Window[] | null
-  minSpendMinor: number | null
-  maxUses: number | null
-  used: number
-  countBy: 'item' | 'sale'
-  maxPerSale: number | null
-  combines: boolean
-  notWithRequirements: boolean
-  needsReason: boolean
-  active: boolean
-  note: string | null
-  codes: Code[]
-  targets: Target[]
-}
-interface Listing { rows: Promotion[], kinds: Kind[] }
+interface Listing { rows: Promotion[], kinds: PromotionKind[] }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -47,8 +13,6 @@ const { money } = await useMoney()
 const { dateTime } = useDates()
 const { data, status, error, refresh } = await useAPI<Listing>('/api/promotions', { key: 'promotions:list' })
 
-/** A window of the week a promotion runs in: ISO weekdays (1 is Monday) and times as HH:MM. */
-interface Window { days: number[], from: string, until: string }
 const kindOf = (kind: string) => data.value?.kinds.find(k => k.kind === kind)
 const active = computed(() => (data.value?.rows ?? []).filter(p => p.active))
 const retired = computed(() => (data.value?.rows ?? []).filter(p => !p.active))
@@ -68,7 +32,7 @@ function effectWords(p: Pick<Promotion, 'effect' | 'value' | 'buyQuantity' | 'fr
 }
 // The codes and the count of uses are drawn apart from this line: codes as badges, uses where the row ends.
 function describe(p: Promotion) {
-  const said = (x: Target) => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)
+  const said = (x: PromotionTarget) => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)
   const on = p.targets.filter(x => x.role === 'applies').map(said).join('; ')
   const needs = p.targets.filter(x => x.role === 'requires').map(x => (x.quantity > 1 ? t('promotions.words.times', { count: x.quantity, what: said(x) }) : said(x))).join('; ')
   return [

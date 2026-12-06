@@ -87,6 +87,8 @@ export default defineModule({
   tables: { ...tables, compArrangements },
 
   points: {
+    // CO-51: the company an accepted entry's proposal named. Programme planning contributes it.
+    'companies.entry-company': point({ kind: 'code', contract: 'entry-company' }),
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
     // Part 13: the selling module that issues complimentary tickets a company's contacts ask for.
@@ -127,6 +129,8 @@ export default defineModule({
   },
 
   contributes: {
+    // PP-43, CO-53: an accepted entry under My entries links to its engagement.
+    'programme-planning.entry-links': [{ id: 'companies.visit', file: 'visit' }],
     // IE-25: an approved settlement drafted as a bill or invoice, and a company as who it is made out to.
     'invoicing.line-owner': [{ id: 'companies' }],
     'invoicing.counterparty': [{ id: 'companies' }],

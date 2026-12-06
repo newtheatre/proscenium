@@ -32,6 +32,7 @@ interface View {
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -86,6 +87,9 @@ const share = (l: Line) => l.figures.budgetedMinor ? Math.min(100, Math.round(10
 function complain(e: unknown) {
   const r = toRefusal(e)
   toast.add({ title: r.reason, description: r.remedy, color: 'error' })
+}
+async function renameBudget(name: string) {
+  await $api(`/api/budgets/budgets/${id.value}` as string, { method: 'PATCH', body: { name } })
 }
 async function reload() {
   await Promise.all([refresh(), refreshNuxtData('budgets:list')])
@@ -152,7 +156,7 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
 <template>
   <PageFrame
     :title="b?.name ?? t('budgets.navigation.budgets.label')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
+    :trail="budgetsCrumb"
   >
     <template
       v-if="b"
@@ -244,7 +248,6 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
         >
           <RecordList
             :label="t('budgets.screens.budget.funds')"
-            flush
           >
             <RecordListItem
               v-for="s in data.subBudgets"
@@ -301,8 +304,9 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
     <BudgetsRenameDialog
       v-if="b"
       v-model:open="renaming"
-      :budget-id="b.id"
       :name="b.name"
+      :label="t('budgets.screens.new.name')"
+      :save-name="renameBudget"
       @renamed="reload()"
     />
   </PageFrame>

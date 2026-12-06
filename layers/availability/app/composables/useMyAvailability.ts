@@ -1,7 +1,7 @@
 // My availability (S1): the days in view, painting strokes as entries or into the pattern, and the
 // person's entries and requests. Asks once per visit whether painting a pattern day means just that day.
 import { today as todayIn } from '@internationalized/date'
-import { addDays, clockOf, DAY_MINUTES, mondayOf, type Commitment, type Day, type ImportedBlock } from '../../shared/grid'
+import { addDays, clockOf, DAY_MINUTES, type Commitment, type Day, type ImportedBlock } from '../../shared/grid'
 import type { Level, Unmarked } from '../../shared/levels'
 
 export type Tool = Level | 'clear'
@@ -44,7 +44,8 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
     const q = route.query.from
     return typeof q === 'string' && DATE.test(q) ? q : options.home?.value ?? todayIn(dates.zone.value).toString()
   })
-  const from = computed(() => phone.value ? asked.value : mondayOf(asked.value))
+  // A rolling week (three days on a phone) from the day asked, so today is the first day shown.
+  const from = asked
   const query = computed(() => ({ from: from.value, to: addDays(from.value, length.value - 1) }))
   // The range is in the key: a phone's range is known only after mount, and during hydration a fixed key is served from the server's (desktop) payload.
   const { data, status, error, refresh } = await useAPI<Mine>('/api/availability/me', { key: computed(() => `availability:me:${query.value.from}:${query.value.to}`), query, watch: [query] })

@@ -308,15 +308,25 @@ export async function listInvoices(read: ListRead, words: string[], may: { send:
   }
 }
 
+/** Sending an issued invoice out, and copying its payment link while something is owed (IE-11a). */
+function outgoingPowers(invoice: Invoice, issues: boolean) {
+  const out = issues && invoice.direction === 'out' && invoice.kind === 'invoice'
+  return {
+    canSend: out && (invoice.state === 'open' || invoice.state === 'closed') && !!invoice.billToEmail,
+    canCopyLink: out && invoice.state === 'open',
+  }
+}
+
 /** What the viewer may do with one invoice, so the screen offers only that. */
 export async function powersOn(actor: Actor, invoice: Invoice) {
   const on = { type: 'invoicing.invoice', id: invoice.id }
+  const issues = (await can(actor, 'invoicing.invoice.issue', on)).allowed
   return {
     canEdit: invoice.state === 'draft' && !invoice.sourceModule && (await can(actor, 'invoicing.invoice.draft')).allowed,
-    canAmend: invoice.state !== 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
+    canAmend: invoice.state !== 'draft' && issues,
     canDelete: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.draft')).allowed,
-    canIssue: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
+    canIssue: invoice.state === 'draft' && issues,
     canRecordPayment: invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,
-    canSend: invoice.direction === 'out' && invoice.kind === 'invoice' && (invoice.state === 'open' || invoice.state === 'closed') && !!invoice.billToEmail && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
+    ...outgoingPowers(invoice, issues),
   }
 }

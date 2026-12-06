@@ -3,6 +3,7 @@
 import { and, count, like, sql, type SQL } from 'drizzle-orm'
 import { first, nowMs, useDb, useSetting } from '#kit'
 import { courses } from './db/schema'
+import { requestCounts } from './requests'
 import { waysToLearn, type StepKind } from '../shared/states'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -40,7 +41,7 @@ export async function courseRows(read: CourseRead, q: string) {
   return { rows: rows.map(({ kinds, ...r }) => ({ ...r, preparing: !!r.preparing, ways: waysToLearn(JSON.parse(kinds) as StepKind[]) })), total }
 }
 
-export interface CourseOverview { holders: number, lapsing: number, nextSession: { id: string, startsAt: number } | null }
+export interface CourseOverview { holders: number, lapsing: number, nextSession: { id: string, startsAt: number } | null, requests: number }
 
 /** The figures over K2's tabs. */
 export async function courseOverview(courseId: string): Promise<CourseOverview> {
@@ -55,5 +56,6 @@ export async function courseOverview(courseId: string): Promise<CourseOverview> 
     'SELECT id, starts_at AS startsAt FROM training_sessions WHERE course_id = ?1 AND starts_at >= ?2 AND status IN (\'unpublished\', \'published\') ORDER BY starts_at LIMIT 1',
     courseId, at,
   )
-  return { holders: held?.holders ?? 0, lapsing: held?.lapsing ?? 0, nextSession: next ?? null }
+  const asked = await requestCounts([courseId])
+  return { holders: held?.holders ?? 0, lapsing: held?.lapsing ?? 0, nextSession: next ?? null, requests: asked.get(courseId) ?? 0 }
 }

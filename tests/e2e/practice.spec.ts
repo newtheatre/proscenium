@@ -27,6 +27,9 @@ test.describe('an administrator checking a practice', () => {
     await visit(page, '/practice')
     await expect(page.getByText('Checking as an administrator')).toBeVisible()
     await framed(page)
+    // Each card sits under the live screen it opens, named as the live hub names it (PM-S1).
+    const screen = page.getByRole('region', { name: 'Sample door' })
+    await expect(screen.getByRole('heading', { level: 3, name: 'Practise the sample door' })).toBeVisible()
     const card = page.getByRole('listitem').filter({ hasText: 'Practise the sample door' })
     await card.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
@@ -69,6 +72,8 @@ test.describe('an administrator checking a practice', () => {
     await visit(page, '/practice/gallery.door?ended=1')
     await framed(page)
     await expect(page.getByText(/You left practice|This practice has ended/)).toBeVisible()
+    // No course opened this practice to the administrator, so the way back is the practice list alone.
+    await expect(page.getByRole('link', { name: 'Back to My training' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Start again' }).click()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
     // On a phone the banner keeps its count in full, clear of the panel button (practice review 4.5).
@@ -81,6 +86,23 @@ test.describe('an administrator checking a practice', () => {
     await page.getByRole('button', { name: 'Practice panel' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Leave practice' }).click()
     await expect(page).toHaveURL(/\/live$/)
+  })
+})
+
+test.describe('a trainee whose course opened the practice', () => {
+  test.use(as(['core.practice.manage', 'gallery.sample.view', 'gallery.sample.manage']))
+
+  test('is offered the way back to My training when it ends', async ({ page }) => {
+    await page.route('**/api/core/practice', async (route) => {
+      const list = await (await route.fetch()).json() as { scenarios: { id: string, openedBy: unknown }[] }
+      for (const s of list.scenarios) if (s.id === 'gallery.door') s.openedBy = { course: 'Door induction', lesson: 1 }
+      await route.fulfill({ json: list })
+    })
+    await visit(page, '/practice/gallery.door?ended=1')
+    await expect(page.getByText(/You left practice|This practice has ended/)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Back to My training' })).toHaveAttribute('href', '/members/training')
+    await expect(page.getByRole('link', { name: 'Back to practice' })).toBeVisible()
+    await noViolations(page)
   })
 })
 

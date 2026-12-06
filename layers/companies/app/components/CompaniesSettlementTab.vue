@@ -144,7 +144,6 @@ function recorded(paid: boolean) {
       >
         <RecordList
           :label="t('companies.settlements.earlier')"
-          flush
         >
           <RecordListItem
             v-for="v in earlier"

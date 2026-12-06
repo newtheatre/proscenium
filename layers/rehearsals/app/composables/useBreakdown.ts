@@ -36,6 +36,7 @@ export async function useBreakdown(productionId: () => string) {
   })
   const isIn = (unitId: string, accountId: string) => members.value.get(unitId)?.has(accountId) ?? false
   const countOf = (unitId: string) => members.value.get(unitId)?.size ?? 0
+  const membersOf = (unitId: string) => [...members.value.get(unitId)?.keys() ?? []]
 
   const saving = ref<string | null>(null)
   async function toggle(unitId: string, accountId: string) {
@@ -55,5 +56,5 @@ export async function useBreakdown(productionId: () => string) {
     return made
   }
 
-  return { ...fetched, castOnly, hasCast, people, columns, isIn, countOf, toggle, saving, importLines }
+  return { ...fetched, castOnly, hasCast, people, columns, isIn, countOf, membersOf, toggle, saving, importLines }
 }

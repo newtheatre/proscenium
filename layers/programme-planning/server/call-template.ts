@@ -18,7 +18,10 @@ const credit = { 'team': 'team', 'team.name': 'team-name', 'team.role': 'team-ro
 const SECTIONS = ['Cast', 'Creative team', 'Production team', 'Crew', 'Band'].map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label }))
 const KINDS = [{ id: 'can', label: 'It can play then' }, { id: 'cannot', label: 'It cannot play then' }, { id: 'prefer', label: 'It would rather play then' }]
 
-interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string }
+interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string, company?: boolean }
+
+// FP-1: the festival's call asks who is applying, so acceptance finds or makes that company rather than one in the applicant's name.
+const COMPANY = q('company', 'text.short', 'Company or society', { help: 'The society or company the act is from. Leave it blank if it is just you.' })
 
 export function callTemplate(w: Wording) {
   return {
@@ -34,6 +37,7 @@ export function callTemplate(w: Wording) {
           title: w.what,
           items: [
             q('title', 'text.short', 'What is it called?', { required: true }),
+            ...(w.company ? [COMPANY] : []),
             q('pitch', 'text.long', 'Tell us about it', { required: true, dataClass: 'free-text' }),
             q('minutes', 'number', 'How long does it run, in minutes, including any interval?', whole(1, ENTRY_LIMITS.minutes)),
             q('wanted', 'number', w.wanted, whole(1, ENTRY_LIMITS.wanted)),
@@ -88,7 +92,7 @@ export function callTemplate(w: Wording) {
           { key: 'arrive', from: 'received', to: 'considering', label: 'Put it on the board', who: 'system', when: { left: { answer: 'title' }, op: 'answered' }, actions: [{ id: 'make_entry', ...make }] },
           { key: 'return', from: 'considering', to: 'returned', label: 'Ask for changes', who: 'staff' },
           { key: 'resubmit', from: 'returned', to: 'considering', label: 'Send the changes', who: 'submitter', actions: [{ id: 'update_entry', ...make }] },
-          { key: 'accept', from: 'considering', to: 'accepted', label: 'Accept', who: 'staff', actions: [{ id: 'accept_entry', action: 'programme-planning.accept-entry', map: credit }] },
+          { key: 'accept', from: 'considering', to: 'accepted', label: 'Accept', who: 'staff', actions: [{ id: 'accept_entry', action: 'programme-planning.accept-entry', map: w.company ? { ...credit, company: 'company' } : credit }] },
           { key: 'decline', from: 'considering', to: 'declined', label: 'Decline', who: 'staff' },
         ],
       },

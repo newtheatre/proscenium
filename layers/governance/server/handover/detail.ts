@@ -25,6 +25,8 @@ export interface PackDetail extends PackListRow {
   access: PackAccess
 }
 
+const DOCUMENTS_SECTION = 'governance.documents'
+
 const label = (id: string | null) => id ? accountLabel(id) : Promise.resolve(null)
 
 export async function listRow(pack: PackRow): Promise<PackListRow> {
@@ -53,7 +55,9 @@ async function incoming(pack: PackRow): Promise<string | null> {
 
 export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetail> {
   await requireAccess(actor, pack, 'read')
-  const documents = (await listDocuments('d.owner_post_id = ? AND d.retired_at IS NULL', pack.postId)).map(d => ({ id: d.id, title: d.title, state: d.state }))
+  // One documents list: the live one while the pack is written; once ready, the frozen section alone.
+  const open = pack.state === 'open'
+  const documents = open ? (await listDocuments('d.owner_post_id = ? AND d.retired_at IS NULL', pack.postId)).map(d => ({ id: d.id, title: d.title, state: d.state })) : []
   return {
     ...await listRow(pack),
     incoming: await incoming(pack),
@@ -63,7 +67,7 @@ export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetai
     notes: await notes(pack.id),
     attachments: await attachmentsOf(pack.id),
     documents,
-    sections: await sectionsFor(actor, pack),
+    sections: (await sectionsFor(actor, pack)).filter(s => !open || s.section !== DOCUMENTS_SECTION),
     access: await packAccess(actor, pack),
   }
 }

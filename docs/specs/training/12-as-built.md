@@ -387,6 +387,28 @@ This replaces the old system's prerequisites, but as advice only: nothing is ref
 - **Saving.** K1's "New course" and K2's "Edit details" offer the category, or none. The insert or update carries the predicate that the term is a live term of this vocabulary, so a retired term or another vocabulary's is refused `training.course.bad-category` (422 by the unit); a course keeps a category retired since it was given, as long as the change leaves it alone.
 - **Lists.** K1 has a Category column and filter; M2 filters by category and names it on each course. The catalogue row carries `category: { id, label } | null`, labelled from retired terms too.
 
+## Asking for a course and a course's length, 6 December 2026
+
+From the third UI/UX pass's proposals. Both need the migration `training-course-requests`.
+
+- **"Ask for this course" (M3).** Where the next step needs a session and none is planned, the primary
+  action is "Ask for this course" (`POST /api/training/courses/:id/requests`, ability
+  `training.place.book`). It writes one open request a person and course; asking again changes
+  nothing, and asking while a session of the course is published and still to come is refused
+  `training.course-request.session-open` (409). The course route answers `requestedAt`, and M3 then
+  says "You asked for this course on ...". The line with no request now reads "No sessions are planned
+  yet. Ask for this course and you will be told when the next one is."
+- **The count.** M7's teaching route answers `requests: { courseId, title, slug, count }[]` for the
+  courses the reader trains, shown under "Asked for"; K2's overview answers `requests`, shown as the
+  fact "Asked for a session" while it is above nought.
+- **Told when a session is published.** Publishing a session answers every open request for its course
+  and sends each person `training.course-session-published` (email and inbox, linking to the session),
+  in the publishing unit. A later session tells nobody again until someone asks again.
+- **A course's length (M2, M3).** `PUT /api/training/courses/:id/steps` takes an optional
+  `durationMinutes` (1 to 6,000, or null to clear; left out, it stays) for the version in preparation,
+  edited on K2's step editor. A course answers `durationMinutes` from its live version; M2 adds "About
+  20 minutes" to the row's description and M3 a "Takes" fact. Whole hours read "About 2 hours".
+
 ## UI/UX pass (5 December 2026)
 
 - **One session per session step (S6, amended).** Attendance signs off the person's next session step
@@ -420,3 +442,14 @@ This replaces the old system's prerequisites, but as advice only: nothing is ref
 - **M10** shows a progress bar under "3 of 4". The section it opens on (the first not yet reached) is now
   worked out the same on the server as in the browser; before, the server always rendered the first.
 - **M2** says "Start any time" for a course with no session to come to and no online step.
+
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Courses to take first, judged at the session (M4).** The session route answers `firstGaps`: each
+  course to take first (not a draft) that the reader will not hold when the session starts, with
+  `lapses` when they hold it now but it runs out before then. A course they have a booked place for at
+  an earlier published session of it is not a gap. M4 shows them above the facts, as advice, while the
+  person has no place or a booked or waiting one and does not hold the course itself.
+- **Withdrawing evidence asks first (M5).** "Withdraw" opens a confirmation naming the certificate or
+  declaration and saying it cannot be put back; there is still no Undo, because nothing on the server
+  reverses a withdrawal.

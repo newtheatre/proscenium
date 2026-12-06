@@ -141,19 +141,48 @@ export interface PublicResult {
   challengesOpen: number
   /** EL-25: while provisional, when its challenge window ends. */
   challengeUntil: number | null
+  /** A motion's votes for, against and abstaining, from its count or its show of hands; null for seats. */
+  figures: MotionFigures | null
+}
+
+export interface MotionFigures { for: number, against: number, abstain: number }
+
+/** Each motion result's figures, set-wise: the counts' first stage, or each show of hands' latest tally. */
+async function motionFigures(motions: { resultId: string, contestId: string, countId: string | null }[]): Promise<Map<string, MotionFigures>> {
+  const out = new Map<string, MotionFigures>()
+  if (!motions.length) return out
+  const counted = motions.filter(m => m.countId)
+  const [counts, tallies] = await Promise.all([
+    all<{ id: string, stages: string }>('SELECT id, stages FROM elections_counts WHERE id IN (SELECT value FROM json_each(?1))', JSON.stringify(counted.map(m => m.countId))),
+    all<MotionFigures & { contestId: string }>(`SELECT t.contest_id AS contestId, t."for", t.against, t.abstain FROM elections_tallies t
+      WHERE t.contest_id IN (SELECT value FROM json_each(?1))
+        AND NOT EXISTS (SELECT 1 FROM elections_tallies n WHERE n.contest_id = t.contest_id AND (n.created_at > t.created_at OR (n.created_at = t.created_at AND n.id > t.id)))`,
+    JSON.stringify(motions.filter(m => !m.countId).map(m => m.contestId))),
+  ])
+  const totals = new Map(counts.map((c) => {
+    const first = (JSON.parse(c.stages) as { totals?: { yes: number, no: number, abstain: number } }[])[0]?.totals
+    return [c.id, first ? { for: first.yes, against: first.no, abstain: first.abstain } : null] as const
+  }))
+  for (const m of motions) {
+    const found = m.countId ? totals.get(m.countId) : tallies.find(t => t.contestId === m.contestId)
+    if (found) out.set(m.resultId, { for: found.for, against: found.against, abstain: found.abstain })
+  }
+  return out
 }
 
 /** Screen 9: each contest's live result, or its void one, with the elected by ballot name. */
 export async function resultsOf(election: ElectionRow): Promise<{ results: PublicResult[], turnout: number | null, eligible: number | null }> {
-  const rows = await all<{ resultId: string, contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null, applied: number, subjectRef: string | null, challengesOpen: number, declaredAt: number | null }>(
-    `SELECT r.id AS resultId, r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason,
+  const rows = await all<{ resultId: string, contestId: string, countId: string | null, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null, applied: number, subjectRef: string | null, challengesOpen: number, declaredAt: number | null }>(
+    `SELECT r.id AS resultId, r.contest_id AS contestId, r.count_id AS countId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason,
         r.applied, c.subject_ref AS subjectRef, r.challenges_open AS challengesOpen, r.declared_at AS declaredAt
        FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ? ORDER BY c.sort_order, c.id, r.state = 'void', r.created_at`, election.id)
   const names = new Map((await all<{ id: string, ballotName: string, erased: number }>(`SELECT n.id, n.ballot_name AS ballotName,
       EXISTS (SELECT 1 FROM core_accounts a WHERE a.id = n.account_id AND a.anonymised_at IS NOT NULL) AS erased
     FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n]))
-  const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, declaredAt, ...r }) => ({
+  const figures = await motionFigures(rows.filter(r => r.kind === 'motion'))
+  const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, declaredAt, countId: _count, ...r }) => ({
     ...r,
+    figures: figures.get(r.resultId) ?? null,
     challengeUntil: r.state === 'provisional' && declaredAt !== null ? declaredAt + election.challengeForSeconds * SECOND : null, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate, applied: !!r.applied, subject: await describeSubject(subjectRef),
     elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id)?.ballotName ?? '', ...(names.get(id)?.erased ? { former: true as const } : {}) })),
   })))

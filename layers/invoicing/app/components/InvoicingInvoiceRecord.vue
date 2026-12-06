@@ -41,6 +41,7 @@ export interface InvoiceView {
   pdfUrl: string | null
   sends: { id: string, step: 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual', at: number }[]
   canSend: boolean
+  canCopyLink: boolean
   canEdit: boolean
   canAmend: boolean
   canDelete: boolean
@@ -101,7 +102,6 @@ const sent = computed(() => props.view.sends.map(s => ({ date: dateTime(s.at), t
     <PageSection :title="t('invoicing.screens.draft.lines')">
       <RecordList
         :label="t('invoicing.screens.draft.lines')"
-        flush
       >
         <RecordListItem
           v-for="l in view.lines"
@@ -125,7 +125,6 @@ const sent = computed(() => props.view.sends.map(s => ({ date: dateTime(s.at), t
     >
       <RecordList
         :label="t('invoicing.screens.invoices.payments')"
-        flush
       >
         <RecordListItem
           v-for="a in view.allocations"

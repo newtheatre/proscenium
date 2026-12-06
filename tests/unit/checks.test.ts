@@ -109,6 +109,23 @@ describe('figure help (REP-17)', () => {
   })
 })
 
+describe('names of record kinds', () => {
+  const registry = { settings: new Map(), settingRules: new Map(), abilities: new Map(), settingPages: new Map(), records: new Map([['x-tally.count', { module: 'x-tally', decl: {} }]]) }
+  const problems = (strings: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'records-'))
+    mkdirSync(join(root, 'i18n'), { recursive: true })
+    writeFileSync(join(root, 'i18n', 'en-GB.json'), JSON.stringify({ 'x-tally.module.name': 'Tally', 'x-tally.module.description': 'Counts', ...strings }, null, 2))
+    return checkTranslations([{ found: { root: relative(ROOT, root) }, manifest: { id: 'x-tally' }, handlers: {} } as any], registry)
+  }
+
+  it('lets a module name a kind of record it declares, for the audit log', () => {
+    expect(problems({ 'x-tally.records.count': 'Count' })).toEqual([])
+  })
+  it('refuses a name for a kind of record nobody declares', () => {
+    expect(problems({ 'x-tally.records.tally': 'Tally' }).join('\n')).toContain('"x-tally.records.tally" is not used by any declaration')
+  })
+})
+
 describe('counts of changed rows', () => {
   it('allows a test against nought and refuses an exact count', async () => {
     const { exactChangeCounts } = await import('../../scripts/checks/source')
@@ -265,7 +282,7 @@ describe('the interface check, read as a tree of tags', () => {
     expect(templateProblems('page.vue', source).map(p => p.line)).toEqual([7, 9])
   })
 
-  it('wants a list that fills a section flush, and a skeleton hidden from screen readers', async () => {
+  it('refuses flush on a list that is all of a section, which is flush already, and a skeleton screen readers read', async () => {
     const { templateProblems } = await import('../../scripts/checks/template')
     const source = [
       '<template>',
@@ -273,16 +290,16 @@ describe('the interface check, read as a tree of tags', () => {
       '    <template #actions>',
       '      <UButton label="Add" />',
       '    </template>',
-      '    <RecordList>',
+      '    <RecordList flush>',
       '      <RecordListItem name="One" />',
       '    </RecordList>',
       '  </PageSection>',
       '  <PageSection title="Flush">',
-      '    <SortableList flush />',
+      '    <SortableList :flush="wide" />',
       '  </PageSection>',
       '  <PageSection title="Two things">',
       '    <p>Intro</p>',
-      '    <RecordList />',
+      '    <RecordList flush />',
       '  </PageSection>',
       '  <USkeleton class="h-4" />',
       '  <div aria-hidden="true">',
