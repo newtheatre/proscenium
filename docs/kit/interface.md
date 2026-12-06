@@ -659,16 +659,18 @@ const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number
   name; when it was printed; the title in the brand's heading font with an optional subtitle and a
   `#head` slot; and a rule in the brand's colour. The page's own on-screen heading and buttons take
   `print:hidden`, so the title appears once. Everything outside the sheet (the shell's header and
-  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`.
+  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`;
+  the wrappers around the sheet give up their padding, so the page's margins are its only margins.
 - **The foot**, on every page: the theatre and when it was printed on the left, "Page 1 of 3" on
   the right. Both are `@page` margin boxes (`app/utils/print.ts`), which replace the browser's own
   address and date.
 - **Paper is light.** Under `@media print` the colour tokens are reset to near-black text, firmer
   greys and `--brand-ink` (the brand's light-mode primary, written by `themeCss` for both modes), so
   a page printed from live mode's dark screens is not a dark page.
-- **Page shape.** A4 portrait by default. `orientation="landscape"` and `variant="labels"` (8 mm
-  margins, no head or foot) use named pages, so one page's shape never leaks into another's
-  printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
+- **Page shape.** A4 portrait by default, with 14 mm margins. `orientation="landscape"`,
+  `margins="narrow"` (8 mm, keeping the head and foot, for a dense chart such as the bar's allergen
+  chart) and `variant="labels"` (8 mm margins, no head or foot) use named pages, so one page's shape
+  never leaks into another's printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
   the same.
 - **`usePrint`** sets `printedAt` once mounted (so the server and the browser draw the same page),
   titles the document "title - theatre" for the PDF's file name, waits for the logo, then prints.
