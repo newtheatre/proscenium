@@ -36,6 +36,10 @@ export interface CompRow {
   decided_at: number | null
   order_id: string | null
   created_at: number
+  /** Companies part 13: the company a contact asked for, its name then and its allowance per production. */
+  company_ref: string | null
+  company_name: string | null
+  company_allowance: number | null
 }
 
 export interface CompRequestInput {
@@ -49,7 +53,7 @@ export interface CompRequestInput {
   reasonTermId: string
 }
 
-const COMP = 'SELECT id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, decided_by, decided_at, order_id, created_at FROM box_office_comp_requests'
+const COMP = 'SELECT id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, decided_by, decided_at, order_id, created_at, company_ref, company_name, company_allowance FROM box_office_comp_requests'
 
 export function compById(id: string): Promise<CompRow | null> {
   return first<CompRow>(`${COMP} WHERE id = ?`, id)

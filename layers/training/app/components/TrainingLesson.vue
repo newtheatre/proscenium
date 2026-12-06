@@ -1,8 +1,9 @@
 <!-- M10 A lesson (training-records part 5; TR-40, TR-41): one section at a time with "3 of 5", the
      section list in a drawer, Back, and Next or Done. A practice section moves on with "I've tried it"
-     unless its scenario is not open to the person. Done signs the lesson off and returns to the course. -->
+     unless its scenario is not open to the person. Done signs the lesson off and goes on to the next
+     lesson or quiz, or back to the course, saying when that completed it. -->
 <script setup lang="ts">
-const props = defineProps<{ courseId: string, stepId: string, trail: { label: string, to: string }[], back: string }>()
+const props = defineProps<{ courseId: string, courseTitle: string, stepId: string, trail: { label: string, to: string }[], back: string, onward: { title: string, to: string } | null }>()
 const { t } = useT()
 const toast = useToast()
 const { lesson, sections, current, index, last, refusal, go, next } = useLesson(() => props.courseId, () => props.stepId)
@@ -20,10 +21,13 @@ async function forward() {
   moving.value = true
   try {
     const finished = await next()
-    if (finished) {
-      toast.add({ title: t('training.lesson.finished'), color: 'success' })
-      await navigateTo(props.back)
+    if (!finished) return
+    if (finished.recordId) {
+      toast.add({ title: t('training.course.now-held', { course: props.courseTitle }), color: 'success', icon: 'i-lucide-award' })
+      return await navigateTo(props.back)
     }
+    toast.add({ title: t('training.lesson.finished'), description: props.onward ? t('training.lesson.next-up', { title: props.onward.title }) : undefined, color: 'success' })
+    await navigateTo(props.onward?.to ?? props.back)
   }
   finally {
     moving.value = false
@@ -73,9 +77,17 @@ function open(at: number) {
           v-else
           class="space-y-4"
         >
-          <p class="text-sm text-muted">
-            {{ t('training.lesson.progress', { at: index + 1, of: sections.length }) }}
-          </p>
+          <div class="space-y-2">
+            <p class="text-sm text-muted">
+              {{ t('training.lesson.progress', { at: index + 1, of: sections.length }) }}
+            </p>
+            <UProgress
+              :model-value="index + 1"
+              :max="sections.length"
+              size="sm"
+              :get-value-label="() => t('training.lesson.progress', { at: index + 1, of: sections.length })"
+            />
+          </div>
           <h2 class="text-xl font-semibold text-highlighted">
             {{ current.title }}
           </h2>

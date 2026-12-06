@@ -294,3 +294,18 @@ export interface CompAsk {
   /** Whether the company may still withdraw it or cancel its tickets (CT9). */
   cancellable: boolean
 }
+
+/** A company the person may ask complimentary tickets for, on My account (CO-49). */
+export interface MyCompTickets { companyId: string, company: string, places: number, needsApproval: boolean, endsOn: string | null }
+
+/** A company's complimentary tickets as its contacts see them (CO-49). */
+export interface CompTickets {
+  company: string
+  places: number
+  needsApproval: boolean
+  endsOn: string | null
+  note: string | null
+  issuer: boolean
+  offers: (CompOffer & { left: number })[]
+  asks: CompAsk[]
+}

@@ -31,13 +31,28 @@ function statusOf(record: RecordView | undefined, done: number): MyStatus {
   return done ? 'in-progress' : 'not-started'
 }
 
+/** Whether the person has reached a lesson section, tried a quiz or sent evidence waiting to be checked on the course. */
+async function triedAlone(courseId: string, accountId: string): Promise<boolean> {
+  return !!await first<{ x: number }>(
+    `SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM training_quiz_attempts a WHERE a.course_id = ?1 AND a.kind = 'attempt' AND a.account_id IN (${accountScopeSql('?2')}))
+      OR EXISTS (SELECT 1 FROM training_evidence e WHERE e.course_id = ?1 AND e.state = 'submitted' AND e.account_id IN (${accountScopeSql('?2')}))
+      OR EXISTS (SELECT 1 FROM training_lesson_progress p JOIN training_course_steps st ON st.id = p.step_id JOIN training_course_versions v ON v.id = st.version_id
+        WHERE v.course_id = ?1 AND p.account_id IN (${accountScopeSql('?2')}))`,
+    courseId, accountId,
+  )
+}
+
+/** Begun means any sign-off counted, even part of a step done several times, a place held, a lesson or quiz tried, or evidence sent. */
+async function hasBegun(courseId: string, accountId: string, steps: StepProgress[]): Promise<boolean> {
+  return steps.some(s => s.done > 0) || (await placesOfPerson(accountId)).some(p => p.session.courseId === courseId) || await triedAlone(courseId, accountId)
+}
+
 async function mine(course: Course, accountId: string, records: RecordView[]): Promise<MyCourse> {
   const record = records.find(r => r.courseId === course.id && r.standing !== 'superseded')
   const progress = course.liveVersionId ? await progressOn(course, accountId) : null
   const done = progress?.steps.filter(s => s.met).length ?? 0
   const held = record?.standing === 'current' || record?.standing === 'expiring'
-  // Begun means any sign-off counted, even part of a step done several times, or a place held.
-  const begun = (progress?.steps.some(s => s.done > 0) ?? false) || (await placesOfPerson(accountId)).some(p => p.session.courseId === course.id)
+  const begun = await hasBegun(course.id, accountId, progress?.steps ?? [])
   return {
     status: statusOf(record, held || !begun ? 0 : 1),
     record: record ? { id: record.id, awardedAt: record.awardedAt, expiresAt: record.expiresAt, standing: record.standing, cutReason: record.cutReason } : null,
@@ -46,7 +61,19 @@ async function mine(course: Course, accountId: string, records: RecordView[]): P
   }
 }
 
-export interface CatalogueRow { id: string, slug: string, title: string, summary: string | null, category: { id: string, label: string } | null, ways: Way[], mine: MyCourse | null }
+export interface CatalogueRow {
+  id: string
+  slug: string
+  title: string
+  summary: string | null
+  category: { id: string, label: string } | null
+  ways: Way[]
+  mine: MyCourse | null
+  /** For a course with a session step, its soonest session still taking sign-ups. */
+  nextSession: NextSession | null
+  /** Whether a step needs a session, so "no sessions planned" can be said. */
+  needsSession: boolean
+}
 
 /** M2: live courses, each with its ways to learn and the person's own standing. */
 export async function catalogue(accountId: string | undefined): Promise<CatalogueRow[]> {
@@ -58,8 +85,9 @@ export async function catalogue(accountId: string | undefined): Promise<Catalogu
   for (const { id } of courses) {
     const course = (await getCourse(id))!
     const kinds = course.liveVersionId ? (await stepsOf(course.liveVersionId)).map(s => s.kind) : []
+    const needsSession = kinds.includes('session')
     const category = course.categoryTermId && labels.has(course.categoryTermId) ? { id: course.categoryTermId, label: labels.get(course.categoryTermId)! } : null
-    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, category, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null })
+    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, category, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null, nextSession: needsSession ? await nextSessionOf(id) : null, needsSession })
   }
   return out
 }
@@ -106,10 +134,8 @@ async function evidenceAction(actor: Actor, _course: Course, step: Step): Promis
 
 /** What the person does next on a step, one builder per kind. */
 const ACTIONS: Record<StepKind, ActionBuilder> = {
-  session: async (actor, course) => {
-    const place = actor.accountId ? (await placesOfPerson(actor.accountId)).find(p => p.session.courseId === course.id) : undefined
-    return { kind: 'session', place: place ? { sessionId: place.sessionId, startsAt: place.session.startsAt, state: place.state } : null }
-  },
+  // Places are given to the session steps not yet met afterwards, in order (placeSessionSteps).
+  session: () => ({ kind: 'session', place: null }),
   practical: () => ({ kind: 'trainer' }),
   reading: (_actor, _course, step) => ({ kind: 'reading', materialUrl: step.materialUrl, materialFileId: step.materialFileId }),
   lesson: async (actor, course, step) => {
@@ -130,12 +156,27 @@ const ACTIONS: Record<StepKind, ActionBuilder> = {
 
 const actionFor = (actor: Actor, course: Course, step: Step) => ACTIONS[step.kind](actor, course, step)
 
+/**
+ * Gives the person's places to come on the course to its session steps not yet met, soonest place to
+ * the first such step, since each attended session signs off the next session step (S6).
+ */
+async function placeSessionSteps(accountId: string | undefined, courseId: string, steps: MyStep[]): Promise<void> {
+  if (!accountId) return
+  const places = (await placesOfPerson(accountId)).filter(p => p.session.courseId === courseId && (p.state === 'booked' || p.state === 'waiting'))
+  for (const step of steps) {
+    if (step.action.kind !== 'session' || step.met) continue
+    const place = places.shift()
+    if (place) step.action = { kind: 'session', place: { sessionId: place.sessionId, startsAt: place.session.startsAt, state: place.state } }
+  }
+}
+
 export interface LearnerCourse {
   course: Pick<Course, 'id' | 'slug' | 'title' | 'summary' | 'expires' | 'validFor' | 'selfSignUp'>
   ways: Way[]
   mine: MyCourse | null
   steps: MyStep[]
-  sessions: (Session & { placesLeft: number })[]
+  /** Sessions to come, each with the person's own place on it, if any. */
+  sessions: (Session & { placesLeft: number, mine: PlaceState | null })[]
   changes: { number: number, publishedAt: number | null, changeKind: string | null, changeNote: string | null }[]
 }
 
@@ -151,7 +192,9 @@ export async function learnerCourse(actor: Actor, slug: string): Promise<Learner
     const p = progress?.steps.find(s => s.stepId === step.id)
     out.push({ id: step.id, position: step.position, title: step.title, kind: step.kind, guidance: step.guidance, needed: step.timesRequired, done: p?.done ?? 0, met: p?.met ?? false, action: await actionFor(actor, course, step) })
   }
-  const sessions = (await listSessions({ courseId: course.id, from: nowMs(), unpublished: false })).map(s => ({ ...s, placesLeft: Math.max(0, s.capacity - s.placesTaken) }))
+  await placeSessionSteps(actor.accountId, course.id, out)
+  const held = new Map(actor.accountId ? (await placesOfPerson(actor.accountId)).map(p => [p.sessionId, p.state]) : [])
+  const sessions = (await listSessions({ courseId: course.id, from: nowMs(), unpublished: false })).map(s => ({ ...s, placesLeft: Math.max(0, s.capacity - s.placesTaken), mine: held.get(s.id) ?? null }))
   const changes = await all<LearnerCourse['changes'][number]>(
     'SELECT number, published_at AS publishedAt, change_kind AS changeKind, change_note AS changeNote FROM training_course_versions WHERE course_id = ? AND status != \'in-preparation\' ORDER BY number DESC',
     course.id,
@@ -270,6 +313,13 @@ export async function myTraining(accountId: string): Promise<MyTraining> {
     notApproved,
     warnBefore: await useSetting('training.records.warn-before') as number * SECOND,
   }
+}
+
+/** The person's training record for the course when they hold it now (current or running out), so a session can say so before they book (M4). */
+export async function heldNow(courseId: string, accountId: string | undefined): Promise<{ expiresAt: number | null } | null> {
+  if (!accountId) return null
+  const record = (await recordsOf(accountId)).find(r => r.courseId === courseId && (r.standing === 'current' || r.standing === 'expiring'))
+  return record ? { expiresAt: record.expiresAt } : null
 }
 
 export interface SessionTimes {

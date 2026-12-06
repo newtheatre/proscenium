@@ -570,6 +570,35 @@ export default defineModule({
         },
       },
     }, {
+      // Companies part 13 (CO-49): the contact who asked for a company, once an approver decides.
+      id: 'box-office.company-comps-issued',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets approved: {{ show }}',
+          body: 'The box office at {{ theatre }} has approved the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nThe tickets have been emailed to {{ forName }}.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
+      id: 'box-office.company-comps-declined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets not given: {{ show }}',
+          body: 'The box office at {{ theatre }} has declined the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nNo tickets have been sent. If you would like to know why, get in touch with the box office.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
       // To the address on a waiting-list place (BO-60, BO-61), through notifyAddress: a place has no account.
       id: 'box-office.waiting-list-joined',
       category: 'transactional' as const,
