@@ -88,6 +88,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             :title="t(lead.key, { date: lead.expiresAt ? day(lead.expiresAt) : '' })"
           />
           <FactStrip :facts="summary" />
+          <TrainingFirstCourses :courses="c.first" />
           <UTabs
             v-if="tabs.length > 1"
             v-model="tab"

@@ -60,6 +60,7 @@ const trail = computed(() => [
             :course-id="d.session.courseId"
             folded
           />
+          <TrainingFirstCoursesRegister :session-id="d.session.id" />
           <UAlert
             v-if="!started"
             color="neutral"
