@@ -1593,23 +1593,10 @@
       "count": 1
     }
   },
-  "layers/front-of-house/app/pages/console/front-of-house/crew-calls/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/front-of-house/app/pages/console/front-of-house/incidents/[id].vue": {
     "max-lines": {
       "count": 1
     },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/console/front-of-house/night-reports/[id].vue": {
     "vue/max-lines-per-block": {
       "count": 1
     }

@@ -15,5 +15,7 @@ export default defineRoute({
   const manage = (await can(actor, 'spaces.booking.manage', ['spaces.booking', id])).allowed
   // L7: staff see when the booker of a booking still to come is suspended or holds no standing.
   const live = manage && ['requested', 'confirmed'].includes(booking.state) && booking.endsAt > nowMs()
-  return { booking: { ...booking, links: await bookingLinks([id], actor) }, own: booking.bookedFor === actor.accountId, manage, bookerFlag: live ? await bookerFlag(booking.bookedFor) : null }
+  // A request can be decided here as well as from the list of requests; never by the person it is for (A2).
+  const decide = booking.state === 'requested' && (await can(actor, 'spaces.booking.decide', ['spaces.booking', id])).allowed
+  return { booking: { ...booking, links: await bookingLinks([id], actor) }, own: booking.bookedFor === actor.accountId, manage, decide, bookerFlag: live ? await bookerFlag(booking.bookedFor) : null }
 })
