@@ -143,13 +143,6 @@ async function place(section: Grouped, from: number, to: number) {
   if (ok) moved.value = t('core.production-credits.moved', { name: credit.creditedName, place: to + 1, count: ids.length })
   else await refresh()
 }
-function onHandleKey(event: KeyboardEvent, section: Grouped, index: number): Promise<void> | undefined {
-  const by = handleKeyMove(event)
-  if (!by) return
-  event.preventDefault()
-  const id = section.credits[index]!.id
-  return moveKeepingFocus(id, () => place(section, index, index + by))
-}
 function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
   return [
     [{ label: t('core.production-credits.edit'), icon: 'i-lucide-pencil', onSelect: () => start(c) }],
@@ -234,7 +227,6 @@ function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
                   class="cursor-grab touch-none"
                   :label="t('core.production-credits.drag', { name: c.creditedName })"
                   aria-describedby="credits-order-help"
-                  @keydown="onHandleKey($event, section, i)"
                 />
               </template>
               <StatusBadge
