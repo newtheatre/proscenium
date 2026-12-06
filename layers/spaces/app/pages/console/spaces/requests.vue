@@ -58,10 +58,7 @@ async function markAsked(row: RequestRow) {
             :key="g.id"
             :title="t(`spaces.requests.group.${g.id}`)"
           >
-            <RecordList
-              :label="t(`spaces.requests.group.${g.id}`)"
-              flush
-            >
+            <RecordList :label="t(`spaces.requests.group.${g.id}`)">
               <SpacesRequestRow
                 v-for="r in g.rows"
                 :key="r.id"
