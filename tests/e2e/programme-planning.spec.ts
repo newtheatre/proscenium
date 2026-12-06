@@ -145,16 +145,20 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   const column = page.getByRole('region', { name: `Board Hall ${RUN}` })
   const placed = page.getByRole('region', { name: 'Placed on this day' })
   const nightMusic = placed.getByRole('listitem').filter({ hasText: 'Night Music' })
+  const tray = page.getByRole('listitem').filter({ has: handle })
   // A drag is a gesture timed against the page's animation frames, so a missed one is tried again,
   // measuring afresh each time; it stops as soon as the show is placed.
   await expect(async () => {
     if (await nightMusic.count()) return
     await page.mouse.up()
-    await column.scrollIntoViewIfNeeded()
-    await expect(handle).toBeVisible()
+    // The day is taller than the window, so "if needed" could leave 09:00 and the grip off screen: put the
+    // column's top (09:00) at the top of what scrolls, then bring the tray's row into view beside it.
+    await column.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    await tray.evaluate(el => el.scrollIntoView({ block: 'nearest' }))
+    await expect(handle).toBeInViewport({ ratio: 1 })
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     const grip = (await handle.boundingBox())!
-    const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
+    const row = (await tray.boundingBox())!
     const space = (await column.boundingBox())!
     const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
     await page.mouse.move(from.x, from.y)
