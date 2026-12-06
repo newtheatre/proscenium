@@ -87,6 +87,8 @@ export interface Workspace {
   canSchedule: boolean
   canRights: boolean
   canReports: boolean
+  /** A lead: the Team tab adds, changes and sees people leave in place. */
+  canManage: boolean
   /** PD-46: for leads, the accounts under 18 today; empty for anyone else. */
   underEighteen: string[]
   tabs: { id: string, labelKey: string, component: string, order: number }[]

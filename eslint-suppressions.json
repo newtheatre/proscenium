@@ -90,14 +90,6 @@
       "count": 1
     }
   },
-  "layers/bar/app/pages/admin/modules/bar/products/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
-    }
-  },
   "layers/bar/app/pages/admin/modules/bar/stock.vue": {
     "max-lines": {
       "count": 1
@@ -125,14 +117,6 @@
     }
   },
   "layers/bar/app/pages/console/bar/stock/index.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/bar/app/pages/console/bar/stock/stocktakes/[id].vue": {
     "max-lines": {
       "count": 1
     },

@@ -425,7 +425,7 @@ export async function accessNeedsFor(unit: UnitView, actor: Actor, accountId: st
     if (!term || (purpose.uses !== 'all' && !purpose.uses.includes(term.slug))) continue
     needs.push({ key: term.slug, label: term.label, ...(purpose.note && need.note ? { note: need.note } : {}) })
   }
-  unit.audit({ action: 'read', ability, record: ['core.account', accountId], detail: { purpose: purposeId, ...(record ? { about: `${record[0]}:${record[1]}` } : {}) } })
+  unit.audit({ action: 'read', ability, record: ['core.account', accountId], detail: { purpose: purposeId, ...(record ? { aboutType: record[0], aboutId: record[1] } : {}) } })
   return { needs, companions: companionsInForce(row, app, !!(await useSetting('core.access-scheme.companions-need-verified'))) }
 }
 

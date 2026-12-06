@@ -181,8 +181,8 @@ const actions = (x: TaskRow): DropdownMenuItem[][] => [
                 variant="subtle"
               />
               <UBadge
-                v-if="x.closesWhen"
-                :label="x.ruleAvailable ? t('productions.tasks.closes-itself', { rule: ruleLabel(x.closesWhen, positions, t) }) : t('productions.tasks.rule-unavailable')"
+                v-if="x.closesWhen && x.ruleAvailable"
+                :label="t('productions.tasks.closes-itself', { rule: ruleLabel(x.closesWhen, positions, t) })"
                 color="neutral"
                 variant="outline"
               />

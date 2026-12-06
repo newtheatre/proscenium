@@ -2,6 +2,7 @@
 // been told, its slots. Nothing a reviewer or a programmer wrote is read here.
 import { all } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { callRef } from './call'
 import { inUse } from './people'
 import { STANDING } from './standing'
 import type { MyEntry } from '../shared/mine'
@@ -11,7 +12,8 @@ const MINE = `SELECT id FROM programme_planning_entries WHERE applicant_account_
   UNION SELECT ep.entry_id FROM programme_planning_entry_people ep WHERE ep.role = 'contact' AND ep.account_id IN (${accountScopeSql('?1')}) AND ${inUse('ep')}`
 
 export async function myEntries(accountId: string): Promise<MyEntry[]> {
-  const rows = await all<Omit<MyEntry, 'slots'>>(`SELECT e.id, coalesce(p.title, e.title) AS title, e.state, s.name AS season
+  const rows = await all<Omit<MyEntry, 'slots' | 'responseId'> & { sourceRef: string | null, applied: number }>(`SELECT e.id, coalesce(p.title, e.title) AS title, e.state, s.name AS season,
+      e.source_ref AS sourceRef, e.applicant_account_id IN (${accountScopeSql('?1')}) AS applied
     FROM programme_planning_entries e JOIN programme_planning_plans pp ON pp.id = e.plan_id JOIN core_seasons s ON s.id = pp.season_id
     LEFT JOIN core_productions p ON p.id = e.production_id
     WHERE e.id IN (${MINE}) ORDER BY e.created_at DESC, e.id`, accountId)
@@ -23,7 +25,13 @@ export async function myEntries(accountId: string): Promise<MyEntry[]> {
     WHERE pl.told_fingerprint IS NOT NULL AND cp.state = 'scheduled' AND ${STANDING}
       AND pl.entry_id IN (${MINE})
     ORDER BY cp.starts_at`, accountId)
-  return rows.map(r => ({ ...r, slots: slots.filter(s => s.entryId === r.id).map(({ entryId: _, ...s }) => s) }))
+  // Only the applicant has the proposal under My forms; a contact named on it does not.
+  const prefix = callRef('')
+  return rows.map(({ sourceRef, applied, ...r }) => ({
+    ...r,
+    responseId: applied && sourceRef?.startsWith(prefix) ? sourceRef.slice(prefix.length) : null,
+    slots: slots.filter(s => s.entryId === r.id).map(({ entryId: _, ...s }) => s),
+  }))
 }
 
 export async function myEntryCount(accountId: string): Promise<number> {

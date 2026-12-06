@@ -1,9 +1,10 @@
 <!-- Every ask a company's contacts made under its complimentary tickets arrangement (part 13), newest
-     first: the performance, who the tickets are for, how many, where it stands and who asked. -->
+     first. For a contact (`cancellable`), each ask still open offers Withdraw or Cancel tickets (CT9). -->
 <script setup lang="ts">
 import type { CompAsk } from '../../shared/views'
 
-defineProps<{ asks: CompAsk[], issuer: boolean }>()
+const props = defineProps<{ asks: CompAsk[], issuer: boolean, cancellable?: boolean }>()
+const emit = defineEmits<{ cancel: [ask: CompAsk] }>()
 const { t } = useT()
 const dates = useDates()
 const { askBadge } = useCompAskWords()
@@ -13,7 +14,9 @@ const columns = computed(() => [
   { accessorKey: 'quantity', header: t('companies.comps.asks.tickets') },
   { id: 'state', header: t('companies.comps.asks.state') },
   { accessorKey: 'askedBy', header: t('companies.comps.asks.asked-by') },
+  ...(props.cancellable ? [{ id: 'actions', header: '' }] : []),
 ])
+const action = (a: CompAsk) => props.cancellable && a.cancellable ? t(a.state === 'requested' ? 'companies.tickets.withdraw.verb' : 'companies.tickets.cancel.button') : null
 </script>
 
 <template>
@@ -48,6 +51,18 @@ const columns = computed(() => [
           align="start"
         >
           <StatusBadge v-bind="askBadge(r.state)" />
+          <template
+            v-if="action(r)"
+            #below
+          >
+            <UButton
+              :label="action(r)!"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              @click="emit('cancel', r)"
+            />
+          </template>
         </RecordListItem>
       </template>
       <template #performance-cell="{ row }">
@@ -56,6 +71,16 @@ const columns = computed(() => [
       </template>
       <template #state-cell="{ row }">
         <StatusBadge v-bind="askBadge(row.original.state)" />
+      </template>
+      <template #actions-cell="{ row }">
+        <UButton
+          v-if="action(row.original)"
+          :label="action(row.original)!"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="emit('cancel', row.original)"
+        />
       </template>
     </TableOrList>
   </PageSection>

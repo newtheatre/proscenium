@@ -3,7 +3,7 @@ export function minutesInWords(minutes: number): string {
   const hours = Math.floor(minutes / 60) // not-policy: minutes in an hour
   const rest = minutes % 60 // not-policy: minutes in an hour
   const parts = []
-  if (hours) parts.push(`${hours} hour${hours === 1 ? '' : 's'}`)
-  if (rest || !hours) parts.push(`${rest} minute${rest === 1 ? '' : 's'}`)
+  if (hours) parts.push(translate('core.minutes-words.hours', { count: hours }))
+  if (rest || !hours) parts.push(translate('core.minutes-words.minutes', { count: rest }))
   return parts.join(' ')
 }
