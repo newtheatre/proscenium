@@ -51,7 +51,6 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
         >
           <RecordList
             :label="t('elections.mine.requests')"
-            flush
           >
             <RecordListItem
               v-for="r in data.requests"
@@ -80,7 +79,6 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
         >
           <RecordList
             :label="t('elections.mine.open')"
-            flush
           >
             <RecordListItem
               v-for="e in data.open"
@@ -120,7 +118,6 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
         >
           <RecordList
             :label="t('elections.mine.voted')"
-            flush
           >
             <RecordListItem
               v-for="e in data.voted"

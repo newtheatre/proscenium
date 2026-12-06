@@ -90,13 +90,7 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
               v-for="g in groups"
               :key="g.id"
             >
-              <h3 class="text-sm font-semibold text-highlighted">
-                {{ g.label }}
-              </h3>
-              <RecordList
-                :label="g.label"
-                flush
-              >
+              <RecordListGroup :title="g.label">
                 <RecordListItem
                   v-for="m in g.members"
                   :key="m.teamMemberId"
@@ -140,7 +134,7 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
                     </p>
                   </template>
                 </RecordListItem>
-              </RecordList>
+              </RecordListGroup>
             </template>
           </template>
         </PageSection>
@@ -151,7 +145,6 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
         >
           <RecordList
             :label="t('productions.team.credited-label')"
-            flush
           >
             <RecordListItem
               v-for="c in d.credited"

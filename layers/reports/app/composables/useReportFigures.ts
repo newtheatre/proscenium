@@ -4,7 +4,7 @@
 // by the same function a copy uses (B7).
 import type { FigureAnswer, ReportView } from '../../shared/reports'
 import { gather, readsFor } from '../../shared/plan'
-import { committeeYearLabel, layOut, type OkAnswer } from '../../shared/table'
+import { committeeYearLabel, layOut, recordRow, type OkAnswer } from '../../shared/table'
 
 export function useReportFigures(view: Ref<ReportView | undefined | null>, by: Ref<string | undefined>) {
   const { t } = useT()
@@ -37,9 +37,7 @@ export function useReportFigures(view: Ref<ReportView | undefined | null>, by: R
     if (key === 'day') return { label: dayNamed(value), sortBy: value }
     if (key === 'month') return { label: monthYear(`${value}-01`), sortBy: value }
     if (key === 'committee-year') return { label: committeeYearLabel(value), sortBy: value }
-    const title = answer.labels[value] ?? value
-    const starts = key === 'performance' ? answer.starts?.[value] : undefined
-    return starts ? { label: `${title}, ${dateTime(starts)}`, sortBy: starts } : { label: title, sortBy: title.toLowerCase() }
+    return recordRow(answer.labels[value], value, key === 'performance' ? answer.starts?.[value] : undefined, dateTime)
   }
 
   const table = computed(() => view.value && data.value

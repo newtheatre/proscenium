@@ -9,34 +9,21 @@ const text = useCampaignText()
 const { money } = useMoneyText()
 const { dateTime } = useDates()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
-const toast = useToast()
-const { offer } = useUndo()
+const { act } = useUndo()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ campaign: Campaign, image: { url: string, alt: string | null } | null, canViewGifts: boolean, checkout: { chosen: boolean, canChoose: boolean } }>(() => `/api/fundraising/campaigns/${id.value}`, { key: `fundraising:campaign:${id.value}` })
 const { data: lists } = await useAPI<{ funds: { id: string, name: string }[] }>('/api/fundraising/campaigns', { key: 'fundraising:campaigns' })
 const c = computed(() => data.value?.campaign)
 const editing = ref<Campaign | undefined>(undefined)
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const refusal = ref<RefusalView | null>(null)
 
 type Step = 'publish' | 'close' | 'reopen' | 'archive' | 'restore'
 // Closing reopens and archiving restores; a draft archived comes back closed, so it has no Undo.
 const UNDO: Partial<Record<Step, Step>> = { close: 'reopen', archive: 'restore' }
 const patch = (step: Step) => $api(`/api/fundraising/campaigns/${id.value}` as string, { method: 'PATCH', body: { step } })
 const choose = (use: boolean) => $api(`/api/fundraising/campaigns/${id.value}/checkout` as string, { method: 'POST', body: { use } })
-async function attempt(run: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) {
-  refusal.value = null
-  try {
-    await run()
-    if (undo) offer(t(done), () => undo().then(() => refresh()))
-    else toast.add({ title: t(done), color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
+const attempt = (run: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) => act({ run, done: t(done), undo, refresh, refused: refusal })
 function move(step: Step) {
   const back = c.value?.state === 'draft' ? undefined : UNDO[step]
   return attempt(() => patch(step), `fundraising.campaign.moved.${step}`, back && (() => patch(back)))

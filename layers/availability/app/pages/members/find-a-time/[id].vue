@@ -108,7 +108,7 @@ async function abandon() {
             :title="t('availability.poll.times')"
             :description="t('availability.poll.times-help')"
           >
-            <RecordList flush>
+            <RecordList>
               <RecordListItem
                 v-for="s in d.slots"
                 :key="s.id"

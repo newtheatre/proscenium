@@ -86,7 +86,8 @@ export interface ReportView {
   /** A module key's label, as a catalogue key, for each module key the page may show. */
   keyLabels: Record<string, string>
   period: { rule: PeriodRule, from: string, to: string }
-  scope: { kind: ScopeKind, id: string | null, title: string | null }
+  /** `current`: no record was asked for, so the report opened on the one playing now (K5). */
+  scope: { kind: ScopeKind, id: string | null, title: string | null, current?: boolean }
   saved: { editable: boolean, basedOn: string | null, shareRole: string | null, archived: boolean } | null
   /** Whether the reader may save reports of their own, so the page offers Save a copy. */
   mayCreate: boolean
@@ -102,3 +103,11 @@ export type FigureAnswer
 
 /** A saved report's column as stored: a figure by its id, or a formula with its own label and unit. */
 export type StoredColumn = { measure: string } | { formula: string, label: string, unit: Unit }
+
+/** The season a report opens on (K5): the one holding today (the later-starting of two), else the next to start, else the last to end. */
+export function currentSeason(seasons: { id: string, startsOn: string, endsOn: string }[], today: string): string | null {
+  const holding = seasons.filter(s => s.startsOn <= today && today <= s.endsOn).sort((a, b) => b.startsOn.localeCompare(a.startsOn))
+  const next = seasons.filter(s => s.startsOn > today).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+  const last = [...seasons].sort((a, b) => b.endsOn.localeCompare(a.endsOn))
+  return (holding[0] ?? next[0] ?? last[0])?.id ?? null
+}

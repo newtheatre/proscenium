@@ -68,7 +68,6 @@ const { data, status, error, refresh } = await useAPI<{ accounts: Line[], payout
       >
         <RecordList
           :label="t('finance.screens.reconcile.payouts-title')"
-          flush
         >
           <RecordListItem
             v-for="p in data.payouts"

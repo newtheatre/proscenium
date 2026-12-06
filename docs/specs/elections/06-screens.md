@@ -9,7 +9,7 @@ Elections has twenty-two screens across the public site, the account, the consol
 | 1 | Elections | `/elections` | Public for elections whose results audience is public; members' entries to those who meet the electorate | Current first, then past by year |
 | 2 | An election | `/elections/[id]` | As 1 | Notice, timetable as a stepper, contests, candidates with manifestos (from close of nominations), results when declared |
 | 3 | Stand for election | `/elections/[id]/stand` | Signed in and meeting a contest's candidate requirement | Choose contest, ballot name, manifesto with a live character count, photo, supporters by search of the register |
-| 4 | Nominate someone | `/elections/[id]/nominate` | As 3, for someone else | Sends an acceptance request |
+| 4 | Nominate someone | `/elections/[id]/nominate` | As 3, for someone else | The nominee is chosen by name from the electorate; sends an acceptance request |
 | 5 | Answer a request | `/elections/requests/[id]` | The nominee or supporter named | Accept or decline, with the manifesto shown |
 | 6 | Ballot paper | `/elections/[id]/vote` | Meets the electorate now, voting open, not yet voted | One page per contest on a phone, all on one page on a desktop; then a review step; wireframe below |
 | 7 | Voted | `/elections/[id]/voted` | The voter, once | Receipt code shown once with Copy; "You can't change your vote" |

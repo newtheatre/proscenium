@@ -1,6 +1,7 @@
 <!-- M5 My training (training-records part 5; amended part 5): every training record the person has
      held with its status and dates, then the certificates and declarations they sent, each with its
-     state and any reason. A certificate is added from the course it counts towards. -->
+     state and any reason, and a confirmed Withdraw while it waits. A certificate is added from the
+     course it counts towards. -->
 <script setup lang="ts">
 import type { EvidenceView } from '../../../../server/evidence'
 import type { RecordView } from '../../../../server/progress'
@@ -10,6 +11,7 @@ const { day } = useDates()
 const act = useTrainingAct()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { confirm } = useConfirm()
 interface Held { competencyId: string, title: string, slug: string, until: number | null, heldBy: string | null }
 const [{ data, status, error, refresh }, { data: sent, refresh: refreshSent }, { data: held }] = await Promise.all([
   useAPI<{ records: RecordView[] }>('/api/training/me/records', { key: 'training:me:records' }),
@@ -29,6 +31,13 @@ const EVIDENCE: Record<EvidenceView['state'], 'info' | 'success' | 'warning' | '
 const detail = (e: EvidenceView) => [e.step, e.kind === 'certificate' ? e.issuer : e.organisation, e.state === 'rejected' && e.rejectReason ? t('training.mine.reason', { reason: e.rejectReason }) : null].filter(Boolean).join(' · ')
 async function withdraw(e: EvidenceView) {
   refusal.value = null
+  const asked = await confirm({
+    verb: t('training.mine.withdraw'),
+    thing: t(e.kind === 'certificate' ? 'training.mine.withdraw-certificate' : 'training.mine.withdraw-declaration', { course: e.course }),
+    consequence: t('training.mine.withdraw-consequence'),
+    button: t('training.mine.withdraw-button'),
+  })
+  if (!asked) return
   try {
     await act(`/api/training/evidence/${encodeURIComponent(e.id)}/withdraw`, { method: 'POST', body: {} })
     toast.add({ title: t('training.mine.withdrawn'), color: 'success' })
@@ -68,7 +77,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.mine.competencies')"
-              flush
             >
               <RecordListItem
                 v-for="c in held.competencies"
@@ -111,7 +119,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.mine.evidence')"
-              flush
             >
               <RecordListItem
                 v-for="e in sent.evidence"

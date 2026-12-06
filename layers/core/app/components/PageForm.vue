@@ -75,12 +75,10 @@ const props = withDefaults(defineProps<{
   alwaysPanel?: boolean
   /** What the toast says once saved, such as "Production created". Default: "Saved". */
   savedTitle?: string
-}>(), { description: undefined, open: undefined, alwaysPanel: false, savedTitle: undefined, version: undefined, current: undefined, returnTo: undefined, trail: undefined, draftKey: undefined, done: undefined, undo: undefined })
-const emit = defineEmits<{
-  (e: 'saved', result: unknown): void
-  (e: 'cancel'): void
-  (e: 'update:open', value: boolean): void
-}>()
+  /** The next step the saved toast offers, from what was saved: "Print labels" for the items just added. */
+  savedAction?: (result: unknown) => NextStep | undefined
+}>(), { description: undefined, open: undefined, alwaysPanel: false, savedTitle: undefined, savedAction: undefined, version: undefined, current: undefined, returnTo: undefined, trail: undefined, draftKey: undefined, done: undefined, undo: undefined })
+const emit = defineEmits<{ 'saved': [result: unknown], 'cancel': [], 'update:open': [value: boolean] }>()
 
 const { t } = useT()
 const router = useRouter()
@@ -161,7 +159,7 @@ async function onSubmit() {
     saved.value = !panel.value
     discardDraft()
     if (props.done) offer(props.done, props.undo && (() => props.undo!(result)))
-    else toast.add({ title: props.savedTitle ?? t('core.form.saved'), color: 'success', icon: 'i-lucide-circle-check' })
+    else toast.add({ title: props.savedTitle ?? t('core.form.saved'), color: 'success', icon: 'i-lucide-circle-check', ...nextStepToast(props.savedAction?.(result)) })
     emit('saved', result)
     if (panel.value) closePanel({ ...state })
     else await (props.returnTo ? navigateTo(props.returnTo) : router.back())

@@ -308,7 +308,6 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
           </template>
           <RecordList
             :label="t('core.venue.spaces')"
-            flush
           >
             <RecordListItem
               v-for="s in venue.spaces"

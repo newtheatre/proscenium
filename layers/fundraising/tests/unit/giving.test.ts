@@ -1,6 +1,7 @@
-// The donor's declaration in force, the total a person has given, and when a public name and amount are asked for.
+// The donor's declaration in force, the total a person has given, when a public name and amount are asked for,
+// and the amount a link to Give starts on.
 import { describe, expect, it } from 'vitest'
-import { declarationInForce, givenInAll, publicThanks } from '../../shared/giving'
+import { declarationInForce, givenInAll, publicThanks, startingAmount } from '../../shared/giving'
 
 describe('declarationInForce', () => {
   it('finds an enduring declaration with no end, or one that ends after today', () => {
@@ -41,5 +42,17 @@ describe('publicThanks', () => {
   it('offers to show the amount only beside a name, on a campaign that shows amounts', () => {
     expect(publicThanks({ listNames: true, listAmounts: 'band' }, 'The Smiths')).toEqual({ asksName: true, mayShowAmount: true })
     expect(publicThanks({ listNames: true, listAmounts: 'exact' }, '  ')).toEqual({ asksName: true, mayShowAmount: false })
+  })
+})
+
+describe('startingAmount', () => {
+  it('chooses the amount button a link names, or Other with the amount typed in', () => {
+    expect(startingAmount('1000', [500, 1000, 2500])).toEqual({ amountMinor: 1000, other: false })
+    expect(startingAmount('1200', [500, 1000, 2500])).toEqual({ amountMinor: 1200, other: true })
+  })
+
+  it('chooses nothing for a link with no amount, or one that is not a whole number of pence above nought', () => {
+    for (const raw of [undefined, '', '0', '-500', '10.50', '1e3', 'ten', '99999999999999999999'])
+      expect(startingAmount(raw, [500, 1000])).toEqual({ amountMinor: null, other: false })
   })
 })

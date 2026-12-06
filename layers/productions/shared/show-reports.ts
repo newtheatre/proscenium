@@ -34,22 +34,30 @@ export interface ShowReportView {
   timings: TimingRow[]
   notes: NoteRow[]
   missing: SubmitMissing[]
-  next: { kind: 'act-up' | 'act-down', act: number } | null
+  next: NextTiming | null
+  // PD-49: how many acts the show has, from its first submitted report that ran to the end; null before one.
+  acts: number | null
   houseCount: number | null
   departments: { id: string, name: string }[]
   can: { write: boolean, submit: boolean }
 }
 export interface ReportListRow { performanceId: string, productionId: string, productionTitle: string, startsAt: number, endsAt: number, label: string | null, cancelled: boolean, state: ReportState | 'none', late: boolean, submittedAt: number | null }
 
-/** The next moment a stage manager taps: act 1 up, then down, then the next act up. */
-export function nextTiming(timings: Pick<TimingRow, 'kind' | 'act'>[]): { kind: 'act-up' | 'act-down', act: number } | null {
+/** The next tap; `curtain` marks the last act's down when the show's act count is known. */
+export interface NextTiming { kind: 'act-up' | 'act-down', act: number, curtain?: boolean }
+
+/** The next moment a stage manager taps: act 1 up, then down, then the next act up, until the show's last act is down. */
+export function nextTiming(timings: Pick<TimingRow, 'kind' | 'act'>[], acts: number | null = null): NextTiming | null {
   const ups = timings.filter(t => t.kind === 'act-up').map(t => t.act ?? 1)
   const downs = new Set(timings.filter(t => t.kind === 'act-down').map(t => t.act ?? 1))
   if (!ups.length) return { kind: 'act-up', act: 1 }
   const last = Math.max(...ups)
-  if (!downs.has(last)) return { kind: 'act-down', act: last }
-  return last < MAX_ACTS ? { kind: 'act-up', act: last + 1 } : null
+  if (!downs.has(last)) return acts === last ? { kind: 'act-down', act: last, curtain: true } : { kind: 'act-down', act: last }
+  return last < MAX_ACTS && (acts == null || last < acts) ? { kind: 'act-up', act: last + 1 } : null
 }
+
+/** PD-49: the act count from a report that ran to the end. */
+export const actsOf = (snapshot: ReportSnapshot | null): number | null => snapshot && !snapshot.stopped && snapshot.acts.length ? snapshot.acts.length : null
 
 /** Part 3 "Submit": act 1 up and the last act down, unless the show was stopped. */
 export function missingToSubmit(timings: Pick<TimingRow, 'kind' | 'act'>[]): SubmitMissing[] {
