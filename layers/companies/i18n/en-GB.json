@@ -57,7 +57,6 @@
   "companies.empty.title": "No companies yet",
   "companies.empty.description": "Add a visiting company, an act or a hirer to start working with them.",
   "companies.no-match": "No company matches “{search}”.",
-  "companies.clear-search": "Clear the search",
   "companies.no-engagements": "No engagements yet",
   "companies.live": "{count} live engagements",
   "companies.live.one": "1 live engagement",

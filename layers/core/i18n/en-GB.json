@@ -326,6 +326,8 @@
   "core.list.change-filter": "Change the filter {filter}",
   "core.list.remove-filter": "Remove the filter {filter}",
   "core.list.clear-all": "Clear all",
+  "core.no-matches.clear-search": "Clear the search",
+  "core.no-matches.clear-filters": "Clear the filters",
   "core.list.empty-filter.title": "Nothing matches these filters",
   "core.list.empty-filter.description": "Try removing a filter or searching for something else.",
   "core.list.select": "Select",
