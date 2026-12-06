@@ -56,12 +56,6 @@ const recordLine = computed(() => props.row.record.noShows || props.row.record.l
       <div class="mt-2 space-y-2 text-sm">
         <div class="flex flex-wrap gap-1">
           <UBadge
-            v-if="row.urgent"
-            color="warning"
-            variant="subtle"
-            :label="t('spaces.requests.urgent')"
-          />
-          <UBadge
             v-if="row.clashes"
             color="neutral"
             variant="subtle"
