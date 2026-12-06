@@ -1,4 +1,4 @@
-<!-- The console home card (S16, core.home-card): Inspections due by the end of this month, overdue ones included. -->
+<!-- The console home card (S16, core.home-card): inspections overdue, failed or due soon, as the Inspections list counts them. -->
 <script setup lang="ts">
 defineProps<{ count?: number }>()
 const { t } = useT()
