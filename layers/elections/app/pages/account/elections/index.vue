@@ -58,15 +58,7 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
               :key="r.id"
               :to="`/elections/requests/${encodeURIComponent(r.id)}`"
               :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
-            >
-              <template #trailing>
-                <UButton
-                  :to="`/elections/requests/${encodeURIComponent(r.id)}`"
-                  :label="t('elections.support.answer')"
-                  size="sm"
-                />
-              </template>
-            </RecordListItem>
+            />
           </RecordList>
         </PageSection>
         <ElectionsMyNominations
