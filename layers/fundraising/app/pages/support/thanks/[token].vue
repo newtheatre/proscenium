@@ -1,8 +1,10 @@
 <!-- Thank you (P4, FR-08): the gift by its link. Back from paying, the page asks whether the money
      arrived; once it has, the reference, amount, fund and date. A payment that did not complete
-     sends the donor back to try again. -->
+     sends the donor back to try again, to the same appeal or fund. -->
 <script setup lang="ts">
-interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
+import { giveAgainPath } from '../../../../shared/giving'
+
+interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, fundId: string, campaignSlug: string | null, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
 
 definePageMeta({ key: 'fundraising-thanks' })
 const { t } = useT()
@@ -104,7 +106,7 @@ onMounted(async () => {
           <template v-else>
             <p>{{ t('fundraising.thanks.not-completed') }}</p>
             <UButton
-              to="/support/give"
+              :to="giveAgainPath(gift)"
               :label="t('fundraising.thanks.try-again')"
             />
           </template>

@@ -29,3 +29,8 @@ export function startingAmount(raw: string | undefined, presets: readonly number
   if (!amountMinor) return { amountMinor: null, other: false }
   return { amountMinor, other: !presets.includes(amountMinor) }
 }
+
+/** P4: where "Try again" after a payment that did not complete goes: Give for the same appeal, or the same fund. */
+export function giveAgainPath(gift: { fundId: string, campaignSlug: string | null }): string {
+  return gift.campaignSlug ? `/support/give?campaign=${encodeURIComponent(gift.campaignSlug)}` : `/support/give?fund=${encodeURIComponent(gift.fundId)}`
+}

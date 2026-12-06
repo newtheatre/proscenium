@@ -1,5 +1,5 @@
 <!-- Grants (screen 27, FR-49, FR-51): reports owed to funders and deadlines coming up at the top, then
-     open applications, with finished ones below. Staff only (GR7). -->
+     open applications, with finished ones below, searched by title, funder, fund or lead. Staff only (GR7). -->
 <script setup lang="ts">
 import { FINISHED_GRANTS, type GrantLine, type ReportDue } from '../../../../composables/useGrantText'
 
@@ -7,22 +7,30 @@ const { t } = useT()
 const { day, dateTime } = useDates()
 const text = useGrantText()
 const { data, status, error, refresh } = await useAPI<{ grants: GrantLine[], reportsDue: ReportDue[], canManage: boolean }>('/api/fundraising/grants', { key: 'fundraising:grants' })
+const { search, searching, clearSearch, matches } = useFundraisingSearch()
 const creating = ref(false)
-const current = computed(() => (data.value?.grants ?? []).filter(g => !FINISHED_GRANTS.includes(g.state)))
-const past = computed(() => (data.value?.grants ?? []).filter(g => FINISHED_GRANTS.includes(g.state)))
+const shown = computed(() => (data.value?.grants ?? []).filter(g => matches(g.title, g.funderName, g.fundName, g.leadName)))
+const reportsDue = computed(() => (data.value?.reportsDue ?? []).filter(r => matches(r.title)))
+const current = computed(() => shown.value.filter(g => !FINISHED_GRANTS.includes(g.state)))
+const past = computed(() => shown.value.filter(g => FINISHED_GRANTS.includes(g.state)))
 const deadlines = computed(() => current.value.filter(g => g.deadlineAt && ['planned', 'drafting'].includes(g.state)).sort((a, b) => a.deadlineAt! - b.deadlineAt!))
 const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
 </script>
 
 <template>
   <PageFrame :title="t('fundraising.navigation.grants.label')">
-    <template
-      v-if="data?.canManage"
-      #primary
-    >
+    <template #primary>
+      <SearchToggle
+        v-if="data?.grants.length"
+        v-model="search"
+        v-model:open="searching"
+        :label="t('fundraising.grants.search')"
+      />
       <UButton
+        v-if="data?.canManage"
         icon="i-lucide-plus"
         :label="t('fundraising.grant.new')"
+        :ui="{ label: searching ? 'max-sm:sr-only' : '' }"
         @click="creating = true"
       />
     </template>
@@ -38,19 +46,24 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
         :title="t('fundraising.grants.empty')"
         :description="t('fundraising.grants.empty-help')"
       />
+      <NoMatches
+        v-else-if="!shown.length && !reportsDue.length"
+        :title="t('fundraising.grants.no-match', { search: search.trim() })"
+        @clear="clearSearch"
+      />
       <div
         v-else
         class="space-y-6"
       >
         <PageSection
-          v-if="data.reportsDue.length"
+          v-if="reportsDue.length"
           :title="t('fundraising.grants.reports-due')"
         >
           <RecordList
             :label="t('fundraising.grants.reports-due')"
           >
             <RecordListItem
-              v-for="r in data.reportsDue"
+              v-for="r in reportsDue"
               :key="r.reportId"
               :to="`/console/fundraising/grants/${r.grantId}`"
               icon="i-lucide-file-text"
