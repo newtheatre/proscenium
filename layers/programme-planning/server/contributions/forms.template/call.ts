@@ -9,4 +9,5 @@ export default callTemplate({
   wanted: 'How many performances would you like?',
   submit: 'Send the proposal',
   thanks: 'Thank you. The programmers will read your proposal and let you know.',
+  pitch: true,
 })

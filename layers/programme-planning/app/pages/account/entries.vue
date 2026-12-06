@@ -70,7 +70,7 @@ useSeoMeta({ title: () => t('programme-planning.mine.title') })
             <UButton
               v-if="e.responseId"
               :label="changes(e) ? t('programme-planning.mine.send-changes') : t('programme-planning.mine.see-proposal')"
-              :to="`/account/forms/${encodeURIComponent(e.responseId)}`"
+              :to="`/account/forms/${encodeURIComponent(e.responseId)}?back=/account/entries`"
               :color="changes(e) ? 'primary' : 'neutral'"
               :variant="changes(e) ? 'solid' : 'ghost'"
               :trailing-icon="changes(e) ? undefined : 'i-lucide-arrow-right'"

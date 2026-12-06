@@ -303,6 +303,23 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.
 
+## UI/UX pass 3: the call's stages, its place on the plan and the board's opening (6 December 2026)
+
+Matt approved these on 6 December 2026 from the pass's review of Productions and Programme planning
+(its proposals 1 to 3, 6 to 8 and 12).
+
+| Id | Story | Acceptance criteria | Rules |
+| --- | --- | --- | --- |
+| PP-35 | As a programmer I shortlist proposals and invite some to pitch | The "Call for proposals" template has the stages Shortlisted and Invited to pitch, both in review, reached by "Shortlist" from Being considered and "Invite to pitch" from Shortlisted; a proposal can be accepted or declined from either, and the board's Accept and Decline move it from there. They are the form's own stages: no entry state is added. The festival call keeps its first stages | E4, E5 |
+| PP-36 | As a programmer I see where each proposal is in the call | A candidate from the call shows its response's stage, in the form's words, as a badge beside its state on the entry page, in the plan page's tray and in the Entries list's "Call stage" column. The amber badge "Changes asked for" marks one back with its proposer, and the filter "Waiting on the proposer" finds them | Screen 2, 5, 6 |
+| PP-37 | As a programmer the plan page tells me where the call is | The facts strip says "Call: Open until 14 Dec, 8 proposals" (or Opens, Paused, Closed), leading to Call and slots for whoever may manage the plan, and a line under it gives the next step: "7 to decide before the call closes", leading to Entries to decide. A proposal back with its proposer is not counted as to decide | Screen 2 |
+| PP-38 | As a programmer the console home says when proposals wait for me | Under Needs doing, for holders of `programme-planning.entry.decide`: "8 proposals to decide (call closes 14 Dec)", with each season's count leading to its entries to decide; absent when there are none. Only proposals the person may decide are counted (not one they are on, nor one on a closed plan, nor one back with its proposer) | Screen 1 |
+| PP-39 | As a programmer the Day view opens at the shows | The Day view scrolls inside itself, so the spaces stay in view, and opens just above the plan's first block that day, or at 17:00 when nothing is placed | PP-03 |
+| PP-40 | As a programmer I see why somebody named on a proposal is not among its people | Under People, for whoever may read the proposal: "Maya Goldberg was named on the proposal but has no account with that email address yet" for each person named with an address no account has, or "... but has not yet confirmed that email address on their account" where an account has it unverified. The applicant is left out, being on the entry already. There is no Invite: core offers modules no invitation to send | PP-09 |
+| PP-41 | As a proposer I find my proposals in one place | My entries' links to a proposal carry where they came from, so the response page's back link returns there ("Back"); My forms leaves out a call response once it has its entry, and its count on My account does too | Screen 12 |
+
+- **As built.** The stage is read in the same statement as the entries (`server/call-stage.ts`): the response named by the entry's `source_ref`, while sent, and the stage's name in the version it answered. The plan page's call comes from forms' `slotForms`, which now also returns each placement's `opensAt` and `closesAt`; the overview gains `proposals` and `toDecide`. The home card is `programme-planning.to-decide` on `core.home-card` and `core.count`, read from `GET /api/programme-planning/to-decide`. The call's slot sets forms' new `listedByHost`, so My forms marks a call response with an entry `elsewhere` and leaves it out.
+
 ## UI/UX pass 3: the festival call (6 December 2026)
 
 Matt approved these from the third UI and UX pass (proposals P1 and P2 of the festival and companies review).

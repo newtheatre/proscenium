@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{
   title: string
   /** Always a word, never colour alone; `state` (the state's key) picks the colour every module uses for it. */
   status?: { label: string, state?: string, tone?: StatusTone }
+  /** A lesser state beside the status, such as where a proposal is in its form's stages. */
+  secondary?: { label: string, tone: StatusTone }
   /** The most likely next step in this state; `hint` says why it is not ready yet, and it then shows quieter. */
   primary?: { label: string, to?: string, icon?: string, hint?: string, /** The press is being worked on: the button spins and waits. */ loading?: boolean }
   /** Everything else, destructive actions last. */
@@ -35,7 +37,7 @@ const props = withDefaults(defineProps<{
   asideBelow?: boolean
   /** The record is still being read: the frame, title and trail stand, with a skeleton for the rest. */
   loading?: boolean
-}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, primary: undefined, actions: () => [], summary: () => [] })
+}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, secondary: undefined, primary: undefined, actions: () => [], summary: () => [] })
 const emit = defineEmits<{ (e: 'primary'): void }>()
 defineSlots<{
   /** A side panel that stays put beside the tabs on a laptop (a poster); above them on a phone. */
@@ -94,6 +96,11 @@ const historyOpen = ref(false)
         :state="status.state"
         :tone="status.tone"
         :label="status.label"
+      />
+      <StatusBadge
+        v-if="secondary && !loading"
+        :tone="secondary.tone"
+        :label="secondary.label"
       />
     </template>
     <template

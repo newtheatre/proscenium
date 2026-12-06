@@ -405,7 +405,8 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word; its `state` key picks the colour), one `primary` action (with
+- **`PageRecord`** (UI-12): `title`, `status` (always a word; its `state` key picks the colour), an optional `secondary` badge beside it
+  for a lesser state (where a proposal is in its form's stages), one `primary` action (with
   `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts
   (a fact that needs someone takes FactStrip's `tone`), the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'

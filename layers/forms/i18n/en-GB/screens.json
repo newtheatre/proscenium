@@ -633,6 +633,7 @@
   "forms.screens.mine.changes-sent": "Your changes have been sent",
   "forms.screens.mine.history": "What has happened so far",
   "forms.screens.mine.back": "Back to Forms",
+  "forms.screens.mine.back-there": "Back",
   "forms.screens.responses.stage": "Stage",
   "forms.screens.responses.any-stage": "Any stage",
   "forms.screens.responses.moved": "{reference} is now {stage}",

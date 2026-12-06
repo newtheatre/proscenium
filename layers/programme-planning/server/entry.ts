@@ -10,6 +10,7 @@ import { entryWindows } from './db/schema'
 import { onEntry, peopleOf } from './people'
 import { raiseVersion, requirePlan } from './plans'
 import { STANDING } from './standing'
+import { stageColumns } from './call-stage'
 
 export const entryPatch = z.object({
   title: z.string().trim().min(1).max(ENTRY_LIMITS.title).optional(),
@@ -48,7 +49,7 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
   const found = await findEntry(id)
   const entry = (await first<EntryDetail['entry']>(`SELECT e.id, e.plan_id AS planId, s.slug AS seasonSlug, s.name AS seasonName, coalesce(p.title, e.title) AS title, e.kind, e.shape, e.state, e.source,
       e.production_id AS productionId, coalesce(p.running_minutes, e.minutes) AS minutes, e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes,
-      e.performances_wanted AS performancesWanted, e.rights_status AS rightsStatus, e.staff_note AS staffNote, a.name AS applicantName
+      e.performances_wanted AS performancesWanted, e.rights_status AS rightsStatus, e.staff_note AS staffNote, a.name AS applicantName, ${stageColumns('e')}
     FROM programme_planning_entries e JOIN programme_planning_plans pl ON pl.id = e.plan_id JOIN core_seasons s ON s.id = pl.season_id
     LEFT JOIN core_productions p ON p.id = e.production_id LEFT JOIN core_accounts a ON a.id = e.applicant_account_id WHERE e.id = ?`, found.id))!
   const windows = await all<EntryDetail['windows'][number]>('SELECT id, kind, starts_at AS startsAt, ends_at AS endsAt FROM programme_planning_entry_windows WHERE entry_id = ? ORDER BY starts_at, id', found.id)

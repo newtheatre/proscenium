@@ -98,6 +98,8 @@ export default defineModule({
         // Custom fields: a form attached for every record of the type, filled in on each record's page by whoever holds `edit` on it.
         mode: z.enum(['submission', 'record']).optional(),
         edit: z.string().optional(),
+        // The host lists a response itself once an outcome action has made a record from it; My forms leaves it out.
+        listedByHost: z.boolean().optional(),
       }),
     }),
     // Something a module does once a response has taken a move, such as issuing the award.
