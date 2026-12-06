@@ -1,5 +1,5 @@
 // Changes a benefit, or ticks it delivered or not (FR-31, S1).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { requireSponsorship } from '../../../../../sponsorships'
@@ -9,12 +9,12 @@ const change = z.union([benefitFields, z.object({ delivered: z.boolean() }).stri
 
 export default defineRoute({
   ability: 'fundraising.sponsorship.manage',
-  record: event => ['fundraising.sponsorship', getRouterParam(event, 'id')],
+  record: event => ['fundraising.sponsorship', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: change,
 }, async (event, { actor, input, record, unit }) => {
   const sponsorship = await requireSponsorship(record!.id)
-  const benefitId = getRouterParam(event, 'benefitId')!
+  const benefitId = getRouterParam(event, 'benefitId', { decode: true })!
   if ('delivered' in input) deliverBenefit(unit.view(), actor, sponsorship, { benefitId, delivered: input.delivered })
   else await changeBenefit(unit.view(), sponsorship, benefitId, input)
   return { benefitId }

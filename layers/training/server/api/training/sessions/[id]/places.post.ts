@@ -1,12 +1,12 @@
 // Takes a place: one's own with training.place.book, or another person's with training.place.manage alone (P1, TR-10, TR-12).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, requireAbility } from '#kit'
 import { placeInput } from '../../../../inputs'
 import { bookPlace } from '../../../../sessions'
 
 export default defineRoute({
   ability: 'signed-in',
-  record: event => ['training.session', getRouterParam(event, 'id')],
+  record: event => ['training.session', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: placeInput,

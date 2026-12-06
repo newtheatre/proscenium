@@ -1,5 +1,5 @@
 // The command palette's search for gifts, by reference or donor (core.search-source), answering ids for the resolver.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { searchDonations } from '../../../search'
 

@@ -1,5 +1,5 @@
 // K1 Courses: every course with its state, live version, holders and those lapsing soon.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, readListQuery } from '#kit'
 import { courseRows } from '../../../console'
 import source from '../../../lists/courses'

@@ -1,11 +1,11 @@
 // PD-01: edit, sort, archive or restore a position. Team rows keep pointing at an archived one.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { changePosition, positionPatch, requirePosition } from '../../../positions'
 
 export default defineRoute({
   ability: 'productions.position.manage',
-  record: event => ['productions.position', getRouterParam(event, 'id')],
+  record: event => ['productions.position', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: positionPatch,
 }, async (_event, { input, record, unit }) => {

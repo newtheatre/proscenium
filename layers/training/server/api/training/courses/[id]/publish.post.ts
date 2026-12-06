@@ -1,12 +1,12 @@
 // Publishes the version in preparation (TR-03, TR-18).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { publish } from '../../../../courses'
 import { publishInput } from '../../../../inputs'
 
 export default defineRoute({
   ability: 'training.course.manage',
-  record: event => ['training.course', getRouterParam(event, 'id')],
+  record: event => ['training.course', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: publishInput,

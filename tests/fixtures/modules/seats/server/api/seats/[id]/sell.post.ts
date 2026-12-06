@@ -1,12 +1,12 @@
 // Sells seats: the last-seat race, idempotency and the settings limit, through a real route.
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, newId, refuse, useSetting } from '#kit'
 
 export default defineRoute({
   ability: 'seats.orders.sell',
-  record: event => ['seats.performance', getRouterParam(event, 'id')],
+  record: event => ['seats.performance', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: z.object({ quantity: z.number().int().min(1) }),

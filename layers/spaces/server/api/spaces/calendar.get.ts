@@ -1,7 +1,7 @@
 // The calendar (SP-14, rules K1 to K3): the bookables this person may see, and what is on from one
 // operating day to another, at most 31 days, for the ones asked for. Each bookable is checked on
 // its own. Every item carries the operating day it is drawn on.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, refuse } from '#kit'
 import { dayBounds, operatingDayOf } from '#modules/core'

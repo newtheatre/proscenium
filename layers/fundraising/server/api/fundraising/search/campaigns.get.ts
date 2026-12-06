@@ -1,5 +1,5 @@
 // The command palette's search for campaigns, by title (core.search-source), answering ids for the resolver.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { searchCampaigns } from '../../../search'
 

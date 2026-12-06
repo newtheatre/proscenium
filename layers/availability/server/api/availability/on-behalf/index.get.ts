@@ -1,5 +1,5 @@
 // What this planner has added for one person, today onwards (rule A8), with the dates and step the form needs.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, refuse, useSetting } from '#kit'
 import { entryDates } from '../../../entries'
 import { personQuery } from '../../../inputs'

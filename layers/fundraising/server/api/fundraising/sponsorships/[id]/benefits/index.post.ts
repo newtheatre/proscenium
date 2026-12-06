@@ -1,12 +1,12 @@
 // Adds a benefit the sponsorship owes the sponsor (FR-31, S1).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { requireSponsorship } from '../../../../../sponsorships'
 import { addBenefit, benefitFields } from '../../../../../sponsorship-benefits'
 
 export default defineRoute({
   ability: 'fundraising.sponsorship.manage',
-  record: event => ['fundraising.sponsorship', getRouterParam(event, 'id')],
+  record: event => ['fundraising.sponsorship', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: benefitFields,

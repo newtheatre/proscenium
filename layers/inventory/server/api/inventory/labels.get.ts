@@ -1,6 +1,6 @@
 // The labels for a print sheet (S11): tag, name and department of each item asked for that this
 // person may see, and the size the theatre prints at (inventory.labels.size).
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, refuse, useSetting } from '#kit'
 import { z } from 'zod'
 import { departmentsFor, labelsFor } from '../../reading'

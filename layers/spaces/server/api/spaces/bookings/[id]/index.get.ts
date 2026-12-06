@@ -1,5 +1,5 @@
 // One booking, for its booker or for whoever may see any booking here.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, nowMs } from '#kit'
 import { bookerFlag } from '../../../../booker'
 import { bookingLinks } from '../../../../links'
@@ -7,10 +7,10 @@ import { bookingView } from '../../../../reading'
 
 export default defineRoute({
   ability: 'spaces.booking.view',
-  record: event => ['spaces.booking', getRouterParam(event, 'id')],
+  record: event => ['spaces.booking', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (event, { actor }) => {
-  const id = getRouterParam(event, 'id')!
+  const id = getRouterParam(event, 'id', { decode: true })!
   const booking = await bookingView(id)
   const manage = (await can(actor, 'spaces.booking.manage', ['spaces.booking', id])).allowed
   // L7: staff see when the booker of a booking still to come is suspended or holds no standing.

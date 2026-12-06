@@ -1,6 +1,6 @@
 // The question in a report's address: scope as `<kind>:<id>`, so a link reproduces the view.
 import { z } from 'zod'
-import { getQuery, type H3Event } from 'h3'
+import { getQuery, type RequestEvent } from 'nuxt/server'
 import { MODULE_KEY, PERIOD_RULES, SCOPE_KINDS, isPageBreakdown } from '../shared/reports'
 
 const ID = /^[a-z]+_[A-Za-z0-9]+$/ // not-policy: the shape of a record id
@@ -48,7 +48,7 @@ export const filterParam = z.string().max(2000).transform((value, ctx) => { // n
 })
 
 /** A production scope in the address, so a grant on that production reads its report. */
-export function scopeRecord(event: H3Event): readonly [string, string] | undefined {
+export function scopeRecord(event: RequestEvent): readonly [string, string] | undefined {
   const scope = getQuery(event).scope
   if (typeof scope !== 'string' || !scope.startsWith('production:')) return undefined
   return ['core.production', scope.slice('production:'.length)]

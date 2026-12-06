@@ -1,5 +1,5 @@
 // S2: one invoice with its lines and what has been paid; a draft also gets what it may be written with.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { all, defineRoute, first, today } from '#kit'
 import { outsideAccounts } from '#modules/payments'
 import { fileUrl } from '#modules/core'
@@ -14,7 +14,7 @@ async function pdfOf(invoiceId: string): Promise<string | null> {
 
 export default defineRoute({
   ability: 'invoicing.invoice.view',
-  record: event => ['invoicing.invoice', getRouterParam(event, 'id')],
+  record: event => ['invoicing.invoice', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const invoice = await requireInvoice(record!.id)

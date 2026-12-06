@@ -6,6 +6,9 @@ import { CHOSEN_KEY, liveMode } from '../../shared/appearance'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const { data } = await usePublicSettings()
+  // The server decided the starting mode before the page rendered; the browser has the cookie only after.
+  const decided = import.meta.server ? useRequestEvent()?.context.appearance as 'light' | 'dark' | 'system' | undefined : undefined
+  if (decided) useColorMode().preference = decided
   if (to.meta.layout === 'live') {
     const mode = liveMode({ chosen: !!useCookie(CHOSEN_KEY).value, liveDark: data.value['core.appearance.live-dark']?.value })
     if (mode) to.meta.colorMode = mode

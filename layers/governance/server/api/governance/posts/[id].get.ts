@@ -1,6 +1,6 @@
 // The post page's data: the post, its body, its terms newest first, what its holders must meet, and
 // what the reader may change.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, requirements } from '#kit'
 import { requireBody } from '../../../bodies'
 import { requirePost } from '../../../posts'
@@ -8,7 +8,7 @@ import { termsOfPost } from '../../../terms'
 
 export default defineRoute({
   ability: 'governance.term.view',
-  record: event => ['governance.post', getRouterParam(event, 'id')],
+  record: event => ['governance.post', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const post = await requirePost(record!.id)

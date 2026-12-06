@@ -1,12 +1,12 @@
 // For the register (M8): the course's courses to take first, and who with a place lacks which.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { firstCoursesFor, heldAmong } from '../../../../first'
 import { placesOf, sessionOrRefuse } from '../../../../sessions'
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.session', getRouterParam(event, 'id')],
+  record: event => ['training.session', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const runs = (await can(actor, 'training.session.run', record)).allowed || (await can(actor, 'training.session.manage', record)).allowed

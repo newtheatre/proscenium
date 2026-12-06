@@ -1,5 +1,5 @@
 // The audience sources a list or a notice may take its people from, on one side (part 4), for the pickers.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { SIDES } from '../../../shared/codes'
 import { audienceSources } from '../../sources'

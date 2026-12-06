@@ -1,5 +1,5 @@
 // Renames or moves a location; everything inside it moves with it.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { locationRow, updateLocation } from '../../../../locations'
 import { locationInput } from '../../../../inputs'
@@ -10,6 +10,6 @@ export default defineRoute({
   idempotent: true,
   input: locationInput,
 }, async (event, { input, unit }) => {
-  await updateLocation(unit.view(), await locationRow(getRouterParam(event, 'id')!), input)
-  return { locationId: getRouterParam(event, 'id') }
+  await updateLocation(unit.view(), await locationRow(getRouterParam(event, 'id', { decode: true })!), input)
+  return { locationId: getRouterParam(event, 'id', { decode: true }) }
 })

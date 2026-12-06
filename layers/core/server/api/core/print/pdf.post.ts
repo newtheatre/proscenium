@@ -1,6 +1,7 @@
 // Download PDF: the page at `path`, printed by Browser Run as the person asking (their session cookie
 // alone goes with it), so a page they may not open prints as the page that says so.
-import { getCookie, setResponseHeaders } from 'h3'
+import { setResponseHeaders } from '#kit/headers'
+import { getCookie } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, refuse, siteUrl, useContext } from '#kit'
 import { SESSION_COOKIE } from '../../../identity/web'

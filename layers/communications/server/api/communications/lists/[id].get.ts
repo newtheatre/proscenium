@@ -1,12 +1,12 @@
 // COM-01, COM-02: one list with its counts, its wordings newest first, and whether its side and basis still move.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute } from '#kit'
 import { catalogueValues } from '#kit/catalogues'
 import { hasAnyone, listWithCounts, wordingsOf } from '../../../lists'
 
 export default defineRoute({
   ability: 'communications.list.read',
-  record: event => ['communications.list', getRouterParam(event, 'id')],
+  record: event => ['communications.list', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const list = await listWithCounts(record!.id)

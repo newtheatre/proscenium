@@ -1,5 +1,5 @@
 // EL-19: the requirements who may vote can be made of, with the default from the settings.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { electorateOptions } from '../../electorate'
 import { requireElection } from '../../elections'

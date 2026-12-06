@@ -1,5 +1,5 @@
 // The command palette's search for budgets, by name (core.search-source), answering ids for the resolver.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { searchBudgets } from '../../../search'
 

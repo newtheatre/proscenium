@@ -1,5 +1,5 @@
 // Every version of an engagement's settlement (CO-30 to CO-34), for finance and for the company's contacts.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, isEnabled, refuse } from '#kit'
 import { settlementVersions } from '../../../../settlement-flow'
 import { requireEngagement } from '../../../../engagements'
@@ -7,7 +7,7 @@ import { settlementNotes } from '../../../../views'
 import type { SettlementPage } from '../../../../../shared/views'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (event, { actor }): Promise<SettlementPage> => {
-  const record = ['companies.engagement', getRouterParam(event, 'id') ?? ''] as const
+  const record = ['companies.engagement', getRouterParam(event, 'id', { decode: true }) ?? ''] as const
   const [view, own, prepare, answer] = await Promise.all((['companies.settlement.view', 'companies.engagement.view-own', 'companies.settlement.prepare', 'companies.settlement.answer'] as const)
     .map(a => can(actor, a, record).then(d => !!d.allowed)))
   if (!view && !own) refuse('core.access.denied', 'You cannot see this engagement\'s settlement.', { status: 403 })

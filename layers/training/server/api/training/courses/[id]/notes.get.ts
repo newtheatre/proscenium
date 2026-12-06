@@ -1,11 +1,11 @@
 // The notes for trainers on a course: for its managers and those who teach it, never for learners.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { trainerNotesOf } from '../../../../courses'
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.course', getRouterParam(event, 'id')],
+  record: event => ['training.course', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const manages = (await can(actor, 'training.course.manage', record)).allowed

@@ -1,6 +1,6 @@
 // Productions for the Invoices list's filter: those an invoice line is for, found by title (?q=),
 // or turned from ids into titles (?ids=).
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { all, defineRoute } from '#kit'
 
 const MOST = 25 // not-policy: as many as a picker shows

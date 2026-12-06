@@ -1,6 +1,6 @@
 // The Box office tab on a person's console page: their bookings, newest first, and the passes they
 // hold with each one's code, so staff need not open the pass type's Holders list to read it out.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { all, defineRoute } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { getPerformance, getProduction } from '#modules/core'
@@ -10,7 +10,7 @@ import { performancesReached } from '../../../../reach'
 const MOST = 50 // not-policy: more bookings than a tab is read for
 
 export default defineRoute({ ability: 'box-office.order.view', rateLimit: 'default' }, async (event, { actor }) => {
-  const accountId = getRouterParam(event, 'id')!
+  const accountId = getRouterParam(event, 'id', { decode: true })!
   // Allowed by a fact, the tab shows the bookings for the performances it holds on, and no passes.
   const reached = await performancesReached(actor)
   const orders = await all<{ id: string, reference: string, state: string, currency: string, total_minor: number, created_at: number, performance_id: string | null }>(

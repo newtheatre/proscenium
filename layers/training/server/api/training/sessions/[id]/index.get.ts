@@ -1,5 +1,5 @@
 // One session: its details, the reader's own place and the times that decide what they may do, and for those who run or manage it, every place.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { getCourse } from '../../../../courses'
 import { heldNow, sessionTimes } from '../../../../learner'
@@ -7,7 +7,7 @@ import { placeFor, placesOf, sessionOrRefuse, sessionTrainers } from '../../../.
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.session', getRouterParam(event, 'id')],
+  record: event => ['training.session', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const session = await sessionOrRefuse(record!.id)

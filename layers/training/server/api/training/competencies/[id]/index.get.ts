@@ -1,11 +1,11 @@
 // One competency with its routes in order; for those who manage it, how many hold it now (R9).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { competencyOrRefuse, holderCount, routesOf } from '../../../../competencies'
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.competency', getRouterParam(event, 'id')],
+  record: event => ['training.competency', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const competency = await competencyOrRefuse(record!.id)

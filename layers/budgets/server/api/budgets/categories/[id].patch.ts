@@ -1,11 +1,11 @@
 // Edits a category, or archives and restores it (BC-03). Lines already on it keep it.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, nowMs } from '#kit'
 import { z } from 'zod'
 import { categoryFields, checkAccount, requireCategory } from '../../../categories'
 
 export default defineRoute({ ability: 'budgets.category.manage', rateLimit: 'write', input: categoryFields.extend({ archived: z.boolean() }).partial() }, async (event, { input, unit }) => {
-  const category = await requireCategory(getRouterParam(event, 'id'))
+  const category = await requireCategory(getRouterParam(event, 'id', { decode: true }))
   const fields: string[] = []
   const sets: string[] = []
   const params: unknown[] = []

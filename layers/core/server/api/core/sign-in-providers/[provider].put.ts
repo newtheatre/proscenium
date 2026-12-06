@@ -2,7 +2,7 @@
 // what is particular to it (Microsoft's tenants, a general provider's discovery address) and, when
 // typed, its client secret; a discovery address is checked by fetching it first (MS5). Switching it
 // on is a separate step, the setting itself, so the rules needing the id and secret are met by then.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { changeSettings, clearCredential, credentialEntry, defineRoute, refuse, requireAbility, setCredential, useContext, useSetting } from '#kit'
 import { mayChangeSetting } from '../../../settings/save'
@@ -25,7 +25,7 @@ export default defineRoute({
     confirm: z.boolean().optional(),
   }).strict(),
 }, async (event, { input, actor, unit }) => {
-  const provider = providerById(getRouterParam(event, 'provider') ?? '')
+  const provider = providerById(getRouterParam(event, 'provider', { decode: true }) ?? '')
   const extras = { managedDomains: 'managed', tenants: 'tenants', personal: 'personal', label: 'label', discovery: 'discovery' } as const
   const wanted: [string, unknown][] = [[provider.settings.clientId, input.clientId || null], [provider.settings.domains, [...new Set(input.domains)]]]
   for (const [field, setting] of Object.entries(extras) as [keyof typeof extras, keyof typeof provider.settings][]) {

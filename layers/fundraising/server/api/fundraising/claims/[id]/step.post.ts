@@ -1,13 +1,13 @@
 // FR-25: the preparing steps of a claim: gather its gifts again, make it ready (the rate is fixed),
 // take a ready claim back to draft, or cancel one not yet submitted, freeing its gifts.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { cancelClaim, makeReady, refreshClaim, reopenClaim } from '../../../../claims'
 
 export default defineRoute({
   ability: 'fundraising.claim.prepare',
-  record: event => ['fundraising.claim', getRouterParam(event, 'id')],
+  record: event => ['fundraising.claim', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: z.object({ step: z.enum(['refresh', 'ready', 'reopen', 'cancel']) }).strict(),

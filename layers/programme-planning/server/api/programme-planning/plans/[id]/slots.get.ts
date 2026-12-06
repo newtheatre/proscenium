@@ -1,6 +1,6 @@
 // Screens 7 and 8: the plan's offered slots, the board's spaces and core's run presets to start one from,
 // with the board's version for an edit and whether forms is on to hold the call.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, isEnabled } from '#kit'
 import { listRunPresets, theatreRunPreset } from '#modules/core'
@@ -10,7 +10,7 @@ import { slotsOf } from '../../../../slots'
 
 export default defineRoute({
   ability: 'programme-planning.plan.view',
-  record: event => ['programme-planning.plan', getRouterParam(event, 'id')],
+  record: event => ['programme-planning.plan', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
   input: z.object({}),
 }, async (_event, { record }) => {

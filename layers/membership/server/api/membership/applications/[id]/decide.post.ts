@@ -5,7 +5,7 @@
 // claimed by this membership, ending when it ends, and kept through file loads until a file holds it.
 // Staff may set the end date on passing (endsOn), such as when the union's membership ends, or change
 // the length the applicant chose (lengthOptionId, D10) on a scheme with no fee to charge for it.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import { chooseLength } from '../../../../joining'
@@ -16,7 +16,7 @@ import { recordOutcome } from '../../../../verify'
 
 export default defineRoute({
   ability: 'membership.membership.verify',
-  record: event => ['membership.membership', getRouterParam(event, 'id')],
+  record: event => ['membership.membership', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: z.object({
     outcome: z.enum(['pass', 'decline']),

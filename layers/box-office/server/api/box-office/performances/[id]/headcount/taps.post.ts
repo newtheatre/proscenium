@@ -1,7 +1,7 @@
 // Presses of the door counter: one at a time online, or a batch saved while the device was offline
 // (HC2). Each carries the id the device gave it, so a batch sent again counts nobody twice.
 import { z } from 'zod'
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { takeTaps } from '../../../../../headcount'
 
@@ -10,7 +10,7 @@ const MOST = 500 // not-policy: shape bound, an evening's presses sent at once
 
 export default defineRoute({
   ability: 'box-office.ticket.admit',
-  record: event => ['core.performance', getRouterParam(event, 'id')],
+  record: event => ['core.performance', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: z.object({
     deviceLabel: z.string().trim().min(1).max(40).optional(), // not-policy: shape bound

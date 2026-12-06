@@ -1,26 +1,23 @@
 // Installs the generated registry and migrations when the server starts. Under `nuxt dev`, which has
 // no queue consumer or cron trigger, jobs run in-process as soon as they are sent and the scheduler
 // ticks once a minute, so a module behaves locally as it will on Cloudflare.
-import { defineNitroPlugin } from 'nitropack/runtime'
+import { definePlugin } from 'nitro'
 import { registry, migrations, release } from '#registry'
 import { installRegistry } from '#kit/registry'
 import { installMigrations } from '#kit/migrations'
 import { setDispatcher } from '#kit/dispatch'
 import { runInContext, useContext, type KitEnv } from '#kit/context'
+import { bindings } from '#kit/bindings'
 import { runJob, tick } from '#kit/jobs'
 import { log } from '#kit/log'
-import { rememberEnv } from '#kit/route'
 
-export default defineNitroPlugin((nitroApp) => {
+export default definePlugin((nitroApp) => {
   installRegistry(registry)
   installMigrations(migrations, release)
-  nitroApp.hooks.hook('request', (event) => { rememberEnv(event.context.cloudflare?.env as KitEnv | undefined) })
   if (!import.meta.dev) return
 
   let env: KitEnv | undefined
-  nitroApp.hooks.hook('request', (event) => {
-    env ??= event.context.cloudflare?.env as KitEnv | undefined
-  })
+  nitroApp.hooks.hook('request', (event) => { env ??= bindings(event) })
   setDispatcher(async (messages) => {
     const current = useContext().env
     for (const message of messages) {

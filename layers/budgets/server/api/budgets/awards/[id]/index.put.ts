@@ -1,11 +1,11 @@
 // Changes a draft award's terms (BC-38).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { awardFields, requireAward, updateAward } from '../../../../awards'
 
 export default defineRoute({
   ability: 'budgets.award.manage',
-  record: event => ['budgets.award', getRouterParam(event, 'id')],
+  record: event => ['budgets.award', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: awardFields,
 }, async (_event, { actor, input, record, unit }) => {

@@ -2,7 +2,7 @@
 // the module is on, the rate limit, the challenge, the permission and then the input, so a caller
 // without the ability learns nothing about the input's shape; it opens the unit
 // of work, commits it after the handler returns, and shapes every refusal the same way.
-import { defineEventHandler, getHeader, getQuery, getRequestIP, getResponseStatus, getRouterParams, readRawBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
+import { defineHandler, getRequestHeader, getQuery, getRequestIP, getRouterParams, setResponseStatus, type RequestEvent } from 'nuxt/server'
 import type { z } from 'zod'
 import { runInContext, useContext, type Actor, type KitContext, type KitEnv } from './context'
 import { Refusal, isRefusal, DeclarationError, type RefusalBody } from './refusal'
@@ -14,6 +14,7 @@ import { useRegistry } from './registry'
 import { verifyTurnstile } from './turnstile'
 import { nowMs } from './clock'
 import { requestUrl } from './origin'
+import { bindings, waitUntilOf } from './bindings'
 import { withoutTokens } from './tokens'
 import { useSetting } from './settings-store'
 import { ensureMigrated } from './migrations'
@@ -29,7 +30,7 @@ export interface RouteDeclaration<I extends z.ZodType | undefined = undefined> {
   /** Says in so many words that anyone may call this route. */
   public?: true
   /** The record the ability is checked on. */
-  record?: (event: H3Event) => readonly [string, string | undefined] | { type: string, id: string | undefined } | undefined
+  record?: (event: RequestEvent) => readonly [string, string | undefined] | { type: string, id: string | undefined } | undefined
   rateLimit: RateClass
   /** Require a Turnstile challenge (quietly off when the theatre has not set the secret). */
   protect?: 'turnstile'
@@ -86,7 +87,7 @@ function checkRouteExtras(decl: RouteDeclaration<any>): void {
   if (decl.tokens !== undefined && (!Array.isArray(decl.tokens) || !decl.tokens.every(t => typeof t === 'string' && /^[a-z][a-zA-Z0-9]*$/.test(t)))) throw new DeclarationError('tokens', 'names the path parameters that carry a link token')
 }
 
-function refusalResponse(event: H3Event, refusal: Refusal): RefusalBody {
+function refusalResponse(event: RequestEvent, refusal: Refusal): RefusalBody {
   setResponseStatus(event, refusal.status)
   return refusal.toBody()
 }
@@ -96,31 +97,20 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-// A page's server render calls the API through Nitro's local fetch, and those calls carry the
-// Cloudflare context of the request they belong to. One kind does not: when a page fails, Nitro
-// renders the error page with a local fetch of its own that carries no context, and the error page
-// draws the same shell (the brand, the viewer). The bindings are the same for every request in an
-// isolate, so the kit plugin remembers them from a request that arrived from outside, for that case.
-let remembered: KitEnv | undefined
-export function rememberEnv(env: KitEnv | undefined): void {
-  if (env?.DB) remembered = env
-}
-
-function envOf(event: H3Event): KitEnv {
-  const env = (event.context as any).cloudflare?.env ?? remembered
-  if (!env?.DB) throw new Error('No DB binding on this request. Run under wrangler, nuxt dev with the Cloudflare preset, or a test worker')
+function envOf(event: RequestEvent): KitEnv {
+  const env = bindings(event)
+  if (!env) throw new Error('No DB binding on this request. Run under wrangler, nuxt dev with the Cloudflare preset, or a test worker')
   return env
 }
 
 // A page's server render calls several routes through Nitro's local fetch (the viewer, the brand,
 // the menu, the page's own data). Each is a request of its own here, but they all belong to the one
-// request that arrived from outside, and Nitro hands every one of them the same platform object. So
-// what a request reads once (settings, module states, the session) is kept against that object and
-// read once for the whole render, not once for each call.
+// request that arrived from outside, so what a request reads once (settings, module states, the
+// session) is kept against the outside request's platform object and read once for the whole render.
 const renderCaches = new WeakMap<object, KitContext['cache']>()
 
 /** The per-request cache, shared by every internal call made while serving the same outside request. */
-export function requestCache(event: H3Event): KitContext['cache'] {
+export function requestCache(event: RequestEvent): KitContext['cache'] {
   const platform = (event.context as any)._platform
   if (!platform || typeof platform !== 'object') return {}
   let cache = renderCaches.get(platform)
@@ -129,9 +119,9 @@ export function requestCache(event: H3Event): KitContext['cache'] {
 }
 
 /** The route as declared (`POST /api/box-office/orders/:id/cancel`), or its path with any link token taken out. */
-function routeName(event: H3Event): string {
-  const matched = (event.context as { matchedRoute?: { path?: string } }).matchedRoute?.path
-  return `${event.method.toUpperCase()} ${matched ?? withoutTokens(event.path.split('?')[0]!)}`
+function routeName(event: RequestEvent): string {
+  const matched = (event.context as { matchedRoute?: { route?: string } }).matchedRoute?.route
+  return `${event.req.method.toUpperCase()} ${matched ?? withoutTokens(event.url.pathname)}`
 }
 
 function moduleOfPath(path: string): string | undefined {
@@ -142,26 +132,19 @@ function moduleOfPath(path: string): string | undefined {
  * Declares an API route. A route with neither `ability` nor `public: true` fails the build (F-04);
  * a refused request gets the standard body `{ code, reason, remedy?, fields? }`.
  */
-/**
- * The body as text. On Cloudflare, Nitro hands h3 a body only for POST, PUT and PATCH, so for a
- * DELETE h3 would wait for one that never arrives and the Worker is cancelled as hung. The body of
- * a DELETE is read from the request the Worker was given instead.
- */
-async function bodyText(event: H3Event, method: string): Promise<string> {
-  const given = (event.context as { _platform?: { cloudflare?: { request?: Request } } })._platform?.cloudflare?.request
-  if (method === 'DELETE' && given) return given.bodyUsed ? '' : await given.text()
-  return (await readRawBody(event, 'utf8')) ?? ''
+async function bodyText(event: RequestEvent): Promise<string> {
+  return await event.req.text()
 }
 
 export function defineRoute<I extends z.ZodType | undefined = undefined, R = unknown>(
   decl: RouteDeclaration<I>,
-  handler: (event: H3Event, context: RouteContext<I extends z.ZodType ? z.output<I> : undefined>) => Promise<R> | R,
+  handler: (event: RequestEvent, context: RouteContext<I extends z.ZodType ? z.output<I> : undefined>) => Promise<R> | R,
 ) {
   checkRouteDeclaration(decl)
-  const routeHandler = defineEventHandler(async (event) => {
+  const routeHandler = defineHandler(async (event) => {
     const env = envOf(event)
-    const waitUntil = (event.context as any).cloudflare?.context?.waitUntil?.bind((event.context as any).cloudflare.context)
-    return runInContext({ env, waitUntil, requestId: getHeader(event, 'cf-ray') ?? crypto.randomUUID(), cache: requestCache(event) }, async () => {
+    const waitUntil = waitUntilOf(event)
+    return runInContext({ env, waitUntil, event, requestId: getRequestHeader(event, 'cf-ray') ?? crypto.randomUUID(), cache: requestCache(event) }, async () => {
       try {
         return await handle(event)
       }
@@ -177,7 +160,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     })
   })
 
-  async function handle(event: H3Event) {
+  async function handle(event: RequestEvent) {
     const context = useContext()
     if (decl.tokens?.length) {
       const params = getRouterParams(event, { decode: true })
@@ -185,7 +168,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     }
     await ensureMigrated()
     const registry = useRegistry()
-    const module = moduleOfPath(event.path) ?? decl.module
+    const module = moduleOfPath(event.url.pathname + event.url.search) ?? decl.module
     if (!module || !registry.modules.has(module)) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
     context.module = module
     context.source = { kind: 'route', name: routeName(event) }
@@ -197,25 +180,25 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     actor = await practiceOrReal(event, actor)
 
     context.requestOrigin = requestUrl(event).origin
-    context.reads = ['GET', 'HEAD'].includes(event.method.toUpperCase())
+    context.reads = ['GET', 'HEAD'].includes(event.req.method.toUpperCase())
     // Cloudflare sets cf-connecting-ip itself; the first X-Forwarded-For entry is whatever the caller sent.
-    context.address = getHeader(event, 'cf-connecting-ip') ?? getRequestIP(event, { xForwardedFor: true }) ?? undefined
+    context.address = getRequestHeader(event, 'cf-connecting-ip') ?? getRequestIP(event, { xForwardedFor: true }) ?? undefined
     const who = actor.accountId ?? context.address ?? 'unknown'
     // Staff (anyone signed in with a role) read under their own, larger allowance.
     const rateClass = decl.rateLimit === 'default' && actor.accountId && actor.grants?.length ? 'staff' : decl.rateLimit
     const rate = await countAgainstRate(rateClass, who)
     if (!rate.allowed) {
-      setResponseHeader(event, 'Retry-After', rate.retryAfter)
+      event.res.headers.set('Retry-After', String(rate.retryAfter))
       throw new Refusal('core.rate-limit.reached', 'Too many requests. Please slow down.', { status: 429, remedy: waitRemedy(rate.retryAfter) })
     }
 
-    const method = event.method.toUpperCase()
+    const method = event.req.method.toUpperCase()
     const reads = method === 'GET' || method === 'HEAD'
     const binary = decl.body === 'binary'
-    const rawBody = reads || binary ? '' : await bodyText(event, method)
+    const rawBody = reads || binary ? '' : await bodyText(event)
 
     if (decl.protect === 'turnstile') {
-      const token = getHeader(event, 'cf-turnstile-response')
+      const token = getRequestHeader(event, 'cf-turnstile-response')
       if (!(await verifyTurnstile(token, who))) throw new Refusal('core.challenge.failed', 'We could not confirm you are a person.', { status: 403, remedy: 'Complete the check, then try again.' })
     }
 
@@ -251,9 +234,9 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
 
     let idempotency: { key: string, route: string, hash: string } | undefined
     if (decl.idempotent) {
-      const key = getHeader(event, 'idempotency-key')
+      const key = getRequestHeader(event, 'idempotency-key')
       if (!key || key.length > 200) throw new Refusal('core.idempotency.key-missing', 'This request needs an Idempotency-Key header.', { status: 400 }) // not-policy: a sane header length
-      const route = withoutTokens(`${method} ${event.path.split('?')[0]}`)
+      const route = withoutTokens(`${method} ${event.url.pathname}`)
       const hash = await sha256(rawBody)
       const stored = await context.env.DB.prepare('SELECT account_id, request_hash, status, response, created_at FROM core_idempotency_keys WHERE key = ? AND route = ?').bind(key, route).first<{ account_id: string | null, request_hash: string, status: number, response: string, created_at: number }>()
       const keepFor = await useSetting('core.idempotency.keep-for') as number
@@ -261,7 +244,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
         // Another account's key is refused rather than replayed or overwritten: the key is the row's identity.
         if (stored.request_hash !== hash || stored.account_id !== (actor.accountId ?? null)) throw new Refusal('core.idempotency.key-reused', 'This Idempotency-Key was already used for a different request.', { status: 422, remedy: 'Use a new key for a new request.' })
         setResponseStatus(event, stored.status)
-        setResponseHeader(event, 'Idempotent-Replay', 'true')
+        event.res.headers.set('Idempotent-Replay', 'true')
         return JSON.parse(stored.response)
       }
       idempotency = { key, route, hash }
@@ -288,15 +271,15 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
       if (ability && ((writes && ability.audit) || (reads && ability.audit === 'read')) && !(unit as any).items.some((i: any) => i.kind === 'audit'))
         unit.audit({ action: reads ? 'read' : method === 'DELETE' ? 'delete' : method === 'POST' ? 'create' : 'update', record: record as any })
       if (idempotency) {
-        unit.add({ sql: 'INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, getResponseStatus(event), JSON.stringify(body), nowMs()] })
+        unit.add({ sql: 'INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, (event.res.status ?? 200), JSON.stringify(body), nowMs()] })
       }
       await unit.commit()
     }
     else if (idempotency) {
-      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, getResponseStatus(event), JSON.stringify(body), nowMs()).run() // outside-unit: the replay record of a request whose unit has committed
+      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, (event.res.status ?? 200), JSON.stringify(body), nowMs()).run() // outside-unit: the replay record of a request whose unit has committed
     }
-    if (context.practice && (!reads || decl.practice === 'ticks') && (await afterPracticeChange({ path: event.path.split('?')[0]!, body })).length)
-      setResponseHeader(event, PRACTICE_TICKED_HEADER, '1')
+    if (context.practice && (!reads || decl.practice === 'ticks') && (await afterPracticeChange({ path: event.url.pathname, body })).length)
+      event.res.headers.set(PRACTICE_TICKED_HEADER, '1')
     return body
   }
 
@@ -304,8 +287,8 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
    * Swaps the request into the person's practice store when it carries the mark (M1, M3), refuses a
    * mark where practice may not go (M4), and an unmarked change from a practice page (M2).
    */
-  async function practiceOrReal(event: H3Event, actor: Actor): Promise<Actor> {
-    const marked = getHeader(event, PRACTICE_HEADER) === '1'
+  async function practiceOrReal(event: RequestEvent, actor: Actor): Promise<Actor> {
+    const marked = getRequestHeader(event, PRACTICE_HEADER) === '1'
     if (decl.practice === 'outside') return actor
     if (marked && decl.practice === 'refuse') throw new Refusal('core.practice.not-in-practice', 'This cannot be done in practice.', { status: 403, remedy: 'Leave practice first.' })
     const gate = usePracticeGate()

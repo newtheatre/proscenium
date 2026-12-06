@@ -1,12 +1,12 @@
 // The Bar tab on a performance (BAR-45): what its openings took by outlet, less refunds, the top
 // sellers and the refusals, for whoever may read the bar's reports for the show.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, useSetting } from '#kit'
 import { openingsOf, refusals, takingsByOutlet, topSellers } from '../../../takings'
 
 export default defineRoute({
   ability: 'bar.report.view',
-  record: event => ['core.performance', getRouterParam(event, 'performance')],
+  record: event => ['core.performance', getRouterParam(event, 'performance', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record }) => {
   const scope = { performance: record!.id }
