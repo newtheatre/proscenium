@@ -33,6 +33,7 @@ Bar is its own group in the console sidebar. Everyday work is Bar sales, Bar tab
 - Stock is one screen with three tabs: Levels, Deliveries and Counts. A tab shows only for someone who may open it (`bar.stock.view`, `bar.stock.receive`, `bar.stock.count`). The old addresses of Deliveries and Stocktakes redirect.
 - Set-up is tabs of the bar's page in Admin: Settings, Products, Outlets and Stock. Choices are a section at the foot of Products. Price lists are a section of Outlets, which opens for whoever holds `bar.outlet.manage` or `bar.price.manage`, each seeing the part they may change.
 - Signing the refusals register (S15) starts from the days not yet signed: the day after the last day signed, or the register's first day, to today.
+- Every outcome on the refusals register (S15) is a status badge with its word, one look for all four: Refused as a warning, ID checked as done, Clearly over and Self-attested neutral, since no ID was seen (6 December 2026).
 
 ## S1. Till (live mode)
 
