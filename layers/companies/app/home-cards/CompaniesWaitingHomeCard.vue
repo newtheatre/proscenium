@@ -5,16 +5,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('companies.home-card.waiting', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/console/companies/engagements"
-      :label="t('companies.home-card.waiting-action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('companies.home-card.waiting', { count: count ?? 0 })"
+    to="/console/companies/engagements"
+    :action="t('companies.home-card.waiting-action')"
+  />
 </template>

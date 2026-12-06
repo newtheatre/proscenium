@@ -14,7 +14,7 @@ const { t, te } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
-const { offer } = useUndo()
+const { act } = useUndo()
 // The tab is for whoever sets up outlets or prices: each sees the part they may change.
 const { data: may } = await useAPI<{ setup: { outlets: boolean, prices: boolean } }>('/api/bar/may', { key: 'bar:may' })
 const { data, status, error, refresh } = await useAPI<{ outlets: Outlet[], lists: Option[], spaces: Option[], locations: Option[], sizes: Size[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>('/api/bar/outlets', { key: 'bar:outlets', immediate: !!may.value?.setup.outlets })
@@ -89,19 +89,12 @@ async function save() {
     formEl.value?.setErrors(fieldErrors(refusal.value))
   }
 }
-async function setActive(o: Outlet, active: boolean) {
-  try {
-    await $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active } })
-    await refresh()
-    offer(active ? t('bar.screens.outlets.restored', { name: o.name }) : t('bar.screens.outlets.retired', { name: o.name }), async () => {
-      await $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active: !active } })
-      await refresh()
-    })
-  }
-  catch (e) {
-    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
-  }
-}
+const setActive = (o: Outlet, active: boolean) => act({
+  run: () => $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active } }),
+  done: active ? t('bar.screens.outlets.restored', { name: o.name }) : t('bar.screens.outlets.retired', { name: o.name }),
+  undo: () => $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active: !active } }),
+  refresh,
+})
 </script>
 
 <template>
