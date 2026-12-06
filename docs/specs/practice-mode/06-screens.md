@@ -11,7 +11,7 @@ Practice mode adds nine screens of its own and changes none of the live screens:
 | PM-S3 | The practice frame around every live page | `/practice/live/…` | The same | Frame | First |
 | PM-S4 | The practice panel: tasks, things to run now, the outbox, Start again, Leave practice | Over PM-S3 | The same | Slide-over | First |
 | PM-S5 | Not part of this practice: the page exists but the scenario does not include it | Over PM-S3 | The same | Notice | First |
-| PM-S6 | Ended: why the session ended (left, idle, end of the night, updated, switched off) and Start again | `/practice/<scenario id>` | The same | Notice | First |
+| PM-S6 | Ended: why the session ended (left, idle, end of the night, updated, switched off), Start again and Back to practice, and Back to My training where a course opened the practice | `/practice/<scenario id>` | The same | Notice | First |
 | PM-S7 | The practice card reader: shown when a payment waits, with the outcomes the scenario allows (Approved, Declined, Card removed, No answer) | Over PM-S3 | The same | Sheet | First |
 | PM-S8 | One would-be email from the outbox, rendered as the theatre's real email, under the line "Practice: this email was not sent" | Over PM-S4 | The same | Sheet | First |
 | PM-S9 | Admin › Practice: switch practice on or off, the idle limit, each scenario's switch, and (later) reporting completion to Training | `/admin/practice` | `core.practice.manage` | Settings page | First |

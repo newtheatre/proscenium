@@ -207,6 +207,8 @@
   "core.calendar.holiday": "Holiday",
   "core.calendar.closed": "Closed",
   "core.calendar.closure": "Closure",
+  "core.calendar.on-closed-day": "On a closed day",
+  "core.calendar.state-on-closed-day": "{state}, on a closed day",
   "core.calendar.earlier": "Earlier",
   "core.calendar.today": "Today",
   "core.calendar.all-day": "All day",
