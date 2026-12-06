@@ -15,14 +15,7 @@ const { archive } = useReportArchive()
 const { $api } = useNuxtApp()
 const { offer } = useUndo()
 
-const route = useRoute()
-const router = useRouter()
-// The words searched for live in the address, so back, refresh and a shared link keep them.
-const search = computed({
-  get: () => typeof route.query.q === 'string' ? route.query.q : '',
-  set: (q: string) => void router.replace({ query: { ...route.query, q: q || undefined } }),
-})
-const searching = ref(!!search.value)
+const { search, searching } = useReportSearch()
 const showArchived = ref(false)
 const matches = (...texts: (string | null)[]) => {
   const words = search.value.trim().toLowerCase()

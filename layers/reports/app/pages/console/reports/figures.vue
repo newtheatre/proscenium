@@ -13,14 +13,7 @@ const { data, status, error, refresh } = await useAPI<{ figures: Figure[], peopl
 // Someone who may make reports goes from a figure straight to a report of it, with its figures read live.
 const { data: reports } = await useAPI<{ mayCreate: boolean }>('/api/reports/definitions', { key: 'reports:definitions' })
 
-const route = useRoute()
-const router = useRouter()
-// The words searched for live in the address, so back, refresh and a shared link keep them.
-const search = computed({
-  get: () => typeof route.query.q === 'string' ? route.query.q : '',
-  set: (q: string) => void router.replace({ query: { ...route.query, q: q || undefined } }),
-})
-const searching = ref(!!search.value)
+const { search, searching } = useReportSearch()
 const all = computed(() => [
   ...(data.value?.figures ?? []).map(f => ({ ...f, perPerson: false })),
   ...(data.value?.people ?? []).map(f => ({ ...f, perPerson: true })),
