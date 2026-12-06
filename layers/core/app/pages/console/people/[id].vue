@@ -10,6 +10,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { RefusalView } from '../../../utils/refusal'
 import type { GrantOptions } from '../../../components/GiveRoleDialog.vue'
 import type { AgeMarkerValue } from '../../../components/AgeMarker.vue'
+import type { Passkey } from '../../../components/PersonSignIn.vue'
 
 definePageMeta({ layout: 'console' })
 
@@ -25,7 +26,7 @@ interface Person {
   anonymised: boolean
   mergedInto: string | null
   addresses: Address[]
-  passkeys: { id: string, label: string, addedAt: number, lastUsedAt: number | null }[]
+  passkeys: Passkey[]
   providers: string[]
   liveSessions: number
   standings: { source: string, label?: string }[]
@@ -216,32 +217,10 @@ const trail = computed(() => [{ label: t('core.navigation.people.label'), to: '/
               :account-id="p.id"
             />
 
-            <PageSection :title="t('core.person.sign-in.title')">
-              <p
-                v-if="!p.passkeys.length && !p.providers.length"
-                class="text-sm text-muted"
-              >
-                {{ t('core.person.sign-in.email-only') }}
-              </p>
-              <RecordList
-                v-if="p.passkeys.length"
-                :label="t('core.person.sign-in.passkeys')"
-              >
-                <RecordListItem
-                  v-for="k in p.passkeys"
-                  :key="k.id"
-                  :name="k.label"
-                  :description="k.lastUsedAt ? t('core.person.sign-in.last-used', { when: dateTime(k.lastUsedAt) }) : t('core.person.sign-in.added', { day: day(k.addedAt) })"
-                />
-              </RecordList>
-              <p
-                v-for="provider in p.providers"
-                :key="provider"
-                class="text-sm"
-              >
-                {{ t('core.person.sign-in.provider', { provider: provider === 'google' ? 'Google' : provider }) }}
-              </p>
-            </PageSection>
+            <PersonSignIn
+              :passkeys="p.passkeys"
+              :providers="p.providers"
+            />
 
             <PageSection
               v-if="p.actions.grants"
