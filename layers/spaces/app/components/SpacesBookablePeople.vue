@@ -40,6 +40,7 @@ const { data, status, error, refresh } = await useAPI<{ decide: Person[], manage
           <RecordList
             v-else
             :label="t(`spaces.people.${group}`)"
+            flush
           >
             <RecordListItem
               v-for="p in d[group]"

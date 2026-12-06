@@ -176,3 +176,12 @@ A documentation check compared the names in parts 1, 4, 5 and 7 with the build. 
 - **Not names.** `rehearsals_conflicts` and `rehearsals.conflict.view` are named in parts 1, 5 and 7 as removed from Rehearsals.
 
 AV-12 (best times) was built under "Find a time (AV-11 to AV-13)" above, and is tested in `find.test.ts` ("…ranks slots where every must-have person is free").
+
+## Screens after the UI pass, 5 December 2026
+
+- **Asked of you, where people look.** A members' home card (`availability.asked`) lists the open requests still waiting for the person's answer, and the same count (`core.count` `availability.asked`) shows on My availability in the members' menu. My rehearsals also lists them first, since Rehearsals needs Availability.
+- **Answering a request** offers Add a change beside the grid, so a stretch away (exams, a holiday) is one form rather than painting day by day on a phone. The form starts at the later of today and the request's first day.
+- **Answering a poll.** Until the person has answered, each time starts at what their availability says (free as Yes, maybe as If need be, busy as No); nothing is saved until they press Save answers.
+- **Answer dates of polls** name the day the organiser chose ("Please answer by Tue, 8 Dec 2026"), not the midnight after it when answers close.
+- **My availability on a narrow screen** folds Weekly patterns, Asked of me, Your calendars and Who can see my availability into a More menu, and the facts about the person's availability sit under the grid, so the grid comes sooner.
+- **The production workspace tab** is called My availability, so it is not confused with the team's availability on the Rehearsals tab.

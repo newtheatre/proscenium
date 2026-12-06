@@ -5,7 +5,7 @@
 import { missingToSubmit, nextTiming } from '../../../../shared/show-reports'
 
 const { t } = useT()
-const { time } = useDates()
+const { brief, time } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.performance))
 const { data, status, error, refresh, queue, timings, notes, tap, note } = await useLiveShowReport(id)
@@ -18,15 +18,18 @@ const missing = computed(() => missingToSubmit(timings.value).map(m => t(`produc
 const draft = reactive({ departmentTermId: undefined as string | undefined, body: '', action: false })
 const departments = computed(() => (data.value?.departments ?? []).map(d => ({ value: d.id, label: d.name })))
 const label = (x: { kind: string, act: number | null | undefined }) => t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
-const context = computed(() => data.value ? `${data.value.performance.productionTitle} · ${time(data.value.performance.startsAt)}` : undefined)
+const context = computed(() => data.value ? `${data.value.performance.productionTitle} · ${brief(data.value.performance.startsAt)}` : undefined)
+// Submit stays pressable: pressed too soon, it says what is still to record (Matt's ruling on validity).
+const tried = ref(false)
 async function send() {
+  tried.value = true
+  if (missing.value) return
   await submit(null)
   await refresh()
 }
 const writable = computed(() => !!data.value?.can.write && data.value.report?.state !== 'submitted')
 
 function addNote() {
-  if (!draft.body.trim()) return
   note({ departmentTermId: draft.departmentTermId ?? null, body: draft.body.trim(), action: draft.action })
   Object.assign(draft, { body: '', action: false })
 }
@@ -96,36 +99,47 @@ function addNote() {
               :description="x.waiting ? t('productions.report.waiting') : x.source === 'front-of-house' ? t('productions.report.from-front-of-house') : undefined"
             />
           </RecordList>
-          <div
+          <UForm
             v-if="writable"
+            :state="draft"
+            :validate="() => needs({ body: draft.body.trim() })"
             class="space-y-3"
+            novalidate
+            @submit="addNote"
           >
-            <USelect
-              v-model="draft.departmentTermId"
-              :items="departments"
-              :placeholder="t('productions.report.general')"
-              :aria-label="t('productions.report.department')"
-            />
-            <UTextarea
-              v-model="draft.body"
-              :rows="3"
-              maxlength="2000"
-              :placeholder="t('productions.report.about-the-show')"
-              :aria-label="t('productions.report.note')"
-            />
+            <UFormField
+              name="departmentTermId"
+              :label="t('productions.report.department')"
+            >
+              <USelect
+                v-model="draft.departmentTermId"
+                :items="departments"
+                :placeholder="t('productions.report.general')"
+              />
+            </UFormField>
+            <UFormField
+              name="body"
+              :label="t('productions.report.note')"
+              :help="t('productions.report.about-the-show')"
+            >
+              <UTextarea
+                v-model="draft.body"
+                :rows="3"
+                maxlength="2000"
+              />
+            </UFormField>
             <USwitch
               v-model="draft.action"
               :label="t('productions.report.action-for-next-show')"
             />
             <UButton
+              type="submit"
               block
               variant="outline"
               icon="i-lucide-plus"
               :label="t('productions.report.new-note')"
-              :disabled="!draft.body.trim()"
-              @click="addNote"
             />
-          </div>
+          </UForm>
           <RecordList
             v-if="d.notes.length || notes.length"
             :label="t('productions.report.notes-title')"
@@ -133,12 +147,14 @@ function addNote() {
             <RecordListItem
               v-for="n in d.notes"
               :key="n.id"
+              :icon="n.action ? 'i-lucide-circle-alert' : 'i-lucide-message-square'"
               :name="n.body"
               :description="[n.departmentName ?? t('productions.report.general'), n.action ? t('productions.report.action') : null].filter(Boolean).join(' · ')"
             />
             <RecordListItem
               v-for="n in notes"
               :key="n.id"
+              :icon="n.action ? 'i-lucide-circle-alert' : 'i-lucide-message-square'"
               :name="n.body"
               :description="t('productions.report.waiting')"
             />
@@ -148,8 +164,9 @@ function addNote() {
             class="space-y-2"
           >
             <p
-              v-if="missing"
+              v-if="tried && missing"
               class="text-sm text-error"
+              role="alert"
             >
               {{ t('productions.report.still-to-record', { list: missing }) }}
             </p>
@@ -157,10 +174,16 @@ function addNote() {
               size="lg"
               block
               :label="t('productions.report.submit')"
-              :disabled="!!missing || queue.count.value > 0"
+              :disabled="queue.count.value > 0"
               :loading="busy"
               @click="send"
             />
+            <p
+              v-if="queue.count.value > 0"
+              class="text-sm text-muted"
+            >
+              {{ t('productions.report.submit-after-sending') }}
+            </p>
           </div>
         </div>
       </template>

@@ -33,6 +33,8 @@ export interface ColumnDef {
   card?: boolean
   /** Starts off. */
   hidden?: boolean
+  /** Amounts, counts or levels: on the right edge, in figures of one width. */
+  figure?: boolean
 }
 export interface ViewDef { label: string, filters?: Record<string, string>, sort?: string, order?: 'asc' | 'desc', /** Sub-rows start open. */ open?: boolean }
 export interface ListDeclaration {

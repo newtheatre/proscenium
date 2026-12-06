@@ -2,16 +2,14 @@
      this site can use, chosen from when an account is added; and the accounts set up with them, each
      a small card of one size. Payouts are entered on Reconciliation. An account's keys (on the
      KeysCard every page uses), notification address, card readers, test payment and taking it out of use open in a
-     slide-over from its card. -->
+     slide-over from its card (PaymentsAccountPanel). -->
 <script setup lang="ts">
 interface Provider { id: string, capabilities: string[], methods: { method: string, channels: string[] }[], pairsReaders: boolean }
 interface Key { name: string, source: 'saved' | 'saved-for-module' | null, hint: string | null, start?: string | null }
 interface Account { id: string, provider: string, label: string, channels: string[], mode: 'live' | 'test', externalRef: string | null, active: boolean, keys: Key[], missingKeys: string[] }
-type Next = { kind: 'redirect' | 'handoff', url: string } | { kind: 'client-secret', provider: string, secret: string, publishableKey: string } | { kind: 'waiting-for-reader' } | { kind: 'none' }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { money } = await useMoney()
 const { toRefusal } = useRefusal()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ providers: Provider[], accounts: Account[] }>('/api/payments/providers', { key: 'payments:providers' })
@@ -49,13 +47,12 @@ async function setActive(a: Account, active: boolean, undoable = true) {
     toast.add({ title: toRefusal(e).reason, color: 'error' })
   }
 }
-const webhookAddress = (a: Account) => (import.meta.client ? `${window.location.origin}/api/payments/webhooks/${a.id}` : `/api/payments/webhooks/${a.id}`)
 
 // Adding an account.
 const adding = ref(false)
 const form = reactive({ provider: '', label: '', channels: [] as string[], mode: 'live' as 'live' | 'test', externalRef: '', key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const addForm = useFormRef('addForm')
 const chosen = computed(() => data.value?.providers.find(p => p.id === form.provider))
 const channelsOf = (p: Provider | undefined) => [...new Set(p?.methods.flatMap(m => m.channels) ?? [])]
 watch(() => form.provider, (provider, before) => {
@@ -70,7 +67,6 @@ function openAdd() {
   adding.value = true
 }
 async function add() {
-  busy.value = true
   refusal.value = null
   try {
     await $api('/api/payments/providers', { method: 'POST', body: { provider: form.provider, label: form.label, channels: form.channels, mode: form.mode, externalRef: form.externalRef.trim() || undefined }, headers: { 'idempotency-key': form.key } })
@@ -81,50 +77,7 @@ async function add() {
   catch (e) {
     refusal.value = toRefusal(e)
   }
-  finally {
-    busy.value = false
-  }
 }
-
-// A test payment on a test-mode account.
-const readers = reactive<Record<string, { id: string, label: string }[]>>({})
-const testing = reactive<Record<string, { busy: boolean, intentId?: string, next?: Next, state?: string, readerId?: string, refusal?: ReturnType<typeof toRefusal> }>>({})
-async function testPayment(a: Account) {
-  const p = providerOf(a)
-  const method = p?.methods.some(m => m.method === 'card_reader') ? 'card_reader' : 'card_online'
-  const run = testing[a.id] ?? (testing[a.id] = { busy: false })
-  run.busy = true
-  run.refusal = undefined
-  try {
-    const result = await $api<{ intentId: string, next: Next, state: string }>(`/api/payments/providers/${a.id}/test-payment` as string, { method: 'POST', body: { method, readerId: method === 'card_reader' ? run.readerId : undefined }, headers: { 'idempotency-key': crypto.randomUUID() } })
-    Object.assign(run, { intentId: result.intentId, next: result.next, state: result.state })
-  }
-  catch (e) {
-    run.refusal = toRefusal(e)
-  }
-  finally {
-    run.busy = false
-  }
-}
-// Where a test card that needs its bank's page comes back to: this screen.
-const returnUrl = `${useRequestURL().origin}/admin/modules/payments/providers`
-async function checkTest(a: Account) {
-  const run = testing[a.id]
-  if (!run?.intentId) return
-  try {
-    // Asks the provider now, so a test payment made in the card form shows without its webhook.
-    const status = await $api<{ state: string, paidMinor: number, waiting: boolean }>(`/api/payments/intents/${run.intentId}/refresh` as string, { method: 'POST', body: {} })
-    run.state = status.waiting ? 'pending' : status.paidMinor > 0 ? 'succeeded' : status.state
-  }
-  catch (e) {
-    run.refusal = toRefusal(e)
-  }
-}
-
-// An account's keys, typed here instead of in Cloudflare, on the KeysCard every page uses.
-const keyId = (name: string) => name.toLowerCase().replaceAll('_', '-')
-const keyLabel = (name: string) => t(`payments.screens.providers.keys.${keyId(name)}.label`)
-const keyItems = (a: Account) => a.keys.map(k => ({ ...k, label: keyLabel(k.name), help: t(`payments.screens.providers.keys.${keyId(k.name)}.help`) }))
 </script>
 
 <template>
@@ -236,107 +189,13 @@ const keyItems = (a: Account) => a.keys.map(k => ({ ...k, label: keyLabel(k.name
       @update:open="open => { if (!open) managing = null }"
     >
       <template #body>
-        <template
-          v-for="a in managed ? [managed] : []"
-          :key="a.id"
-        >
-          <div class="space-y-4">
-            <UAlert
-              v-if="a.missingKeys.length"
-              color="error"
-              icon="i-lucide-key-round"
-              :title="t('payments.screens.providers.missing', { secrets: a.missingKeys.map(keyLabel).join(', ') })"
-              :description="t('payments.screens.providers.missing-help')"
-            />
-            <div v-if="providerOf(a)?.capabilities.includes('webhooks')">
-              <p class="text-sm font-medium">
-                {{ t('payments.screens.providers.webhook') }}
-              </p>
-              <p class="text-sm text-muted">
-                {{ t('payments.screens.providers.webhook-help') }}
-              </p>
-              <code class="mt-1 block break-all rounded bg-elevated px-2 py-1 text-xs">{{ webhookAddress(a) }}</code>
-            </div>
-            <KeysCard
-              v-if="a.keys.length"
-              :keys="keyItems(a)"
-              :save-to="`/api/payments/providers/${a.id}/keys`"
-              @saved="refresh()"
-            />
-            <PaymentsReaders
-              v-if="providerOf(a)?.pairsReaders"
-              :account-id="a.id"
-              @loaded="list => readers[a.id] = list"
-            />
-            <div
-              v-if="a.mode === 'test'"
-              class="space-y-2"
-            >
-              <div class="flex flex-wrap items-end gap-2">
-                <UFormField
-                  v-if="providerOf(a)?.pairsReaders"
-                  :label="t('payments.screens.test.reader')"
-                >
-                  <USelectMenu
-                    v-model="(testing[a.id] ??= { busy: false }).readerId"
-                    value-key="value"
-                    :items="(readers[a.id] ?? []).map(r => ({ value: r.id, label: r.label }))"
-                    size="sm"
-                    class="w-48"
-                  />
-                </UFormField>
-                <UButton
-                  :label="t('payments.screens.test.button', { amount: money(100) })"
-                  icon="i-lucide-flask-conical"
-                  size="sm"
-                  color="neutral"
-                  variant="outline"
-                  :loading="testing[a.id]?.busy"
-                  @click="testPayment(a)"
-                />
-              </div>
-              <RefusalNotice :refusal="testing[a.id]?.refusal ?? null" />
-              <div
-                v-if="testing[a.id]?.next"
-                class="space-y-2 text-sm"
-                aria-live="polite"
-              >
-                <p v-if="testing[a.id]!.state === 'succeeded'">
-                  {{ t('payments.screens.test.succeeded') }}
-                </p>
-                <p v-else-if="testing[a.id]!.state === 'failed'">
-                  {{ t('payments.screens.test.failed') }}
-                </p>
-                <template v-else>
-                  <p>{{ t(`payments.screens.test.next.${testing[a.id]!.next!.kind}`) }}</p>
-                  <PaymentsCardForm
-                    v-if="testing[a.id]!.next!.kind === 'client-secret'"
-                    :next="testing[a.id]!.next as Extract<Next, { kind: 'client-secret' }>"
-                    :label="t('payments.screens.test.pay', { amount: money(100) })"
-                    :return-url="returnUrl"
-                    @submitted="checkTest(a)"
-                  />
-                  <div class="flex flex-wrap gap-2">
-                    <UButton
-                      v-if="testing[a.id]!.next!.kind === 'handoff' || testing[a.id]!.next!.kind === 'redirect'"
-                      :to="(testing[a.id]!.next as { url: string }).url"
-                      external
-                      :label="t('payments.screens.test.open')"
-                      size="sm"
-                    />
-                    <UButton
-                      :label="t('payments.screens.test.check')"
-                      size="sm"
-                      color="neutral"
-                      variant="outline"
-                      @click="checkTest(a)"
-                    />
-                  </div>
-                </template>
-              </div>
-            </div>
-          </div>
-        </template>
+        <PaymentsAccountPanel
+          v-if="managed"
+          :key="managed.id"
+          :account="managed"
+          :provider="providerOf(managed)"
+          @saved="refresh()"
+        />
       </template>
       <template
         v-if="managed"
@@ -360,6 +219,7 @@ const keyItems = (a: Account) => a.keys.map(k => ({ ...k, label: keyLabel(k.name
       <template #body>
         <UForm
           id="add-provider"
+          ref="addForm"
           class="space-y-4"
           :state="form"
           :validate="() => needs({ provider: form.provider, label: form.label, channels: form.channels, externalRef: form.provider === 'sumup' ? form.externalRef : true })"
@@ -401,6 +261,7 @@ const keyItems = (a: Account) => a.keys.map(k => ({ ...k, label: keyLabel(k.name
           </UFormField>
           <UFormField
             v-if="chosen?.capabilities.includes('test-mode')"
+            name="mode"
             :label="t('payments.screens.providers.mode')"
           >
             <URadioGroup
@@ -426,7 +287,7 @@ const keyItems = (a: Account) => a.keys.map(k => ({ ...k, label: keyLabel(k.name
         <UButton
           type="submit"
           form="add-provider"
-          :loading="busy"
+          :loading="addForm?.loading"
           :label="t('payments.screens.providers.add-button')"
         />
       </template>

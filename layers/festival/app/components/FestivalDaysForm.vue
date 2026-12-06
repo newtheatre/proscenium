@@ -14,6 +14,8 @@ const daysForm = useFormRef('daysForm')
 
 interface Row { operatingDay: string, on: boolean, label: string, from: string, until: string, note: string }
 const rows = ref<Row[]>([])
+// The grid help is said once, on the first day ticked, rather than repeated on every day.
+const firstOn = computed(() => rows.value.find(r => r.on))
 const asTime = (clock: string) => clock ? parseTime(clock) : undefined
 const asClock = (value: unknown) => value ? String(value).slice(0, 5) : '' // not-policy: HH:mm
 watch(() => props.festival, (f) => {
@@ -72,7 +74,7 @@ async function submit() {
           </UFormField>
           <UFormField
             :label="t('festival.days.from')"
-            :help="t('festival.days.from-help')"
+            :help="row === firstOn ? t('festival.days.from-help') : undefined"
           >
             <UInputTime
               :model-value="asTime(row.from)"
@@ -83,7 +85,7 @@ async function submit() {
           </UFormField>
           <UFormField
             :label="t('festival.days.until')"
-            :help="t('festival.days.until-help')"
+            :help="row === firstOn ? t('festival.days.until-help') : undefined"
           >
             <UInputTime
               :model-value="asTime(row.until)"

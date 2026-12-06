@@ -2,7 +2,7 @@
      below a divider), then the ready-made ones grouped by area. Each figure is still checked when it
      is read, so a report can open with some figures left out. -->
 <script setup lang="ts">
-import type { Area, ScopeKind } from '../../../../shared/reports'
+import { AREAS, type Area, type ScopeKind } from '../../../../shared/reports'
 
 definePageMeta({ layout: 'console' })
 
@@ -31,7 +31,9 @@ const groups = computed(() => {
     if (!matches(t(report.label), t(report.description))) continue
     out.set(report.area, [...out.get(report.area) ?? [], report])
   }
-  return [...out.entries()].map(([area, reports]) => ({ area, reports }))
+  // The whole theatre at a glance comes first, then each area in the theatre's usual order.
+  const order: Area[] = ['year', ...AREAS.filter(a => a !== 'year')]
+  return order.filter(area => out.has(area)).map(area => ({ area, reports: out.get(area)! }))
 })
 const anything = computed(() => !!(data.value?.reports.length || data.value?.saved.length))
 const describe = (s: Saved) => [s.description, s.mine ? null : t('reports.saved.shared-with-you'), s.mine && s.shared ? t('reports.saved.shared') : null].filter(Boolean).join(' · ')

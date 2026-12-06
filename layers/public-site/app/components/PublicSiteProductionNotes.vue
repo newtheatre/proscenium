@@ -38,9 +38,12 @@ const asked = computed(() => props.production.advisories.filter(a => tell.has(a.
   <section
     v-if="asked.length"
     class="space-y-1 rounded-lg border border-default bg-elevated/50 px-4 py-3"
-    :aria-label="t('public-site.production.asked-heading')"
+    aria-labelledby="asked-heading"
   >
-    <h2 class="text-sm font-semibold text-highlighted">
+    <h2
+      id="asked-heading"
+      class="text-sm font-semibold text-highlighted"
+    >
       {{ t('public-site.production.asked-heading') }}
     </h2>
     <ul class="space-y-1">

@@ -206,11 +206,11 @@ const pressLabel = (r: Recent) => t(r.kind === 'in' ? 'box-office.headcount.pres
                 <h2 class="font-medium text-highlighted">
                   {{ t('box-office.headcount.recent') }}
                 </h2>
-                <RecordList>
+                <RecordList :label="t('box-office.headcount.recent')">
                   <RecordListItem
                     v-for="r in d.recent"
                     :key="r.id"
-                    :title="pressLabel(r)"
+                    :name="pressLabel(r)"
                     :description="[time(r.tappedAt), r.deviceLabel, r.undone ? t('box-office.headcount.was-undone') : null].filter(Boolean).join(' · ')"
                   >
                     <UButton

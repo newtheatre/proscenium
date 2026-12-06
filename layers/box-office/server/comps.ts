@@ -36,6 +36,10 @@ export interface CompRow {
   decided_at: number | null
   order_id: string | null
   created_at: number
+  /** Companies part 13: the company a contact asked for, its name then and its allowance per production. */
+  company_ref: string | null
+  company_name: string | null
+  company_allowance: number | null
 }
 
 export interface CompRequestInput {
@@ -49,7 +53,7 @@ export interface CompRequestInput {
   reasonTermId: string
 }
 
-const COMP = 'SELECT id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, decided_by, decided_at, order_id, created_at FROM box_office_comp_requests'
+const COMP = 'SELECT id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, decided_by, decided_at, order_id, created_at, company_ref, company_name, company_allowance FROM box_office_comp_requests'
 
 export function compById(id: string): Promise<CompRow | null> {
   return first<CompRow>(`${COMP} WHERE id = ?`, id)
@@ -60,8 +64,8 @@ export function compsWhere(where: SQL): Promise<CompRow[]> {
   return useDb().all<CompRow>(sql`${sql.raw(COMP)} WHERE ${where} ORDER BY created_at DESC LIMIT 200`) // not-policy: a page's worth
 }
 
-/** Adds a request to the unit and says its id. */
-export async function requestComps(unit: UnitView, input: CompRequestInput): Promise<{ requestId: string, issued: boolean }> {
+/** Checks a request against the performance, its seats, the per-request limit and the reasons, and finds whom it is for. */
+export async function prepareRequest(unit: UnitView, input: CompRequestInput): Promise<{ bandId: string, accountId: string }> {
   const actor = useContext().actor
   if (!actor.accountId) refuse('box-office.comp.signed-out', 'Sign in to ask for complimentary tickets.', { status: 401 })
   const performance = await getPerformance(input.performanceId)
@@ -77,20 +81,30 @@ export async function requestComps(unit: UnitView, input: CompRequestInput): Pro
   const term = await getTerm(input.reasonTermId)
   if (!term || term.vocabularyKey !== REASONS || term.retired)
     refuse('box-office.comp.bad-reason', 'That reason is not on the list of reasons for complimentary tickets.', { status: 422, fields: { reasonTermId: 'invalid' }, remedy: 'Choose a reason from the list.' })
-
   const { accountId } = await findOrCreateAccount(unit, { address: input.email, name: input.name, origin: 'named-by-other' })
+  return { bandId: bandId!, accountId }
+}
+
+/** Adds a request to the unit and says its id. */
+export async function requestComps(unit: UnitView, input: CompRequestInput): Promise<{ requestId: string, issued: boolean }> {
+  const actor = useContext().actor
+  const { bandId, accountId } = await prepareRequest(unit, input)
   const at = nowMs()
   const requestId = newId('comp')
   unit.add(sql`INSERT INTO box_office_comp_requests (id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, created_at, updated_at)
     VALUES (${requestId}, ${input.performanceId}, ${bandId}, ${input.quantity}, ${accountId}, ${input.reasonTermId}, ${actor.accountId}, 'requested', ${at}, ${at})`)
-  unit.announce('box-office.comp-request.requested', { requestId }, { record: ['box-office.comp-request', requestId] })
-  unit.audit({ action: 'create', record: ['box-office.comp-request', requestId] })
+  announceRequested(unit, requestId)
   // With no approval needed, the tickets are issued in the same batch, decided by nobody.
   if (!await useSetting('box-office.comps.needs-approval')) {
     await issueComps(unit, { id: requestId, performance_id: input.performanceId, band_id: bandId, quantity: input.quantity, for_account_id: accountId, order_id: null }, null)
     return { requestId, issued: true }
   }
   return { requestId, issued: false }
+}
+
+export function announceRequested(unit: UnitView, requestId: string): void {
+  unit.announce('box-office.comp-request.requested', { requestId }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'create', record: ['box-office.comp-request', requestId] })
 }
 
 /**
@@ -106,7 +120,7 @@ export async function approveComps(unit: UnitView, requestId: string): Promise<C
 }
 
 /** Approves a request still asked for, in the unit, and issues its tickets. */
-async function issueComps(unit: UnitView, request: Pick<CompRow, 'id' | 'performance_id' | 'band_id' | 'quantity' | 'for_account_id' | 'order_id'>, decidedBy: string | null): Promise<Confirmed> {
+export async function issueComps(unit: UnitView, request: Pick<CompRow, 'id' | 'performance_id' | 'band_id' | 'quantity' | 'for_account_id' | 'order_id'>, decidedBy: string | null): Promise<Confirmed> {
   const requestId = request.id
   if (request.order_id) return convertReservation(unit, { ...request, order_id: request.order_id }, await compType(), decidedBy)
   const at = nowMs()
@@ -150,14 +164,14 @@ export async function issueCompOrder(unit: UnitView, request: CompOrder): Promis
   return confirmOrder(unit, order, lines, { from: 'basket', account: { id: request.accountId, signedIn: false } })
 }
 
-/** Declines a request (by an approver) or withdraws it (by the requester). */
-export async function closeComps(unit: UnitView, request: CompRow, as: 'declined' | 'withdrawn'): Promise<void> {
+/** Declines a request (by an approver) or withdraws it (by the requester, or any contact for a company: `anyone`). */
+export async function closeComps(unit: UnitView, request: CompRow, as: 'declined' | 'withdrawn', options: { anyone?: boolean } = {}): Promise<void> {
   const actor = useContext().actor
   if (request.state !== 'requested') refuse(CHANGED.code, CHANGED.reason, { status: 409, remedy: CHANGED.remedy })
   const at = nowMs()
   if (as === 'withdrawn') {
     const own = actor.accountId ? await useDb().get(sql`SELECT 1 AS one FROM box_office_comp_requests WHERE id = ${request.id} AND ${inAccountScope('requested_by', actor.accountId)}`) : null
-    if (!own) refuse('box-office.comp.not-yours', 'Only the person who asked can withdraw a request.', { status: 403 })
+    if (!own && !options.anyone) refuse('box-office.comp.not-yours', 'Only the person who asked can withdraw a request.', { status: 403 })
     unit.add(sql`UPDATE box_office_comp_requests SET state = 'withdrawn', updated_at = ${at} WHERE id = ${request.id} AND state = 'requested'`).expect(1, CHANGED)
   }
   else {

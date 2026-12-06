@@ -13,8 +13,10 @@ const { day } = useDates()
 const { confirm } = useConfirm()
 const text = useInvoiceText()
 const { data, status, error, refresh, bill, save, remove, attach, submit, approve, sendBack } = await useBill(id)
-const money = (minor: number) => text.money(minor, bill.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, bill.value?.currency ?? theatreCurrency.value)
 const note = computed(() => bill.value?.kind === 'credit_note')
+const BILL_TONES = { draft: 'neutral', submitted: 'warning', open: 'info', closed: 'success' } as const
 const title = computed(() => {
   const b = bill.value
   if (b?.kind === 'credit_note') return t('invoicing.screens.supplier-credit.numbered', { number: b.number ?? '', name: b.billToName })
@@ -66,7 +68,6 @@ const facts = computed(() => {
   const b = bill.value
   if (!b) return []
   return [
-    { label: t('invoicing.screens.invoices.state'), value: t(`invoicing.screens.${note.value ? 'supplier-credit' : 'bills'}.states.${b.state}`) },
     { label: t('invoicing.screens.invoices.total'), value: money(b.totalMinor) },
     ...(b.state === 'open' ? [{ label: t(note.value ? 'invoicing.screens.supplier-credit.owed-back' : 'invoicing.screens.bill.owed'), value: money(b.totalMinor - b.allocatedMinor) }] : []),
     ...(b.taxMinor ? [{ label: t('invoicing.screens.invoices.vat'), value: money(b.taxMinor) }] : []),
@@ -92,6 +93,15 @@ const lineDescription = (l: BillView['lines'][number]) => [
     :trail="[{ label: t('invoicing.navigation.bills.label'), to: '/console/invoicing/bills' }]"
     width="reading"
   >
+    <template
+      v-if="bill && !editing"
+      #status
+    >
+      <StatusBadge
+        :tone="BILL_TONES[bill.state]"
+        :label="t(`invoicing.screens.${note ? 'supplier-credit' : 'bills'}.states.${bill.state}`)"
+      />
+    </template>
     <template #primary>
       <PageActions
         :actions="actions"
@@ -147,7 +157,10 @@ const lineDescription = (l: BillView['lines'][number]) => [
         <template v-else>
           <FactStrip :facts="facts" />
           <PageSection :title="t('invoicing.screens.draft.lines')">
-            <RecordList :label="t('invoicing.screens.draft.lines')">
+            <RecordList
+              :label="t('invoicing.screens.draft.lines')"
+              flush
+            >
               <RecordListItem
                 v-for="l in data.lines"
                 :key="l.id"
@@ -178,7 +191,10 @@ const lineDescription = (l: BillView['lines'][number]) => [
             v-if="data.payments.length"
             :title="t('invoicing.screens.bill.payments')"
           >
-            <RecordList :label="t('invoicing.screens.bill.payments')">
+            <RecordList
+              :label="t('invoicing.screens.bill.payments')"
+              flush
+            >
               <RecordListItem
                 v-for="p in data.payments"
                 :key="p.id"

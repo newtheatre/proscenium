@@ -14,6 +14,7 @@ const url = computed(() => `/api/box-office/performances/${encodeURIComponent(pr
 // Someone without the ability is refused, and the section stays away.
 const { data, refresh } = await useAPI<{ entries: Entry[] }>(url, { key: `box-office:waiting:${props.performanceId}`, default: () => ({ entries: [] }) })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const pastOpen = ref(false)
 const live = computed(() => (data.value?.entries ?? []).filter(e => e.state === 'waiting' || e.state === 'offered'))
 const past = computed(() => (data.value?.entries ?? []).filter(e => e.state !== 'waiting' && e.state !== 'offered'))
 const bandName = (id: string | null) => (id ? props.bands.find(b => b.id === id)?.name ?? '' : t('box-office.waiting.queue.any-band'))
@@ -39,7 +40,10 @@ async function offerSeats(entry: Entry) {
     :description="t('box-office.waiting.queue.description')"
   >
     <RefusalNotice :refusal="refusal" />
-    <RecordList v-if="live.length">
+    <RecordList
+      v-if="live.length"
+      :label="t('box-office.waiting.queue.title')"
+    >
       <RecordListItem
         v-for="(entry, i) in live"
         :key="entry.id"
@@ -69,14 +73,12 @@ async function offerSeats(entry: Entry) {
     >
       {{ t('box-office.waiting.queue.none-waiting') }}
     </p>
-    <details
-      v-if="past.length"
-      class="text-sm"
+    <CollapsibleDivider
+      v-model:open="pastOpen"
+      :label="t('box-office.waiting.queue.earlier')"
+      :count="past.length"
     >
-      <summary class="cursor-pointer text-muted">
-        {{ t('box-office.waiting.queue.past', { count: past.length }) }}
-      </summary>
-      <RecordList class="mt-2">
+      <RecordList :label="t('box-office.waiting.queue.earlier')">
         <RecordListItem
           v-for="entry in past"
           :key="entry.id"
@@ -87,6 +89,6 @@ async function offerSeats(entry: Entry) {
           <span class="text-sm">{{ t(`box-office.waiting.queue.state.${entry.state}`) }}</span>
         </RecordListItem>
       </RecordList>
-    </details>
+    </CollapsibleDivider>
   </PageSection>
 </template>

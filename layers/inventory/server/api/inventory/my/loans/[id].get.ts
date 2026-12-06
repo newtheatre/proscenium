@@ -11,6 +11,6 @@ export default defineRoute({
 }, async (event, { actor }) => {
   const loan = await loanOf(getRouterParam(event, 'id')!)
   const mine = loan.responsibleAccountId === actor.accountId
-  const can = { approve: false, edit: false, submit: false, extend: false, cancel: mine && loan.state === 'requested', askMoreTime: ['approved', 'out'].includes(loan.state) }
+  const can = { approve: false, edit: false, submit: false, extend: false, cancel: mine && loan.state === 'requested', askMoreTime: ['approved', 'out'].includes(loan.state), issue: false }
   return { loan: await loanDetail(loan.id, can) }
 })

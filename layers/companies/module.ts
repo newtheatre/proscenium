@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { compArrangements } from './server/db/comps'
 import { ENGAGEMENT_STATES } from './shared/companies'
 
 const change = 'companies.settings.manage'
@@ -31,6 +32,9 @@ export default defineModule({
     'contacts.keep-for': setting.duration({ default: '730d', min: '90d', max: '2190d', change, audience: 'staff', onChange: 'confirm' }),
     'people.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'staff' }),
     'merges.undo-for': setting.duration({ default: '30d', min: '1d', max: '90d', change, audience: 'staff' }),
+    // Part 13 (CT3, CT10): a new complimentary tickets arrangement's allowance, and when its end is flagged.
+    'comps.default-places': setting.integer({ default: 2, min: 0, max: 50, change, audience: 'staff' }),
+    'comps.remind-before': setting.duration({ default: '30d', min: '1d', max: '90d', change, audience: 'staff' }),
   }),
 
   records: defineRecords('companies', {
@@ -64,6 +68,10 @@ export default defineModule({
     'engagement.view-own': ability({ on: 'companies.engagement', audit: false }),
     'guest.name': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'people.manage-own': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
+    // Part 13: setting up a company's complimentary tickets arrangement.
+    'comps.manage': ability({ on: 'companies.company', implies: ['company.view'] }),
+    // Part 13, CT4: held only through the fact companies.comps-contact.
+    'comps.ask': ability({ on: 'companies.company' }),
   }),
 
   // Part 4, "Fact": read live from the contacts table, so ending a contact ends their access at once (CO-05).
@@ -72,13 +80,17 @@ export default defineModule({
       on: 'companies.engagement',
       defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.people.manage-own', 'companies.agreement.answer', 'companies.settlement.answer'],
     }),
+    // Part 13, CT4: a fact of its own, as new defaults on contact-of would never reach a site already running.
+    'comps-contact': factDecl({ on: 'companies.company', defaults: ['companies.comps.ask'] }),
   }),
 
-  tables,
+  tables: { ...tables, compArrangements },
 
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // Part 13: the selling module that issues complimentary tickets a company's contacts ask for.
+    'companies.comp-issuer': point({ kind: 'code', contract: 'comp-issuer' }),
     // CO-14: the room bookings a hire is for. Spaces contributes it; with none, a hire stands on its calls (E3).
     'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
@@ -147,7 +159,12 @@ export default defineModule({
     'core.account-section': [
       { id: 'companies.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'CompaniesMine', order: 38, to: '/account/companies', icon: 'i-lucide-building-2', count: 'companies.mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'companies.mine', file: 'mine' }],
+    'core.count': [{ id: 'companies.mine', file: 'mine' }, { id: 'companies.comps-ending', file: 'comps-ending' }, { id: 'companies.waiting', file: 'waiting' }],
+    // Part 5: "Waiting on companies" on the console home, absent while nothing waits.
+    'core.home-card': [
+      { id: 'companies.comps-ending', home: 'console', ability: 'companies.comps.manage', component: 'CompaniesCompsEndingCard', urgency: 'info', count: 'companies.comps-ending' },
+      { id: 'companies.waiting', home: 'console', ability: 'companies.engagement.view', component: 'CompaniesWaitingHomeCard', urgency: 'today', count: 'companies.waiting' },
+    ],
     // BC-39: Budgets asks who acts for a funding award's company.
     'budgets.award-company': [{ id: 'companies' }],
     // G2: a new contact is told who added them, for which company; one who has never signed in gets the claim link.

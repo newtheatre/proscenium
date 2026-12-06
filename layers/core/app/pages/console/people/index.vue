@@ -72,22 +72,10 @@ const label = (row: Row) => row.state === 'anonymised' ? t('core.people.erased')
       v-if="mayInvite || merges"
       #primary
     >
-      <UDropdownMenu
-        v-if="merges"
-        :items="[[{ label: t(merges.label), icon: merges.icon, to: merges.to }]]"
-      >
-        <IconButton
-          icon="i-lucide-ellipsis"
-          color="neutral"
-          variant="outline"
-          :label="t('core.people.more')"
-        />
-      </UDropdownMenu>
-      <UButton
-        v-if="mayInvite"
-        icon="i-lucide-mail-plus"
-        :label="t('core.grants.invite.open')"
-        @click="inviting = true"
+      <PageActions
+        :actions="mayInvite ? [{ label: t('core.grants.invite.open'), icon: 'i-lucide-mail-plus', onSelect: () => { inviting = true } }] : []"
+        :menu="merges ? [{ label: t(merges.label), icon: merges.icon, to: merges.to }] : undefined"
+        :more-label="t('core.people.more')"
       />
     </template>
     <template #note="{ result }">

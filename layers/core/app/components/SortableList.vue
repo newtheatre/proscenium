@@ -9,7 +9,7 @@
 import { DragDropProvider } from '@dnd-kit/vue'
 import { isSortable } from '@dnd-kit/vue/sortable'
 
-defineProps<{ label?: string }>()
+defineProps<{ label?: string, /** No frame of its own, for a list that fills a PageSection. */ flush?: boolean }>()
 const emit = defineEmits<{ reorder: [move: { id: string, from: number, to: number }] }>()
 
 function onDragEnd(event: { canceled: boolean, operation: { source: unknown } }) {
@@ -24,7 +24,10 @@ function onDragEnd(event: { canceled: boolean, operation: { source: unknown } })
 
 <template>
   <DragDropProvider @drag-end="onDragEnd">
-    <RecordList :label="label">
+    <RecordList
+      :label="label"
+      :flush="flush"
+    >
       <slot />
     </RecordList>
   </DragDropProvider>

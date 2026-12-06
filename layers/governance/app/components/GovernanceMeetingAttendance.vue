@@ -43,6 +43,7 @@ const optionsPath = computed(() => `/api/governance/meetings/options?bodyId=${en
     <RecordList
       v-else
       :label="t('governance.attendance.heading')"
+      flush
     >
       <RecordListItem
         v-for="a in detail.attendance"

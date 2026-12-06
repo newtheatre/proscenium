@@ -107,6 +107,8 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
       <UCheckbox
         v-model="filters.due"
         :label="t('inventory.items.filter-due')"
+        class="shrink-0"
+        :ui="{ label: 'whitespace-nowrap' }"
       />
     </template>
     <RefusalNotice :refusal="refusal" />
@@ -128,6 +130,9 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
         >
           <UButton
             to="/console/inventory/items/new"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
             :label="t('inventory.items.add')"
           />
           <UButton
@@ -150,10 +155,21 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
             v-for="i in current"
             :key="i.id"
             :to="`/console/inventory/items/${i.id}`"
-            icon="i-lucide-package"
+            :icon="i.photo ? undefined : 'i-lucide-package'"
             :name="`${i.tag} · ${i.name}`"
             :description="describe(i)"
           >
+            <template
+              v-if="i.photo"
+              #leading
+            >
+              <img
+                :src="i.photo"
+                alt=""
+                class="size-10 shrink-0 rounded-md border border-default object-cover"
+                loading="lazy"
+              >
+            </template>
             <template #default>
               <UBadge
                 v-if="i.onLoan"

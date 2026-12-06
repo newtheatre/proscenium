@@ -18,6 +18,7 @@ export const showsList = defineList('gallery.shows', {
     opens: { label: 'Opens', sort: 'opens', card: true },
     state: { label: 'State', card: true },
     venue: { label: 'Venue', hidden: true },
+    seats: { label: 'Seats', figure: true },
   },
   views: {
     next: { label: 'Now and next', filters: { state: 'on-sale' }, sort: 'opens', open: true },

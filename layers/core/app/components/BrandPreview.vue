@@ -19,6 +19,7 @@ const props = defineProps<{
   logoDark: BrandLogo | null
 }>()
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const preview = ref<Preview | null>(null)
 const failed = ref(false)
@@ -48,23 +49,21 @@ const modes = computed(() => {
   const p = preview.value
   if (!p) return []
   return [
-    { id: 'light', label: 'Light', tokens: p.tokens.light, logo: props.logo },
-    { id: 'dark', label: 'Dark', tokens: p.tokens.dark, logo: props.logoDark ?? props.logo },
+    { id: 'light', label: t('core.brand-preview.light'), tokens: p.tokens.light, logo: props.logo },
+    { id: 'dark', label: t('core.brand-preview.dark'), tokens: p.tokens.dark, logo: props.logoDark ?? props.logo },
   ]
 })
 </script>
 
 <template>
-  <div
-    class="space-y-4"
-    aria-live="polite"
-  >
+  <div class="space-y-4">
     <UAlert
       v-if="failed"
+      role="status"
       color="warning"
       variant="subtle"
       icon="i-lucide-triangle-alert"
-      description="The preview could not be drawn just now. Saving still works."
+      :description="t('core.brand-preview.failed')"
     />
     <USkeleton
       v-if="!preview && !failed"
@@ -106,27 +105,27 @@ const modes = computed(() => {
             class="text-lg font-semibold"
             :style="{ fontFamily: preview.tokens.displayFont }"
           >
-            What's on
+            {{ t('core.brand-preview.whats-on') }}
           </p>
           <div
             class="space-y-1 border p-3"
             :style="{ background: mode.tokens.surface, borderColor: mode.tokens.border, borderRadius: preview.tokens.radius }"
           >
             <p class="font-medium">
-              An evening performance
+              {{ t('core.brand-preview.sample.title') }}
             </p>
             <p :style="{ color: mode.tokens.muted }">
-              Doors open half an hour before.
+              {{ t('core.brand-preview.sample.line') }}
             </p>
             <span
               class="underline"
               :style="{ color: mode.tokens.link }"
-            >More about the show</span>
+            >{{ t('core.brand-preview.sample.link') }}</span>
           </div>
           <span
             class="inline-block px-3 py-1.5 font-medium"
             :style="{ background: mode.tokens.solid, color: mode.tokens.onSolid, borderRadius: preview.tokens.radius }"
-          >Book tickets</span>
+          >{{ t('core.brand-preview.sample.book') }}</span>
         </div>
       </figure>
     </div>
@@ -135,13 +134,13 @@ const modes = computed(() => {
       class="space-y-1"
     >
       <figcaption class="text-sm text-muted">
-        An email: {{ preview.email.subject }}
+        {{ t('core.brand-preview.email', { subject: preview.email.subject }) }}
       </figcaption>
       <!-- Email is always white, whatever the screen's mode, so the preview is too. Sandboxed: nothing in it runs. -->
       <iframe
         :srcdoc="preview.email.html"
         sandbox=""
-        title="Email preview"
+        :title="t('core.brand-preview.email.frame')"
         class="h-64 w-full rounded-md border border-default bg-white"
       />
     </figure>
