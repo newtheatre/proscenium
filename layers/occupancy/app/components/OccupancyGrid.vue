@@ -79,12 +79,11 @@ const anything = computed(() => props.spaces.some(s => props.days.some(d => item
   <div>
     <!-- Phone: a list, space by space and day by day. -->
     <div class="space-y-4 sm:hidden">
-      <p
+      <EmptyState
         v-if="!anything"
-        class="text-muted"
-      >
-        {{ t('occupancy.grid.nothing') }}
-      </p>
+        icon="i-lucide-calendar-check"
+        :title="t('occupancy.grid.nothing')"
+      />
       <template
         v-for="space in spaces"
         :key="space.id"
@@ -149,7 +148,7 @@ const anything = computed(() => props.spaces.some(s => props.days.some(d => item
               v-for="day in days"
               :key="day"
               scope="col"
-              class="min-w-32 border-b border-default px-2 py-1 text-start text-xs font-medium text-muted"
+              class="w-32 border-b border-default px-2 py-1 text-start text-xs font-medium text-muted"
             >
               {{ dates.dayAxis(day) }}
             </th>
