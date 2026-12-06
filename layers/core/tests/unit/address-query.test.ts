@@ -1,6 +1,7 @@
 // A value kept in the address and the search built on it, with Nuxt's router stood in for.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
+import type { WritableComputedRef } from 'vue'
 import { useQueryParam } from '../../app/composables/useQueryParam'
 import { useSearchInAddress } from '../../app/composables/useSearchInAddress'
 
@@ -27,6 +28,12 @@ describe('a value kept in the address', () => {
     expect(useQueryParam('view', { fallback: 'mine', allowed: ['mine', 'all'] }).value).toBe('mine')
     expect(useQueryParam('many', { fallback: 'all' }).value).toBe('all')
     expect(useQueryParam('missing', { fallback: 'all' }).value).toBe('all')
+  })
+
+  it('holds any string unless the page names the values it allows', () => {
+    stubRouter({})
+    expectTypeOf(useQueryParam('q', { fallback: '' })).toEqualTypeOf<WritableComputedRef<string>>()
+    expectTypeOf(useQueryParam('view', { fallback: 'mine', allowed: ['mine', 'all'] as const })).toEqualTypeOf<WritableComputedRef<'mine' | 'all'>>()
   })
 
   it('writes to the address, keeping the other keys, and leaves the key out for the fallback', () => {
