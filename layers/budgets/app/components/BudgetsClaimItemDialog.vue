@@ -2,36 +2,42 @@
      when and where, what it was and the line it comes out of, the line's category unless another
      fits. The photos upload once the item is saved; an item with none asks why, inline. A claim
      against an award charges the award's line, so the line is not asked for (BC-39). While the
-     theatre is registered for VAT, the item takes a tax code and the VAT on the receipt (BC-45). -->
+     theatre is registered for VAT, the item takes a tax code and the VAT on the receipt (BC-45). With no
+     claim yet, saving the first item makes the claim, titled from it; a new item starts on the line last charged. -->
 <script setup lang="ts">
 import type { ClaimItem } from '../composables/useClaim'
 
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
 interface Category { id: string, name: string, description: string }
 interface TaxCode { code: string, label: string, rateBp: number }
+interface ApprovedRequest { id: string, lineName: string, description: string, amountMinor: number, currency: string }
 
-const props = defineProps<{ claimId: string, item: ClaimItem | null, lines: OfferedLine[], categories: Category[], taxCodes: TaxCode[], currency: string, fixedLine?: boolean }>()
+const props = defineProps<{ claimId: string | null, item: ClaimItem | null, lines: OfferedLine[], categories: Category[], taxCodes: TaxCode[], currency: string, fixedLine?: boolean, requests?: ApprovedRequest[] }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ saved: [] }>()
+const emit = defineEmits<{ saved: [claimId: string] }>()
 
 const { t } = useT()
-const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
-const blank = () => ({ spentOn: '', description: '', supplier: '', amountMinor: null as number | null, lineId: undefined as string | undefined, categoryId: undefined as string | undefined, noReceiptReason: '', taxCode: 'none', taxMinor: null as number | null })
+const text = useBudgetText()
+const saveItem = useClaimItemSave()
+const blank = () => ({ requestId: undefined as string | undefined, spentOn: '', description: '', supplier: '', amountMinor: null as number | null, lineId: undefined as string | undefined, categoryId: undefined as string | undefined, noReceiptReason: '', taxCode: 'none', taxMinor: null as number | null })
 const form = reactive(blank())
 const formEl = useFormRef('formEl')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const photos = useReceiptPhotos()
+let key = ''
 watch(open, (now) => {
   photos.clear()
   if (!now) return
   const i = props.item
   Object.assign(form, i
     ? { spentOn: i.spentOn, description: i.description, supplier: i.supplier ?? '', amountMinor: i.amountMinor, lineId: i.lineId ?? undefined, categoryId: i.categoryId ?? undefined, noReceiptReason: i.noReceiptReason ?? '', taxCode: i.taxCode, taxMinor: i.taxCode === 'none' ? null : i.taxMinor }
-    : { ...blank(), lineId: props.fixedLine ? props.lines[0]?.id : undefined })
+    : { ...blank(), lineId: props.fixedLine ? props.lines[0]?.id : lastLine(props.lines) })
   refusal.value = null
+  key = crypto.randomUUID()
 })
+const requestItems = computed(() => (props.requests ?? []).map(r => ({ value: r.id, label: `${text.money(r.amountMinor, r.currency)}: ${r.lineName}`, description: r.description })))
 const hasReceipt = computed(() => photos.files.value.length > 0 || !!props.item?.receipts.some(r => r.state !== 'rejected'))
 const lineItems = computed(() => props.lines.map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
 const taxItems = computed(() => [{ value: 'none', label: t('budgets.screens.claims.no-vat') }, ...props.taxCodes.map(c => ({ value: c.code, label: c.label }))])
@@ -50,28 +56,27 @@ async function save() {
     noReceiptReason: hasReceipt.value ? null : form.noReceiptReason.trim() || null,
     ...(props.taxCodes.length ? { taxCode: form.taxCode, taxMinor: form.taxCode === 'none' ? null : form.taxMinor } : {}),
   }
-  const base = `/api/budgets/claims/${props.claimId}/items`
-  let itemId = props.item?.id
+  let saved: { claimId: string, itemId: string }
   try {
-    if (itemId) await $api(`${base}/${itemId}` as string, { method: 'PATCH', body })
-    else itemId = (await $api<{ itemId: string }>(base as string, { method: 'POST', body })).itemId
+    saved = await saveItem({ claimId: props.claimId, itemId: props.item?.id, requestId: form.requestId ?? null, key, remember: !props.fixedLine }, body)
   }
   catch (e) {
     refusal.value = toRefusal(e)
     formEl.value?.setErrors(fieldErrors(refusal.value))
     return
   }
-  const problems = await photos.upload(`${base}/${itemId}/receipts`, (name, reason) => t('budgets.screens.claims.receipt-not-added', { name, reason }))
+  const problems = await photos.upload(`/api/budgets/claims/${saved.claimId}/items/${saved.itemId}/receipts`, (name, reason) => t('budgets.screens.claims.receipt-not-added', { name, reason }))
   for (const problem of problems) toast.add({ title: problem, color: 'error' })
   open.value = false
-  emit('saved')
+  emit('saved', saved.claimId)
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="t(item ? 'budgets.screens.claims.item-edit' : 'budgets.screens.claims.item-add')"
+    :title="t(item ? 'budgets.screens.claims.item-edit' : claimId ? 'budgets.screens.claims.item-add' : 'budgets.screens.claims.make')"
+    :description="claimId ? undefined : t('budgets.screens.claims.make-help')"
   >
     <template #body>
       <UForm
@@ -149,6 +154,18 @@ async function save() {
             v-model="form.categoryId"
             value-key="value"
             :items="categoryItems"
+          />
+        </UFormField>
+        <UFormField
+          v-if="!claimId && requestItems.length"
+          name="requestId"
+          :label="t('budgets.screens.claims.request')"
+          :help="t('budgets.screens.claims.request-help')"
+        >
+          <USelectMenu
+            v-model="form.requestId"
+            value-key="value"
+            :items="requestItems"
           />
         </UFormField>
         <div

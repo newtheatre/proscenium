@@ -70,7 +70,7 @@ A List page. Tabs: Upcoming, Requests, Past. Each row: date and time, bookable, 
 
 ### A booking
 
-A Record page. Header: title, state, bookable, date and time. Body: purpose, production, attendees, notes, series link, the approver's note, and the history from `spaces_booking_events` in plain sentences ("Confirmed by a room manager on 3 March"). Actions depend on state:
+A Record page. Header: title, state, bookable, date and time. Body: purpose, production, attendees, notes, series link, the approver's note, and the history from `spaces_booking_events` in plain sentences ("Confirmed by a room manager on 3 March") under a tab named "What happened", so it is not taken for the header's History (the audit trail). Actions depend on state:
 
 | State | Actions |
 | --- | --- |
@@ -81,7 +81,7 @@ A Record page. Header: title, state, bookable, date and time. Body: purpose, pro
 | Declined, Expired | Ask again |
 | Any, made by another module | "Managed in" with a link to the origin; no edit controls |
 
-For an occurrence, Change and Cancel first ask the scope: this one, this and later, all that have not started.
+For an occurrence, Change and Cancel first ask the scope: this one, this and later, all that have not started. Change time or room runs the same live check as Book a room, and its button can always be pressed: a move the check refuses, or one that changes nothing, says why beside the button instead, as Book a room does.
 
 ## Console
 
@@ -93,7 +93,7 @@ A theatre may switch the members' area off, and a member still holds the booking
 
 ### Requests
 
-A List page, and the approver's working screen. Only requests the viewer may decide are listed, soonest start first, urgent ones marked.
+A List page, and the approver's working screen. Only requests the viewer may decide are listed, soonest start first, in three groups by how soon they lapse: "Starts within the notice" (inside `spaces.requests.remind-after`), "This week" (the rest of the theatre's week) and "Later". A group with nothing in it is left out.
 
 - **Row.** Bookable, time, purpose and tier, booker, how long it has waited, and badges: "Clashes with 2 other requests", "Would bump 1 booking", "External", "Series of 12", "Change to an existing booking".
 - **Opening a row** shows, without leaving the list: the request in full; a strip of that day in that bookable with the request drawn in; each clashing request and each booking that would be bumped, with their bookers and tiers; the booker's no-shows and late cancellations in 90 days; the answers to any extra questions.
