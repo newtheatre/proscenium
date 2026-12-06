@@ -40,9 +40,12 @@ export async function budgetsHeldBy(actor: Actor): Promise<Set<string>> {
   return out
 }
 
-/** Every holder of a budget, as surviving account ids, for the fact's holders(). */
-export async function holderIds(budgetId: string): Promise<string[]> {
-  return [...new Set(await Promise.all((await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ? AND added_at >= ?', budgetId, await holdingSince())).map(r => canonicalAccount(r.id))))].sort()
+/** Every holder of a budget, or of any budget when none is named, as surviving account ids, for the fact's holders(). */
+export async function holderIds(budgetId?: string): Promise<string[]> {
+  const rows = budgetId
+    ? await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ? AND added_at >= ?', budgetId, await holdingSince())
+    : await all<{ id: string }>('SELECT DISTINCT account_id AS id FROM budgets_holders WHERE added_at >= ?', await holdingSince())
+  return [...new Set(await Promise.all(rows.map(r => canonicalAccount(r.id))))].sort()
 }
 
 /** Names a holder. Not oneself: whoever manages budgets does not hand themselves approval of spending. */

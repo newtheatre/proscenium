@@ -2,7 +2,7 @@
 // per production, department and year, season or purpose, approved by someone other than who proposed
 // them, revised with a reason, closed and reopened; spent read from Finance to the penny.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { can, changeSetting, createUnit, newId, setClock } from '#kit'
 import { setAccessProvider } from '#kit/access'
 import { call, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { balances, ensureSystemAccounts, postEntries } from '../../../finance/server/services'
@@ -444,8 +444,12 @@ describe('holders (BC-14)', () => {
     const holder = person([], { accountId: holderId, reassertedAt: NOV_24 })
     const { budgetId } = await approved()
     const other = await approved()
+    // The menu, and so the page guard, shows Budgets to whoever holds one, as it does to whoever may see all.
+    const shownTheWay = async () => (await inContext(() => can(holder, 'budgets.budget.view', undefined, { anyRecord: true }))).allowed
     expect((await req('GET', '/api/budgets/budgets', undefined, holder)).body.code).toBe('core.access.denied')
+    expect(await shownTheWay()).toBe(false)
     await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    expect(await shownTheWay()).toBe(true)
     const listed = await ok('GET', '/api/budgets/budgets', undefined, holder)
     expect(listed.budgets.map((b: { id: string }) => b.id)).toEqual([budgetId])
     expect(listed).toMatchObject({ seesAll: false, holdsAny: true, canManage: false, years: ['2026-08-01'] })
