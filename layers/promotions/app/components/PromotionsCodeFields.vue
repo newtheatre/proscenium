@@ -1,6 +1,8 @@
 <!-- The codes a code promotion starts from: codes typed here, each with its own limit, then its
      batches of single-use codes (a saved promotion) or a first batch to make with it (a new one). -->
 <script setup lang="ts">
+import { PROMOTION_LIMITS } from '../../shared/promotion-checks'
+
 const form = defineModel<PromotionForm>({ required: true })
 defineProps<{ saved?: { id: string, batches: PromotionCodeBatch[] } }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -23,7 +25,7 @@ const addCode = () => form.value.codes.push({ code: '', maxUses: null })
       >
         <UInput
           v-model="c.code"
-          maxlength="32"
+          :maxlength="PROMOTION_LIMITS.codeLongest"
           autocomplete="off"
           class="w-48 uppercase"
           :aria-label="t('promotions.field.code')"

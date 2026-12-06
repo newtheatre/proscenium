@@ -1,6 +1,8 @@
 <!-- The things a promotion applies to, or must also find in the sale (with how many), each a kind
      of item a selling module describes, narrowed by that module's own pickers. -->
 <script setup lang="ts">
+import { PROMOTION_LIMITS } from '../../shared/promotion-checks'
+
 const targets = defineModel<PromotionFormTarget[]>({ required: true })
 const props = defineProps<{ kinds: PromotionKind[], role: 'applies' | 'requires' }>()
 const { t } = useT()
@@ -30,7 +32,7 @@ const add = () => targets.value.push({ kind: props.kinds[0]?.kind ?? '', scope: 
           v-if="role === 'requires'"
           :model-value="x.quantity"
           :min="1"
-          :max="50"
+          :max="PROMOTION_LIMITS.quantity"
           class="w-28"
           :aria-label="t('promotions.field.requires-quantity')"
           @update:model-value="x.quantity = $event ?? 1"
