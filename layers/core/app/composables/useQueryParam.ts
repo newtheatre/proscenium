@@ -2,7 +2,8 @@
 // leaves the key out of the address, and a value the page does not allow reads as the fallback.
 import type { WritableComputedRef } from 'vue'
 
-export function useQueryParam<T extends string>(key: string, options: { fallback: T, allowed?: readonly T[] }): WritableComputedRef<T> {
+// The values come from `allowed` alone, so a fallback of '' gives a string, not the literal ''.
+export function useQueryParam<T extends string = string>(key: string, options: { fallback: NoInfer<T>, allowed?: readonly T[] }): WritableComputedRef<T> {
   const route = useRoute()
   const router = useRouter()
   return computed({

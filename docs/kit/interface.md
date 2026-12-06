@@ -297,7 +297,8 @@ Keep the words in the address with `useSearchInAddress()` (`search` for the box'
 module's own sentence ("No company matches “Arden”.") and `@clear="clearSearch"`; it offers "Clear
 the search", or "Clear the filters" with `filtered`. A filter, tab or view a page keeps in the
 address itself is `useQueryParam(key, { fallback, allowed })`: the fallback leaves the key out of
-the address and a value not in `allowed` reads as the fallback. A list built with `PageList` already
+the address and a value not in `allowed` reads as the fallback. Its type is the union `allowed`
+names, or any string without it (a fallback of `''` does not narrow it). A list built with `PageList` already
 keeps all of these.
 
 ## Calling the API, layouts and moving between pages
