@@ -253,6 +253,11 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+  A file `detachFile` removed can be put back while `core.files.deleted-retention` lasts with
+  `POST /api/core/files/<id>/restore`, for every slot: it needs the slot's ability on the owner,
+  comes back as it was (in use or waiting), sets aside the file a one-file slot holds, and refuses a
+  file that never passed its check (404) or whose period has passed (410). Offer it as the Undo of
+  your module's Remove; a file removed with `discardFiles` has no restore period.
 - `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
   removes, in one statement and with no restore period, the files of every owner `owners.sql`
   selects (its parameters numbered from `?1`; with `except`, every owner it does not select, so that
