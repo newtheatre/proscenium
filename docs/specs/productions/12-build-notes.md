@@ -213,7 +213,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `/live/show-report` lists tonight's performances whose report the person writes;
   `/live/show-report/<performance>` is S20. Taps and notes go through live mode's queue, each with its
   own id as the idempotency key, so a batch sent twice writes once; a write the server refuses is
-  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued.
+  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued,
+  and says so under the button. The note's department and words are labelled fields; Add a note pressed
+  with nothing written says the note is needed rather than staying greyed out.
 - Practice: scenario `productions.show-report` with sample set `productions.show-report` (curtain up
   from front of house and two notes, one an action) and checks for the act times and the submit.
 - The offline replay test of part 8 is `tests/e2e/productions-show-report-offline.spec.ts`: three
