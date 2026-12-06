@@ -2,20 +2,13 @@
      own prices and put it on sale. A pass gives one entry at each performance it covers and is not
      tied to ticket types. Rarely changed choices sit under More options; retired passes fold away. -->
 <script setup lang="ts">
-type Covers = 'productions' | 'season' | 'dates'
-type Channel = 'all' | 'desk' | 'online'
-type Holder = 'auto' | 'named' | 'open'
-interface PassPrice { id: string, name: string, amountMinor: number, requirementRefs: string[], proofNote: string | null, insteadOf: string[], active: boolean, sold: number }
-interface PassType { id: string, name: string, description: string | null, covers: Covers, seasonId: string | null, coversFrom: number | null, coversUntil: number | null, productionIds: string[], perShow: 'once' | 'any', uses: number | null, holder: Holder, reserveUnpaid: boolean, bookAhead: boolean, recheck: boolean, channel: Channel, onSale: boolean, saleFrom: number | null, saleUntil: number | null, active: boolean, prices: PassPrice[], held: number, unpaid: number }
-interface Listing { rows: PassType[], productions: { id: string, title: string }[], seasons: { id: string, name: string }[], requirementOptions: { value: string, label: string }[], requirementLabels: Record<string, string>, ticketTypes: { value: string, label: string }[] }
-
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const { money } = await useMoney()
 const { day } = useDates()
-const { data, status, error, refresh } = await useAPI<Listing>('/api/box-office/pass-types', { key: 'box-office:pass-types' })
+const { data, status, error, refresh } = await useAPI<PassTypeListing>('/api/box-office/pass-types', { key: 'box-office:pass-types' })
 
 const active = computed(() => (data.value?.rows ?? []).filter(p => p.active))
 const retired = computed(() => (data.value?.rows ?? []).filter(p => !p.active))
@@ -24,12 +17,11 @@ const productionItems = computed(() => (data.value?.productions ?? []).map(p => 
 const seasonItems = computed(() => (data.value?.seasons ?? []).map(s => ({ value: s.id, label: s.name })))
 const whoItems = computed(() => data.value?.requirementOptions ?? [])
 const insteadItems = computed(() => data.value?.ticketTypes ?? [])
-const coversItems = computed(() => (['productions', 'season', 'dates'] as const).map(value => ({ value, label: t(`box-office.passes.covers.${value}`) })))
 const perShowItems = computed(() => (['once', 'any'] as const).map(value => ({ value, label: t(`box-office.passes.per-show.${value}`), description: t(`box-office.passes.per-show.${value}-help`) })))
 const holderItems = computed(() => (['auto', 'named', 'open'] as const).map(value => ({ value, label: t(`box-office.passes.holder.${value}`) })))
 const channelItems = computed(() => (['all', 'desk', 'online'] as const).map(value => ({ value, label: t(`box-office.passes.channel.${value}`) })))
 
-function describe(p: PassType) {
+function describe(p: PassTypeRow) {
   const covers = p.covers === 'productions'
     ? t('box-office.passes.words.shows', { count: p.productionIds.length })
     : p.covers === 'season'
@@ -63,73 +55,40 @@ async function run<T>(fn: () => Promise<T>, done: string, undo?: (result: T) => 
   }
 }
 
-interface PriceForm { id?: string, name: string, amountMinor: number | null, requirementRefs: string[], proofNote: string | null, insteadOf: string[], active: boolean }
-interface Form { name: string, description: string, covers: Covers, productionIds: string[], seasonId: string | undefined, coversFrom: number | null, coversUntil: number | null, perShow: 'once' | 'any', uses: number | null, holder: Holder, reserveUnpaid: boolean, bookAhead: boolean, recheck: boolean, channel: Channel, onSale: boolean, saleFrom: number | null, saleUntil: number | null, prices: PriceForm[] }
-const blankPrice = (): PriceForm => ({ name: '', amountMinor: null, requirementRefs: [], proofNote: null, insteadOf: [], active: true })
-const blank = (): Form => ({
-  name: '', description: '', covers: 'productions', productionIds: [], seasonId: undefined, coversFrom: null, coversUntil: null,
-  perShow: 'once', uses: null, holder: 'auto', reserveUnpaid: true, bookAhead: true, recheck: false, channel: 'all', onSale: false, saleFrom: null, saleUntil: null,
-  prices: [blankPrice()],
-})
-const form = ref<Form>(blank())
+const form = ref<PassTypeForm>(blankPassType())
 const editing = ref(false)
 const editId = ref<string | null>(null)
 const moreOpen = ref(false)
 const formRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const passForm = useFormRef('passForm')
-const asForm = (p: PassType): Form => ({
-  name: p.name, description: p.description ?? '', covers: p.covers, productionIds: [...p.productionIds], seasonId: p.seasonId ?? undefined, coversFrom: p.coversFrom, coversUntil: p.coversUntil,
-  perShow: p.perShow, uses: p.uses, holder: p.holder, reserveUnpaid: p.reserveUnpaid, bookAhead: p.bookAhead, recheck: p.recheck, channel: p.channel, onSale: p.onSale, saleFrom: p.saleFrom, saleUntil: p.saleUntil,
-  prices: p.prices.filter(price => price.active).map(price => ({ id: price.id, name: price.name, amountMinor: price.amountMinor, requirementRefs: [...price.requirementRefs], proofNote: price.proofNote, insteadOf: [...price.insteadOf], active: true })),
-})
-const asBody = (f: Form) => ({
-  name: f.name.trim(), description: f.description.trim() || null, covers: f.covers,
-  productionIds: f.covers === 'productions' ? f.productionIds : [], seasonId: f.covers === 'season' ? f.seasonId ?? null : null,
-  coversFrom: f.coversFrom, coversUntil: f.coversUntil, perShow: f.perShow, uses: f.uses ?? null,
-  holder: f.holder, reserveUnpaid: f.reserveUnpaid, bookAhead: f.bookAhead, recheck: f.recheck, channel: f.channel, onSale: f.onSale, saleFrom: f.saleFrom, saleUntil: f.saleUntil,
-  prices: f.prices.map(p => ({ ...(p.id ? { id: p.id } : {}), name: p.name.trim(), amountMinor: p.amountMinor ?? 0, requirementRefs: p.requirementRefs, proofNote: p.proofNote, insteadOf: p.insteadOf, active: p.active })),
-})
-// More options opens by itself when a pass being edited has one of them changed from the usual.
-const unusual = (f: Form) => f.holder !== 'auto' || !f.reserveUnpaid || !f.bookAhead || f.recheck || f.channel !== 'all' || f.uses !== null || f.saleFrom !== null || f.saleUntil !== null || (f.covers !== 'dates' && (f.coversFrom !== null || f.coversUntil !== null))
-function open(p?: PassType) {
+function open(p?: PassTypeRow) {
   editId.value = p?.id ?? null
-  form.value = p ? asForm(p) : blank()
-  moreOpen.value = unusual(form.value)
+  form.value = p ? passTypeAsForm(p) : blankPassType()
+  moreOpen.value = passTypeUnusual(form.value)
   formRefusal.value = null
   editing.value = true
-}
-function validate(f: Form) {
-  const errors = needs({ name: f.name.trim() })
-  if (f.covers === 'productions' && !f.productionIds.length) errors.push({ name: 'productionIds', message: t('box-office.passes.field.productions-placeholder') })
-  if (f.covers === 'season' && !f.seasonId) errors.push({ name: 'seasonId', message: t('box-office.passes.field.season-placeholder') })
-  if (f.covers === 'dates') errors.push(...needs({ coversFrom: f.coversFrom, coversUntil: f.coversUntil }))
-  f.prices.forEach((p, i) => {
-    if (!p.name.trim()) errors.push({ name: `prices.${i}.name`, message: t('box-office.passes.field.price-name-needed') })
-    if (p.amountMinor === null) errors.push({ name: `prices.${i}.amountMinor`, message: t('box-office.passes.field.price-amount-needed') })
-  })
-  return errors
 }
 
 const url = (id: string) => `/api/box-office/pass-types/${encodeURIComponent(id)}`
 const setState = (id: string, body: { active?: boolean, onSale?: boolean }) => $api(`${url(id)}/state`, { method: 'POST', body })
 async function save() {
-  const body = asBody(form.value)
+  const body = passTypeBody(form.value)
   const id = editId.value
   const ok = id
     ? await run(() => $api(url(id), { method: 'PUT', body }), t('box-office.passes.saved', { name: body.name }), undefined, formRefusal)
     : await run(() => $api<{ id: string }>('/api/box-office/pass-types', { method: 'POST', body }), t('box-office.passes.added', { name: body.name }), made => setState(made.id, { active: false }), formRefusal)
   if (ok) editing.value = false
 }
-const setActive = (p: PassType, on: boolean) => run(() => setState(p.id, { active: on }), t(on ? 'box-office.passes.restored' : 'box-office.passes.retired', { name: p.name }), () => setState(p.id, { active: !on }))
-const setOnSale = (p: PassType, on: boolean) => run(() => setState(p.id, { onSale: on }), t(on ? 'box-office.passes.on-sale' : 'box-office.passes.off-sale', { name: p.name }), () => setState(p.id, { onSale: !on }))
-const holdersOf = ref<PassType | null>(null)
+const setActive = (p: PassTypeRow, on: boolean) => run(() => setState(p.id, { active: on }), t(on ? 'box-office.passes.restored' : 'box-office.passes.retired', { name: p.name }), () => setState(p.id, { active: !on }))
+const setOnSale = (p: PassTypeRow, on: boolean) => run(() => setState(p.id, { onSale: on }), t(on ? 'box-office.passes.on-sale' : 'box-office.passes.off-sale', { name: p.name }), () => setState(p.id, { onSale: !on }))
+const holdersOf = ref<PassTypeRow | null>(null)
 // A pass on a person's or an order's page links here with ?holders=<pass type>, to open its holders.
 const route = useRoute()
 watch(() => [route.query.holders, data.value] as const, ([wanted, listing]) => {
   const found = typeof wanted === 'string' ? listing?.rows.find(p => p.id === wanted) : undefined
   if (found) holdersOf.value = found
 }, { immediate: true })
-const actions = (p: PassType) => [[
+const actions = (p: PassTypeRow) => [[
   { label: t('box-office.passes.holders.open'), icon: 'i-lucide-users-round', onSelect: () => { holdersOf.value = p } },
   { label: t('box-office.passes.edit'), icon: 'i-lucide-pencil', onSelect: () => open(p) },
   ...(p.active
@@ -233,175 +192,27 @@ const actions = (p: PassType) => [[
           id="pass-form"
           ref="passForm"
           :state="form"
-          :validate="validate"
+          :validate="passTypeErrors"
           class="space-y-5"
           novalidate
           @submit="save"
         >
           <RefusalNotice :refusal="formRefusal" />
-          <UFormField
-            :label="t('box-office.passes.field.name')"
-            name="name"
-            required
-          >
-            <UInput
-              v-model="form.name"
-              maxlength="80"
-              class="w-80"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('box-office.passes.field.description')"
-            :help="t('box-office.passes.field.description-help')"
-            name="description"
-          >
-            <UTextarea
-              v-model="form.description"
-              :rows="2"
-              maxlength="600"
-              autoresize
-            />
-          </UFormField>
-
-          <UFormField
-            :label="t('box-office.passes.field.covers')"
-            name="covers"
-          >
-            <USelect
-              v-model="form.covers"
-              :items="coversItems"
-              class="w-72"
-            />
-          </UFormField>
-          <UFormField
-            v-if="form.covers === 'productions'"
-            :label="t('box-office.passes.field.productions')"
-            name="productionIds"
-            required
-          >
-            <USelectMenu
-              v-model="form.productionIds"
-              :items="productionItems"
-              :placeholder="t('box-office.passes.field.productions-placeholder')"
-              value-key="value"
-              multiple
-            />
-          </UFormField>
-          <UFormField
-            v-else-if="form.covers === 'season'"
-            :label="t('box-office.passes.field.season')"
-            name="seasonId"
-            required
-          >
-            <USelectMenu
-              v-model="form.seasonId"
-              :items="seasonItems"
-              :placeholder="t('box-office.passes.field.season-placeholder')"
-              value-key="value"
-              class="w-72"
-            />
-          </UFormField>
-          <div
-            v-else
-            class="flex flex-wrap gap-4"
-          >
-            <UFormField
-              :label="t('box-office.passes.field.covers-from')"
-              name="coversFrom"
-              required
-            >
-              <FieldDateTime v-model="form.coversFrom" />
-            </UFormField>
-            <UFormField
-              :label="t('box-office.passes.field.covers-until')"
-              name="coversUntil"
-              required
-            >
-              <FieldDateTime v-model="form.coversUntil" />
-            </UFormField>
-          </div>
+          <BoxOfficePassWhat
+            v-model="form"
+            :productions="productionItems"
+            :seasons="seasonItems"
+          />
 
           <UFormField
             :label="t('box-office.passes.section.prices')"
             :help="t('box-office.passes.field.prices-help')"
           >
-            <div class="space-y-3">
-              <div
-                v-for="(price, i) in form.prices"
-                :key="price.id ?? `new-${i}`"
-                class="flex flex-wrap items-start gap-2"
-              >
-                <UFormField
-                  :label="t('box-office.passes.field.price-name')"
-                  :name="`prices.${i}.name`"
-                  :ui="{ label: i ? 'sr-only' : '' }"
-                  class="w-44"
-                >
-                  <UInput
-                    v-model="price.name"
-                    maxlength="60"
-                  />
-                </UFormField>
-                <UFormField
-                  :label="t('box-office.passes.field.price-amount')"
-                  :name="`prices.${i}.amountMinor`"
-                  :ui="{ label: i ? 'sr-only' : '' }"
-                  class="w-28"
-                >
-                  <FieldMoney
-                    v-model="price.amountMinor"
-                    :steppers="false"
-                  />
-                </UFormField>
-                <UFormField
-                  v-if="whoItems.length"
-                  :label="t('box-office.passes.field.price-who')"
-                  :name="`prices.${i}.requirementRefs`"
-                  :ui="{ label: i ? 'sr-only' : '' }"
-                  class="min-w-0 flex-1 basis-40"
-                >
-                  <USelectMenu
-                    v-model="price.requirementRefs"
-                    :items="whoItems"
-                    :placeholder="t('box-office.passes.field.price-anyone')"
-                    :search-input="false"
-                    value-key="value"
-                    multiple
-                  />
-                </UFormField>
-                <UFormField
-                  v-if="insteadItems.length"
-                  :label="t('box-office.passes.field.price-instead')"
-                  :name="`prices.${i}.insteadOf`"
-                  :ui="{ label: i ? 'sr-only' : '' }"
-                  class="min-w-0 flex-1 basis-40"
-                >
-                  <USelectMenu
-                    v-model="price.insteadOf"
-                    :items="insteadItems"
-                    :placeholder="t('box-office.passes.field.price-instead-none')"
-                    :search-input="false"
-                    value-key="value"
-                    multiple
-                  />
-                </UFormField>
-                <IconButton
-                  v-if="form.prices.length > 1"
-                  icon="i-lucide-x"
-                  :class="i ? '' : 'mt-6'"
-                  :label="price.name ? t('box-office.passes.field.price-remove', { name: price.name }) : t('box-office.passes.field.price-remove-new')"
-                  @click="form.prices.splice(i, 1)"
-                />
-              </div>
-              <UButton
-                :label="t('box-office.passes.field.price-add')"
-                icon="i-lucide-plus"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                @click="form.prices.push(blankPrice())"
-              />
-            </div>
+            <BoxOfficePassPrices
+              v-model="form.prices"
+              :who="whoItems"
+              :instead="insteadItems"
+            />
           </UFormField>
 
           <UFormField
