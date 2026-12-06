@@ -2,8 +2,8 @@
      the status worked out from today, and until when. Current memberships are the default view.
      Search finds a member number, or a person by name or address. The view on screen exports as a
      CSV file, made in the background and delivered through Files, for holders of
-     membership.membership.export (MEM-27). Applications waiting on staff
-     are drawn above the rows. -->
+     membership.membership.export (MEM-27). Applications waiting on staff are counted in the
+     header, which leads to their own view, Waiting. -->
 <script setup lang="ts">
 import { membersList } from '../../../../shared/lists'
 import type { MembershipSchemeChoice } from '../../../../shared/scheme-choice'
@@ -26,6 +26,8 @@ const actions = computed(() => [
   ...(canImport.value ? [{ label: t('membership.screens.import.action'), icon: 'i-lucide-file-up', lesser: true, onSelect: () => { importing.value = true } }] : []),
 ])
 const reload = () => refreshNuxtData('core:list:/api/membership/members')
+const { data: queue } = await useAPI<{ applications: unknown[] }>('/api/membership/applications', { key: 'membership:applications' })
+const waiting = computed(() => queue.value?.applications.length ?? 0)
 const TONES = { 'current': 'success', 'in-grace': 'warning', 'upcoming': 'info', 'lapsed': 'neutral', 'ended': 'neutral' } as const
 
 const list = computed(() => ({
@@ -67,10 +69,16 @@ const list = computed(() => ({
       </span>
     </template>
     <template #primary>
+      <UButton
+        v-if="waiting"
+        to="/console/membership/waiting"
+        color="warning"
+        variant="soft"
+        icon="i-lucide-inbox"
+        :label="t('membership.screens.applications.waiting', { count: waiting })"
+        :aria-label="t('membership.screens.applications.title', { count: waiting })"
+      />
       <PageActions :actions="actions" />
-    </template>
-    <template #before>
-      <MembershipWaiting @decided="reload" />
     </template>
     <MembershipAddMemberModal
       v-model:open="adding"

@@ -7,7 +7,7 @@ const { t } = useT()
 <template>
   <HomeCardLink
     :text="t('membership.screens.home-card.applications', { count: count ?? 0 })"
-    to="/console/membership#waiting"
+    to="/console/membership/waiting"
     :action="t('membership.screens.home-card.applications-action')"
   />
 </template>
