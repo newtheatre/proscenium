@@ -1,6 +1,9 @@
-<!-- Screen 6: one entry. Its details, when it can and cannot play, what it needs from a space, and
-     who is on it, and where it is placed or pencilled. -->
+<!-- Screen 6: one entry. The proposal as it was sent, its details, when it can and cannot play, what it
+     needs from a space, who is on it, and where it is placed or pencilled. A candidate is decided here:
+     Accept leads, Decline and Withdraw sit in the menu; an accepted one opens its production. -->
 <script setup lang="ts">
+import type { Decision } from '../../../../composables/usePlanBoard'
+
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
@@ -10,6 +13,31 @@ const id = computed(() => String(route.params.entry))
 const { data, status, error, refresh, addWindow, removeWindow, saveNeeds, saveCollections, savePeople } = await useEntryPage(() => id.value)
 const entry = computed(() => data.value?.entry)
 const editing = ref(false)
+const { decide } = usePlanBoard(() => entry.value?.planId, () => data.value?.plan.version, refresh)
+const decideOn = (decision: Decision) => decide({ id: entry.value!.id, title: entry.value!.title }, decision)
+const candidate = computed(() => entry.value?.state === 'candidate')
+const deciding = computed(() => !!data.value?.may.decide && candidate.value)
+// The likeliest next step: decide a candidate, open an accepted entry's production, else edit.
+const primary = computed(() => {
+  const e = entry.value
+  if (!e || !data.value) return undefined
+  if (deciding.value) return { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check' }
+  if (e.productionId) return { label: t('programme-planning.entry-page.open-production'), icon: 'i-lucide-drama', to: `/console/programme/productions/${e.productionId}` }
+  return data.value.may.manage ? { label: t('programme-planning.entry-page.edit'), icon: 'i-lucide-pencil' } : undefined
+})
+const menu = computed(() => {
+  const e = entry.value
+  if (!e || !data.value) return []
+  const edit = data.value.may.manage && primary.value?.icon !== 'i-lucide-pencil' ? [{ label: t('programme-planning.entry-page.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = true } }] : []
+  const board = [{ label: t('programme-planning.entry-page.open-board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${e.seasonSlug}/board` }]
+  const decline = deciding.value ? [{ label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decideOn('decline') }] : []
+  const withdraw = data.value.may.decide && (candidate.value || e.state === 'accepted') ? [{ label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', color: 'error' as const, onSelect: () => decideOn('withdraw') }] : []
+  return [[...edit, ...board], [...decline, ...withdraw]].filter(g => g.length)
+})
+function onPrimary() {
+  if (deciding.value) void decideOn('accept')
+  else editing.value = true
+}
 
 const TONES = { candidate: 'info', accepted: 'success', declined: 'neutral', withdrawn: 'neutral' } as const
 const summary = computed(() => {
@@ -21,6 +49,7 @@ const summary = computed(() => {
     { label: t('programme-planning.entry-page.get-in-out'), value: t('programme-planning.entry-page.get-in-out-value', { in: e.getInMinutes, out: e.getOutMinutes }) },
     { label: t('programme-planning.entry.wanted'), value: String(e.performancesWanted) },
     { label: t('programme-planning.entry-page.rights.label'), value: t(`programme-planning.entry-page.rights.${e.rightsStatus}`) },
+    ...(e.applicantName ? [{ label: t('programme-planning.entry-page.applicant'), value: e.applicantName }] : []),
   ]
 })
 const tabs = computed(() => [
@@ -46,17 +75,22 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
       v-if="entry && data"
       :title="entry.title"
       :status="{ label: t(`programme-planning.entry.state.${entry.state}`), tone: TONES[entry.state] }"
-      :primary="data.may.manage ? { label: t('programme-planning.entry-page.edit'), icon: 'i-lucide-pencil' } : undefined"
+      :primary="primary"
+      :actions="menu"
       :summary="summary"
       record-type="programme-planning.entry"
       :record-id="entry.id"
       :tabs="tabs"
       :trail="[{ label: t('programme-planning.navigation.plans.label'), to: '/console/programme' }, { label: entry.seasonName, to: `/console/programme/${entry.seasonSlug}` }]"
       :checklist="false"
-      @primary="editing = true"
+      @primary="onPrimary"
     >
       <template #tab-details>
         <div class="space-y-4">
+          <ProgrammePlanningEntryProposal
+            :entry-id="entry.id"
+            :applicant="entry.applicantName"
+          />
           <PageSection
             v-if="entry.staffNote"
             :title="t('programme-planning.entry-page.note')"

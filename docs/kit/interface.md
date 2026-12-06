@@ -192,7 +192,7 @@ which turns a dropped connection into a full-page "not found".
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
-`reorder({ id, from, to })` and the page reorders its own array. Every slot of the item passes through, so a row
+`reorder({ id, from, to })` and the page reorders its own array. `flush` drops its frame when it fills a PageSection, as RecordList's does. Every slot of the item passes through, so a row
 can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
 the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
 
@@ -413,7 +413,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date
-  (`2027-09-01`) is never shifted. Do not call `Intl.DateTimeFormat` in a screen.
+  (`2027-09-01`) is never shifted. A local date and time stored with no zone (`2027-07-01T19:30`)
+  goes through `dateTimeLocal`, which shows it as written. Do not call `Intl.DateTimeFormat` in a screen.
+- **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
+  until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
+  default). Reading `Date.now()` in setup draws one time on the server and another in the browser.
 - **Fields**: `FieldDate` (takes and gives `2027-09-01`), `FieldDateRange` (`{ start, end }`),
   `FieldDateTime` (an instant in milliseconds, entered in the theatre's time zone, which the field
   names when the viewer is somewhere else) and `FieldMoney` (the currency's minor unit, typed in its
@@ -537,7 +541,8 @@ It emits `day` when a day is chosen, to open the day view, and `move` (`{ id, da
 item is dropped on another day of the week; the page does the moving and must offer an equal way that
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
-who is away.
+who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
+heading in the day view, such as Room bookings' link to book that room on that day.
 
 Four rules:
 
@@ -655,16 +660,18 @@ const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number
   name; when it was printed; the title in the brand's heading font with an optional subtitle and a
   `#head` slot; and a rule in the brand's colour. The page's own on-screen heading and buttons take
   `print:hidden`, so the title appears once. Everything outside the sheet (the shell's header and
-  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`.
+  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`;
+  the wrappers around the sheet give up their padding, so the page's margins are its only margins.
 - **The foot**, on every page: the theatre and when it was printed on the left, "Page 1 of 3" on
   the right. Both are `@page` margin boxes (`app/utils/print.ts`), which replace the browser's own
   address and date.
 - **Paper is light.** Under `@media print` the colour tokens are reset to near-black text, firmer
   greys and `--brand-ink` (the brand's light-mode primary, written by `themeCss` for both modes), so
   a page printed from live mode's dark screens is not a dark page.
-- **Page shape.** A4 portrait by default. `orientation="landscape"` and `variant="labels"` (8 mm
-  margins, no head or foot) use named pages, so one page's shape never leaks into another's
-  printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
+- **Page shape.** A4 portrait by default, with 14 mm margins. `orientation="landscape"`,
+  `margins="narrow"` (8 mm, keeping the head and foot, for a dense chart such as the bar's allergen
+  chart) and `variant="labels"` (8 mm margins, no head or foot) use named pages, so one page's shape
+  never leaks into another's printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
   the same.
 - **`usePrint`** sets `printedAt` once mounted (so the server and the browser draw the same page),
   titles the document "title - theatre" for the PDF's file name, waits for the logo, then prints.
@@ -878,6 +885,9 @@ repeated in the empty state.
 - **Columns** ticks optional columns; the choice is kept on the device for each list
   (`core:list-columns:<id>`), is not in the address, and is cleared on sign-out. Below 1024 pixels the
   rows are cards, so the control is not drawn.
+- **Figures:** a column of amounts, counts or levels is marked `figure` (in `defineList` or a `ListColumn`)
+  and sits on the right edge in figures of one width. A `UTable` or `TableOrList` column takes the same
+  with `meta: figureColumn` (an auto-imported kit util); do not write the classes by hand.
 - **Cards** (below 1024 pixels) show the row's label as the title, then up to four columns marked
   `card`. A column whose text the title already says (a name, a reference) is left out, so the next
   one takes its place.

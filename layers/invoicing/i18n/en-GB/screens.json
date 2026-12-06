@@ -461,6 +461,7 @@
   "invoicing.screens.vat.relief-help": "Written-off VAT invoices more than six months past the later of their due date and time of supply. Recording the claim moves the VAT from bad debts to VAT on purchases, so the VAT return counts it as VAT to reclaim on the day it is recorded.",
   "invoicing.screens.vat.relief-line": "{written} written off · {vat} VAT · claimable from {date}",
   "invoicing.screens.vat.record-claim": "Record the claim",
+  "invoicing.screens.vat.record-claim-for": "Record the claim for {number}",
   "invoicing.screens.vat.claim-recorded": "The relief on {number} is claimed and counts in this period's VAT return",
   "invoicing.screens.bill.pay": "Record a payment",
   "invoicing.screens.bill.payments": "Payments",
@@ -523,5 +524,9 @@
   "invoicing.screens.party.account-none": "None",
   "invoicing.screens.vat.return": "VAT return",
   "invoicing.screens.vat.no-relief": "No relief to claim",
-  "invoicing.screens.vat.no-relief-cash": "Under cash accounting VAT is only due once you are paid, so there is no bad debt relief to claim."
+  "invoicing.screens.vat.no-relief-cash": "Under cash accounting VAT is only due once you are paid, so there is no bad debt relief to claim.",
+  "invoicing.screens.exports.file-name": "{profile} {from} to {to}",
+  "invoicing.screens.exports.file-name-open": "{profile} {from} to {to} (open)",
+  "invoicing.screens.exports.to-before-from": "The last day is before the first.",
+  "invoicing.screens.owed.band-amount": "{band} {amount}"
 }

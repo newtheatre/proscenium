@@ -4,9 +4,11 @@
 <script setup lang="ts">
 import type { RunningItem } from '../../shared/sheet'
 
-defineProps<{ items: RunningItem[], current?: readonly string[] }>()
+const props = defineProps<{ items: RunningItem[], current?: readonly string[] }>()
 const { t } = useT()
 const { time } = useDates()
+// A day with no line-ups leaves the column out, so the sheet stays readable on a phone.
+const lineUps = computed(() => props.items.some(i => i.lineUp.length))
 const minutes = (i: RunningItem) => Math.round((i.endsAt - i.startsAt) / 60_000) // not-policy: milliseconds to minutes
 </script>
 
@@ -35,7 +37,10 @@ const minutes = (i: RunningItem) => Math.round((i.endsAt - i.startsAt) / 60_000)
         <th class="py-2 pe-3 text-end">
           {{ t('festival.sheet.running.length') }}
         </th>
-        <th class="py-2 pe-3 text-start">
+        <th
+          v-if="lineUps"
+          class="py-2 pe-3 text-start"
+        >
           {{ t('festival.sheet.running.line-up') }}
         </th>
         <th class="py-2 text-start">
@@ -64,7 +69,10 @@ const minutes = (i: RunningItem) => Math.round((i.endsAt - i.startsAt) / 60_000)
         <td class="py-2 pe-3 text-end tabular-nums">
           {{ t('festival.sheet.running.minutes', { count: minutes(i) }) }}
         </td>
-        <td class="py-2 pe-3">
+        <td
+          v-if="lineUps"
+          class="py-2 pe-3"
+        >
           {{ i.lineUp.join(', ') }}
         </td>
         <td class="py-2">

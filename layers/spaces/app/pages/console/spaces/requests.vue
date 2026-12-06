@@ -63,39 +63,7 @@ const recordLine = (r: Row) => r.record.noShows || r.record.lateCancels
 
 const deciding = ref<{ row: Shown, verb: 'confirm' | 'decline' } | null>(null)
 const open = computed({ get: () => !!deciding.value, set: (v: boolean) => { if (!v) deciding.value = null } })
-const answer = reactive({ note: '', reference: '', whole: true, overrideReason: '' })
-const wholeSeries = computed(() => !!deciding.value?.row.seriesId && !deciding.value.row.external && answer.whole)
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const formEl = useFormRef('formEl')
-function start(row: Shown, verb: 'confirm' | 'decline') {
-  Object.assign(answer, { note: '', reference: '', whole: true, overrideReason: '' })
-  refusal.value = null
-  deciding.value = { row, verb }
-}
-const validate = () => {
-  const d = deciding.value
-  if (!d) return []
-  if (d.verb === 'decline') return needs({ note: answer.note })
-  return d.row.external ? needs({ reference: answer.reference }) : []
-}
-// B3: a booking in the way has come inside the notice; a holder of booking.override may give a reason.
-const askOverride = computed(() => refusal.value?.code === 'spaces.bump.notice' || answer.overrideReason.length > 0)
-async function send() {
-  const d = deciding.value
-  if (!d) return
-  refusal.value = null
-  try {
-    const body = d.verb === 'confirm' ? { note: answer.note.trim() || null, reference: answer.reference.trim() || null, overrideReason: answer.overrideReason.trim() || null } : { note: answer.note.trim() }
-    if (wholeSeries.value) await $api(`/api/spaces/series/${d.row.seriesId}/${d.verb}`, { method: 'POST', body: { note: body.note } })
-    else await $api(`/api/spaces/bookings/${d.row.id}/${d.verb}`, { method: 'POST', body })
-    toast.add({ title: t(d.verb === 'confirm' ? 'spaces.requests.confirmed' : 'spaces.requests.declined', { name: d.row.bookedForName }), color: 'success' })
-    deciding.value = null
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
+const start = (row: Shown, verb: 'confirm' | 'decline') => { deciding.value = { row, verb } }
 async function markAsked(row: Row) {
   try {
     await $api(`/api/spaces/bookings/${row.id}/placed`, { method: 'POST', body: {} })
@@ -133,6 +101,7 @@ async function markAsked(row: Row) {
           <RecordListItem
             v-for="r in rows"
             :key="r.id"
+            :to="`/members/spaces/bookings/${r.id}`"
             :name="r.title"
             :description="describe(r)"
             :muted="r.own"
@@ -235,99 +204,11 @@ async function markAsked(row: Row) {
       </template>
     </DataBoundary>
 
-    <UModal
+    <SpacesDecideDialog
       v-model:open="open"
-      :title="deciding ? t(`spaces.requests.${deciding.verb}-title`, { title: deciding.row.title }) : ''"
-    >
-      <template #body>
-        <UForm
-          id="spaces-decide"
-          ref="formEl"
-          :state="answer"
-          :validate="validate"
-          class="space-y-4"
-          novalidate
-          @submit="send"
-        >
-          <UAlert
-            v-if="deciding?.verb === 'confirm' && deciding.row.bumps.length"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-triangle-alert"
-            :title="t('spaces.requests.bumps-title', { count: deciding.row.bumps.length })"
-            :description="t('spaces.requests.bumps-help')"
-          >
-            <template #actions>
-              <ul class="list-disc pl-5 text-sm">
-                <li
-                  v-for="(b, i) in deciding.row.bumps"
-                  :key="i"
-                >
-                  {{ t('spaces.requests.bumps-line', { title: b.title, name: b.bookedForName, when: dates.range(b.startsAt, b.endsAt, 'dateTime') }) }}
-                </li>
-              </ul>
-            </template>
-          </UAlert>
-          <UFormField
-            v-if="deciding?.verb === 'confirm' && deciding.row.external"
-            name="reference"
-            :label="t('spaces.requests.reference')"
-            :help="t('spaces.requests.reference-help')"
-            required
-          >
-            <UInput
-              v-model="answer.reference"
-              :maxlength="120"
-            />
-          </UFormField>
-          <UCheckbox
-            v-if="deciding?.row.seriesId && !deciding.row.external"
-            v-model="answer.whole"
-            :label="t('spaces.requests.whole-series', { count: deciding.row.dates })"
-            :description="t('spaces.requests.whole-series-help')"
-          />
-          <UFormField
-            name="note"
-            :label="t('spaces.requests.note')"
-            :help="t('spaces.requests.note-help')"
-            :required="deciding?.verb === 'decline'"
-          >
-            <UTextarea
-              v-model="answer.note"
-              :rows="3"
-              :maxlength="500"
-            />
-          </UFormField>
-          <UFormField
-            v-if="deciding?.verb === 'confirm' && askOverride"
-            name="overrideReason"
-            :label="t('spaces.book.override')"
-            :help="t('spaces.requests.override-help')"
-          >
-            <UTextarea
-              v-model="answer.overrideReason"
-              :rows="2"
-              :maxlength="300"
-            />
-          </UFormField>
-          <RefusalNotice :refusal="refusal" />
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="spaces-decide"
-          :color="deciding?.verb === 'decline' ? 'error' : 'primary'"
-          :loading="formEl?.loading"
-          :label="deciding?.verb === 'decline' ? t('spaces.requests.decline') : t('spaces.requests.confirm')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('spaces.book.cancel')"
-          @click="deciding = null"
-        />
-      </template>
-    </UModal>
+      :row="deciding?.row ?? null"
+      :verb="deciding?.verb ?? 'confirm'"
+      @decided="refresh()"
+    />
   </PageFrame>
 </template>

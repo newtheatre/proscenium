@@ -65,11 +65,14 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   const scheme = await useSetting('finance.tax.scheme') === 'cash' ? 'cash' : 'standard'
   const sales: Sums = new Map()
   const purchases: Sums = new Map()
-  const own = await usePoint<VatFigures>('finance.vat-figures')
-  const ownFigures = own.map(c => c.module)
-  const other = fromLedger(await taxTotals(await ledgerRangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
-  for (const { value } of own) {
+  const given = []
+  for (const { module, value } of await usePoint<VatFigures>('finance.vat-figures')) {
     const figures = await value.figures({ from, to, scheme })
+    if (figures) given.push({ module, figures })
+  }
+  const ownFigures = given.map(g => g.module)
+  const other = fromLedger(await taxTotals(await ledgerRangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
+  for (const { figures } of given) {
     for (const r of figures.sales) add(sales, r.code, r.netMinor, r.taxMinor)
     for (const r of figures.purchases) add(purchases, r.code, r.netMinor, r.taxMinor)
     other.otherOutputMinor += figures.otherOutputMinor ?? 0

@@ -6,7 +6,7 @@ definePageMeta({ layout: 'console' })
 
 const { t } = useT()
 const { data, status, error, refresh, yours, closed, busy, act } = await useComps()
-const { ticketsFor, when, seats, how } = useCompWords()
+const { ticketsFor, allowanceLine, when, seats, how } = useCompWords()
 
 // With box-office.comps.needs-approval off, asking issues the tickets at once.
 const direct = computed(() => data.value?.needsApproval === false)
@@ -63,7 +63,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
                 :key="r.id"
                 icon="i-lucide-gift"
                 :name="ticketsFor(r)"
-                :description="describe(when(r), seats(r), r.reason, how(r), capLine(r.givenSoFar ?? 0))"
+                :description="describe(when(r), seats(r), r.reason, how(r), allowanceLine(r), capLine(r.givenSoFar ?? 0))"
                 align="start"
               >
                 <span class="inline-flex flex-wrap gap-2">

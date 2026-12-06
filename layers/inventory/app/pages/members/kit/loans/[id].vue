@@ -28,7 +28,11 @@ async function write(path: string, body: object, done: string): Promise<boolean>
     return false
   }
 }
-const cancel = () => write('/cancel', {}, t('inventory.borrow.cancelled'))
+const { confirm } = useConfirm()
+async function cancel() {
+  const department = data.value?.loan.department ?? ''
+  if (await confirm({ verb: t('inventory.borrow.cancel-confirm.verb'), thing: t('inventory.borrow.cancel-confirm.thing', { department }), consequence: t('inventory.borrow.cancel-confirm.consequence'), button: t('inventory.borrow.cancel') })) await write('/cancel', {}, t('inventory.borrow.cancelled'))
+}
 async function askMoreTime(dueBackOn: string) {
   if (await write('/more-time', { dueBackOn }, t('inventory.borrow.more-time-asked'))) asking.value = false
 }
@@ -58,6 +62,7 @@ async function askMoreTime(dueBackOn: string) {
             variant="outline"
             icon="i-lucide-ban"
             :label="t('inventory.borrow.cancel')"
+            loading-auto
             @click="cancel"
           />
           <UButton
@@ -68,7 +73,10 @@ async function askMoreTime(dueBackOn: string) {
           />
         </template>
         <div class="space-y-4">
-          <RefusalNotice :refusal="refusal" />
+          <RefusalNotice
+            v-if="!asking"
+            :refusal="refusal"
+          />
           <UAlert
             v-if="d.loan.moreTimeOn"
             color="info"
@@ -123,7 +131,8 @@ async function askMoreTime(dueBackOn: string) {
         :action="t('inventory.borrow.ask-more-time')"
         :due-back-on="d.loan.dueBackOn"
         later
-        @pick="askMoreTime"
+        :refusal="refusal"
+        :save="askMoreTime"
       />
     </template>
   </DataBoundary>

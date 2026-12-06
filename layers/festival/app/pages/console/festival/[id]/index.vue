@@ -37,6 +37,8 @@ const summary = computed(() => {
 const actions = computed(() => {
   if (!data.value) return []
   const links = [
+    { label: t(data.value.state === 'announced' ? 'festival.links.public' : 'festival.links.preview'), icon: 'i-lucide-external-link', to: `/festival/${data.value.season.slug}`, target: '_blank' },
+    ...data.value.running && data.value.may.control ? [{ label: t('festival.links.control'), icon: 'i-lucide-monitor', to: '/live/festival' }] : [],
     { label: t('festival.links.board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value.season.slug}` },
     ...data.value.may.sheets ? [{ label: t('festival.links.sheets'), icon: 'i-lucide-clipboard-list', to: `/console/festival/${data.value.id}/sheets` }] : [],
     ...data.value.may.attendance ? [{ label: t('festival.links.attendance'), icon: 'i-lucide-users', to: `/console/festival/${data.value.id}/attendance` }] : [],

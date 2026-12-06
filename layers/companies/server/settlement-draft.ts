@@ -141,7 +141,9 @@ export async function prepareSettlement(unit: UnitView, actor: Actor, engagement
   if (!opening || opening > at) refuse('companies.settlement.too-early', 'A settlement can be prepared once the first performance has started.', { status: 409 })
   const terms = await acceptedTerms(engagement.id)
   const figures = await figuresFor(engagement, terms, asOf)
+  // A line for nothing (a split of no takings yet) is left out: the lines table only lets a note be zero.
   const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...await chargeLines(engagement), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor, keptBefore)]
+    .filter(l => l.amountMinor !== 0)
   const balanceMinor = lines.filter(l => l.kind !== 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0)
   if (correcting) beginCorrection(unit, actor, { id: before!.id, engagementId: engagement.id, state: before!.state, withdrawing })
   else if (before) unit.add({ sql: 'UPDATE companies_settlements SET state = \'superseded\', updated_at = ? WHERE id = ? AND state = ?', params: [at, before.id, before.state] })

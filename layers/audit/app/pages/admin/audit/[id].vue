@@ -40,6 +40,7 @@ const detailOf = (detail: Record<string, unknown>) => Object.entries(detail).map
     <template #default="{ data: d }">
       <PageRecord
         :title="words.headline(d.change)"
+        :status="d.change.allowedBy === 'refused' ? { label: t('audit.change.refused'), tone: 'danger' } : undefined"
         :summary="summary"
         record-type="core.change"
         :record-id="d.change.id"
@@ -96,7 +97,10 @@ const detailOf = (detail: Record<string, unknown>) => Object.entries(detail).map
               :title="t('audit.change.tables')"
               :description="t('audit.change.tables-help')"
             >
-              <ul class="space-y-1 text-sm">
+              <ul
+                v-if="d.change.writes.length"
+                class="space-y-1 text-sm"
+              >
                 <li
                   v-for="w in d.change.writes"
                   :key="w.table"
@@ -105,6 +109,12 @@ const detailOf = (detail: Record<string, unknown>) => Object.entries(detail).map
                   <span class="text-muted">: {{ words.verbs(w.verbs) }}</span>
                 </li>
               </ul>
+              <p
+                v-else
+                class="text-sm text-muted"
+              >
+                {{ t('audit.change.no-writes') }}
+              </p>
               <p
                 v-if="d.change.source"
                 class="mt-3 text-sm text-muted"
