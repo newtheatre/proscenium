@@ -257,6 +257,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('answer')).toHaveText('restored')
     })
 
+    test('an empty state that is being filled spins and is announced', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const working = page.getByRole('status').filter({ hasText: 'Preparing your export' })
+      await expect(working).toHaveAttribute('aria-busy', 'true')
+      await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
+    })
+
     test('a choice row is a button, a figure that needs someone says so, and a flush list keeps the gap under the words above it', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const section = page.getByRole('region', { name: 'Sample choices' })

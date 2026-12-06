@@ -35,6 +35,12 @@ async function cancel() {
           {{ answer }}
         </p>
       </div>
+      <EmptyState
+        title="Preparing your export"
+        description="It will be ready in a minute."
+        icon="i-lucide-file-down"
+        working
+      />
       <PageSection title="Sample choices">
         <FactStrip :facts="[{ label: 'Seats left', value: 12 }, { label: 'Unpaid', value: 3, tone: 'warning' }]" />
         <p data-testid="above-list">
