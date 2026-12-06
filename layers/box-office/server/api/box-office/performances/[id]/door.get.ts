@@ -8,7 +8,7 @@
 import { and, count, eq, or, sql } from 'drizzle-orm'
 import { getQuery, getRouterParam } from 'h3'
 import { defineRoute, inAccountScope, notSetAside, readListQuery, searchWords, useDb } from '#kit'
-import { accountLabel, findAccounts, getPerformance } from '#modules/core'
+import { accountLabels, findAccounts, getPerformance } from '#modules/core'
 import { orders } from '../../../../db/schema'
 import source, { unusedTickets } from '../../../../lists/door-list'
 import { doorList } from '../../../../../shared/lists'
@@ -29,9 +29,10 @@ export default defineRoute({
   const reference = typed.toUpperCase()
   const byReference = REFERENCE.test(reference) ? eq(orders.reference, reference) : undefined
   const byBuyer = words.length ? sql`${orders.accountId} IN (${await findAccounts(unit.view(), actor, typed, doorList.id)})` : undefined
+  // The unary plus keeps each count on the order's own lines, not on every ticket of the performance.
   const tickets = sql`(SELECT count(*) FROM box_office_tickets k JOIN box_office_order_lines l ON l.id = k.order_line_id
-    WHERE l.order_id = box_office_orders.id AND k.performance_id = ${performanceId} AND k.state = 'valid')`
-  const reserved = sql`(SELECT count(*) FROM box_office_order_lines l WHERE l.order_id = box_office_orders.id AND l.performance_id = ${performanceId}
+    WHERE l.order_id = box_office_orders.id AND +k.performance_id = ${performanceId} AND k.state = 'valid')`
+  const reserved = sql`(SELECT count(*) FROM box_office_order_lines l WHERE l.order_id = box_office_orders.id AND +l.performance_id = ${performanceId}
     AND l.kind = 'ticket' AND l.state = 'live' AND (box_office_orders.state IN ('reserved', 'awaiting_payment')
       OR (box_office_orders.state = 'expired' AND box_office_orders.reserved_at IS NOT NULL)))`
   // BO-19: a buyer on the access scheme who shares with front of house on the night (core's on-the-night
@@ -40,8 +41,11 @@ export default defineRoute({
     WHERE ${inAccountScope(sql`s.account_id`, sql`box_office_orders.account_id`)} AND s.purpose = 'box-office.on-the-night' AND p.status = 'accepted'
       AND ${notSetAside('core_access_shares', 's.rowid')} AND ${notSetAside('core_access_profiles', 'p.rowid')})`
   const arrived = read.filters.arrived
+  // The performance's orders by subquery on its lines' index, so the counts below run for those alone.
+  const ofPerformance = sql`${orders.id} IN (SELECT order_id FROM box_office_order_lines WHERE performance_id = ${performanceId})`
   const where = and(
     read.where(),
+    ofPerformance,
     sql`(${tickets} > 0 OR ${reserved} > 0)`,
     arrived === undefined ? undefined : arrived ? sql`${unusedTickets(performanceId)} = 0 AND ${reserved} = 0` : sql`(${unusedTickets(performanceId)} > 0 OR ${reserved} > 0)`,
     typed ? (or(byReference, byBuyer) ?? sql`0`) : undefined,
@@ -51,17 +55,17 @@ export default defineRoute({
   const found = await db.select({ id: orders.id, reference: orders.reference, accountId: orders.accountId, channel: orders.channel, at: sql<number>`coalesce(${orders.confirmedAt}, ${orders.createdAt})`, totalMinor: orders.totalMinor, currency: orders.currency, state: orders.state, tickets, reserved, unused: unusedTickets(performanceId), access })
     .from(orders).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
   const [{ n: total }] = await db.select({ n: count() }).from(orders).where(where) as [{ n: number }]
-  const rows = []
-  for (const o of found) rows.push(await doorRow(o))
+  const buyers = await accountLabels(found.flatMap(o => o.accountId ? [o.accountId] : []))
+  const rows = found.map(o => doorRow(o, o.accountId ? buyers[o.accountId] ?? null : null))
   return { rows, total, dropped: read.dropped, ignoredWords, searchTooShort }
 })
 
 interface Found { id: string, reference: string, accountId: string | null, channel: string, at: number, totalMinor: number, currency: string, state: string, tickets: unknown, reserved: unknown, unused: unknown, access: unknown }
 
-async function doorRow(o: Found) {
+function doorRow(o: Found, buyer: string | null) {
   const unpaid = Number(o.reserved) > 0
   return {
-    id: o.id, reference: o.reference, buyer: o.accountId ? await accountLabel(o.accountId) : null, channel: o.channel, at: Number(o.at),
+    id: o.id, reference: o.reference, buyer, channel: o.channel, at: Number(o.at),
     tickets: unpaid ? Number(o.reserved) : Number(o.tickets), admitted: unpaid ? 0 : Number(o.tickets) - Number(o.unused),
     ...unpaid ? { unpaid: { amountDueMinor: o.totalMinor, currency: o.currency } } : {},
     ...o.state === 'expired' ? { released: true } : {},
