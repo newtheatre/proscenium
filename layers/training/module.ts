@@ -344,6 +344,21 @@ export default defineModule({
           action: 'See my training',
         },
       },
+    }, {
+      // UI/UX pass 3: the answer to the person's own request for the course, so it cannot be switched off.
+      id: 'training.course-session-published',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training/sessions/{{ sessionId }}',
+      variables: { course: 'text' as const, when: 'text' as const, sessionId: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A session of {{ course }} is planned',
+          body: 'You asked for **{{ course }}**. A session is now planned for {{ when }}. Book a place while there is room.',
+          action: 'Book a place',
+        },
+      },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
     // Figures for Reports (TR-51), their own breakdowns and the ready-made Training report (REP-23).

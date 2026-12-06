@@ -1,5 +1,5 @@
 <!-- M7 Teaching (training-records part 5; TR-45): sessions to mark, quiz tries used, sessions coming
-     up, people part-way through my courses and this week's shadowed shifts. -->
+     up, courses people asked for, people part-way through my courses and this week's shadowed shifts. -->
 <script setup lang="ts">
 import type { Teaching } from '../../../../../server/teaching'
 
@@ -13,7 +13,7 @@ const signOff = (courseId: string) => `/members/training/teaching/sign-off?cours
 const where = (s: Teaching['upcoming'][number]) => [dateTime(s.startsAt), s.spaceName ?? s.placeNote].filter(Boolean).join(', ')
 const nothing = computed(() => {
   const d = data.value
-  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.partWay.length && !d.shadowed.length
+  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.requests.length && !d.partWay.length && !d.shadowed.length
 })
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
@@ -123,6 +123,29 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
                 :description="where(s)"
               >
                 <span class="text-sm text-muted tabular-nums">{{ t('training.teaching.places', { taken: s.placesTaken, capacity: s.capacity }) }}</span>
+              </RecordListItem>
+            </RecordList>
+          </PageSection>
+          <PageSection
+            v-if="d.requests.length"
+            :title="t('training.teaching.requests')"
+            :description="t('training.teaching.requests-help')"
+          >
+            <RecordList
+              :label="t('training.teaching.requests')"
+              flush
+            >
+              <RecordListItem
+                v-for="r in d.requests"
+                :key="r.courseId"
+                :to="`/members/training/courses/${encodeURIComponent(r.slug)}`"
+                icon="i-lucide-hand"
+                :name="r.title"
+              >
+                <StatusBadge
+                  tone="info"
+                  :label="t('training.teaching.requests-count', { count: r.count })"
+                />
               </RecordListItem>
             </RecordList>
           </PageSection>

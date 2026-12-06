@@ -2,13 +2,15 @@
 // last place is decided by the statement, never by a count read first (P2); freeing a place and
 // promoting the first person waiting are one unit (P3); marking attended writes the session steps'
 // sign-offs and may award a training record in the same unit (S6).
-import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
+import { all, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { canonicalAccount, findOrCreateAccount, isSpaceFree, notify } from '#modules/core'
 import { courseOrRefuse, type Course } from './courses'
 import { theatreDay } from './days'
 import { signOffs } from './db/schema'
 import { evaluateAwards, progressOn, samePerson } from './progress'
+import { answerRequests } from './requests'
+import { whenOf } from './when'
 import type { PlaceState, SessionState } from '../shared/states'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -95,9 +97,6 @@ export async function sessionTrainers(session: Pick<Session, 'id' | 'courseId'>)
   )
 }
 
-export const whenOf = async (session: Pick<Session, 'startsAt'>) => {
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: await theatreTimeZone() }).format(session.startsAt)
-}
 const nameOf = (session: Pick<Session, 'title' | 'courseTitle'>) => session.title ?? session.courseTitle
 
 /**
@@ -224,6 +223,7 @@ export async function publishSession(unit: UnitView, id: string): Promise<void> 
   if (session.spaceId) await checkSpace(session.spaceId, session.startsAt, session.endsAt, id)
   unit.add({ sql: 'UPDATE training_sessions SET status = \'published\', updated_at = ? WHERE id = ? AND status = \'unpublished\'', params: [nowMs(), id] })
     .expect(1, { code: 'training.session.not-unpublished', reason: 'This session is already published, cancelled or completed.' })
+  await answerRequests(unit, session)
   unit.announce('training.session.published', { sessionId: id, courseId: session.courseId }, { record: ['training.session', id] })
   unit.audit({ action: 'state', record: ['training.session', id], detail: { status: 'published' } })
 }
