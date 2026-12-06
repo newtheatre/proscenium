@@ -32,6 +32,9 @@
   "festival.facts.announced": "Announced",
   "festival.facts.not-announced": "Not yet",
   "festival.links.board": "Open the scheduling board",
+  "festival.links.public": "See the public timetable",
+  "festival.links.preview": "Preview the timetable",
+  "festival.links.control": "Festival control",
   "festival.announce.button": "Announce",
   "festival.announce.verb": "Announce",
   "festival.announce.consequence": "The festival's home page and timetable become public, with every published production of the season on it.",
@@ -285,6 +288,10 @@
   "festival.attendance.by.space": "By space",
   "festival.attendance.by.collection": "By collection",
   "festival.attendance.by.production": "By production",
+  "festival.attendance.column.day": "Day",
+  "festival.attendance.column.space": "Space",
+  "festival.attendance.column.collection": "Collection",
+  "festival.attendance.column.production": "Production",
   "festival.attendance.csv.by": "Breakdown",
   "festival.attendance.csv.name": "Name",
   "festival.attendance.no-days.title": "No festival days yet",
@@ -427,5 +434,10 @@
   "festival.site.venue-mark": "In {festival}",
   "festival.site.shape-note.theatre": "The public will see the theatre's own front page.",
   "festival.site.shape-note.festival": "The public will see {festival}'s home as the front page.",
-  "festival.site.shape-note.none": "No festival has days to show yet, so the public will see the theatre's own front page until one does."
+  "festival.site.shape-note.none": "No festival has days to show yet, so the public will see the theatre's own front page until one does.",
+  "festival.home-card.today": "{name} is on today.",
+  "festival.home-card.today-any": "A festival is on today.",
+  "festival.home-card.control": "Festival control",
+  "festival.home-card.sheets": "Today's sheets",
+  "festival.public.today": "Today"
 }
