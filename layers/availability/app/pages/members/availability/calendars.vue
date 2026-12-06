@@ -34,6 +34,10 @@ function described(conn: Connection) {
 async function remove(conn: Connection) {
   if (await confirm({ verb: t('availability.calendars.disconnect'), thing: conn.label, consequence: t('availability.calendars.disconnect-consequence') })) await c.disconnect(conn)
 }
+const actions = (conn: Connection) => [
+  { label: t('availability.calendars.refresh'), icon: 'i-lucide-refresh-cw', onSelect: () => c.refreshNow(conn) },
+  { label: t('availability.calendars.disconnect'), icon: 'i-lucide-unlink', color: 'error' as const, onSelect: () => remove(conn) },
+]
 </script>
 
 <template>
@@ -67,7 +71,7 @@ async function remove(conn: Connection) {
           />
           <RecordList
             v-else
-            flush
+            :label="t('availability.calendars.title')"
           >
             <RecordListItem
               v-for="conn in d.connections"
@@ -89,20 +93,9 @@ async function remove(conn: Connection) {
                   class="w-44"
                   @update:model-value="v => c.setTentative(conn, v as TentativeAs)"
                 />
-                <UButton
-                  icon="i-lucide-refresh-cw"
-                  :label="t('availability.calendars.refresh')"
-                  color="neutral"
-                  variant="ghost"
-                  loading-auto
-                  @click="c.refreshNow(conn)"
-                />
-                <UButton
-                  icon="i-lucide-unlink"
-                  :label="t('availability.calendars.disconnect')"
-                  color="neutral"
-                  variant="ghost"
-                  @click="remove(conn)"
+                <RowActions
+                  :label="t('availability.calendars.actions', { label: conn.label })"
+                  :items="actions(conn)"
                 />
               </template>
             </RecordListItem>
