@@ -8,17 +8,7 @@ const dates = useDates()
 const { stateBadge } = useCompanyWords()
 const { data, status, error, refresh } = await useAPI<{ engagements: EngagementListRow[], canManage: boolean }>('/api/companies/engagements', { key: 'companies:engagements' })
 
-const route = useRoute()
-const router = useRouter()
-const search = computed({
-  get: () => typeof route.query.q === 'string' ? route.query.q : '',
-  set: (q: string) => { void router.replace({ query: { ...route.query, q: q || undefined } }) },
-})
-const searching = ref(!!search.value)
-function clearSearch() {
-  search.value = ''
-  searching.value = false
-}
+const { search, searching, clearSearch } = useSearchInAddress()
 const matching = computed(() => {
   const words = search.value.trim().toLowerCase()
   return (data.value?.engagements ?? []).filter(e => !words || `${e.title} ${e.company}`.toLowerCase().includes(words))

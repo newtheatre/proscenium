@@ -8,13 +8,7 @@ const { data, status, error, refresh } = await useAPI<{ companies: CompanyRow[],
 const { describe } = useCompanyWords()
 const { refusal, archive, restore } = useCompanyArchive(refresh)
 
-const route = useRoute()
-const router = useRouter()
-const search = computed({
-  get: () => typeof route.query.q === 'string' ? route.query.q : '',
-  set: (q: string) => { void router.replace({ query: { ...route.query, q: q || undefined } }) },
-})
-const searching = ref(!!search.value)
+const { search, searching, clearSearch } = useSearchInAddress()
 const matching = computed(() => {
   const words = search.value.trim().toLowerCase()
   return (data.value?.companies ?? []).filter(c => !words || c.name.toLowerCase().includes(words))
@@ -23,10 +17,6 @@ const current = computed(() => matching.value.filter(c => !c.archived))
 const archived = computed(() => matching.value.filter(c => c.archived))
 const showArchived = ref(false)
 watch(search, (words) => { if (words.trim() && archived.value.length) showArchived.value = true }, { immediate: true })
-function clearSearch() {
-  search.value = ''
-  searching.value = false
-}
 const adding = ref(false)
 
 const actions = (c: CompanyRow) => [
