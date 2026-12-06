@@ -2,14 +2,17 @@
 <script setup lang="ts">
 import type { Step } from '../../server/courses'
 
-defineProps<{ steps: Step[], label: string, /** Where a lesson step's editor is, under the course's address. */ coursePath?: string }>()
+defineProps<{ steps: Step[], label: string, /** Where a lesson step's editor is, under the course's address. */ coursePath?: string, flush?: boolean }>()
 const { t } = useT()
 const { describe } = useStepWords()
 const ICON = { session: 'i-lucide-users', practical: 'i-lucide-hand', activity: 'i-lucide-calendar-check', reading: 'i-lucide-book-open', lesson: 'i-lucide-monitor-play', quiz: 'i-lucide-list-checks', certificate: 'i-lucide-file-badge', declaration: 'i-lucide-file-pen' } as const
 </script>
 
 <template>
-  <RecordList :label="label">
+  <RecordList
+    :label="label"
+    :flush="flush"
+  >
     <RecordListItem
       v-for="(step, i) in steps"
       :key="step.id"

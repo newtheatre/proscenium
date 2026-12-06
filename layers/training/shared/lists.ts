@@ -20,8 +20,8 @@ export const coursesList = defineList('training.courses', {
     status: { label: 'State', card: true },
     ways: { label: 'Ways to learn', card: true },
     version: { label: 'Version', card: true },
-    current: { label: 'Holders', card: true },
-    lapsing: { label: 'Lapsing soon', card: true },
+    current: { label: 'Holders', card: true, figure: true },
+    lapsing: { label: 'Lapsing soon', card: true, figure: true },
   },
   views: {
     active: { label: 'In use', filters: { status: 'unpublished,live' } },
@@ -47,7 +47,7 @@ export const sessionsList = defineList('training.sessions', {
     course: { label: 'Course', card: true },
     space: { label: 'Space', card: true },
     places: { label: 'Places', card: true },
-    waiting: { label: 'Waiting', card: true },
+    waiting: { label: 'Waiting', card: true, figure: true },
     status: { label: 'State', card: true },
   },
   views: {
@@ -72,7 +72,7 @@ export const competenciesList = defineList('training.competencies', {
   columns: {
     title: { label: 'Title', sort: 'title', always: true },
     courses: { label: 'Courses', card: true },
-    holders: { label: 'Holders', card: true },
+    holders: { label: 'Holders', card: true, figure: true },
     status: { label: 'State', card: true },
   },
   views: {
