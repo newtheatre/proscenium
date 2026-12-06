@@ -1,11 +1,10 @@
-// The grid's rows and weeks (part 5, S1): rows start on the step from midnight, and a week starts on Monday.
+// The grid's rows and days (part 5, S1): rows start on the step from midnight, and days step across months and clock changes.
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, importedAt, mondayOf, rowStarts } from '../../shared/grid'
+import { addDays, daysBetween, importedAt, rowStarts } from '../../shared/grid'
 
 describe('the grid', () => {
-  it('starts a row every step from midnight, and finds the Monday of any day', () => {
+  it('starts a row every step from midnight', () => {
     expect(rowStarts(360)).toEqual([0, 360, 720, 1080])
-    expect([mondayOf('2026-12-06'), mondayOf('2026-12-07'), mondayOf('2027-01-01')]).toEqual(['2026-11-30', '2026-12-07', '2026-12-28'])
   })
 
   it('steps and counts whole days across a month, a year and a clock change', () => {

@@ -44,7 +44,7 @@ async function remove(slot: OfferedSlot) {
 }
 const actions = (s: OfferedSlot): DropdownMenuItem[] => [
   { label: t('programme-planning.slot.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(s) },
-  { label: t('programme-planning.slot.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: s.taken > 0, onSelect: () => remove(s) },
+  { label: t('programme-planning.slot.delete'), icon: 'i-lucide-trash-2', color: 'error', reason: s.taken > 0 ? t('programme-planning.slot.delete-taken') : undefined, onSelect: () => remove(s) },
 ]
 
 useSeoMeta({ title: () => t('programme-planning.call-page.title') })

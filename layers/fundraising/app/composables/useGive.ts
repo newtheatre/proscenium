@@ -1,7 +1,7 @@
-// The Give page's state (P3, rules D1, D4, D5, K3): the amount from a preset or typed, the fund or the
+// The Give page's state (P3, rules D1, D4, D5, K3): the amount from a preset, typed or named by the link, the fund or the
 // campaign the page was opened from, who is giving, then the payment. Starting makes a pending gift and its link; paying goes to the
 // provider's card form here, or its own page and back to the thanks page.
-import { declarationInForce, publicThanks } from '../../shared/giving'
+import { declarationInForce, publicThanks, startingAmount } from '../../shared/giving'
 
 export interface GiveCampaign { id: string, slug: string, title: string, open: boolean, fund: { id: string, name: string }, listAmounts: 'none' | 'band' | 'exact', listNames: boolean }
 export interface GiveOptions { presets: number[], minMinor: number, maxMinor: number, currency: string, online: boolean, funds: { id: string, name: string, purpose: string | null, isDefault: boolean }[], campaign: GiveCampaign | null, giftAid: GiftAidOffer | null }
@@ -28,7 +28,8 @@ export async function useGive() {
   const thanksInPublic = computed(() => publicThanks(campaign.value, '').asksName)
   const giftAidCovered = computed(() => viewer.value.signedIn && !!mine.data.value && !!declarationInForce(mine.data.value.declarations, mine.data.value.today))
 
-  const form = reactive({ amountMinor: null as number | null, other: false, fundId: param('fund'), name: '', email: '', acknowledgeAs: '', message: '', showAmount: false })
+  const start = startingAmount(param('amount'), options.data.value?.presets ?? [])
+  const form = reactive({ amountMinor: start.amountMinor, other: start.other, fundId: param('fund'), name: '', email: '', acknowledgeAs: '', message: '', showAmount: false })
   const giftAid = useGiftAidDeclaration()
   const challenge = ref('')
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)

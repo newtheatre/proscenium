@@ -42,7 +42,9 @@ const props = withDefaults(defineProps<{
   columns?: { id: string, label: string }[]
   /** What the list says when there is nothing. */
   empty?: string
-}>(), { month: undefined, columns: () => [], empty: 'Nothing in this period.' })
+  /** A one-line key to the colours this calendar gives meaning to, drawn above it. */
+  legend?: { colour: CalendarItem['colour'], label: string }[]
+}>(), { month: undefined, columns: () => [], empty: undefined, legend: () => [] })
 
 const emit = defineEmits<{ day: [day: string], move: [move: { id: string, day: string }] }>()
 /** `day-note`: a line under each day's heading in the week and list views, such as who is away. */
@@ -75,6 +77,22 @@ watch(() => props.columns, (cols) => {
 
 <template>
   <div>
+    <ul
+      v-if="legend.length"
+      class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted"
+      :aria-label="t('core.calendar.key')"
+    >
+      <li
+        v-for="entry in legend"
+        :key="entry.colour"
+        class="flex items-center gap-1.5"
+      >
+        <span
+          :class="`calendar-${entry.colour}`"
+          class="inline-block size-3.5 rounded-sm border-2 border-(--cal-edge) bg-(--cal-fill)"
+        />{{ entry.label }}
+      </li>
+    </ul>
     <!-- The List view: always at phone width for the month and week, and wherever it is chosen. -->
     <div
       :class="view === 'list' ? '' : (view === 'day' ? 'hidden' : 'sm:hidden')"
@@ -84,7 +102,7 @@ watch(() => props.columns, (cols) => {
         v-if="!listDays.length"
         class="text-muted"
       >
-        {{ empty }}
+        {{ empty ?? t('core.calendar.nothing') }}
       </p>
       <section
         v-for="d in listDays"
@@ -215,7 +233,7 @@ watch(() => props.columns, (cols) => {
         v-if="columns.length > 1"
         v-model="chosen"
         :items="columns.map(c => ({ value: c.id, label: c.label }))"
-        aria-label="Column"
+        :aria-label="t('core.calendar.column')"
         class="sm:hidden"
       />
       <ol
@@ -241,7 +259,7 @@ watch(() => props.columns, (cols) => {
             v-if="!on(day).some(i => i.column === c.id)"
             class="text-sm text-muted"
           >
-            Free
+            {{ t('core.calendar.free') }}
           </p>
           <ul class="space-y-1">
             <li

@@ -446,5 +446,8 @@
   "festival.home-card.today-any": "A festival is on today.",
   "festival.home-card.control": "Festival control",
   "festival.home-card.sheets": "Today's sheets",
-  "festival.public.today": "Today"
+  "festival.public.today": "Today",
+  "festival.records.festival": "Festival",
+  "festival.records.exhibition": "Works list",
+  "festival.records.work": "Work"
 }
