@@ -48,7 +48,7 @@ Each story has an id, who it is for, and acceptance criteria that a test can che
 | Id | Story | Acceptance criteria | Release |
 | --- | --- | --- | --- |
 | C-23 | As a programme manager I upload a poster. | A file over the limit, or of a type the slot does not take, is refused with the reason. The type is judged from the bytes. The image is not public until it has been checked and cleaned. A public image cannot be published without alt text. | First |
-| C-24 | As a programme manager I replace a poster. | The new poster shows everywhere within a minute. At no moment does the production have no poster. The old one can be restored for the retention period and is then gone from storage. | First |
+| C-24 | As a programme manager I replace a poster. | The new poster shows everywhere within a minute. At no moment does the production have no poster. The old one can be restored for the retention period and is then gone from storage. Any file removed from any slot can be put back the same way (`POST /api/core/files/<id>/restore`, needing the slot's ability on its owner), provided it had passed its check. | First |
 | C-25 | As anyone I cannot reach a file I should not see. | A file with record access returns "not found" to someone the owning module refuses, and to someone signed out. Its address cannot be guessed from its name. A signed address stops working after its time. | First |
 | C-26 | As an administrator I see what is stored. | The library lists every file with owner and size, and total storage used. Stored bytes with no row are found and removed within eight days. | Later |
 
