@@ -5,16 +5,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('productions.home-cards.reports-outstanding', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/console/programme/show-reports"
-      :label="t('productions.home-cards.reports-outstanding-action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('productions.home-cards.reports-outstanding', { count: count ?? 0 })"
+    to="/console/programme/show-reports"
+    :action="t('productions.home-cards.reports-outstanding-action')"
+  />
 </template>

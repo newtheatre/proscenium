@@ -35,6 +35,15 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a home card names the three soonest, each a link, and the way to its page', async ({ page }) => {
+    await visit(page, '/console')
+    const card = page.getByRole('listitem').filter({ hasText: '3 sample drafts are waiting.' })
+    await expect(card.getByRole('link', { name: /Hamlet/ })).toHaveAttribute('href', '/console/gallery/drafts?draft=d0')
+    await expect(card.getByRole('link', { name: /Twelfth Night/ })).toBeVisible()
+    await expect(card.getByText('Woyzeck')).toHaveCount(0)
+    await expect(card.getByRole('link', { name: 'Review drafts' })).toHaveAttribute('href', '/console/gallery/drafts')
+  })
+
   test('a console home that cannot be read says so and offers Try again, never "nothing is waiting"', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await page.route('**/api/core/home**', route => route.abort())
@@ -85,7 +94,7 @@ test.describe('someone who may view the gallery', () => {
   test('a state picks its colour, and a summary fact that needs someone is marked', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await expect(page.getByText('On sale', { exact: true }).locator('xpath=ancestor-or-self::*[contains(@class, "success")][1]')).toBeAttached()
-    await expect(page.getByRole('region').or(page.getByRole('main')).first().locator('dd.text-warning', { hasText: '3' })).toBeVisible()
+    await expect(page.locator('dd.text-warning', { hasText: '3' })).toBeVisible()
   })
 
   test('the history panel says when the person may not see it', async ({ page }) => {
