@@ -1,6 +1,6 @@
 // The daily claims task and the over-budget notice: undecided claims and requests are chased, claims
 // past budgets.retention.claims are anonymised (BC-33), and a line that goes over budget is told once (BC-34).
-import { all, moneyInWords, nowMs, useSetting, type UnitView } from '#kit'
+import { all, inOwnUnits, moneyInWords, nowMs, useSetting, type UnitView } from '#kit'
 import { accountLabel, discardFiles, holdersOf, notify } from '#modules/core'
 import { budgetLines, getBudget, type Budget } from './budgets'
 import { approversOf, COLUMNS as CLAIM_COLUMNS, ITEM_OWNER, itemsOf, type Claim } from './claims'
@@ -29,32 +29,33 @@ export async function sweepRetention(unit: UnitView): Promise<void> {
   })
 }
 
-/** Claims and requests undecided for budgets.reminders.approver-after are put to their approvers again. */
-export async function chaseApprovers(unit: UnitView): Promise<void> {
+/** Claims and requests undecided for budgets.reminders.approver-after are put to their approvers again, each in its own unit. */
+export async function chaseApprovers(): Promise<void> {
   const at = nowMs()
   const cutoff = at - (await useSetting('budgets.reminders.approver-after') as number) * SECOND
+  const failed = { event: 'budgets.chase-failed', what: 'approvers' }
   const claims = await all<Claim>(`SELECT ${CLAIM_COLUMNS} FROM budgets_claims c WHERE c.state = 'submitted' AND coalesce(c.chased_at, c.submitted_at) < ? ORDER BY c.submitted_at`, cutoff)
-  for (const claim of claims) {
+  await inOwnUnits(claims, async (unit, claim) => {
     const to = await claimApprovers(claim)
     unit.add({ sql: "UPDATE budgets_claims SET chased_at = ? WHERE id = ? AND state = 'submitted'", params: [at, claim.id] })
-    if (!to.length) continue
+    if (!to.length) return
     await notify(unit, 'budgets.claim-to-approve', {
       to,
       variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(claim.totalMinor, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
       subject: ['budgets.claim', claim.id],
     })
-  }
+  }, failed)
   const requests = await all<Request>(`SELECT ${REQUEST_COLUMNS} ${REQUEST_FROM} WHERE r.state = 'requested' AND coalesce(r.chased_at, r.created_at) < ? ORDER BY r.created_at`, cutoff)
-  for (const request of requests) {
+  await inOwnUnits(requests, async (unit, request) => {
     const to = (await holdersOf('budgets.budget.hold', ['budgets.budget', request.budgetId])).filter(id => id !== request.requestedBy)
     unit.add({ sql: "UPDATE budgets_spending_requests SET chased_at = ? WHERE id = ? AND state = 'requested'", params: [at, request.id] })
-    if (!to.length) continue
+    if (!to.length) return
     await notify(unit, 'budgets.request-to-approve', {
       to,
       variables: { person: request.requestedBy ? await accountLabel(request.requestedBy) : '', amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, budget: request.budgetName, link: '/console/budgets/approvals' },
       subject: ['budgets.request', request.id],
     })
-  }
+  }, failed)
 }
 
 /** Who a submitted claim waits on: its second approvers once a first approval is in, else its lines' holders. */
@@ -105,10 +106,10 @@ export async function budgetsTouched(payload: { claimId?: string, requestId?: st
   return out
 }
 
-/** Every approved budget checked for lines over: the daily safety net for spend that arrives without a decision, such as a bill. */
-export async function sweepOverBudget(unit: UnitView): Promise<void> {
-  for (const { id } of await all<{ id: string }>("SELECT id FROM budgets_budgets WHERE state = 'approved'")) {
+/** Every approved budget checked for lines over, each in its own unit: the daily safety net for spend that arrives without a decision, such as a bill. */
+export async function sweepOverBudget(): Promise<void> {
+  await inOwnUnits(await all<{ id: string }>("SELECT id FROM budgets_budgets WHERE state = 'approved'"), async (unit, { id }) => {
     const budget = await getBudget(id)
     if (budget) await checkOverBudget(unit, budget)
-  }
+  }, { event: 'budgets.over-budget-failed', what: 'budget' })
 }
