@@ -16,6 +16,7 @@ import { isTestMoney } from './test-money'
 import type { AttemptRow } from './answers'
 import type { RefundAnswer } from './points/provider'
 import { ownerEntries } from './owner-entries'
+import { refundEntries } from './part-vat'
 import { tellPayer } from './refund-notice'
 import { FROM } from './disbursements'
 import type { DisbursementMethod } from './points/disbursement'
@@ -175,7 +176,7 @@ async function postRefund(unit: UnitView, { refund, part, intent, attempt }: Ref
     const entries = await handler.refunded(unit, asPart(part, intent.currency), { id: refund.id, amountMinor: refund.amount_minor, by: refund.requested_by ?? refund.approved_by })
     const total = entries.reduce((s, e) => s + e.amountMinor, 0)
     if (total !== refund.amount_minor) throw new Refusal('payments.settlement.part-mismatch', `${part.owner_module}'s entries for this refund total ${total}, not ${refund.amount_minor}.`, { status: 500 })
-    back = await ownerEntries(entries, part.owner_module)
+    back = await refundEntries(unit, { partId: part.id, refundId: refund.id }, entries, part.owner_module) ?? await ownerEntries(entries, part.owner_module)
   }
   await postEntries(unit, {
     key: `payments:refund:${refund.id}`,
