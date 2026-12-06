@@ -27,6 +27,13 @@ What was built differs from, or adds to, the parts above in the ways listed here
 
 - **Written by the kit.** `hoursCsv` writes through the kit's `csvFile`: CRLF line ends, and a name a spreadsheet would run as a formula is written as text.
 
+## Screens after the interface review (ui-review proposals, approved 6 December 2026)
+
+- **One solid button for a lead not yet arrived.** On the Tonight board "I'm here" is the only solid button until it is pressed; the next timing ("Open the house") shows beside it in the soft style and becomes solid once the lead has arrived. Recording a timing still does not check anyone in.
+- **Figures link to their source.** A figure whose contribution answers with `to` is a link covering its whole tile, named "{label}: {value}" for a screen reader, with an arrow beside the label. Box office's In, Unpaid and Inside lead to the door; the bar's takings to its sales.
+- **"Mark arrived" is soft.** On People each waiting person's "Mark arrived" keeps its full live-mode size in the soft style, so a list of ten is not ten solid buttons and the "not arrived" flags stand out.
+- **A crew call's refusal sits above its tabs.** A refused Open, Close or Archive (and a refused save on Details or Questions) shows in the record's notice band, whichever tab is open; the primary button spins while the move is sent. The Details tab is its own component, `FrontOfHouseCrewCallDetails`.
+
 ## Set-wise bulk routes (ui-review proposal, approved 6 December 2026)
 
 The three bulk acts that the browser used to send one request at a time each send one request now, committed in one unit: either everything is written or nothing is, and volunteers hear about a publish once.

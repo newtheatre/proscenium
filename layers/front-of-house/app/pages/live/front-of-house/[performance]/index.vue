@@ -132,6 +132,8 @@ const mineIn = computed(() => {
   const d = data.value
   return d?.mine ? d.shifts.flatMap(s => s.people).find(p => p.assignmentId === d.mine)?.state === 'checked_in' : false
 })
+// "I'm here" is the one solid button until it is pressed; the next timing waits behind it.
+const arriveFirst = computed(() => !!data.value?.mine && !mineIn.value)
 // The space only when it says more than the venue (NI-6).
 const context = computed(() => {
   const p = data.value?.performance
@@ -166,7 +168,7 @@ const context = computed(() => {
               {{ toCurtain }}
             </p>
             <UButton
-              v-if="d.mine && !mineIn"
+              v-if="arriveFirst"
               icon="i-lucide-hand"
               size="xl"
               block
@@ -178,6 +180,7 @@ const context = computed(() => {
             <template v-if="d.can.lead && next">
               <UButton
                 icon="i-lucide-clock"
+                :variant="arriveFirst ? 'soft' : 'solid'"
                 size="xl"
                 block
                 :loading="busy"

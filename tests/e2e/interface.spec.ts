@@ -233,6 +233,23 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page).toHaveURL(/\/console\/gallery\/form/)
     })
 
+    test('a hand-built form in FormFrame gets the summary, the save bar and the leave guard', async ({ page }) => {
+      await visit(page, '/console/gallery/hand-form')
+      await page.getByLabel('Name').fill('Ha')
+      await page.getByRole('button', { name: 'Save booking' }).click()
+      const summary = page.getByRole('alert').filter({ hasText: 'Please check' })
+      await expect(summary).toContainText('Give a name of at least 3 characters.')
+      await summary.getByRole('link', { name: 'Name' }).click()
+      await expect(page.getByLabel('Name')).toBeFocused()
+      await noViolations(page)
+      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Sample list' }).click()
+      await expect(page.getByRole('dialog')).toContainText('Leave this page?')
+      await page.getByRole('dialog').getByRole('button', { name: 'Go back' }).click()
+      await page.getByRole('button', { name: 'Cancel' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^Leave/ }).click()
+      await expect(page).toHaveURL(/\/console\/gallery\/list/)
+    })
+
     test('a confirmation names the thing and the consequence, repeats the verb, and returns focus', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const opener = page.getByRole('button', { name: 'Cancel a performance' })
@@ -255,6 +272,13 @@ for (const scheme of ['light', 'dark'] as const) {
       // The toast is announced twice (once for screen readers); the real button is the one Reka marks.
       await page.locator('button[data-reka-toast-announce-exclude]', { hasText: 'Undo' }).click()
       await expect(page.getByTestId('answer')).toHaveText('restored')
+    })
+
+    test('an empty state that is being filled spins and is announced', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const working = page.getByRole('status').filter({ hasText: 'Preparing your export' })
+      await expect(working).toHaveAttribute('aria-busy', 'true')
+      await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
     })
 
     test('a list that is all of a section meets the card\'s edges with no frame of its own', async ({ page }) => {

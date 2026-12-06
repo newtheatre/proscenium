@@ -137,6 +137,13 @@ contributes: {
   A panel closes clean (Cancel puts back what it opened with, a save keeps what was saved) and asks
   again about whatever is typed into it the next time it is open. `saved-action`, given what was saved,
   names the next step the saved toast offers (`{ label, to, icon }`): "Print 3 labels" after adding kit.
+  It is three parts: `FormFrame` (the page or panel, the refusal or summary, the save bar and the leave guard), `PageFormField` (one field's
+  control by its kind) and PageForm itself (the values, the draft, the conflict and the save).
+- **FormFrame** on its own, for a form PageForm cannot lay out (a table of inputs, a field that needs a
+  picker of its own): put your `UForm` in its slot with `:id="formId"` and `@error="onError"` from the
+  slot's props, and pass `submit-label`, `dirty`, `:submitting="form?.loading"` (`useFormRef`) and the
+  save's `refusal`. It draws the "Please check" summary on a page (client and server problems, linked to
+  each field by its label), the Cancel and Save bar in view at the foot, and asks once before leaving.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
   summary, a Reset to default, who may change each (said only to someone who may not), and a tag where a content page quotes it.
 - **KeysCard**: the keys a page manages, by name, as one section: where each comes from now
@@ -186,7 +193,8 @@ first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-mo
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the
 screen's own fields in its slot. **TabStrip** wraps a row of tabs that scrolls sideways and fades the
 edge that has more. **EmptyState** takes one `action` (`label`, `to` or `onClick`, `icon`) for the usual
-single button, or the `actions` slot for more. The action is solid primary unless it says otherwise:
+single button, or the `actions` slot for more. While something is being made to fill it (an export,
+a first sync) it takes `working`: the icon spins and the state is announced. The action is solid primary unless it says otherwise:
 `color: 'neutral', variant: 'outline'` for a quieter one (where the page's primary action already sits
 in its header), `external` for an address outside the app's pages (sign-in, a file), and an `onClick`
 that returns a promise keeps the button spinning.
@@ -200,8 +208,10 @@ which turns a dropped connection into a full-page "not found".
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
 `reorder({ id, from, to })` and the page reorders its own array. It is flush when it is all of a PageSection, and takes `flush` beside other content, as RecordList does. Every slot of the item passes through, so a row
-can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
-the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
+can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), and
+Up and Down on a handle step its row one place through the same `reorder` (awaited, so a move that saves
+keeps the handle focused until it is saved); a page writes no key handler of its own for this. A handler a
+page already has, which calls `preventDefault`, is left to do it. Give Move up and Move down in the row's menu too.
 
 `bun run check:conformance` holds screens to this ("Screens are built from the kit"): no raw `<form>`
 (use `UForm` or `PageForm`), no `w-full` on a form control (controls already fill their field), no
@@ -254,7 +264,7 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  `PageForm` and `FormFrame` do this summary themselves. A field's problem is a catalogue key or a sentence; anything
   else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
   `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
@@ -395,8 +405,9 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action (with
-  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
+- **`PageRecord`** (UI-12): `title`, `status` (always a word; its `state` key picks the colour), one `primary` action (with
+  `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts
+  (a fact that needs someone takes FactStrip's `tone`), the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
@@ -408,7 +419,13 @@ the server for actions and sources when it is first opened, not on every page.
   changes by the system in a row fold into one line, "The system made 8 changes", which opens to list
   them, so a person's change is not buried among the follow-on work (`RecordHistory`). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
-  whole record must hear, such as a `RefusalNotice` for its primary action. A notice
+  whole record must hear, such as a `RefusalNotice` for its primary action. While the record is still
+  being read, `loading` keeps the frame, title and trail (pass what the page already knows, such as
+  the name from the list it came from) with a skeleton for the strip and the tabs, so the page does
+  not go blank inside a `DataBoundary`; a failed first load is still the page's `PageFailed`.
+  The history panel is the record's one history. A module that keeps a history of its own that is not
+  the audit trail (stock movements, a document's versions) gives it a tab named for what it lists
+  ("Movements", "Versions"), never "History", so a record does not offer two things called History. A notice
   whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
@@ -551,9 +568,14 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
 - `AbilityPicker` folds each module to its count ("3 of 14 ticked") with Tick all on the module's
   row; Core and any module with a tick start open.
 - A status is named by the catalogue (`core.states.draft`), never by capitalising its key, and a
-  count comes from the catalogue's plural (`core.counts.records` with `count`).
+  count comes from the catalogue's plural (`core.counts.records` with `count`). Its colour comes from
+  the state too: `StatusBadge`'s `state` (or `stateTone(state)` where only a tone is wanted) gives one
+  state one tone in every module (draft, cancelled and withdrawn neutral; scheduled and submitted info;
+  requested and pending warning; declined and failed danger). Pass `tone` only where no state says it.
 - A select whose list grows with the theatre's data (accounts, periods, spaces, seasons) is a
   `USelectMenu` with `value-key="value"`, which can be searched. A short fixed list stays a `USelect`.
+  Items in headed groups are an array of arrays, typed `SelectMenuItem[][]` (from `@nuxt/ui`); a flat
+  `SelectMenuItem[]` type on grouped items makes the groups' labels type errors in the template.
 - A button whose click handler is `async` takes `loading-auto` in place of a flag of its own.
 - History is a `UTimeline`.
 

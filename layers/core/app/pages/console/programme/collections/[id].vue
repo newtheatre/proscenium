@@ -124,13 +124,6 @@ async function place(from: number, to: number) {
   const ok = await run(() => $api(`/api/core/collections/${id.value}/productions` as string, { method: 'PUT', body: { productionIds: list.map(x => x.id) } }))
   if (ok) moved.value = t('core.collections.moved', { title: m!.title, place: to + 1, count: list.length })
 }
-function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undefined {
-  const by = handleKeyMove(event)
-  if (!by) return
-  event.preventDefault()
-  const key = members.value[index]!.id
-  return moveKeepingFocus(key, () => place(index, index + by))
-}
 const memberActions = (m: Member, i: number): DropdownMenuItem[][] => [
   [{ label: t('core.collections.open-production'), icon: 'i-lucide-drama', to: `/console/programme/productions/${m.id}` }],
   [
@@ -226,7 +219,6 @@ const describeMember = (m: Member) => [
                     class="cursor-grab touch-none"
                     :label="t('core.collections.drag', { title: m.title })"
                     aria-describedby="collection-order-help"
-                    @keydown="onHandleKey($event, i)"
                   />
                 </template>
                 <RowActions
