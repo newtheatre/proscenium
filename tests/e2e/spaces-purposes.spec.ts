@@ -47,7 +47,7 @@ test('adds a purpose on its own page', async ({ page }) => {
   await noViolations(page)
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   await page.getByRole('button', { name: 'Add a purpose' }).click()
-  await expect(page.getByText(`${name} added`)).toBeVisible()
+  await expect(page.getByText(`${name} added`, { exact: true })).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/modules\/spaces\/purposes$/)
 })
 
@@ -61,5 +61,5 @@ test('opens a purpose\'s page from its row, with the rooms that take it, and sav
   await noViolations(page)
   await page.getByRole('textbox', { name: 'Name' }).fill(`${name} and movement`)
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText(`${name} and movement saved`)).toBeVisible()
+  await expect(page.getByText(`${name} and movement saved`, { exact: true })).toBeVisible()
 })
