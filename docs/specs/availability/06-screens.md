@@ -20,7 +20,7 @@ Fourteen screens, all in the members' area except settings; S14, added for calen
 | S12 | Meeting | /members/meetings/\<id> | Invitees; the organiser edits | Time, place, agenda; Going or Not going; organiser can move, change, cancel; under-18 warnings to the organiser |
 | S13 | Settings | Admin > Modules > Availability | `availability.settings.manage` | Part 6's settings, one section per group |
 
-Embedded elsewhere, owned by their modules: the Productions workspace tab "Availability"; the Rehearsals planner's busy and maybe marks; the front of house rota grid's level dots (FH-48).
+Embedded elsewhere, owned by their modules: the Productions workspace tab "Availability" (the person's own week on S1's grid, read-only, with its key; then their later busy and maybe days in words); the Rehearsals planner's busy and maybe marks; the front of house rota grid's level dots (FH-48).
 
 **S14, Connect a calendar** (`/members/availability/calendars`, the person only). Lists the person's connections with label, kind, "Synced 12 minutes ago" or the broken state, "Refresh now" and "Disconnect". "Connect a calendar" opens a modal with up to three choices, as switched on: **Google** and **Microsoft** go to the provider's consent page and come back to name the connection; **Calendar address** takes a label and the secret address, with a short help panel showing where Google and Outlook keep it, and saves only after a trial fetch reads. Each connection has one setting, "Tentative events count as" maybe, busy or ignore. The page says plainly what is kept (times only) and what is not (titles, places, people), and that disconnecting deletes the imported times at once.
 
