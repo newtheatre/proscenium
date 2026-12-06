@@ -9,8 +9,7 @@ import { TILL_COUNTER, tillKey, useTillCounter, type TillPerformance, type TillR
 import { TILL_FOUND, useTillFound } from '../composables/useTillFound'
 import { useTillPasses, type TillRefusal } from '../composables/useTillPasses'
 import { useTillSold } from '../composables/useTillSold'
-
-interface PendingExchange { orderId: string, reference: string, performanceId: string, lines: { lineId: string, bandId: string, ticketTypeId: string }[], expectedDifferenceMinor: number }
+import { readTillExchange, type TillExchange } from '../utils/tillExchange'
 
 /** `settled`: the till payment just taken that this panel sold something in, until the next customer. `pricing`: the till's codes and promotions picked, which the summary was priced with. */
 const props = defineProps<{ modelValue: unknown, locked: boolean, summary: { lines: { label: string, amountMinor: number }[], amountMinor: number } | null, settled?: string | null, pricing?: { codes: string[], staff: { promotionId: string, reason?: string }[] } }>()
@@ -33,17 +32,7 @@ const route = useRoute()
 const router = useRouter()
 
 // An exchange to dearer tickets, from the booking's page: the difference is all this panel holds.
-function readExchange(value: unknown): PendingExchange | null {
-  if (typeof value !== 'string') return null
-  try {
-    const parsed = JSON.parse(value) as PendingExchange
-    return parsed && typeof parsed.orderId === 'string' && Array.isArray(parsed.lines) && Number.isInteger(parsed.expectedDifferenceMinor) ? parsed : null
-  }
-  catch {
-    return null
-  }
-}
-const exchange = ref<PendingExchange | null>(readExchange(route.query.exchange))
+const exchange = ref<TillExchange | null>(readTillExchange(route.query.exchange))
 function dropExchange() {
   exchange.value = null
   const { exchange: _, ...query } = route.query
@@ -266,27 +255,13 @@ function upgradeToPass() {
     :one-section="oneSection"
     @admit="admitSold"
   />
-  <div
+  <BoxOfficeTillExchange
     v-else-if="exchange"
-    class="space-y-3 rounded-lg border border-default p-4"
-  >
-    <h3 class="font-medium">
-      {{ t('box-office.screens.panel.exchange.title', { reference: exchange.reference }) }}
-    </h3>
-    <p class="text-sm">
-      {{ t('box-office.screens.panel.exchange.description', { count: exchange.lines.length }) }}
-    </p>
-    <p class="font-medium">
-      {{ t('box-office.screens.panel.due', { amount: money(exchange.expectedDifferenceMinor) }) }}
-    </p>
-    <UButton
-      :label="t('box-office.screens.panel.exchange.cancel')"
-      color="neutral"
-      variant="link"
-      :disabled="locked"
-      @click="dropExchange"
-    />
-  </div>
+    :exchange="exchange"
+    :due="money(exchange.expectedDifferenceMinor)"
+    :locked="locked"
+    @cancel="dropExchange"
+  />
   <div
     v-else
     class="space-y-4"
@@ -332,25 +307,14 @@ function upgradeToPass() {
         :locked="locked"
         @stop="dropHold"
       />
-      <section
+      <BoxOfficeTillWalkUp
         v-if="performances.length && performance"
-        class="space-y-4"
-        :aria-labelledby="`walk-up-${performance.performanceId}`"
+        v-model:performance-id="performanceId"
+        :performance="performance"
+        :free="bands.length === 1 ? bands[0]!.free : null"
+        :choices="choices"
+        :locked="locked"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            :id="`walk-up-${performance.performanceId}`"
-            class="font-medium"
-          >
-            {{ t('box-office.screens.panel.walk-up', { title: performance.title, when: dateTime(performance.startsAt) }) }}
-          </h3>
-          <UBadge
-            v-if="bands.length === 1"
-            color="neutral"
-            variant="outline"
-            :label="t('box-office.screens.panel.left', { count: bands[0]!.free })"
-          />
-        </div>
         <p
           v-if="performance.state === 'paused'"
           class="text-sm text-muted"
@@ -389,19 +353,7 @@ function upgradeToPass() {
             @done="reserved"
           />
         </template>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <USelect
-            v-if="choices.length > 1"
-            v-model="performanceId"
-            :items="choices"
-            :disabled="locked"
-            variant="ghost"
-            icon="i-lucide-calendar"
-            :aria-label="t('box-office.screens.panel.another')"
-            class="min-w-0"
-          />
-        </div>
-      </section>
+      </BoxOfficeTillWalkUp>
     </template>
 
     <UCheckbox

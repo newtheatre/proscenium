@@ -97,6 +97,7 @@ import putNotes from '../../server/api/training/courses/[id]/notes.put'
 import getFirst from '../../server/api/training/courses/[id]/first.get'
 import putFirst from '../../server/api/training/courses/[id]/first.put'
 import sessionFirst from '../../server/api/training/sessions/[id]/first.get'
+import askForCourse from '../../server/api/training/courses/[id]/requests.post'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
@@ -192,6 +193,7 @@ export const training = server({
   'GET /api/training/courses/:id/first': getFirst,
   'PUT /api/training/courses/:id/first': putFirst,
   'GET /api/training/sessions/:id/first': sessionFirst,
+  'POST /api/training/courses/:id/requests': askForCourse,
 })
 
 /** 24 November 2026, 10:00 in London. */

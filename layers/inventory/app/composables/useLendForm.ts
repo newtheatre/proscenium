@@ -2,8 +2,9 @@
 // choose from, and the send. A clash comes back naming each item in the way.
 import type { ItemsList } from '../../shared/items'
 
-export function useLendForm(departments: Ref<{ id: string, name: string }[]>) {
+export function useLendForm(departments: Ref<{ id: string, name: string }[]>, loanDays?: Ref<number | undefined>) {
   const { t } = useT()
+  const { today, addDays } = useDates()
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
   const { data: catalogue } = useAPI<ItemsList>('/api/inventory/items', { key: 'inventory:items' })
@@ -13,6 +14,10 @@ export function useLendForm(departments: Ref<{ id: string, name: string }[]>) {
   })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   watch(() => form.departmentId, () => { form.itemIds = [] })
+  // The dates start at today and the usual loan length (inventory.loans.default-length).
+  watch(() => loanDays?.value, (days) => {
+    if (days && !form.dates.start) form.dates = { start: today(), end: addDays(today(), days) }
+  }, { immediate: true })
   // "Lend" on an item's page arrives with that item chosen, in its department.
   const asked = useRoute().query.item
   watch(catalogue, async (c) => {

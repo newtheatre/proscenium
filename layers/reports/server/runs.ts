@@ -13,7 +13,7 @@ import { savedView } from './definitions'
 import { expirePeople, mayOpenPeople, peopleCopy } from './people'
 import type { PeopleTable } from '../shared/people'
 import { gather, readsFor } from '../shared/plan'
-import { cellKey, committeeYearLabel, layOut, type OkAnswer, type ReportTable } from '../shared/table'
+import { cellKey, committeeYearLabel, layOut, recordRow, type OkAnswer, type ReportTable } from '../shared/table'
 import type { FigureAnswer, FigureColumn, PeriodRule, ReportColumn, ReportView, ScopeKind, Words } from '../shared/reports'
 
 export const RUN_CSV = 'reports.run-csv'
@@ -167,9 +167,7 @@ async function namer(): Promise<(key: string, value: string, answer: OkAnswer) =
     if (key === 'day') return { label: day.format(new Date(`${value}T12:00:00Z`)), sortBy: value }
     if (key === 'month') return { label: month.format(new Date(`${value}-15T12:00:00Z`)), sortBy: value }
     if (key === 'committee-year') return { label: committeeYearLabel(value), sortBy: value }
-    const title = answer.labels[value] ?? value
-    const starts = key === 'performance' ? answer.starts?.[value] : undefined
-    return starts ? { label: `${title}, ${when.format(starts)}`, sortBy: starts } : { label: title, sortBy: title.toLowerCase() }
+    return recordRow(answer.labels[value], value, key === 'performance' ? answer.starts?.[value] : undefined, ms => when.format(ms))
   }
 }
 

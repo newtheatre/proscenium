@@ -1,10 +1,11 @@
 <!-- Rehearsals this week (C2): every production's calls for a week, read-only, filtered to rooms not
-     yet confirmed or rooms lost. Each call opens in its production's planner. -->
+     yet confirmed or rooms lost, with a key to the colours. Each call opens in its production's planner. -->
 <script setup lang="ts">
 const { t } = useT()
 const week = await useRehearsalsWeek()
 const { data, status, error, refresh, days, heading, show, step, go, items } = week
 const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.console.show.${value}`) }))
+const legend = rehearsalsLegend(t)
 </script>
 
 <template>
@@ -65,6 +66,7 @@ const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.
         :days="days"
         :items="items"
         :empty="t('rehearsals.console.empty')"
+        :legend="legend"
       />
     </DataBoundary>
   </PageFrame>

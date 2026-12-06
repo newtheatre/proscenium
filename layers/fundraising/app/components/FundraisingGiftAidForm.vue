@@ -1,6 +1,7 @@
-<!-- Adding Gift Aid to a gift already given (G6): from the thanks page, or the emailed link (P5). -->
+<!-- Adding Gift Aid to a gift already given (G6): from the thanks page, or the emailed link (P5), or to
+     every gift it would cover from Your giving (FR-23a), where it is enduring only. -->
 <script setup lang="ts">
-const props = defineProps<{ offer: GiftAidOffer, path: string, amountMinor: number, currency: string }>()
+const props = defineProps<{ offer: GiftAidOffer, path: string, amountMinor?: number, currency?: string, help?: string, enduringOnly?: boolean }>()
 const emit = defineEmits<{ added: [] }>()
 const { t } = useT()
 const { declaration, validate, body } = useGiftAidDeclaration(true)
@@ -27,6 +28,8 @@ async function add() {
       :offer="offer"
       :amount-minor="amountMinor"
       :currency="currency"
+      :help="help"
+      :enduring-only="enduringOnly"
     />
     <UButton
       type="submit"

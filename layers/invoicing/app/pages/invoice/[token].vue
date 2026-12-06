@@ -123,7 +123,6 @@ const lineDescription = (l: PublicInvoice['lines'][number]) => [
         <PageSection :title="t('invoicing.screens.draft.lines')">
           <RecordList
             :label="t('invoicing.screens.draft.lines')"
-            flush
           >
             <RecordListItem
               v-for="(l, i) in data.lines"

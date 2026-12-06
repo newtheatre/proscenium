@@ -115,7 +115,6 @@ const tabs = computed(() => [
               :title="t('inventory.item.contents')"
             >
               <RecordList
-                flush
                 :label="t('inventory.item.contents')"
               >
                 <RecordListItem

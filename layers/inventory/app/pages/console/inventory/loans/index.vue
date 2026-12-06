@@ -1,9 +1,9 @@
 <!-- Loans (S4): requests, approved, out and overdue in tabs, finished loans below the divider. Each row
-     names the borrower, department, window and how many lines. "Lend kit" lends straight away. -->
+     names the borrower, department, window and lines; its menu approves, declines or goes to the desk. -->
 <script setup lang="ts">
 import type { LoanRow } from '../../../../../shared/loans'
 
-interface Loans { loans: LoanRow[], departments: { id: string, name: string }[], lending: { id: string, name: string }[] }
+interface Loans { loans: LoanRow[], departments: { id: string, name: string }[], lending: { id: string, name: string }[], issuing: { id: string, name: string }[] }
 
 const { t } = useT()
 const { range } = useDates()
@@ -13,6 +13,8 @@ const { tab, q, counts, shown, finished, overdue } = useLoanList(loans)
 const searching = ref(false)
 const tabs = computed(() => LOAN_TABS.map(k => ({ value: k, label: t(`inventory.loans.tab.${k}`), badge: counts.value[k] || undefined })))
 const actions = computed(() => data.value?.lending.length ? [{ label: t('inventory.loans.lend'), icon: 'i-lucide-plus', to: '/console/inventory/loans/new' }] : [])
+const { rowActions, declining, refusal, decline } = useLoanRowActions(data, refresh)
+const declineOpen = computed({ get: () => !!declining.value, set: (v) => { if (!v) declining.value = null } })
 const describe = (l: LoanRow) => [l.department, range(l.startsAt, l.dueBackOn), t('inventory.loans.lines', { count: l.lines })].join(' · ')
 </script>
 
@@ -66,6 +68,15 @@ const describe = (l: LoanRow) => [l.department, range(l.startsAt, l.dueBackOn), 
               tone="danger"
               :label="t('inventory.loans.overdue')"
             />
+            <template
+              v-if="rowActions(l).length"
+              #trailing
+            >
+              <RowActions
+                :items="rowActions(l)"
+                :label="t('inventory.loan.actions-for', { name: l.borrower || t('inventory.loans.no-borrower') })"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider
@@ -86,5 +97,10 @@ const describe = (l: LoanRow) => [l.department, range(l.startsAt, l.dueBackOn), 
         </CollapsibleDivider>
       </div>
     </DataBoundary>
+    <InventoryDeclineDialog
+      v-model:open="declineOpen"
+      :refusal="refusal"
+      :save="decline"
+    />
   </PageFrame>
 </template>

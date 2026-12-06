@@ -1,6 +1,8 @@
 <!-- How far a promotion goes: uses in all, a sale and a person, what counts as a use, whether it
      combines with others, and a note for staff. An offer on the whole sale has no per-item limits. -->
 <script setup lang="ts">
+import { PROMOTION_LIMITS } from '../../shared/promotion-checks'
+
 const form = defineModel<PromotionForm>({ required: true })
 const { t } = useT()
 const perItem = computed(() => form.value.effect !== 'basket_amount_off')
@@ -41,7 +43,7 @@ const countByItems = computed(() => (['item', 'sale'] as const).map(value => ({ 
       <FieldNumber
         :model-value="form.maxPerPerson ?? undefined"
         :min="1"
-        :max="1000"
+        :max="PROMOTION_LIMITS.perPerson"
         @update:model-value="form.maxPerPerson = $event ?? null"
       />
     </UFormField>
@@ -74,7 +76,7 @@ const countByItems = computed(() => (['item', 'sale'] as const).map(value => ({ 
   >
     <UInput
       v-model="form.note"
-      maxlength="200"
+      :maxlength="PROMOTION_LIMITS.note"
       class="w-80"
     />
   </UFormField>

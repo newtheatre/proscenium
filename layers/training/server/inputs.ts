@@ -77,7 +77,10 @@ export const stepInput = z.discriminatedUnion('kind', [
   }),
 ])
 export type StepInput = z.infer<typeof stepInput>
-export const stepsInput = z.object({ steps: z.array(stepInput).min(1).max(20) }) // not-policy: the schema's limit (part 2)
+export const stepsInput = z.object({
+  steps: z.array(stepInput).min(1).max(20), // not-policy: the schema's limit (part 2)
+  durationMinutes: z.number().int().min(1).max(6000).nullable().optional(), // not-policy: a hundred hours bounds a typing slip
+})
 
 export const publishInput = z.object({
   changeKind: z.enum(['records-stand', 'retraining-required']).optional(),

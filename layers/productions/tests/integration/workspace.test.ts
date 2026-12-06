@@ -75,6 +75,21 @@ describe('My productions and the workspace (PD-05)', () => {
     expect(body.productions).toEqual([expect.objectContaining({ id: on.id, positions: ['Director', 'Cast member, Puck'] })])
   })
 
+  it('keeps a finished run\'s dates and lists it after the runs still to come, as over (PD-51)', async () => {
+    const [done, coming] = [await production(), await production()]
+    const kay = await account('Kay Lowe')
+    for (const p of [done, coming]) await req('POST', `/api/productions/${p.id}/team`, { accountId: kay, positionId: await position('Director') })
+    const venue = await req('POST', '/api/core/venues', { name: `Workspace venue ${++n}` })
+    const add = async (p: { id: string }, startsAt: number) => (await req('POST', `/api/core/productions/${p.id}/performances`, { venueId: venue.body.venueId, spaceId: venue.body.spaceId, startsAt, endsAt: startsAt + 7_200_000, capacity: 100 })).body.id as string
+    const past = Date.now() - 3 * 86_400_000
+    // A run played out: its performance completed, as core records it after the night.
+    await env.DB.prepare('UPDATE core_performances SET state = \'completed\', completed_at = ends_at WHERE id = ?').bind(await add(done, past)).run()
+    await env.DB.prepare('UPDATE core_performances SET state = \'scheduled\' WHERE id = ?').bind(await add(coming, Date.now() + 9 * 86_400_000)).run()
+    const { body } = await req('GET', '/api/productions/mine', undefined, as(kay))
+    expect(body.productions.map((p: any) => [p.id, p.over])).toEqual([[coming.id, false], [done.id, true]])
+    expect(body.productions[1]).toMatchObject({ firstStartsAt: past, lastEndsAt: past + 7_200_000 })
+  })
+
   it('opens the workspace for the team and refuses anyone else as if it did not exist', async () => {
     const p = await production()
     const [ned, ola] = [await account('Ned Cole'), await account('Ola Finn')]

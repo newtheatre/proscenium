@@ -22,7 +22,7 @@ Each story has an id, who it is for, and acceptance criteria that a test can che
 | C-10 | As a programme manager I record advisories and access features. | Advisories come from the vocabulary, with an optional note each. Access features are set for each performance. Both show on the production page. With the collapse setting on, advisories are hidden until asked for. | First |
 | C-11 | As a programme manager I group productions into a season. | A season has a name, a slug and dates, and may be one day long. A production belongs to at most one. An archived season is in the archive and off what's on. | First |
 | C-12 | As the system I mark a performance completed. | Within ten minutes of its end, a scheduled performance becomes completed and announces its event once, even if the task runs twice. | First |
-| C-13 | As a programme manager I see everything on a calendar. | Month, week and day views show performances and closures for a chosen venue or space, in the theatre's time zone. A performance at 00:30 sits with the evening before in the day view. | First |
+| C-13 | As a programme manager I see everything on a calendar. | Month, week and day views show performances and closures for a chosen venue or space, in the theatre's time zone. A performance at 00:30 sits with the evening before in the day view. A performance that falls in a closure that blocks performances, where and when it plays, says "On a closed day" beside its state (a cabaret on 25 December sitting on "Closed"); a cancelled one does not. | First |
 | C-14 | As a programme manager I duplicate a production as a starting point. | The copy is a draft with details, credits and advisories copied, and no performances or files. | Later |
 | C-15 | As a programme manager I write a production's text in more than one language. | Each public text field holds a version for each enabled language, and the page shows the visitor's. | Later |
 
@@ -48,7 +48,7 @@ Each story has an id, who it is for, and acceptance criteria that a test can che
 | Id | Story | Acceptance criteria | Release |
 | --- | --- | --- | --- |
 | C-23 | As a programme manager I upload a poster. | A file over the limit, or of a type the slot does not take, is refused with the reason. The type is judged from the bytes. The image is not public until it has been checked and cleaned. A public image cannot be published without alt text. | First |
-| C-24 | As a programme manager I replace a poster. | The new poster shows everywhere within a minute. At no moment does the production have no poster. The old one can be restored for the retention period and is then gone from storage. | First |
+| C-24 | As a programme manager I replace a poster. | The new poster shows everywhere within a minute. At no moment does the production have no poster. The old one can be restored for the retention period and is then gone from storage. Any file removed from any slot can be put back the same way (`POST /api/core/files/<id>/restore`, needing the slot's ability on its owner), provided it had passed its check. | First |
 | C-25 | As anyone I cannot reach a file I should not see. | A file with record access returns "not found" to someone the owning module refuses, and to someone signed out. Its address cannot be guessed from its name. A signed address stops working after its time. | First |
 | C-26 | As an administrator I see what is stored. | The library lists every file with owner and size, and total storage used. Stored bytes with no row are found and removed within eight days. | Later |
 

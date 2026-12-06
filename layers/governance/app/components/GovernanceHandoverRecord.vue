@@ -84,6 +84,7 @@ function act() {
             <GovernanceHandoverSections
               :documents="d.documents"
               :sections="d.sections"
+              :live="d.state === 'open'"
             />
           </div>
         </template>

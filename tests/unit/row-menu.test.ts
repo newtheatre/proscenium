@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rowMenu } from '../../layers/core/app/utils/row-menu'
+import { h } from 'vue'
+import { rowEnding, rowMenu } from '../../layers/core/app/utils/row-menu'
 
 const edit = { label: 'Edit' }
 const remove = { label: 'Remove' }
@@ -18,5 +19,22 @@ describe('a row\'s right-click menu', () => {
     expect(rowMenu(undefined, '/console/things/1', 'Open')).toEqual([])
     expect(rowMenu([], '/console/things/1', 'Open')).toEqual([])
     expect(rowMenu([[]], undefined, 'Open')).toEqual([])
+  })
+})
+
+describe('rowEnding', () => {
+  const Menu = { name: 'RowActions' }
+  const Badge = { name: 'StatusBadge' }
+
+  it('takes the row\'s menu out of what may wrap, keeping the order of the rest', () => {
+    const badge = h(Badge)
+    const note = h('span', 'note')
+    const menu = h(Menu)
+    expect(rowEnding([badge, menu, note], Menu)).toEqual({ rest: [badge, note], menu: [menu] })
+  })
+  it('leaves a row without a menu as it is', () => {
+    const badge = h(Badge)
+    expect(rowEnding([badge], Menu)).toEqual({ rest: [badge], menu: [] })
+    expect(rowEnding([], Menu)).toEqual({ rest: [], menu: [] })
   })
 })

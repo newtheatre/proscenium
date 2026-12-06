@@ -38,7 +38,7 @@ A draft is a form: party picker (from `invoicing.counterparty`, or "Someone else
 
 While the theatre is VAT-registered, each line gains a VAT dropdown (Finance's active codes, labelled with their rate, starting on the party's default) and a VAT amount worked by the server; the draft gains a "Time of supply" date, hidden behind "Supplied on a different date" because it is rarely needed; and the totals read Net, VAT and Total. The confirmation names the gross: "Issue INV-0043 to Lamps Ltd for £504.00 (£420.00 plus £84.00 VAT)?". If the theatre's VAT number is not set, Issue is disabled with a link to Finance's settings (rule I-41).
 
-An issued invoice is a record page: the PDF preview, then the facts (number, dates, party, total, outstanding), then a timeline of what happened (issued, sent, reminders, payments, credit notes) from the allocations, reminders and audit. Actions: Record a payment, Send again, Make a credit note, Write off (when overdue long enough), Copy payment link.
+An issued invoice is a record page: the PDF preview, then the facts (number, dates, party, total, outstanding), then a timeline of what happened (issued, sent, reminders, payments, credit notes) from the allocations, reminders and audit. Actions: Record a payment, Send again, Make a credit note, Write off (when overdue long enough), Copy payment link. Copy payment link, offered on an open invoice to whoever may issue invoices, asks the server for the link (only its hash is kept): the link already sent while it lasts, so the one in the customer's email keeps working, or a fresh one once it has lapsed or when none was ever sent; it is copied to the clipboard and the asking is audited.
 
 ## S4 Bill
 

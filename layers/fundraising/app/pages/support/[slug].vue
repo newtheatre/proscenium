@@ -1,7 +1,9 @@
-<!-- A campaign (P2, FR-11): its story, progress where it shows it, and the names of donors who chose
-     to be named, with a band or amount only where they allowed it (K3). A closed campaign says so
-     and points to its fund instead. -->
+<!-- A campaign (P2, FR-11): its story, progress where it shows it, the Give page's amounts while it is
+     open, and the names of donors who chose to be named, with a band or amount only where they allowed
+     it (K3). A closed campaign says so and points to its fund instead. -->
 <script setup lang="ts">
+import type { GiveOptions } from '../../composables/useGive'
+
 interface Named { name: string, amountMinor: number | null, band: { fromMinor: number, toMinor: number | null } | null }
 interface PublicCampaign {
   slug: string
@@ -20,7 +22,10 @@ const { t } = useT()
 const { money } = useMoneyText()
 const route = useRoute()
 const slug = computed(() => String(route.params.slug))
-const { data, status, error, refresh } = await useAPI<{ campaign: PublicCampaign }>(() => `/api/fundraising/support/${slug.value}`, { key: `fundraising:support:${slug.value}` })
+const [{ data, status, error, refresh }, { data: amounts }] = await Promise.all([
+  useAPI<{ campaign: PublicCampaign }>(() => `/api/fundraising/support/${slug.value}`, { key: `fundraising:support:${slug.value}` }),
+  useAPI<Pick<GiveOptions, 'presets' | 'currency'>>('/api/fundraising/give/options', { key: 'fundraising:give:amounts' }),
+])
 const c = computed(() => data.value?.campaign)
 useSeoMeta({ title: () => c.value?.title ?? t('fundraising.support.title'), description: () => c.value?.summary })
 const beside = (n: Named, currency: string) => n.amountMinor !== null
@@ -78,6 +83,22 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
           v-if="c.body"
           :text="c.body"
         />
+        <div
+          v-if="c.state === 'open' && amounts?.presets.length"
+          class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2"
+        >
+          <UButton
+            v-for="p in amounts.presets"
+            :key="p"
+            :to="`/support/give?campaign=${c.slug}&amount=${p}`"
+            :label="money(p, amounts.currency)"
+            :aria-label="t('fundraising.support.give-amount', { amount: money(p, amounts.currency) })"
+            size="lg"
+            variant="outline"
+            color="neutral"
+            block
+          />
+        </div>
         <UButton
           v-if="c.state === 'open'"
           :to="`/support/give?campaign=${c.slug}`"

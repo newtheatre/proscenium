@@ -2,6 +2,8 @@
      what it does, who gets it and when, and its limits. What it can apply to comes from the selling
      modules switched on, each with its own pickers. Saving returns to the list, where Undo is offered. -->
 <script setup lang="ts">
+import { PROMOTION_LIMITS, promotionFormSchema } from '../../../../shared/promotion-checks'
+
 interface Listing { rows: Promotion[], kinds: PromotionKind[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }
 
 const { t } = useT()
@@ -26,7 +28,8 @@ const form = ref<PromotionForm>(blankPromotion(data.value?.kinds[0]?.kind ?? '')
 const promotionForm = useFormRef('promotionForm')
 const formRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const url = (id: string) => `/api/promotions/${encodeURIComponent(id)}`
-const validate = (f: PromotionForm) => promotionErrors(f, !!existing.value?.batches.some(b => b.left > 0))
+// The route's own bounds and words; a batch with codes left is enough without a typed code.
+const schema = computed(() => promotionFormSchema({ batched: !!existing.value?.batches.some(b => b.left > 0), say: t }))
 
 async function save() {
   const body = promotionBody(form.value)
@@ -83,7 +86,7 @@ if (existing.value) form.value = promotionAsForm(existing.value)
           id="promotion-form"
           ref="promotionForm"
           :state="form"
-          :validate="validate"
+          :schema="schema"
           class="space-y-8"
           novalidate
           @submit="save"
@@ -99,7 +102,7 @@ if (existing.value) form.value = promotionAsForm(existing.value)
               >
                 <UInput
                   v-model="form.name"
-                  maxlength="80"
+                  :maxlength="PROMOTION_LIMITS.name"
                   class="w-80"
                 />
               </UFormField>
@@ -111,7 +114,7 @@ if (existing.value) form.value = promotionAsForm(existing.value)
                 <UInput
                   v-model="form.label"
                   :placeholder="form.name"
-                  maxlength="60"
+                  :maxlength="PROMOTION_LIMITS.label"
                   class="w-80"
                 />
               </UFormField>

@@ -1,4 +1,4 @@
-// FE-26: a festival act's engagement shows the festival's days, the act's slots and the visitor
+// FE-26, FE-39: a festival act's engagement shows the act's slots and the visitor
 // information, through Companies' engagement panel; an engagement outside a festival shows nothing.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { newId } from '#kit'
@@ -33,7 +33,7 @@ beforeAll(async () => {
 })
 
 describe('the festival on an act\'s engagement (FE-26)', () => {
-  it.skipIf(keptOff('companies'))('gives the festival\'s days, the act\'s slots in order and the visitor information', async () => {
+  it.skipIf(keptOff('companies'))('gives the act\'s slots in order and the visitor information, and leaves the festival\'s days to the timetable (FE-39)', async () => {
     const f = await withDays(['2027-06-11', '2027-06-12'])
     await req(director, 'PATCH', `/api/festival/festivals/${f.id}`, { info: 'Parking is behind the hall.' })
     const act = await production(f.seasonId, { title: 'The Juggling Few' })
@@ -47,7 +47,8 @@ describe('the festival on an act\'s engagement (FE-26)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200)
     const [panel] = res.body.panels
     expect(panel).toMatchObject({ id: 'festival.information', label: 'festival.information.title', component: 'FestivalEngagementInformation' })
-    expect(panel.data).toMatchObject({ announced: false, info: 'Parking is behind the hall.', map: null, days: [{ operatingDay: '2027-06-11' }, { operatingDay: '2027-06-12' }] })
+    expect(panel.data).toMatchObject({ announced: false, info: 'Parking is behind the hall.', map: null })
+    expect(panel.data).not.toHaveProperty('days')
     expect(panel.data.slots.map((s: { startsAt: number, cancelled: boolean }) => [s.startsAt, s.cancelled])).toEqual([[early, true], [late, false]])
   })
 

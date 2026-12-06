@@ -33,7 +33,6 @@ const position = (m: TeamRow) => m.characterName ? t('productions.team.as-charac
     >
       <RecordList
         :label="g.label"
-        flush
       >
         <RecordListItem
           v-for="m in g.members"
