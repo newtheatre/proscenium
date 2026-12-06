@@ -1642,11 +1642,6 @@
       "count": 1
     }
   },
-  "layers/front-of-house/app/pages/console/front-of-house/night-reports/[id].vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/front-of-house/app/pages/console/front-of-house/rota/[id].vue": {
     "max-lines": {
       "count": 1
