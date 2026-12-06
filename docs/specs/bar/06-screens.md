@@ -30,7 +30,7 @@ Bar is its own group in the console sidebar. Everyday work is Bar sales, Bar tab
 **As built, after the interface pass Matt approved on 21 November 2026.** The console's Bar group has four entries: Sell, Bar sales, Stock and the Refusals register.
 
 - Openings have no screen of their own. Bar sales lists what is trading now above the sales, each with its takings and "Close Foyer bar", for whoever holds `bar.opening.manage`; a past opening is a filter on the sales, which shows its takings. Someone who may close an outlet but not read sales still finds the openings there. The old address redirects.
-- Stock is one screen with three tabs: Levels, Deliveries and Counts. A tab shows only for someone who may open it (`bar.stock.view`, `bar.stock.receive`, `bar.stock.count`). The old addresses of Deliveries and Stocktakes redirect.
+- Stock is one screen with four tabs: Levels, Deliveries, Counts and Reports. A tab shows only for someone who may open it (`bar.stock.view`, `bar.stock.receive`, `bar.stock.count`; Reports with the levels). The old addresses of Deliveries and Stocktakes redirect. Levels is titled Stock and every other tab by its own name (Deliveries, Counts, Reports), so the browser's tab and its history tell them apart (6 December 2026).
 - Set-up is tabs of the bar's page in Admin: Settings, Products, Outlets and Stock. Choices are a section at the foot of Products. Price lists are a section of Outlets, which opens for whoever holds `bar.outlet.manage` or `bar.price.manage`, each seeing the part they may change.
 - Signing the refusals register (S15) starts from the days not yet signed: the day after the last day signed, or the register's first day, to today.
 
