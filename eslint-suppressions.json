@@ -84,11 +84,6 @@
       "count": 1
     }
   },
-  "layers/bar/app/pages/console/bar/age-checks.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/console/bar/stock/deliveries/[id].vue": {
     "max-lines": {
       "count": 1
@@ -1602,14 +1597,6 @@
     }
   },
   "layers/front-of-house/app/pages/admin/modules/front-of-house/checklists.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/console/front-of-house/crew-calls/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
       "count": 1
     }

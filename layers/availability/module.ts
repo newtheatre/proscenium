@@ -88,10 +88,13 @@ export default defineModule({
     // AV-24: the person's own availability and requests on a production's workspace, when Productions is on.
     'productions.workspace-tab': [{ id: 'availability.availability', ability: 'signed-in', component: 'AvailabilityWorkspaceTab', order: 40 }],
     'core.navigation': [
-      { id: 'availability.mine', menu: 'members', to: '/members/availability', icon: 'i-lucide-calendar-check', order: 45 },
+      { id: 'availability.mine', menu: 'members', to: '/members/availability', icon: 'i-lucide-calendar-check', order: 45, count: 'availability.asked' },
       { id: 'availability.find', menu: 'members', to: '/members/find-a-time', icon: 'i-lucide-calendar-search', ability: 'availability.find.use', order: 46 },
       { id: 'availability.requests', menu: 'members', to: '/members/find-a-time/requests', icon: 'i-lucide-send', ability: 'availability.request.send', order: 47 },
     ],
+    // Requests waiting for the person's answer, on the members' home and as the menu's count.
+    'core.count': [{ id: 'availability.asked', file: 'asked' }],
+    'core.home-card': [{ id: 'availability.asked', home: 'members', ability: 'signed-in', component: 'AvailabilityAskedCard', urgency: 'today', count: 'availability.asked' }],
     // Stated busy time, so other modules warn about it (part 4).
     'core.person-busy': [{ id: 'availability' }],
     // FH-48: maybe, busy and unknown beside volunteers on the rota grid and in Add a person.

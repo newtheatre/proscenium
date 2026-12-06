@@ -292,6 +292,7 @@ const { te } = useT()
             :key="n"
             aria-hidden="true"
             class="flex gap-3"
+            aria-hidden="true"
           >
             <USkeleton class="size-6 shrink-0 rounded-full" />
             <div class="flex-1 space-y-2">
