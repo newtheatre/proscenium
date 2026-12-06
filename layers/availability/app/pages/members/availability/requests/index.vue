@@ -41,7 +41,7 @@ const line = (r: AskedRequest) => t('availability.asked.line', { period: dates.r
             v-if="upcoming.length"
             :title="t('availability.meeting.upcoming')"
           >
-            <RecordList flush>
+            <RecordList>
               <RecordListItem
                 v-for="m in upcoming"
                 :key="m.id"
@@ -68,7 +68,7 @@ const line = (r: AskedRequest) => t('availability.asked.line', { period: dates.r
             v-if="openPolls.length"
             :title="t('availability.poll.asked-of-me')"
           >
-            <RecordList flush>
+            <RecordList>
               <RecordListItem
                 v-for="p in openPolls"
                 :key="p.id"
@@ -95,7 +95,7 @@ const line = (r: AskedRequest) => t('availability.asked.line', { period: dates.r
               v-if="open.length"
               :title="t('availability.asked.open')"
             >
-              <RecordList flush>
+              <RecordList>
                 <RecordListItem
                   v-for="r in open"
                   :key="r.id"
@@ -115,7 +115,7 @@ const line = (r: AskedRequest) => t('availability.asked.line', { period: dates.r
               v-if="closed.length"
               :title="t('availability.asked.closed')"
             >
-              <RecordList flush>
+              <RecordList>
                 <RecordListItem
                   v-for="r in closed"
                   :key="r.id"

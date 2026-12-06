@@ -68,9 +68,11 @@ function takeNearest(n: { startsAt: number, endsAt: number }) {
   form.end = clock(n.endsAt)
 }
 
+// The button is never disabled: a move that changes nothing says so beside it, and one the check
+// refuses goes to the server, whose refusal says why (as on Book a room).
 async function save() {
+  refusal.value = body.value ? null : { status: 0, code: 'spaces.move.unchanged', reason: t('spaces.move.unchanged'), remedy: t('spaces.move.unchanged-remedy') }
   if (!body.value) return
-  refusal.value = null
   try {
     const made = await $api<{ bookingId: string, state: string }>(`/api/spaces/bookings/${props.booking.id}/move`, { method: 'POST', body: body.value })
     open.value = false
@@ -144,7 +146,6 @@ async function save() {
         type="submit"
         form="spaces-move"
         :loading="formEl?.loading"
-        :disabled="!body || check?.outcome === 'refused'"
         :label="check?.outcome === 'request' ? t('spaces.move.send-request') : t('spaces.move.move')"
       />
       <UButton

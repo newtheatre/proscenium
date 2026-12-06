@@ -3,7 +3,7 @@
 import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { accountLabels } from '#modules/core'
 import { instantOfLocal, localDateOf, localParts, previousDate } from '#kit/clock'
-import { shifts } from './db/schema'
+import { shiftBatches, shifts } from './db/schema'
 import { getCrewCall } from './crew-calls'
 import { getShift, listDuties, shiftTimes } from './shifts'
 import { getTemplate } from './templates'
@@ -38,11 +38,48 @@ export interface BatchInput {
   signUp?: boolean
 }
 
+/** One template on picked nights at several venues: each venue's nights become one batch. */
+export interface BatchesInput extends Omit<BatchInput, 'venueId' | 'spaceId' | 'days'> {
+  venues: { venueId: string, spaceId?: string | null, days: string[] }[]
+}
+export interface MadeBatch { batchId: string, venueId: string, shiftIds: string[] }
+
 /** One template applied to several days at once, as draft shifts in one batch. */
 export async function makeBatch(unit: UnitView, input: BatchInput, by: string): Promise<{ batchId: string, shiftIds: string[] }> {
-  const days = [...new Set(input.days)].sort()
-  if (!days.length || days.length > 31 || days.some(d => !DAY.test(d))) // not-policy: the table's bound on a batch's days
-    refuse('front-of-house.batch.days', 'Choose between one and 31 days.', { status: 422, fields: { days: 'Choose between one and 31 days.' } }) // not-policy: HTTP status
+  const [made] = await makeBatches(unit, { ...input, venues: [{ venueId: input.venueId, spaceId: input.spaceId, days: input.days }] }, by)
+  return { batchId: made!.batchId, shiftIds: made!.shiftIds }
+}
+
+/** A batch for each venue, all in the caller's unit: the batches and their shifts are each one set. */
+export async function makeBatches(unit: UnitView, input: BatchesInput, by: string): Promise<MadeBatch[]> {
+  const lines = await batchLines(input)
+  const venues = await batchVenues(input.venues)
+  const zone = await theatreTimeZone()
+  const at = nowMs()
+  const batchRows: Record<string, unknown>[] = []
+  const rows: Record<string, unknown>[] = []
+  for (const venue of venues) {
+    const batchId = newId('shb')
+    const start = rows.length
+    for (const day of venue.days) {
+      const { callAt, endsAt } = batchTimes(day, input.callTime, input.endTime, zone)
+      const times = await shiftTimes({ callAt, endsAt, signUp: input.signUp ?? true })
+      for (const line of lines)
+        rows.push({ title: input.title, venueId: venue.venueId, spaceId: venue.spaceId, dutyId: line.dutyId, places: line.places, ...times, state: 'draft', crewCallId: input.crewCallId ?? null, batchId, createdAt: at, updatedAt: at })
+    }
+    batchRows.push({ id: batchId, crewCallId: input.crewCallId ?? null, templateId: input.templateId, venueId: venue.venueId, spaceId: venue.spaceId, title: input.title, days: JSON.stringify(venue.days), callTime: input.callTime, endTime: input.endTime, made: rows.length - start, state: 'made', createdBy: by, createdAt: at, updatedAt: at })
+  }
+  const batchIds = unit.insertSet(shiftBatches, batchRows)
+  unit.expect(batchRows.length)
+  const shiftIds = unit.insertSet(shifts, rows)
+  unit.expect(rows.length)
+  unit.audit(batchRows.map((b, i) => ({ action: 'create', record: ['front-of-house.batch', batchIds[i]!] as const, detail: { template: input.templateId, days: venues[i]!.days.length, shifts: b.made as number } })))
+  let next = 0
+  return venues.map((v, i) => ({ batchId: batchIds[i]!, venueId: v.venueId, shiftIds: shiftIds.slice(next, next += batchRows[i]!.made as number) }))
+}
+
+/** What every venue shares, checked once: the times, the template and its duties in use, the crew call. */
+async function batchLines(input: BatchesInput): Promise<{ dutyId: string, places: number }[]> {
   if (!TIME.test(input.callTime) || !TIME.test(input.endTime) || input.callTime === input.endTime)
     refuse('front-of-house.shift-times', 'A shift must end after its call time.', { status: 422, fields: { endTime: 'Must differ from the call time.' } }) // not-policy: HTTP status
   const template = await getTemplate(input.templateId)
@@ -50,34 +87,27 @@ export async function makeBatch(unit: UnitView, input: BatchInput, by: string): 
   const duties = new Set((await listDuties()).map(d => d.id))
   const lines = template.lines.filter(l => duties.has(l.dutyId))
   if (!lines.length) refuse('front-of-house.batch.no-duties', 'That rota template has no duties in use.', { remedy: 'Add duties to the template first.' })
-  const venue = await first<{ id: string }>('SELECT id FROM core_venues WHERE id = ?', input.venueId)
-  if (!venue) refuse('core.not-found', 'There is no such venue.', { status: 404 }) // not-policy: HTTP status
-  if (input.spaceId && !await first('SELECT 1 AS one FROM core_spaces WHERE id = ? AND venue_id = ?', input.spaceId, input.venueId))
-    refuse('front-of-house.batch.space', 'That space is not in the venue chosen.', { status: 422, fields: { spaceId: 'Choose a space in this venue.' } }) // not-policy: HTTP status
   if (input.crewCallId) {
     const call = await getCrewCall(input.crewCallId)
     if (!call || call.state === 'archived') refuse('front-of-house.crew-call.archived', 'That crew call is archived or does not exist.', { status: 422, fields: { crewCallId: 'Choose another crew call.' } }) // not-policy: HTTP status
   }
-  const zone = await theatreTimeZone()
-  const at = nowMs()
-  const batchId = newId('shb')
-  const rows: Record<string, unknown>[] = []
-  for (const day of days) {
-    const { callAt, endsAt } = batchTimes(day, input.callTime, input.endTime, zone)
-    const times = await shiftTimes({ callAt, endsAt, signUp: input.signUp ?? true })
-    for (const line of lines) {
-      rows.push({ title: input.title, venueId: input.venueId, spaceId: input.spaceId ?? null, dutyId: line.dutyId, places: line.places, ...times, state: 'draft', crewCallId: input.crewCallId ?? null, batchId, createdAt: at, updatedAt: at })
-    }
-  }
-  unit.add({
-    sql: `INSERT INTO front_of_house_shift_batches (id, crew_call_id, template_id, venue_id, space_id, title, days, call_time, end_time, made, state, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'made', ?, ?, ?)`,
-    params: [batchId, input.crewCallId ?? null, template.id, input.venueId, input.spaceId ?? null, input.title, JSON.stringify(days), input.callTime, input.endTime, rows.length, by, at, at],
-  })
-  const shiftIds = unit.insertSet(shifts, rows)
-  unit.expect(rows.length)
-  unit.audit({ action: 'create', record: ['front-of-house.batch', batchId], detail: { template: template.id, days: days.length, shifts: rows.length } })
-  return { batchId, shiftIds }
+  return lines
+}
+
+/** Each venue once with its nights sorted; the venues and spaces are read in one statement each. */
+async function batchVenues(venues: BatchesInput['venues']): Promise<{ venueId: string, spaceId: string | null, days: string[] }[]> {
+  if (new Set(venues.map(v => v.venueId)).size !== venues.length)
+    refuse('front-of-house.batch.venues', 'Name each venue once.', { status: 422, fields: { venues: 'Name each venue once.' } }) // not-policy: HTTP status
+  const out = venues.map(v => ({ venueId: v.venueId, spaceId: v.spaceId ?? null, days: [...new Set(v.days)].sort() }))
+  if (out.some(v => !v.days.length || v.days.length > 31 || v.days.some(d => !DAY.test(d)))) // not-policy: the table's bound on a batch's days
+    refuse('front-of-house.batch.days', 'Choose between one and 31 days.', { status: 422, fields: { days: 'Choose between one and 31 days.' } }) // not-policy: HTTP status
+  const known = new Set((await all<{ id: string }>('SELECT id FROM core_venues WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(out.map(v => v.venueId)))).map(v => v.id))
+  if (out.some(v => !known.has(v.venueId))) refuse('core.not-found', 'There is no such venue.', { status: 404 }) // not-policy: HTTP status
+  const asked = out.filter(v => v.spaceId)
+  const spaces = new Map((await all<{ id: string, venue_id: string }>('SELECT id, venue_id FROM core_spaces WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(asked.map(v => v.spaceId)))).map(x => [x.id, x.venue_id]))
+  if (asked.some(v => spaces.get(v.spaceId!) !== v.venueId))
+    refuse('front-of-house.batch.space', 'That space is not in the venue chosen.', { status: 422, fields: { spaceId: 'Choose a space in this venue.' } }) // not-policy: HTTP status
+  return out
 }
 
 export interface Kept { shiftId: string, dutyName: string, callAt: number, placesTaken: number }

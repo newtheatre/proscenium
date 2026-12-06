@@ -33,13 +33,20 @@ const { confirm } = useConfirm()
 const toast = useToast()
 const route = useRoute()
 const address = computed(() => `/api/forms/reviews/${encodeURIComponent(String(route.params.id))}`)
-const { data, error, refresh } = await useAPI<Asked>(() => address.value, { key: `forms:review:${route.params.id}` })
-if (error.value || !data.value) throw createError({ statusCode: 404, statusMessage: t('forms.screens.review.not-found'), fatal: true })
+const { data, status, error, refresh } = await useAPI<Asked>(() => address.value, { key: `forms:review:${route.params.id}` })
+// Read only inside the boundary, which draws nothing of the review until it has loaded.
 const asked = computed(() => data.value!)
 const canChange = computed(() => asked.value.open && !asked.value.released)
 
 // One flat state for the form: the vote, the comment, and a mark for each criterion under its id.
-const state = reactive<{ vote: Vote | undefined, comment: string, marks: Record<string, number | undefined> }>({ vote: asked.value.mine.vote ?? undefined, comment: asked.value.mine.comment, marks: { ...asked.value.mine.scores } })
+// It starts from their own review once that has loaded, on the first try or on Try again.
+const state = reactive<{ vote: Vote | undefined, comment: string, marks: Record<string, number | undefined> }>({ vote: undefined, comment: '', marks: {} })
+const started = ref(false)
+watch(data, (got) => {
+  if (!got || started.value) return
+  Object.assign(state, { vote: got.mine.vote ?? undefined, comment: got.mine.comment, marks: { ...got.mine.scores } })
+  started.value = true
+}, { immediate: true })
 function validate() {
   if (asked.value.mode === 'vote') return state.vote ? [] : [{ name: 'vote', message: t('forms.screens.review.choose-vote') }]
   return asked.value.criteria.filter(c => typeof state.marks[c.id] !== 'number').map(c => ({ name: `marks.${c.id}`, message: t('forms.screens.review.give-mark', { max: c.max }) }))
@@ -80,127 +87,134 @@ async function conflict() {
 
 <template>
   <PageFrame
-    :title="asked.form.title"
-    :description="t('forms.screens.review.for', { reference: asked.response.reference, when: dateTime(asked.response.submittedAt) })"
+    :title="data?.form.title ?? t('forms.screens.review.title')"
+    :description="data ? t('forms.screens.review.for', { reference: data.response.reference, when: dateTime(data.response.submittedAt) }) : undefined"
     :trail="[{ label: t('forms.navigation.mine.label'), to: '/account/forms' }]"
     width="reading"
   >
-    <div class="space-y-6">
-      <PageSection :title="t('forms.screens.review.what-was-sent')">
-        <p
-          v-if="asked.about?.name"
-          class="text-sm"
-        >
-          <span class="font-medium">{{ t(asked.about.label) }}:</span> {{ asked.about.name }}
-        </p>
-        <p
-          v-if="asked.from"
-          class="text-sm text-muted"
-        >
-          {{ t('forms.screens.review.from', { who: asked.from }) }}
-        </p>
-        <FormsAnswers
-          :definition="asked.definition"
-          :answers="asked.answers"
-          :calculated="asked.calculated"
-        />
-      </PageSection>
-
-      <PageSection :title="t(asked.mode === 'vote' ? 'forms.screens.review.your-vote' : 'forms.screens.review.your-marks')">
-        <UAlert
-          v-if="!canChange"
-          color="neutral"
-          variant="subtle"
-          icon="i-lucide-lock"
-          :title="t(asked.open ? 'forms.screens.review.locked-released' : 'forms.screens.review.locked-moved')"
-        />
-        <RefusalNotice :refusal="failure" />
-        <UForm
-          :state="state"
-          :validate="validate"
-          class="space-y-4"
-          novalidate
-          @submit="save"
-        >
-          <UFormField
-            v-if="asked.mode === 'vote'"
-            name="vote"
-            :label="t('forms.screens.review.vote-on')"
-            required
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh()"
+    >
+      <div class="space-y-6">
+        <PageSection :title="t('forms.screens.review.what-was-sent')">
+          <p
+            v-if="asked.about?.name"
+            class="text-sm"
           >
-            <URadioGroup
-              v-model="state.vote"
-              :items="votes"
-              :disabled="!canChange"
-            />
-          </UFormField>
-          <template v-else>
+            <span class="font-medium">{{ t(asked.about.label) }}:</span> {{ asked.about.name }}
+          </p>
+          <p
+            v-if="asked.from"
+            class="text-sm text-muted"
+          >
+            {{ t('forms.screens.review.from', { who: asked.from }) }}
+          </p>
+          <FormsAnswers
+            :definition="asked.definition"
+            :answers="asked.answers"
+            :calculated="asked.calculated"
+          />
+        </PageSection>
+
+        <PageSection :title="t(asked.mode === 'vote' ? 'forms.screens.review.your-vote' : 'forms.screens.review.your-marks')">
+          <UAlert
+            v-if="!canChange"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-lock"
+            :title="t(asked.open ? 'forms.screens.review.locked-released' : 'forms.screens.review.locked-moved')"
+          />
+          <RefusalNotice :refusal="failure" />
+          <UForm
+            :state="state"
+            :validate="validate"
+            class="space-y-4"
+            novalidate
+            @submit="save"
+          >
             <UFormField
-              v-for="c in asked.criteria"
-              :key="c.id"
-              :name="`marks.${c.id}`"
-              :label="c.label"
-              :help="t('forms.screens.review.mark-help', { max: c.max })"
+              v-if="asked.mode === 'vote'"
+              name="vote"
+              :label="t('forms.screens.review.vote-on')"
               required
             >
-              <FieldNumber
-                v-model="state.marks[c.id]"
-                :min="0"
-                :max="c.max"
+              <URadioGroup
+                v-model="state.vote"
+                :items="votes"
                 :disabled="!canChange"
               />
             </UFormField>
-          </template>
-          <UFormField
-            name="comment"
-            :label="t('forms.screens.review.comment')"
-            :help="t('forms.screens.review.comment-help')"
-            :hint="t('forms.screens.details.optional')"
-          >
-            <UTextarea
-              v-model="state.comment"
-              :rows="4"
-              :disabled="!canChange"
-              autoresize
-            />
-          </UFormField>
-          <div
-            v-if="canChange"
-            class="flex flex-wrap gap-2"
-          >
+            <template v-else>
+              <UFormField
+                v-for="c in asked.criteria"
+                :key="c.id"
+                :name="`marks.${c.id}`"
+                :label="c.label"
+                :help="t('forms.screens.review.mark-help', { max: c.max })"
+                required
+              >
+                <FieldNumber
+                  v-model="state.marks[c.id]"
+                  :min="0"
+                  :max="c.max"
+                  :disabled="!canChange"
+                />
+              </UFormField>
+            </template>
+            <UFormField
+              name="comment"
+              :label="t('forms.screens.review.comment')"
+              :help="t('forms.screens.review.comment-help')"
+              :hint="t('forms.screens.details.optional')"
+            >
+              <UTextarea
+                v-model="state.comment"
+                :rows="4"
+                :disabled="!canChange"
+                autoresize
+              />
+            </UFormField>
+            <div
+              v-if="canChange"
+              class="flex flex-wrap gap-2"
+            >
+              <UButton
+                type="submit"
+                :label="t(asked.mine.status === 'submitted' ? 'forms.screens.review.change' : 'forms.screens.review.send')"
+                loading-auto
+              />
+              <UButton
+                :label="t('forms.screens.review.declare')"
+                color="neutral"
+                variant="ghost"
+                @click="conflict"
+              />
+            </div>
             <UButton
-              type="submit"
-              :label="t(asked.mine.status === 'submitted' ? 'forms.screens.review.change' : 'forms.screens.review.send')"
-              loading-auto
-            />
-            <UButton
-              :label="t('forms.screens.review.declare')"
+              v-if="asked.mine.status === 'submitted' && asked.next"
+              :label="t('forms.screens.review.next')"
+              trailing-icon="i-lucide-arrow-right"
               color="neutral"
-              variant="ghost"
-              @click="conflict"
+              variant="subtle"
+              :to="`/account/forms/review/${asked.next}`"
             />
-          </div>
-          <UButton
-            v-if="asked.mine.status === 'submitted' && asked.next"
-            :label="t('forms.screens.review.next')"
-            trailing-icon="i-lucide-arrow-right"
-            color="neutral"
-            variant="subtle"
-            :to="`/account/forms/review/${asked.next}`"
-          />
-        </UForm>
-      </PageSection>
+          </UForm>
+        </PageSection>
 
-      <PageSection
-        v-if="asked.result"
-        :title="t('forms.screens.review.panel')"
-      >
-        <FormsReviewResult
-          :result="asked.result"
-          :mode="asked.mode"
-          :released="asked.released"
-        />
-      </PageSection>
-    </div>
+        <PageSection
+          v-if="asked.result"
+          :title="t('forms.screens.review.panel')"
+        >
+          <FormsReviewResult
+            :result="asked.result"
+            :mode="asked.mode"
+            :released="asked.released"
+          />
+        </PageSection>
+      </div>
+    </DataBoundary>
   </PageFrame>
 </template>

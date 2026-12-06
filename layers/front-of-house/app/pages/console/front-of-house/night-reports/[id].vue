@@ -162,7 +162,6 @@ const title = computed(() => data.value?.performance ? t('front-of-house.report.
           >
             <RecordList
               :label="t('front-of-house.report.checklists')"
-              flush
             >
               <RecordListItem
                 v-for="c in d.report.checklists"
@@ -184,7 +183,6 @@ const title = computed(() => data.value?.performance ? t('front-of-house.report.
           >
             <RecordList
               :label="t('front-of-house.report.incidents')"
-              flush
             >
               <RecordListItem
                 v-for="i in d.report.incidents"

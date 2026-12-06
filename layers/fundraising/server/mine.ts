@@ -1,9 +1,11 @@
-// Your giving (A1, A2, FR-23, FR-48; rules G8, K3): a signed-in donor's gifts newest first with their
-// Gift Aid status, their declarations, cancelling the one in force, and withdrawing a shown amount.
+// Your giving (A1, A2, FR-23, FR-23a, FR-48; rules G8, K3): a signed-in donor's gifts newest first with
+// their Gift Aid status, their declarations, making one or cancelling the one in force, and withdrawing a shown amount.
 import { all, first, refuse, today, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { endDeclaration } from './declaration-records'
-import { giftAidOn } from './gift-aid'
+import { declareForGift, type DeclarationFields, type GiftForGiftAid } from './declarations'
+import { giftAidOn, pastFourYears } from './gift-aid'
+import { giftAidOffer, type GiftAidOffer } from './giving'
 
 const PAGE = 200 // not-policy: one screen of a list
 
@@ -24,7 +26,33 @@ export async function myGiving(actor: Actor) {
     `SELECT d.id, d.kind, d.made_on AS madeOn, d.covers_from AS coversFrom, d.house, d.postcode, e.ends_on AS endsOn, e.reason AS endReason
       FROM fundraising_declarations d LEFT JOIN fundraising_declaration_ends e ON e.declaration_id = d.id
       WHERE ${mine('d', 1)} ORDER BY d.made_on DESC, d.created_at DESC`, actor.accountId)
-  return { gifts, declarations, giftAid: await giftAidOn() || declarations.length > 0, today: await today() }
+  return { gifts, declarations, giftAid: await giftAidOn() || declarations.length > 0, today: await today(), declare: await declarationOffer(actor.accountId!) }
+}
+
+// Received gifts of the donor's a declaration made today would cover and make claimable (G6), newest first.
+const UNCOVERED = `FROM fundraising_donations d WHERE d.state = 'received' AND d.gift_aid = 'ineligible' AND d.gift_aid_reason = 'no-declaration'
+  AND d.received_on >= ?2 AND ${mine('d', 1)}`
+
+/** FR-23a: the wording to offer and how many gifts it would cover, or null when there is nothing to declare for. */
+async function declarationOffer(accountId: string): Promise<{ offer: GiftAidOffer, gifts: number } | null> {
+  const offer = await giftAidOffer()
+  if (!offer) return null
+  const row = await first<{ n: number }>(`SELECT count(*) AS n ${UNCOVERED}`, accountId, pastFourYears(await today()))
+  return row?.n ? { offer, gifts: row.n } : null
+}
+
+/**
+ * FR-23a: the donor declares from Your giving without giving again. Ruling 12 ties an online declaration
+ * to a received gift, so it is made on their newest gift it would cover, as the Add Gift Aid link makes it.
+ */
+export async function declareMine(unit: UnitView, actor: Actor, fields: DeclarationFields): Promise<void> {
+  if (fields.scope !== 'enduring') refuse('fundraising.gift-aid.enduring-only', 'From Your giving a declaration covers your past and future gifts.', { status: 422, fields: { scope: 'fundraising.gift-aid.enduring-only' } }) // not-policy: HTTP status
+  const gift = actor.accountId
+    ? await first<GiftForGiftAid>(`SELECT d.id, d.account_id, d.contact_email, d.received_on, (d.company_id IS NOT NULL OR d.organisation_name IS NOT NULL) AS organisation, d.has_benefit, d.gift_aid, d.gift_aid_reason, d.amount_minor, d.currency
+        ${UNCOVERED} ORDER BY d.received_on DESC, d.created_at DESC LIMIT 1`, actor.accountId, pastFourYears(await today()))
+    : null
+  if (!gift) refuse('fundraising.gift-aid.nothing-to-cover', 'You have no gift for Gift Aid to cover.', { status: 409, remedy: 'You can add Gift Aid the next time you give.' }) // not-policy: HTTP status
+  await declareForGift(unit, gift!, fields)
 }
 
 /** A2: the donor ends their own enduring declaration, tomorrow at the earliest; past gifts stay covered. */

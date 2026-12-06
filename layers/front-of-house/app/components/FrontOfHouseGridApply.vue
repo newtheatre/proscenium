@@ -1,5 +1,5 @@
 <!-- Apply a rota template to the picked cells (FH-48): one batch for each venue picked, on the
-     nights picked in it, all drafts. -->
+     nights picked in it, all drafts, sent as one request that makes every batch or none. -->
 <script setup lang="ts">
 import { GRID_ANY, type GridCell, type GridChoices } from '../utils/rota-grid'
 
@@ -32,12 +32,9 @@ async function apply() {
   refusal.value = null
   const f = form.value
   try {
-    let made = 0
-    for (const venueId of venues.value) {
-      const days = [...new Set(props.picked.filter(p => p.venueId === venueId).map(p => p.day))]
-      const body = { templateId: f.templateId, venueId, spaceId: venues.value.length === 1 ? chosen(f.spaceId) : null, title: f.title.trim(), days, callTime: f.callTime, endTime: f.endTime, crewCallId: chosen(f.crewCallId), signUp: f.signUp }
-      made += (await write<{ batchId: string, shiftIds: string[] }>('/api/front-of-house/batches', { method: 'POST', body })).shiftIds.length
-    }
+    const lines = venues.value.map(venueId => ({ venueId, spaceId: venues.value.length === 1 ? chosen(f.spaceId) : null, days: [...new Set(props.picked.filter(p => p.venueId === venueId).map(p => p.day))] }))
+    const body = { templateId: f.templateId, title: f.title.trim(), callTime: f.callTime, endTime: f.endTime, crewCallId: chosen(f.crewCallId), signUp: f.signUp, venues: lines }
+    const { made } = await write<{ made: number }>('/api/front-of-house/batches/bulk', { method: 'POST', body })
     toast.add({ title: t('front-of-house.grid.batch-made', { count: made }), color: 'success' })
     open.value = false
     emit('done')

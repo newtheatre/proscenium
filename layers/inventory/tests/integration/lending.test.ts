@@ -121,11 +121,14 @@ describe('who sees loans (S4, S5)', () => {
     const list = ok(await req('GET', '/api/inventory/loans', undefined, viewer))
     expect(list.loans.map((l: any) => l.id)).toEqual([loanId])
     expect(list.loans[0]).toMatchObject({ borrower: 'Albany Players', state: 'approved', lines: 1 })
-    expect(list.lending).toEqual([])
+    expect([list.lending, list.issuing, list.loanDays]).toEqual([[], [], 14])
     const seen = ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, viewer)).loan
     expect(seen.can).toEqual({ approve: false, edit: false, cancel: false, submit: false, extend: false, askMoreTime: true, issue: false })
     const issuer = person([], { grants: [{ ability: 'inventory.loan.issue', via: 'role', record: { type: 'inventory.department', id: mine.departmentId } }] } as any)
     expect(ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, issuer)).loan.can.issue).toBe(true)
+    // The list's row menu offers the desk only where the person works it.
+    const desk = person([], { grants: [...['inventory.loan.view', 'inventory.loan.issue'].map(ability => ({ ability, via: 'role', record: { type: 'inventory.department', id: mine.departmentId } }))] } as any)
+    expect(ok(await req('GET', '/api/inventory/loans', undefined, desk)).issuing.map((d: any) => d.id)).toEqual([mine.departmentId])
     expect((await req('GET', '/api/inventory/loans', undefined, person([]))).status).toBe(403)
   })
 })

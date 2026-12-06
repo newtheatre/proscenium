@@ -142,7 +142,6 @@ async function setSizeActive(v: Variant, active: boolean) {
           </template>
           <RecordList
             v-if="!v.mixerMeasure || data.canStock"
-            flush
             :label="t('bar.screens.product.prices-of', { name: v.name })"
           >
             <RecordListItem

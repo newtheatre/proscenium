@@ -43,7 +43,6 @@ const ticketsLine = (c: MyCompTickets) => [
         >
           <RecordList
             :label="t('companies.tickets.title')"
-            flush
           >
             <RecordListItem
               v-for="c in data.tickets"

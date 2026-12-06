@@ -1,13 +1,16 @@
 <!-- A titled part of a page: its heading, an optional line of explanation, actions beside the
      heading, the content, and an optional footer for the section's own buttons. Every page divides
      itself with this, so headings are one size and one level everywhere. Content that renders nothing
-     (a list behind a v-if) leaves no empty band between the heading and the footer. -->
+     (a list behind a v-if) leaves no empty band between the heading and the footer, and a list that is
+     all the content is flush without saying so: the card is its frame (core-kit proposal 2). -->
 <script setup lang="ts">
 import { Comment, Fragment, Text, type VNode } from 'vue'
 
 defineProps<{ title: string, description?: string }>()
 const slots = defineSlots<{ default?: () => VNode[], actions?: () => unknown, footer?: () => unknown }>()
 const id = useId()
+// The lone list meets the card's edges, as a flush one does; anything beside it keeps the list framed.
+const LONE_LIST = 'space-y-4 [&>[data-record-list]:only-child]:-m-4 sm:[&>[data-record-list]:only-child]:-m-6 [&>[data-record-list]:only-child]:rounded-none [&>[data-record-list]:only-child]:border-0'
 function filled(nodes: VNode[]): boolean {
   return nodes.some(n => n.type === Comment
     ? false
@@ -21,7 +24,7 @@ function filled(nodes: VNode[]): boolean {
   <UCard
     as="section"
     :aria-labelledby="id"
-    :ui="{ body: 'space-y-4' }"
+    :ui="{ body: LONE_LIST }"
   >
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">

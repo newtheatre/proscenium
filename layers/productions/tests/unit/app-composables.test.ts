@@ -44,6 +44,15 @@ describe('useTaskList', () => {
     expect((await useTaskList(() => 'prd_1')).view.value).toBe('open')
   })
 
+  it('opens on the due filter the address names, among all open tasks (PD-48)', async () => {
+    stubApp({ today: '2027-03-01', tasks: [task('late', { dueOn: '2027-02-27', mine: true }), task('soon', { dueOn: '2027-03-05' })], canManage: false } as unknown as TaskPage)
+    vi.stubGlobal('useRoute', () => ({ query: { due: 'overdue' } }))
+    const list = await useTaskList(() => 'prd_1')
+    expect([list.view.value, list.filters.due, list.tasks.value.map(x => x.id)]).toEqual(['open', 'overdue', ['late']])
+    vi.stubGlobal('useRoute', () => ({ query: { due: 'someday' } }))
+    expect((await useTaskList(() => 'prd_1')).filters.due).toBeUndefined()
+  })
+
   it('filters by department, owner and due, counts the filters on and clears them (PD-14)', async () => {
     stubApp({
       today: '2027-03-01',

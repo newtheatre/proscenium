@@ -117,6 +117,7 @@ Agreed with spec 12 against its draft contract. Every count is in the account sc
 | `training.quiz-locked` | The person, when their attempts are used up, saying when they can try again | Yes |
 | `training.quiz-allowance` | The person, when a trainer allows another try | No |
 | `training.evidence-decided` | Unchanged, now covering declarations | No |
+| `training.course-session-published` | Each person who asked for the course (M3), when its next session is published; links to the session (added 6 December 2026) | No: it answers their own request |
 
 ## Jobs and tasks, changed
 

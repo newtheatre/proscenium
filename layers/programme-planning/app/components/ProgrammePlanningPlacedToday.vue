@@ -12,7 +12,6 @@ const { t } = useT()
   <PageSection :title="t('programme-planning.placement.today')">
     <RecordList
       :label="t('programme-planning.placement.today')"
-      flush
     >
       <RecordListItem
         v-for="p in placed"

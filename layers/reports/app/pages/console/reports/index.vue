@@ -157,7 +157,6 @@ const rowActions = (s: Saved) => [
         >
           <RecordList
             :label="t(`reports.areas.${group.area}`)"
-            flush
           >
             <RecordListItem
               v-for="report in group.reports"

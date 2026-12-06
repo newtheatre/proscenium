@@ -93,7 +93,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
                 v-if="meetings.data.value?.meetings.length"
                 :title="t('availability.meeting.mine')"
               >
-                <RecordList flush>
+                <RecordList>
                   <RecordListItem
                     v-for="m in meetings.data.value.meetings"
                     :key="m.id"
@@ -109,7 +109,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
                 v-if="sent.data.value?.polls.length"
                 :title="t('availability.poll.mine')"
               >
-                <RecordList flush>
+                <RecordList>
                   <RecordListItem
                     v-for="p in sent.data.value.polls"
                     :key="p.id"

@@ -65,7 +65,6 @@ const lead = (held: boolean, until: number | null) => held
             </template>
             <RecordList
               :label="w.label"
-              flush
             >
               <RecordListItem
                 v-for="(i, n) in w.items"

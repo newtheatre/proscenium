@@ -1,6 +1,6 @@
-<!-- One body's posts in constitution order (part 5, Committee): who holds each now and until when, an
-     empty seat as "Vacant" with "Record a term" inline, and "Name hidden" where the holder has not
-     agreed to be named publicly. Right-click a row for its actions. -->
+<!-- One body's posts in constitution order (part 5, Committee): who holds each now and until when, who
+     takes over next, an empty seat as "Vacant" with "Record a term" inline, and "Name hidden" where the
+     holder chose not to be named publicly. Right-click a row for its actions. -->
 <script setup lang="ts">
 import type { CommitteePost, Holder } from '../../server/committee'
 import type { PostRow } from '../../shared/governance'
@@ -16,8 +16,11 @@ function describe(row: CommitteePost): string {
   const held = row.holders.map(holderLine)
   return held.join(' · ') || t('governance.committee.nobody')
 }
+const incomingLine = (row: CommitteePost) => row.incoming.length
+  ? t('governance.committee.then', { names: row.incoming.map(i => t('governance.committee.then-from', { name: i.name, date: day(i.startsOn) })).join(', ') })
+  : ''
 const recordable = (row: CommitteePost) => props.mayManageTerms && props.takesTerms && !row.post.archived && row.vacancies > 0
-const hidden = (row: CommitteePost) => row.holders.some(h => !h.showName)
+const hidden = (row: CommitteePost) => row.holders.some(h => h.hidden)
 
 function actionsOf(row: CommitteePost) {
   const items = []
@@ -43,6 +46,13 @@ function actionsOf(row: CommitteePost) {
       :muted="row.post.archived"
       icon="i-lucide-id-card"
     >
+      <template
+        v-if="row.incoming.length"
+        #description
+      >
+        <span class="block">{{ describe(row) }}</span>
+        <span class="block">{{ incomingLine(row) }}</span>
+      </template>
       <StatusBadge
         v-if="row.post.archived"
         tone="neutral"

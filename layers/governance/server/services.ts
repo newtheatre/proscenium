@@ -44,6 +44,8 @@ export interface CurrentTerm {
   lastDay: string | null
   /** The holder agreed to be named publicly (T8). */
   showName: boolean
+  /** The holder has answered how they are shown, either way; under "ask" most have not. */
+  answered: boolean
   /** The listing's name, or the account's own; for staff and the public page only when showName. */
   name: string
   bio: string | null
@@ -64,6 +66,6 @@ export async function currentTerms(scope: { postId: string } | { bodyId: string 
   )
   return Promise.all(rows.map(async ({ showName, displayName, ...r }) => {
     const accountId = await canonicalAccount(r.accountId)
-    return { ...r, accountId, showName: !!showName, name: displayName ?? await accountLabel(accountId) }
+    return { ...r, accountId, showName: !!showName, answered: showName !== null, name: displayName ?? await accountLabel(accountId) }
   }))
 }
