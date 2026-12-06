@@ -1,5 +1,5 @@
 <!-- Actions (GV-29): every action of the bodies whose meetings the person runs, open and overdue first,
-     narrowed by body; done and dropped ones sit below a divider. An action is added for one body. -->
+     narrowed by body; done and dropped ones sit below a divider. With all bodies shown, the window asks which. -->
 <script setup lang="ts">
 import type { ActionRow } from '../../../../../shared/governance'
 
@@ -18,9 +18,9 @@ const bodyName = computed(() => `${t('governance.actions-list.filter-body')}: ${
 const shown = computed(() => (data.value?.actions ?? []).filter(a => body.value === 'all' || a.bodyId === body.value))
 const open = computed(() => shown.value.filter(a => a.state === 'open'))
 const closed = computed(() => shown.value.filter(a => a.state !== 'open'))
-// A new action belongs to one body: the one chosen, or the only one there is.
-const newFor = computed(() => body.value !== 'all' ? body.value : bodies.value.length === 1 ? bodies.value[0]!.id : null)
-const dialogBody = computed(() => editing.value?.bodyId ?? newFor.value ?? '')
+// A new action belongs to one body: the one chosen, the only one there is, or one the window asks for.
+const newFor = computed(() => body.value !== 'all' ? body.value : bodies.value.length === 1 ? bodies.value[0]!.id : '')
+const dialogBody = computed(() => editing.value?.bodyId ?? newFor.value)
 function edit(a: ActionRow | null) {
   editing.value = a
   dialogOpen.value = true
@@ -34,7 +34,6 @@ function edit(a: ActionRow | null) {
         v-if="bodies.length"
         icon="i-lucide-plus"
         :label="t('governance.action-form.new')"
-        :disabled="!newFor"
         @click="edit(null)"
       />
     </template>
@@ -97,9 +96,10 @@ function edit(a: ActionRow | null) {
       </div>
     </DataBoundary>
     <GovernanceActionDialog
-      v-if="dialogBody"
+      v-if="bodies.length"
       v-model:open="dialogOpen"
       :body-id="dialogBody"
+      :bodies="bodies"
       :action="editing"
       @saved="refresh()"
     />

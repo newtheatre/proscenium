@@ -274,6 +274,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('answer')).toHaveText('restored')
     })
 
+    test('an empty state that is being filled spins and is announced', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const working = page.getByRole('status').filter({ hasText: 'Preparing your export' })
+      await expect(working).toHaveAttribute('aria-busy', 'true')
+      await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
+    })
+
     test('a list that is all of a section meets the card\'s edges with no frame of its own', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const section = page.getByRole('region', { name: 'Sample lone list' })

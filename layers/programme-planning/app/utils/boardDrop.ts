@@ -49,3 +49,11 @@ export function writeFor(target: PlaceTarget): { path: string, method: 'POST' | 
     case 'move-pencil': return { path: `/pencils/${target.pencilId}`, method: 'PATCH', body: {}, done: 'programme-planning.pencil.moved' }
   }
 }
+
+const EVENING = '17' // not-policy: the hour an empty Day view opens at, when evening shows begin
+/** PP-39: how far down the Day view opens: just above this plan's first block, else at the evening's first hour, else the top. */
+export function openingScroll(tops: readonly number[], hours: readonly string[]): number {
+  if (tops.length) return Math.max(0, Math.min(...tops) - HOUR_PX / 2)
+  const evening = hours.findIndex(h => h.slice(11, 13) === EVENING) // not-policy: the hour in "YYYY-MM-DDTHH:mm"
+  return Math.max(0, evening) * HOUR_PX
+}

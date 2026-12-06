@@ -208,3 +208,10 @@ Five of the pass's proposals, built as Matt agreed them. No rule and no table ch
 - **Request kit is a side panel on Borrow kit** (`InventoryRequestPanel`); the page `/members/kit/request` is gone and its address redirects to `/members/kit`.
 
 Tests: `tests/unit/loan-row-actions.test.ts`, `kit-request.test.ts`, `kit-basket-and-lend.test.ts` ("useLendForm dates"), core's `dates-and-clock.test.ts` (`addDays`); `reporting.test.ts` (the card's count equals the list's length, a due next month inside the window counted); `tests/e2e/inventory-borrow.spec.ts` (the request sent from the panel).
+
+## The UI review's proposals (Matt's approval), 6 December 2026
+
+- **The server says which loans are overdue.** Every loan row (`GET /api/inventory/loans`, `GET /api/inventory/my/loans`) and a loan's page (`GET /api/inventory/loans/<id>`) carry `overdue`: out, and past `due_back_at` by the server's clock. The Loans list's Overdue tab and the loan page's overdue alert read it rather than comparing `dueBackAt` with the browser's clock, so the server's page and the browser's agree. `dueBackAt` is still sent.
+- **The kit desk's send button can always be pressed.** Pressed with nothing ticked it says "Tick what goes out first." (or "Tick what comes back first."); with a need not met and no reason chosen it asks for the reason, or, to someone who may not override, to untick what they may not take. The words sit beside the button and go once the ticks, the reason or the mode change (`deskHoldUp` in `app/utils/desk.ts`, used by the desk page).
+
+Tests: unit `loan-list.test.ts` (the fixtures now carry `overdue`), `desk-and-catalogue.test.ts` ("what stops the desk sending"); integration `lending.test.ts` ("says which loans are overdue…"); browser `inventory-desk.spec.ts` (presses Check out with nothing ticked).

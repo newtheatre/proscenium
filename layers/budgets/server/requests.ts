@@ -4,7 +4,7 @@
 import { all, can, dayInLanguage, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
-import { budgetLines, leftAfterPending, requireLine } from './budgets'
+import { budgetLines, leftAfterPending, requireLine, type Figures } from './budgets'
 import { say } from './say'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -122,6 +122,24 @@ export async function decide(unit: UnitView, actor: Actor, request: Request, dec
       variables: { amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, decision: say(decision.approve ? 'budgets.told.request.approved' : 'budgets.told.request.declined'), note: decision.note || say('budgets.told.request.set-aside', { day: await dayInLanguage(lapsesOn!) }), link: '/members/expenses' },
       subject: ['budgets.request', request.id],
     })
+  }
+}
+
+/** A request on its own page: for whoever asked, a holder of its budget or the treasurer, with its line's figures and what the viewer may do. */
+export async function requestView(actor: Actor, request: Request) {
+  const mine = await isMine(request, actor)
+  const { holds, any } = await authority(actor, request.budgetId)
+  if (!mine && !holds) refuse('core.access.denied', 'Only whoever asked, a holder of its budget or the treasurer opens this request.', { status: 403 })
+  const { budget } = await requireLine(request.lineId)
+  const figures: Figures | null = (await budgetLines(budget)).lines.find(l => l.id === request.lineId)?.figures ?? null
+  const waiting = request.state === 'requested'
+  return {
+    request: { ...request, requester: request.requestedBy ? await accountLabel(request.requestedBy) : null },
+    figures,
+    overMinor: waiting && figures ? Math.max(0, request.amountMinor - leftAfterPending(figures)) : 0,
+    mayDecide: waiting && !mine,
+    approvesAny: any,
+    mayWithdraw: ['requested', 'approved'].includes(request.state) && request.fulfilledMinor === 0,
   }
 }
 

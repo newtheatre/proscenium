@@ -142,14 +142,15 @@ export async function checkGift(token: string): Promise<void> {
   if (gift.state === 'pending' && gift.intentId) await refreshIntent(gift.intentId)
 }
 
-export interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
+export interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, fundId: string, campaignSlug: string | null, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
 
 /** P4: what the thanks page shows; nothing about the donor beyond what they gave, and Gift Aid's offer (G6). */
 export async function thanksFor(token: string): Promise<Thanks> {
   const gift = await linked(token)
   const row = (await first<Omit<Thanks, 'addGiftAid'> & { reason: string | null }>(
-    `SELECT d.state, d.reference, d.amount_minor AS amountMinor, d.currency, f.name AS fund, d.received_on AS receivedOn, d.gift_aid AS giftAid, d.gift_aid_reason AS reason
-       FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id WHERE d.id = ?`, gift.id))!
+    `SELECT d.state, d.reference, d.amount_minor AS amountMinor, d.currency, f.name AS fund, f.id AS fundId, c.slug AS campaignSlug,
+       d.received_on AS receivedOn, d.gift_aid AS giftAid, d.gift_aid_reason AS reason
+       FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id LEFT JOIN fundraising_campaigns c ON c.id = d.campaign_id WHERE d.id = ?`, gift.id))!
   const { reason, ...thanks } = row
   return { ...thanks, addGiftAid: canAddGiftAid({ gift_aid: row.giftAid, gift_aid_reason: reason }) ? await giftAidOffer() : null }
 }

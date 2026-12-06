@@ -120,6 +120,8 @@
   "rehearsals.mine.none-description": "When a stage manager calls you to a rehearsal, it shows here and you are told.",
   "rehearsals.mine.past": "Ended",
   "rehearsals.mine.calendar": "Add to your calendar",
+  "rehearsals.mine.in-calendar": "Your calls are in your calendar feed.",
+  "rehearsals.mine.calendar-link": "Your calendar address",
   "rehearsals.mine.day": "Day",
   "rehearsals.mine.your-time": "You're called",
   "rehearsals.mine.where": "Where",

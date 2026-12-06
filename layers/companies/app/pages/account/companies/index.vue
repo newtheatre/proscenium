@@ -1,7 +1,8 @@
-<!-- Your companies (part 5, CO-08): each engagement of each company the person acts for, as a card with
-     its dates and what they owe, oldest deadline first. Settled ones follow. Complimentary tickets (CO-49) lead. -->
+<!-- Your companies (part 5, CO-08): each engagement of each company the person acts for, one row each
+     with what they owe, its company and dates, and its state; oldest deadline first, settled ones
+     follow. Complimentary tickets (CO-49) lead. -->
 <script setup lang="ts">
-import type { MyCompTickets } from '../../../../shared/views'
+import type { MyCompTickets, MyEngagement } from '../../../../shared/views'
 
 const { t } = useT()
 const { data, status, error, refresh, toDoWords, datesOf } = await useMyCompanies()
@@ -11,6 +12,7 @@ const ticketsLine = (c: MyCompTickets) => [
   t('companies.comps.fact.allowance-value', { count: c.places }),
   c.endsOn ? t('companies.tickets.until', { date: dates.day(c.endsOn) }) : null,
 ].filter(Boolean).join(' · ')
+const owed = (e: MyEngagement) => e.toDo.map(item => toDoWords(item)).join(' · ')
 </script>
 
 <template>
@@ -55,46 +57,39 @@ const ticketsLine = (c: MyCompTickets) => [
           </RecordList>
         </PageSection>
         <PageSection
-          v-for="e in data.engagements"
-          :key="e.id"
-          :title="e.title"
-          :description="`${e.company} · ${datesOf(e)}`"
+          v-if="data.engagements.length"
+          :title="t('companies.mine.engagements')"
         >
-          <template #actions>
-            <StatusBadge v-bind="stateBadge(e.state)" />
-            <UButton
-              :label="t('companies.mine.open')"
+          <RecordList :label="t('companies.mine.engagements')">
+            <RecordListItem
+              v-for="e in data.engagements"
+              :key="e.id"
               :to="`/account/companies/${e.id}`"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              trailing-icon="i-lucide-chevron-right"
-            />
-          </template>
-          <ul
-            v-if="e.toDo.length"
-            class="space-y-1 text-sm"
-            :aria-label="t('companies.mine.to-do')"
-          >
-            <li
-              v-for="(item, i) in e.toDo"
-              :key="i"
-              class="flex items-center gap-2"
+              icon="i-lucide-handshake"
+              :name="e.title"
+              align="start"
             >
-              <UIcon
-                name="i-lucide-circle-alert"
-                class="size-4 shrink-0 text-warning"
-                aria-hidden="true"
-              />
-              {{ toDoWords(item) }}
-            </li>
-          </ul>
-          <p
-            v-else
-            class="text-sm text-muted"
-          >
-            {{ t('companies.mine.nothing-to-do') }}
-          </p>
+              <template #description>
+                <span
+                  v-if="e.toDo.length"
+                  class="flex items-start gap-1.5 text-highlighted"
+                >
+                  <UIcon
+                    name="i-lucide-circle-alert"
+                    class="mt-0.5 size-4 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  {{ owed(e) }}
+                </span>
+                <span
+                  v-else
+                  class="block"
+                >{{ t('companies.mine.nothing-to-do') }}</span>
+                <span class="block">{{ e.company }} · {{ datesOf(e) }}</span>
+              </template>
+              <StatusBadge v-bind="stateBadge(e.state)" />
+            </RecordListItem>
+          </RecordList>
         </PageSection>
       </div>
     </DataBoundary>

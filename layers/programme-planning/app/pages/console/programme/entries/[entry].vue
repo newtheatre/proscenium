@@ -3,6 +3,7 @@
      Accept leads, Decline and Withdraw sit in the menu; an accepted one opens its production. -->
 <script setup lang="ts">
 import type { Decision } from '../../../../composables/usePlanBoard'
+import { stageTone } from '../../../../../shared/plans'
 
 definePageMeta({ layout: 'console' })
 
@@ -75,6 +76,7 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
       v-if="entry && data"
       :title="entry.title"
       :status="{ label: t(`programme-planning.entry.state.${entry.state}`), tone: TONES[entry.state] }"
+      :secondary="candidate && entry.stageName ? { label: entry.stageName, tone: stageTone(entry.stageKind) } : undefined"
       :primary="primary"
       :actions="menu"
       :summary="summary"

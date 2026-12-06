@@ -533,5 +533,10 @@
   "invoicing.screens.exports.file-name": "{profile} {from} to {to}",
   "invoicing.screens.exports.file-name-open": "{profile} {from} to {to} (open)",
   "invoicing.screens.exports.to-before-from": "The last day is before the first.",
-  "invoicing.screens.owed.band-amount": "{band} {amount}"
+  "invoicing.screens.owed.band-amount": "{band} {amount}",
+  "invoicing.screens.owed.number": "Invoice",
+  "invoicing.screens.owed.due": "Due",
+  "invoicing.screens.owed.overdue": "Overdue",
+  "invoicing.screens.owed.owed": "Owed",
+  "invoicing.screens.owed.invoices-of": "Invoices {name} has still to pay"
 }

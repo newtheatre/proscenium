@@ -1,5 +1,6 @@
 <!-- A festival (C2): its life cycle as the primary action, then its days, timetable columns, opening,
-     words, visitor information and map, each section saved on its own. A previewer reads it unchanged. -->
+     words, visitor information and map, each section saved on its own with a quiet Save, so the life
+     cycle stays the one primary. A previewer reads it unchanged. -->
 <script setup lang="ts">
 import type { FestivalView } from '../../../../../shared/festival'
 

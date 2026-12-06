@@ -14,3 +14,13 @@ export function openingFor(loan: DeskLoan, typed: string): { mode: DeskMode | nu
   const onlyBack = !lines.some(l => l.state === 'promised') && lines.some(l => l.state === 'out')
   return { mode: onlyBack ? 'back' : null, tick: null }
 }
+
+export type DeskHoldUp = 'tick-out' | 'tick-back' | 'choose-reason' | 'needs-override'
+
+// What stops the send, said beside the button rather than disabling it: nothing ticked, or a need not
+// met and no reason chosen to let it go anyway (K4).
+export function deskHoldUp(o: { mode: DeskMode, ticked: number, unmet: number, canOverride: boolean, reason: boolean }): DeskHoldUp | null {
+  if (!o.ticked) return o.mode === 'out' ? 'tick-out' : 'tick-back'
+  if (o.unmet && !o.reason) return o.canOverride ? 'choose-reason' : 'needs-override'
+  return null
+}

@@ -44,6 +44,8 @@ export interface LoanRow {
   dueBackOn: string
   dueBackAt: number
   lines: number
+  /** Out past its due-back time, as the server reads its clock, so no screen works it out from its own. */
+  overdue: boolean
 }
 
 export interface LoanLine {

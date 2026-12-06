@@ -144,6 +144,8 @@ async function submit() {
       type="submit"
       :loading="detailsForm?.loading"
       :label="t('festival.details.save')"
+      color="neutral"
+      variant="outline"
     />
   </UForm>
 </template>

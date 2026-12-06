@@ -39,6 +39,9 @@ export async function feedAddress(unit: UnitView, accountId: string): Promise<st
   return existing ? addressOf(existing.account_id, existing.generation) : write(unit, accountId, 1)
 }
 
+/** Whether the person has an address yet, so a page can fold its panel to a link (no fetch is recorded). */
+export const hasFeed = async (accountId: string): Promise<boolean> => !!(await held(accountId))
+
 /** A new address; the old one, and any a merged account brought, stop working at once. */
 export async function resetFeed(unit: UnitView, accountId: string): Promise<string> {
   const existing = await held(accountId)

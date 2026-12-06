@@ -145,7 +145,7 @@ const question = computed(() => {
           <template v-if="loaded.kind === 'people'">
             <UAlert
               icon="i-lucide-eye"
-              color="warning"
+              color="neutral"
               variant="subtle"
               :title="t('reports.people.banner')"
             />

@@ -66,6 +66,14 @@ describe('my rehearsals (I-14; V1, A1)', () => {
     setClock(NOV_24)
   })
 
+  it('says whether the person has a calendar address yet, so the page can fold its panel to a link', async () => {
+    const someone = newId('acc')
+    expect((await me(someone, 'GET', '/api/rehearsals/me/calls')).body.feed).toBe(false)
+    // The address row as Calendar feed writes it; making it here would need the site's origin, which only a request records.
+    await rows('INSERT INTO calendar_feed_tokens (account_id, token_hash, generation, created_at) VALUES (?, ?, 1, ?)', someone, newId('hash'), NOV_24)
+    expect((await me(someone, 'GET', '/api/rehearsals/me/calls')).body.feed).toBe(true)
+  })
+
   it('shows a cast member with no grant only their own published calls, and takes their answer', async () => {
     setClock(NOV_24)
     const { productionId } = await production()

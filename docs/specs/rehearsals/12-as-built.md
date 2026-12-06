@@ -240,3 +240,10 @@ These first-release stories were built, but no code, commit or note named them o
 - **Who is not free, in the call editor.** Under the people called, the editor lists those of them (named directly or in a chosen unit) whom the planner's unavailable strip has as not free on the call's day, by name with the strip's word against the usual call time ("late 19:30"), never the reason; each such person is also marked "Not free that day" in the Also called list. It reads the strip already loaded for the week shown, so a day outside that week shows nothing. Saving still warns against the call's own times (W2) as before.
 
 Tests: unit `legend.test.ts`.
+
+## The UI review's proposals (Matt's approval), 6 December 2026
+
+- **"Add to your calendar" folds once the address is made.** `GET /api/rehearsals/me/calls` also answers `feed`: whether the person has a calendar address (`hasFeed` from `#modules/calendar-feed`, which reads the address row through the account scope). With one, My rehearsals shows "Your calls are in your calendar feed." and a link to Your calendar (`/account/calendar`) in place of the panel. Calendar feed records no fetch of the feed, so "has its address" stands for "has subscribed"; telling the two apart would need a column, and so a migration.
+- **Rehearsals this week opens on rooms not yet confirmed on a Monday.** With no `show` in the address, the filter is "Rooms not yet confirmed" when today, in the theatre's zone, is a Monday, and "Every call" on other days. The filter now always writes `show` to the address (`all` included), and "Show every call" writes `show=all`.
+
+Tests: unit `rehearsals-week.test.ts` ("defaults to rooms not yet confirmed on a Monday…"); integration `mine.test.ts` ("says whether the person has a calendar address yet…"); browser `rehearsals-mine.spec.ts` (the panel folding), and `rehearsals-planner.spec.ts` now names `show=all`, so it passes on a Monday.

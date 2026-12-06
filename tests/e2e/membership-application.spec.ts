@@ -1,12 +1,14 @@
 // Applying with a scheme's application form (MEM-03, MEM-12, MEM-16): the scheme's page in Admin
 // attaches the form, My membership sends the applicant to the scheme's join page, where the form is
-// answered below the length, and sending it leaves an application waiting for the theatre's decision.
+// answered below the length, and sending it leaves an application waiting for the theatre's decision,
+// which Members counts in its header and lists in its Waiting view.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
-const admin = { kind: 'person', accountId: 'acc_applyadmin', name: 'Ada Admin', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'membership.scheme.view', 'membership.scheme.manage', 'forms.form.create', 'forms.form.edit', 'forms.form.publish'].map(grant) }
+const admin = { kind: 'person', accountId: 'acc_applyadmin', name: 'Ada Admin', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'membership.scheme.view', 'membership.scheme.manage', 'forms.form.create', 'forms.form.edit', 'forms.form.publish', 'core.account.create'].map(grant) }
+const secretary = { kind: 'person', accountId: 'acc_applysecretary', name: 'Sec Retary', assurance: 'strong', reassertedAt: stamp, grants: ['membership.membership.view'].map(grant) }
 const member = { kind: 'person', accountId: `acc_apply_${stamp}`, name: 'Ap Plicant', assurance: 'strong', reassertedAt: stamp, grants: [] }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const key = () => ({ 'idempotency-key': crypto.randomUUID() })
@@ -64,7 +66,12 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   await ok(api, 'post', `/api/forms/forms/${formId}/publish`, { editRevision: saved.editRevision })
   await ok(api, 'put', `/api/forms/slots/membership.application/${schemeId}/${formId}`, { audience: 'signed_in', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' })
   await ok(api, 'post', `/api/membership/schemes/${schemeId}/state`, { to: 'open' })
+  // The queue lists applicants who have an account, so this one is made with one and applies here.
+  const { id: accountId } = await ok(api, 'post', '/api/core/accounts', { name: 'Wyn Waiting', address: `wyn.${stamp}@example.org` })
   await api.dispose()
+  const waiting = await playwright.request.newContext({ baseURL, extraHTTPHeaders: as({ ...member, accountId, name: 'Wyn Waiting' }) })
+  await ok(waiting, 'post', `/api/membership/schemes/${schemeId}/join`, { form: { formId, answers: { why: 'I want to work the lighting desk.' } } })
+  await waiting.dispose()
 })
 
 test('the scheme\'s page shows its application form under its own heading', async ({ page }) => {
@@ -93,4 +100,19 @@ test('an applicant answers the form on the join page and waits for the theatre',
   await page.getByRole('button', { name: `Join Committee ${stamp}` }).click()
   await expect(page.getByText('Waiting for the theatre to look at your application.').first()).toBeVisible()
   await shot(page, 'join-waiting-approval')
+})
+
+test('Members counts what waits in its header and lists it in the Waiting view', async ({ page }) => {
+  await page.setExtraHTTPHeaders(as(secretary))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await visit(page, '/console/membership')
+  // The queue is not drawn above the members any more: the header's count leads to it.
+  await expect(page.getByText('Wyn Waiting')).toBeHidden()
+  await page.getByRole('link', { name: /^\d+ applications? waiting$/ }).click()
+  await page.waitForURL('**/console/membership/waiting')
+  await expect(page.getByRole('heading', { level: 1, name: 'Waiting applications' })).toBeVisible()
+  await expect(page.getByText('Wyn Waiting')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Read and decide' }).first()).toBeVisible()
+  await shot(page, 'members-waiting')
+  await axe(page)
 })

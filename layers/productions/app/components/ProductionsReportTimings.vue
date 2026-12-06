@@ -42,6 +42,7 @@ const actions = (x: TimingRow): DropdownMenuItem[] => [
     >
       <UButton
         v-if="view.next"
+        variant="outline"
         icon="i-lucide-timer"
         :label="label(view.next)"
         :loading="busy"

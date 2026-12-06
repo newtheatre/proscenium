@@ -54,7 +54,11 @@ test('the desk checks a lantern out and takes it back', async ({ page }) => {
   await scan.fill(loanId)
   await scan.press('Enter')
   await expect(page.getByText(`Lighting ${stamp}`, { exact: false })).toBeVisible()
+  // The button is never disabled: pressed with nothing ticked, it says what is missing beside it.
+  await page.getByRole('button', { name: 'Check out 0 items' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Tick what goes out first.' })).toBeVisible()
   await page.getByRole('checkbox', { name: new RegExp(`Fresnel ${stamp}`) }).check()
+  await expect(page.getByText('Tick what goes out first.')).toHaveCount(0)
   await noViolations(page)
   await page.getByRole('button', { name: 'Check out 1 item' }).click()
   await expect(page.getByText('Nothing waiting to go out')).toBeVisible()
