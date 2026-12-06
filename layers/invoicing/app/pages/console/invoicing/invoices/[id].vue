@@ -106,13 +106,17 @@ const badge = computed(() => {
   return overdue ? { tone: 'danger' as const, label: overdue } : text.state(invoice.value?.label ?? 'draft')
 })
 const everSent = computed(() => !!data.value?.sends.some(s => s.step === 'sent'))
+// Sending and the payment link, apart from the rest of the menu.
+const outgoing = computed(() => [
+  ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
+  ...(data.value?.canCopyLink ? [{ label: t('invoicing.screens.link.copy'), icon: 'i-lucide-link', onSelect: paymentLink.copy }] : []),
+])
 const menu = computed(() => [
   ...(data.value?.canDelete ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : []),
   ...(data.value?.canAmend ? [{ label: t('invoicing.screens.amend.title'), icon: 'i-lucide-pencil', onSelect: () => { amending.value = true } }] : []),
   ...(data.value?.canWriteOff ? [{ label: t('invoicing.screens.write-off.title'), icon: 'i-lucide-circle-slash', onSelect: () => { writingOff.value = true } }] : []),
   ...(data.value?.pdfUrl ? [{ label: t('invoicing.screens.invoices.pdf'), icon: 'i-lucide-file-down', to: data.value.pdfUrl, external: true, target: '_blank' }] : []),
-  ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
-  ...(data.value?.canCopyLink ? [{ label: t('invoicing.screens.link.copy'), icon: 'i-lucide-link', onSelect: paymentLink.copy }] : []),
+  ...outgoing.value,
 ])
 </script>
 
