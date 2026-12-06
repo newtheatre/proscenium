@@ -71,42 +71,48 @@ async function go() {
               { label: t(review.told.manual ? 'programme-planning.publish.told-manual' : 'programme-planning.publish.told'), value: String(review.told.people) },
             ]"
           />
-          <RecordList
+          <FieldGroup
             v-if="stopped.length"
-            :label="t('programme-planning.publish.stopped')"
+            :title="t('programme-planning.publish.stopped')"
           >
-            <RecordListItem
-              v-for="d in stopped"
-              :key="d.performanceId"
-              icon="i-lucide-octagon-x"
-              :name="d.title"
-              :description="`${when(d)} · ${said(d)}`"
-            />
-          </RecordList>
-          <RecordList
+            <RecordList :label="t('programme-planning.publish.stopped')">
+              <RecordListItem
+                v-for="d in stopped"
+                :key="d.performanceId"
+                icon="i-lucide-octagon-x"
+                :name="d.title"
+                :description="`${when(d)} · ${said(d)}`"
+              />
+            </RecordList>
+          </FieldGroup>
+          <FieldGroup
             v-if="noted.length"
-            :label="t('programme-planning.publish.noted')"
+            :title="t('programme-planning.publish.noted')"
           >
-            <RecordListItem
-              v-for="d in noted"
-              :key="d.performanceId"
-              icon="i-lucide-info"
-              :name="d.title"
-              :description="`${when(d)} · ${said(d)}`"
-            />
-          </RecordList>
-          <RecordList
+            <RecordList :label="t('programme-planning.publish.noted')">
+              <RecordListItem
+                v-for="d in noted"
+                :key="d.performanceId"
+                icon="i-lucide-info"
+                :name="d.title"
+                :description="`${when(d)} · ${said(d)}`"
+              />
+            </RecordList>
+          </FieldGroup>
+          <FieldGroup
             v-if="review.productions.stay.length"
-            :label="t('programme-planning.publish.stay')"
+            :title="t('programme-planning.publish.stay')"
           >
-            <RecordListItem
-              v-for="p in review.productions.stay"
-              :key="p.id"
-              icon="i-lucide-file-pen"
-              :name="p.title"
-              :description="t('programme-planning.publish.stay-needs', { needs: p.needs.join(', ') })"
-            />
-          </RecordList>
+            <RecordList :label="t('programme-planning.publish.stay')">
+              <RecordListItem
+                v-for="p in review.productions.stay"
+                :key="p.id"
+                icon="i-lucide-file-pen"
+                :name="p.title"
+                :description="t('programme-planning.publish.stay-needs', { needs: p.needs.join(', ') })"
+              />
+            </RecordList>
+          </FieldGroup>
           <p class="text-sm text-muted">
             {{ t('programme-planning.publish.not-on-sale') }}
           </p>

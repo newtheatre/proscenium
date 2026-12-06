@@ -44,15 +44,19 @@ watch(coverageQuery, async (q) => {
   }
 }, { immediate: true })
 
-const runs = ref<Run[]>([])
-async function loadRuns() {
-  runs.value = form.profileId ? (await $api<{ runs: Run[] }>('/api/invoicing/exports/runs', { query: { profileId: form.profileId } })).runs : []
-}
-watch(() => form.profileId, loadRuns, { immediate: true })
+const runsQuery = computed(() => ({ profileId: form.profileId }))
+const past = await useAPI<{ runs: Run[] }>('/api/invoicing/exports/runs', { key: 'invoicing:export-runs', query: runsQuery, watch: [runsQuery], immediate: !!form.profileId })
+const runs = computed(() => past.data.value?.runs ?? [])
+const loadRuns = () => past.refresh()
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+function checkRange() {
+  const missing = needs({ profileId: form.profileId, from: form.from, to: form.to })
+  return missing.length || form.to >= form.from ? missing : [{ name: 'to', message: t('invoicing.screens.exports.to-before-from') }]
+}
 async function download() {
   refusal.value = null
+  if (coverage.value?.tooMany) return
   try {
     // The plain fetch's raw call, for the response's headers: the route types are too deep to check here.
     const raw = $api.raw as unknown as (url: string, options: object) => Promise<{ _data?: string, headers: Headers }>
@@ -61,7 +65,7 @@ async function download() {
     const url = URL.createObjectURL(new Blob([response._data ?? ''], { type: 'text/csv' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${active.value.find(p => p.id === form.profileId)?.name ?? 'export'} ${form.from} to ${form.to}${closed ? '' : ' (open)'}.csv`
+    a.download = `${t(closed ? 'invoicing.screens.exports.file-name' : 'invoicing.screens.exports.file-name-open', { profile: active.value.find(p => p.id === form.profileId)?.name ?? '', from: form.from, to: form.to }).trim()}.csv`
     a.click()
     URL.revokeObjectURL(url)
     const sameAs = response.headers.get('x-export-same-as')
@@ -127,7 +131,7 @@ async function check(run: Run) {
         <UForm
           class="space-y-4"
           :state="form"
-          :validate="() => needs({ profileId: form.profileId, from: form.from, to: form.to })"
+          :validate="checkRange"
           novalidate
           @submit="download"
         >
@@ -226,12 +230,12 @@ async function check(run: Run) {
             type="submit"
             icon="i-lucide-file-down"
             loading-auto
-            :disabled="!ready || coverage?.tooMany"
             :label="t('invoicing.screens.exports.button')"
           />
         </UForm>
 
         <PageSection :title="t('invoicing.screens.exports.past')">
+          <RefusalNotice :refusal="past.error.value ? toRefusal(past.error.value) : null" />
           <p
             v-if="!runs.length"
             class="text-sm text-muted"
@@ -241,6 +245,7 @@ async function check(run: Run) {
           <RecordList
             v-else
             :label="t('invoicing.screens.exports.past')"
+            flush
           >
             <RecordListItem
               v-for="run in runs"

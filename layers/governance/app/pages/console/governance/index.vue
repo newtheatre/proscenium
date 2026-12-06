@@ -63,6 +63,7 @@ const bodyTo = (id: string) => `/console/governance/bodies/${encodeURIComponent(
             <GovernancePostRows
               :posts="b.posts"
               :label="b.body.name"
+              flush
               :may-edit-posts="b.mayEditPosts"
               :may-manage-terms="b.mayManageTerms"
               @record="p => dialogs?.record(p)"

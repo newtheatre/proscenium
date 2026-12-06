@@ -1,7 +1,8 @@
 // CO-13, rule E2: an entry accepted on the programme board opens a confirmed engagement for its new
-// production, with its company (or one found or made by the applicant's name) and the applicant as primary.
-import { first, isEnabled, newId, nowMs, useContext, useSetting } from '#kit'
+// production, with its company (the applicant's own, or one found or made by their name) and the applicant as primary.
+import { all, first, isEnabled, newId, nowMs, useContext, useSetting } from '#kit'
 import type { UnitView } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import { setProductionCompanyName } from '#modules/core'
 import { createCompany, type Company } from './companies'
 import { addContact, isLiveContact } from './contacts'
@@ -17,10 +18,19 @@ async function kindFor(seasonId: string): Promise<'act' | 'visiting'> {
   return await first('SELECT 1 FROM festival_festivals WHERE season_id = ? AND archived_at IS NULL', seasonId) ? 'act' : 'visiting'
 }
 
-/** The entry's company if it is live, else one found by the applicant's name (case ignored) or made with it. */
+/** The one unarchived company the applicant is a live contact of, so a returning society is not made again under a person's name. */
+async function ownCompany(accountId: string): Promise<Company | null> {
+  const rows = await all<Company>(`SELECT DISTINCT c.id, c.name, c.public_name AS publicName, c.archived_at AS archivedAt FROM companies_companies c
+    JOIN companies_contacts k ON k.company_id = c.id WHERE k.account_id IN (${accountScopeSql('?1')}) AND k.ended_at IS NULL AND c.archived_at IS NULL LIMIT 2`, accountId)
+  return rows.length === 1 ? rows[0]! : null
+}
+
+/** The entry's company if it is live, else the applicant's own company, else one found by the applicant's name (case ignored) or made with it. */
 async function companyFor(unit: UnitView, entry: AcceptedEntry): Promise<{ company: Company, made: boolean } | null> {
   const named = entry.companyId ? await first<Company>('SELECT id, name, public_name AS publicName, archived_at AS archivedAt FROM companies_companies WHERE id = ? AND archived_at IS NULL', entry.companyId) : null
   if (named) return { company: named, made: false }
+  const own = entry.applicantAccountId ? await ownCompany(entry.applicantAccountId) : null
+  if (own) return { company: own, made: false }
   const applicant = entry.applicantAccountId ? await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ? AND anonymised_at IS NULL', entry.applicantAccountId) : null
   if (!applicant?.name) return null
   const found = await first<Company>('SELECT id, name, public_name AS publicName, archived_at AS archivedAt FROM companies_companies WHERE lower(name) = lower(?) AND archived_at IS NULL', applicant.name)

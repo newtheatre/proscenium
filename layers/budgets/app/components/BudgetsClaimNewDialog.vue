@@ -30,7 +30,7 @@ async function save() {
       body: { title: form.title.trim(), requestId: form.requestId ?? null },
     })
     open.value = false
-    await navigateTo(`/members/expenses/claims/${claimId}`)
+    await navigateTo(`/members/expenses/claims/${claimId}?add=item`)
   }
   catch (e) {
     refusal.value = toRefusal(e)

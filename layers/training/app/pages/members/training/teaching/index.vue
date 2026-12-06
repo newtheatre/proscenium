@@ -58,7 +58,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             v-if="d.toMark.length"
             :title="t('training.teaching.to-mark')"
           >
-            <RecordList :label="t('training.teaching.to-mark')">
+            <RecordList
+              :label="t('training.teaching.to-mark')"
+              flush
+            >
               <RecordListItem
                 v-for="s in d.toMark"
                 :key="s.id"
@@ -79,7 +82,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             :title="t('training.teaching.tries-used')"
             :description="t('training.teaching.tries-used-help')"
           >
-            <RecordList :label="t('training.teaching.tries-used')">
+            <RecordList
+              :label="t('training.teaching.tries-used')"
+              flush
+            >
               <RecordListItem
                 v-for="p in d.triesUsed"
                 :key="`${p.accountId}:${p.stepId}`"
@@ -104,7 +110,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             v-if="d.upcoming.length"
             :title="t('training.teaching.upcoming')"
           >
-            <RecordList :label="t('training.teaching.upcoming')">
+            <RecordList
+              :label="t('training.teaching.upcoming')"
+              flush
+            >
               <RecordListItem
                 v-for="s in d.upcoming"
                 :key="s.id"
@@ -113,7 +122,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
                 :name="s.title ?? s.courseTitle"
                 :description="where(s)"
               >
-                <span class="text-sm text-muted">{{ t('training.teaching.places', { taken: s.placesTaken, capacity: s.capacity }) }}</span>
+                <span class="text-sm text-muted tabular-nums">{{ t('training.teaching.places', { taken: s.placesTaken, capacity: s.capacity }) }}</span>
               </RecordListItem>
             </RecordList>
           </PageSection>
@@ -121,7 +130,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             v-if="d.partWay.length"
             :title="t('training.teaching.part-way')"
           >
-            <RecordList :label="t('training.teaching.part-way')">
+            <RecordList
+              :label="t('training.teaching.part-way')"
+              flush
+            >
               <RecordListItem
                 v-for="p in d.partWay"
                 :key="`${p.accountId}:${p.courseId}`"
@@ -142,7 +154,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             :title="t('training.teaching.shadowed')"
             :description="t('training.teaching.shadowed-help')"
           >
-            <RecordList :label="t('training.teaching.shadowed')">
+            <RecordList
+              :label="t('training.teaching.shadowed')"
+              flush
+            >
               <RecordListItem
                 v-for="p in d.shadowed"
                 :key="p.id"

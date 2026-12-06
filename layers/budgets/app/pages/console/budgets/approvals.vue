@@ -16,8 +16,8 @@ const { data, status, error, refresh } = await useAPI<{ requests: Waiting[], cla
 
 function describe(r: Waiting) {
   return [
+    text.money(r.amountMinor, r.currency),
     `${r.budgetName}: ${r.lineName}`,
-    r.description,
     r.neededBy ? t('budgets.screens.approvals.needed-by', { day: day(r.neededBy) }) : null,
     t('budgets.screens.approvals.asked', { day: day(r.createdAt) }),
   ].filter(Boolean).join(' · ')
@@ -25,6 +25,12 @@ function describe(r: Waiting) {
 function describeClaim(c: WaitingClaim) {
   return [c.claimant, c.submittedAt ? t('budgets.screens.approvals.submitted', { day: day(c.submittedAt) }) : null, c.late ? t('budgets.screens.claims.late') : null, c.notAskedFirst ? t('budgets.screens.claims.not-asked-first') : null].filter(Boolean).join(' · ')
 }
+const approveInFull = useApproveInFull(async () => { await refresh() })
+// Over budget, a holder cannot approve; the treasurer approves on the claim's page, where the figure is shown.
+const claimActions = (c: WaitingClaim) => [
+  { label: t('budgets.screens.approvals.open'), icon: 'i-lucide-external-link', to: `/console/budgets/claims/${c.id}` },
+  ...(c.overMinor ? [] : [{ label: t('budgets.screens.approvals.approve-in-full', { amount: text.money(c.totalMinor, c.currency) }), icon: 'i-lucide-check', onSelect: () => approveInFull(c.id) }]),
+]
 const empty = computed(() => !!data.value && !data.value.requests.length && !data.value.claims.length)
 const mayApprove = (r: Waiting) => !r.overMinor || !!data.value?.approvesAny
 async function approve(r: Waiting) {
@@ -75,7 +81,6 @@ async function decline() {
   <PageFrame
     :title="t('budgets.navigation.approvals.label')"
     :description="t('budgets.screens.approvals.help')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
   >
     <DataBoundary
       :data="data"
@@ -96,13 +101,16 @@ async function decline() {
           v-if="data.claims.length"
           :title="t('budgets.screens.approvals.claims')"
         >
-          <RecordList :label="t('budgets.screens.approvals.claims')">
+          <RecordList
+            :label="t('budgets.screens.approvals.claims')"
+            flush
+          >
             <RecordListItem
               v-for="c in data.claims"
               :key="c.id"
               icon="i-lucide-receipt"
-              :name="`${c.number ?? ''} ${c.title}: ${text.money(c.totalMinor, c.currency)}`"
-              :description="describeClaim(c)"
+              :name="c.number ? t('budgets.screens.claims.numbered', { number: c.number, title: c.title }) : c.title"
+              :description="[text.money(c.totalMinor, c.currency), describeClaim(c)].filter(Boolean).join(' · ')"
               :to="`/console/budgets/claims/${c.id}`"
             >
               <template #below>
@@ -113,6 +121,12 @@ async function decline() {
                   {{ data.approvesAny ? t('budgets.screens.approvals.over', { amount: text.money(c.overMinor, c.currency) }) : t('budgets.screens.approvals.needs-treasurer', { amount: text.money(c.overMinor, c.currency) }) }}
                 </span>
               </template>
+              <template #trailing>
+                <RowActions
+                  :items="claimActions(c)"
+                  :label="t('budgets.screens.approvals.claim-actions', { claim: c.number ?? c.title })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>
@@ -120,12 +134,15 @@ async function decline() {
           v-if="data.requests.length"
           :title="t('budgets.screens.approvals.requests')"
         >
-          <RecordList :label="t('budgets.screens.approvals.requests')">
+          <RecordList
+            :label="t('budgets.screens.approvals.requests')"
+            flush
+          >
             <RecordListItem
               v-for="r in data.requests"
               :key="r.id"
               icon="i-lucide-hand-coins"
-              :name="text.money(r.amountMinor, r.currency)"
+              :name="r.description"
               :description="describe(r)"
               :to="`/console/budgets/${r.budgetId}`"
             >
@@ -137,10 +154,12 @@ async function decline() {
                   {{ mayApprove(r) ? t('budgets.screens.approvals.over', { amount: text.money(r.overMinor, r.currency) }) : t('budgets.screens.approvals.needs-treasurer', { amount: text.money(r.overMinor, r.currency) }) }}
                 </span>
               </template>
-              <RowActions
-                :items="actions(r)"
-                :label="t('budgets.screens.approvals.actions')"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="actions(r)"
+                  :label="t('budgets.screens.approvals.actions', { request: r.description })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>
