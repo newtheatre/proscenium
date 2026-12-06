@@ -75,13 +75,15 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
               @click="payAll(g)"
             />
           </template>
-          <RecordList :label="g.claimant || t('budgets.screens.claims.no-claimant')">
+          <!-- The row is not a link, so ticking it never opens the claim: its name is the link. -->
+          <RecordList
+            :label="g.claimant || t('budgets.screens.claims.no-claimant')"
+            flush
+          >
             <RecordListItem
               v-for="c in g.claims"
               :key="c.id"
-              :name="`${c.number ?? ''} ${c.title}: ${text.money(c.owedMinor, c.currency)}`"
               :description="[c.decidedAt ? t('budgets.screens.to-pay.approved-on', { day: day(c.decidedAt) }) : null, c.paidMinor ? t('budgets.screens.to-pay.part-paid', { amount: text.money(c.paidMinor, c.currency) }) : null].filter(Boolean).join(' · ')"
-              :to="`/console/budgets/claims/${c.id}`"
             >
               <template #leading>
                 <UCheckbox
@@ -90,6 +92,15 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
                   @update:model-value="toggle(g, c.id, !!$event)"
                 />
               </template>
+              <template #name>
+                <ULink
+                  :to="`/console/budgets/claims/${c.id}`"
+                  class="text-highlighted hover:underline"
+                >
+                  {{ c.number ? t('budgets.screens.claims.numbered', { number: c.number, title: c.title }) : c.title }}
+                </ULink>
+              </template>
+              <span class="text-sm tabular-nums">{{ text.money(c.owedMinor, c.currency) }}</span>
             </RecordListItem>
           </RecordList>
         </PageSection>

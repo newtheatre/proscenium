@@ -170,3 +170,9 @@ FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` an
   (`festival.notice.took-down.*`) rather than English written into the code.
 - **Festival control** logs a door-count contributor that fails (`festival.headcount-failed`); it still
   adds nothing to the tile, as AT-1 says.
+
+## UI and UX pass (5 December 2026)
+
+- **Festival today (console home).** The `core.home-card` `festival.today` shows while an announced festival has today as one of its days (count `festival.running-today`), for holders of `festival.control.view`: the festival's name, Festival control and the day's sheets.
+- **Festival list.** A festival on today is first and badged Running; one whose last day has gone is badged Over. The festival's page links to its public timetable (or a preview before it is announced) and, while it runs, to control.
+- **Smaller fixes.** The printed labels and price list, and a production's Works tab, no longer fail to load (the page read its helpers after waiting for data). Attendance tables head their first column with what it is (Day, Space) rather than the section's title. The day grid's help shows once, by the first day. A sheet note's Add says what is missing rather than staying disabled. The running order has a Line-up column only when an event has one. An empty plan links to the timetable. A starred event's star is filled rather than struck through, which read as not starred. On a phone an event's place and category always take their own line, so rows line up. The festival home marks today among its days while it runs.

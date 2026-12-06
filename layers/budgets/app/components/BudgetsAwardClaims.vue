@@ -5,13 +5,16 @@ import type { ClaimState } from '../composables/useBudgetText'
 
 export interface AwardClaim { id: string, number: string | null, title: string, state: ClaimState, totalMinor: number, approvedMinor: number | null, paidMinor: number }
 
-defineProps<{ claims: AwardClaim[], currency: string, linkOf: (claim: AwardClaim) => string | null }>()
+defineProps<{ claims: AwardClaim[], currency: string, linkOf: (claim: AwardClaim) => string | null, /** Fills a PageSection. */ flush?: boolean }>()
 const { t } = useT()
 const text = useBudgetText()
 </script>
 
 <template>
-  <RecordList :label="t('budgets.screens.awards.claims')">
+  <RecordList
+    :label="t('budgets.screens.awards.claims')"
+    :flush="flush"
+  >
     <RecordListItem
       v-for="claim in claims"
       :key="claim.id"
