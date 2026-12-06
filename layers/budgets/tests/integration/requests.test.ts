@@ -24,6 +24,7 @@ import requestApprove from '../../server/api/budgets/requests/[id]/approve.post'
 import requestDecline from '../../server/api/budgets/requests/[id]/decline.post'
 import requestWithdraw from '../../server/api/budgets/requests/[id]/withdraw.post'
 import approvalsGet from '../../server/api/budgets/approvals.get'
+import requestGet from '../../server/api/budgets/requests/[id]/index.get'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -39,6 +40,7 @@ const handle = server({
   'POST /api/budgets/requests/:id/decline': requestDecline,
   'POST /api/budgets/requests/:id/withdraw': requestWithdraw,
   'GET /api/budgets/approvals': approvalsGet,
+  'GET /api/budgets/requests/:id': requestGet,
 })
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
@@ -184,6 +186,29 @@ describe('deciding (BC-16)', () => {
     expect((await req('POST', `/api/budgets/requests/${requestId}/withdraw`, {}, await member())).body.code).toBe('budgets.request.not-yours')
     await ok('POST', `/api/budgets/requests/${requestId}/withdraw`, {}, asker)
     expect((await req('POST', `/api/budgets/requests/${requestId}/approve`, {}, treasurer)).body.code).toBe('budgets.request.state')
+  })
+})
+
+describe('a request on its own page (BC-16)', () => {
+  it('opens for a holder with the line\'s figures and how far over, and for whoever asked, not deciding', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const asker = await member()
+    const { requestId } = (await ask(lineId, 12_500, asker)).body
+    const seen = await ok('GET', `/api/budgets/requests/${requestId}`, undefined, holder)
+    expect(seen.request).toMatchObject({ id: requestId, state: 'requested', amountMinor: 12_500, lineName: 'Set', requester: expect.stringContaining('Member') })
+    expect(seen.figures).toMatchObject({ budgetedMinor: 10_000 })
+    expect(seen).toMatchObject({ overMinor: 2_500, mayDecide: true, approvesAny: false, mayWithdraw: true })
+    expect(await ok('GET', `/api/budgets/requests/${requestId}`, undefined, asker)).toMatchObject({ mayDecide: false, mayWithdraw: true })
+    expect((await ok('GET', `/api/budgets/requests/${requestId}`, undefined, treasurer)).approvesAny).toBe(true)
+  })
+
+  it('is refused to anyone else, and a decided request is not offered to decide', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const { requestId } = (await ask(lineId, 1_000, await member())).body
+    expect((await req('GET', `/api/budgets/requests/${requestId}`, undefined, await member())).status).toBe(403)
+    expect((await req('GET', '/api/budgets/requests/bgr_none', undefined, holder)).status).toBe(404)
+    await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
+    expect(await ok('GET', `/api/budgets/requests/${requestId}`, undefined, holder)).toMatchObject({ mayDecide: false, overMinor: 0, mayWithdraw: true })
   })
 })
 
