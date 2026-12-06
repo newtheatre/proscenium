@@ -224,7 +224,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   notification's payload once every delivery is finished and any sealed variables left after seven
   days.
 - `notifyAddresses(unit, typeKey, { to, variables?, record?, senderKey? })` is the set form of
-  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale? }`, written
+  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale?, record? }` (a
+  `record` of its own over the shared one), written
   set-wise, an address on the suppression list skipped, and a repeated dedupe key answered with the
   earlier notification (`{ sent: false, notificationId }`).
 - **Words a person wrote (N1).** A type whose subject and body are written in the site, such as a

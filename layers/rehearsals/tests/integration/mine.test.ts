@@ -158,6 +158,27 @@ describe('the sweep (part 3; N4, A2)', () => {
     setClock(NOV_24)
   })
 
+  it('reminds and nudges thirty people on thirty calls in the one sweep, within the unit\'s statement limit', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const kindId = await kind()
+    const people: string[] = []
+    for (let i = 0; i < 30; i++) {
+      const who = await castMember(productionId, `Crew ${i}`)
+      people.push(who)
+      const callId = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 8), title: `Scene ${i}`, people: named(who) })).callId
+      ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
+    }
+    await setting('rehearsals.calls.ask-to-confirm', true)
+    setClock(at(8, 17))
+    expect(await sweepNow()).toMatchObject({ reminded: 30, nudged: 30 })
+    const told = (type: string) => rows('SELECT DISTINCT account_id FROM core_notifications WHERE type_key = ? AND account_id IN (SELECT value FROM json_each(?))', type, JSON.stringify(people))
+    expect(await told('rehearsals.call.reminder')).toHaveLength(30)
+    expect(await told('rehearsals.call.confirm-nudge')).toHaveLength(30)
+    await setting('rehearsals.calls.ask-to-confirm', false)
+    setClock(NOV_24)
+  })
+
   it('forgets who was called once rehearsals.attendance.keep-for has passed since the call ended, keeping the call', async () => {
     setClock(NOV_24)
     const { productionId } = await production()

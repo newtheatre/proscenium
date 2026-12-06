@@ -3,7 +3,7 @@
 // second run on the same day from telling anyone twice.
 import { sql, type SQL } from 'drizzle-orm'
 import { all, nowMs, useSetting, type UnitView } from '#kit'
-import { holdersOf, notify, operatingDayOf } from '#modules/core'
+import { holdersOf, notify, operatingDayOf, type NotifyRecipient } from '#modules/core'
 import { dayText, loanFacts, tellBorrowers } from './messages'
 
 type DayKey = 'inventory.loans.remind-before' | 'inventory.loans.overdue-every' | 'inventory.hired-in.remind-before'
@@ -34,15 +34,14 @@ async function remindHiredIn(unit: UnitView, today: string): Promise<number> {
      WHERE i.ownership IN ('hired-in', 'borrowed-in') AND i.state <> 'disposed' AND i.owner_due_back_on >= ? AND i.owner_due_back_on <= date(?, '+' || ? || ' days')
      ORDER BY i.id`, today, today, before)
   const holders = new Map<string, string[]>()
+  const to: NotifyRecipient[] = []
   for (const item of items) {
     if (!holders.has(item.department_id)) holders.set(item.department_id, await holdersOf('inventory.item.edit', ['inventory.department', item.department_id]))
-    const to = holders.get(item.department_id)!
-    if (!to.length) continue
-    await notify(unit, 'inventory.hired-in-due', {
-      to, dedupeKey: `hired-in:${item.id}:${item.owner_due_back_on}`, subject: ['inventory.item', item.id],
-      variables: { kit: `${item.name} (${item.tag})`, owner: item.owner_name || 'its owner', due: await dayText(item.owner_due_back_on), item: item.id },
-    })
+    const variables = { kit: `${item.name} (${item.tag})`, owner: item.owner_name || 'its owner', due: await dayText(item.owner_due_back_on), item: item.id }
+    for (const accountId of holders.get(item.department_id)!)
+      to.push({ accountId, variables, dedupeKey: `hired-in:${item.id}:${item.owner_due_back_on}`, subject: ['inventory.item', item.id] })
   }
+  if (to.length) await notify(unit, 'inventory.hired-in-due', { to })
   return items.length
 }
 
