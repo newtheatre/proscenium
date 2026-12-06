@@ -27,7 +27,6 @@ const { data: productions } = await useAPI<{ productions: { productionId: string
 // The accounting file for a range of days; an old link to the Export page opens it.
 const exporting = ref(route.query.export === '1')
 
-const kindLabel = (kind: string) => t(`finance.screens.ledger.kinds.${kind}`)
 const sourceLabel = (p: Row) => (te(`${p.source.module}.module.name`) ? t(`${p.source.module}.module.name`) : p.source.module)
 
 const list = computed(() => ({
@@ -37,7 +36,7 @@ const list = computed(() => ({
     period: { ...ledgerList.filters.period, label: t('finance.screens.ledger.period') },
     production: { ...ledgerList.filters.production, label: t('finance.screens.ledger.production') },
     performance: { ...ledgerList.filters.performance, label: t('finance.screens.ledger.performance') },
-    kind: { ...ledgerList.filters.kind, label: t('finance.screens.ledger.posting'), options: ledgerList.filters.kind.options.map(o => ({ value: o.value, label: kindLabel(o.value) })) },
+    kind: { ...ledgerList.filters.kind, label: t('finance.screens.ledger.posting'), options: ledgerList.filters.kind.options.map(o => ({ value: o.value, label: words.kind(o.value) })) },
     occurred: { ...ledgerList.filters.occurred, label: t('finance.screens.ledger.date'), presets: ledgerList.filters.occurred.presets.map(p => ({ value: p.value, label: t(`finance.screens.ledger.presets.${p.value}`) })) },
   },
   sorts: { occurred: { ...ledgerList.sorts.occurred, label: t('finance.screens.ledger.date') } },
@@ -68,7 +67,7 @@ function amountOf(p: Row): string {
   return [...totals].map(([currency, minor]) => money(minor, currency)).join(', ')
 }
 const debitsFirst = (entries: Entry[]) => [...entries].sort((a, b) => Number(b.amountMinor > 0) - Number(a.amountMinor > 0))
-const rowLabel = (p: Row) => t('finance.screens.ledger.reverse-thing', { kind: kindLabel(p.kind).toLowerCase(), day: day(p.occurredAt) })
+const rowLabel = (p: Row) => t('finance.screens.ledger.reverse-thing', { kind: words.kindInSentence(p.kind), day: day(p.occurredAt) })
 
 async function reverse(p: Row) {
   const ok = await confirm({
@@ -116,7 +115,7 @@ const rowActions = (p: Row): DropdownMenuItem[] => (p.canReverse
       />
     </template>
     <template #cell-kind="{ row }">
-      <span class="font-medium text-highlighted">{{ kindLabel(row.kind) }}</span>
+      <span class="font-medium text-highlighted">{{ words.kind(row.kind) }}</span>
       <StatusBadge
         v-if="row.reversesId"
         tone="neutral"
@@ -161,7 +160,7 @@ const rowActions = (p: Row): DropdownMenuItem[] => (p.canReverse
     <template #expanded="{ row }">
       <table class="w-full">
         <caption class="sr-only">
-          {{ t('finance.screens.ledger.entries-of', { kind: kindLabel(row.kind), day: day(row.occurredAt) }) }}
+          {{ t('finance.screens.ledger.entries-of', { kind: words.kindInSentence(row.kind), day: day(row.occurredAt) }) }}
         </caption>
         <thead class="text-xs text-muted">
           <tr>
