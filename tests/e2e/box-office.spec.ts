@@ -661,3 +661,41 @@ test.describe('complimentary tickets', () => {
     await context.close()
   })
 })
+
+test.describe('setting up passes', () => {
+  test.use(as(manager))
+
+  test('a pass is made and changed on a page of its own, not in a window', async ({ page }) => {
+    const name = `Page pass ${stamp}`
+    await visit(page, '/console/box-office/passes')
+    await page.getByRole('link', { name: 'New pass' }).click()
+    await expect(page).toHaveURL(/\/console\/box-office\/passes\/new$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'New pass' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // A long form says at the top what needs putting right, as well as beside each field.
+    await page.getByRole('button', { name: 'Create pass' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: /^Please check/ })).toBeVisible()
+    const what = page.getByRole('region', { name: 'What it covers' })
+    const prices = page.getByRole('region', { name: 'Prices' })
+    await what.getByLabel('Name', { exact: true }).fill(name)
+    // The form checks the name a moment after typing; a menu opened before that finishes is closed by it.
+    await expect(what.getByText('This is needed.')).toHaveCount(0)
+    await what.getByRole('button', { name: 'Shows' }).click()
+    await page.getByRole('option', { name: 'The Desk Show' }).first().click()
+    await page.keyboard.press('Escape')
+    await prices.getByLabel('Name', { exact: true }).fill('Adult')
+    await prices.getByLabel('Price', { exact: true }).fill('25')
+    for (const group of ['What it covers', 'Prices', 'Using it', 'Selling it']) await expect(page.getByRole('heading', { name: group })).toBeVisible()
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Create pass' }).click()
+
+    // Saving goes back to the list, where Edit opens the pass's own page.
+    await expect(page).toHaveURL(/\/console\/box-office\/passes$/)
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: `Actions for ${name}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await expect(prices.getByLabel('Name', { exact: true })).toHaveValue('Adult')
+    await noViolations(page)
+  })
+})
