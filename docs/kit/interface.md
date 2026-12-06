@@ -135,7 +135,8 @@ contributes: {
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
   A panel closes clean (Cancel puts back what it opened with, a save keeps what was saved) and asks
-  again about whatever is typed into it the next time it is open.
+  again about whatever is typed into it the next time it is open. `saved-action`, given what was saved,
+  names the next step the saved toast offers (`{ label, to, icon }`): "Print 3 labels" after adding kit.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
   summary, a Reset to default, who may change each (said only to someone who may not), and a tag where a content page quotes it.
 - **KeysCard**: the keys a page manages, by name, as one section: where each comes from now
@@ -456,7 +457,9 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
   goes through `dateTimeLocal`, which shows it as written. `timeSpan(from, to)` names the hours of one
   sitting ("19:30 to 22:00"). A week starts on the theatre's first day (`core.organisation.week-start`):
   `weekStart` is that day counted from Sunday as 0, and `weekOf(date)` is the first day of the week that
-  holds a calendar date. Do not call `Intl.DateTimeFormat` in a screen, or count back to a Monday by hand.
+  holds a calendar date. `addDays(date, days)` counts calendar days on (or back), across months and
+  years, so a default window is `today()` to `addDays(today(), n)`. Do not call `Intl.DateTimeFormat`
+  in a screen, or count back to a Monday or on by days by hand.
 - **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
   until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
   default). Reading `Date.now()` in setup draws one time on the server and another in the browser.

@@ -17,7 +17,6 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 const canAdd = computed(() => !!data.value?.editable.length)
 const actions = computed(() => canAdd.value ? [{ label: t('inventory.items.add'), icon: 'i-lucide-plus', to: '/console/inventory/items/new' }] : [])
-const labelsFor = (ids: string[]) => `/console/inventory/labels?items=${ids.map(encodeURIComponent).join(',')}`
 // Labels for what the list shows, as many as one sheet takes.
 const SHEET = 200 // not-policy: the labels route's shape bound
 const menu = computed(() => [

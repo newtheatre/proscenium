@@ -63,7 +63,7 @@ A switched-off contributor adds nothing, so with Spaces off an item lends as if 
 | --- | --- |
 | `core.navigation`, `core.navigation-group` | Console group "Inventory": Items, Loans, Kit desk, Inspections, Faults, Disposals. Members' menu: "Borrow kit" (`/members/kit`), shown while the theatre lets members browse |
 | `core.count` | Counts on the console entries: loans requested, loans overdue, inspections overdue |
-| `core.home-card` | Console: "Overdue kit" (urgency today), "Loan requests waiting", "Inspections due this month" |
+| `core.home-card` | Console: "Overdue kit" (urgency today), "Loan requests waiting", "Inspections overdue or due soon" (what Inspections due lists) |
 | `core.upcoming` | A member's own loans due back, on their home page |
 | `core.record-tab` | On `core.production`: "Kit", the pull lists and loans for the production (agreed with Productions) |
 | `core.record-fact` | On `core.production`: "12 items on loan, due back 14 March" |
