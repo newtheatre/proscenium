@@ -62,7 +62,10 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
         @click="openSet(s)"
       />
     </template>
-    <RecordList :label="t('membership-fees.prices.title')">
+    <RecordList
+      :label="t('membership-fees.prices.title')"
+      flush
+    >
       <RecordListItem
         v-for="l in s.lengths"
         :key="l.id ?? 'all'"
@@ -75,7 +78,10 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
       :label="t('membership-fees.prices.history')"
       :count="s.history.length"
     >
-      <RecordList :label="t('membership-fees.prices.history')">
+      <RecordList
+        :label="t('membership-fees.prices.history')"
+        flush
+      >
         <RecordListItem
           v-for="p in s.history"
           :key="p.id"

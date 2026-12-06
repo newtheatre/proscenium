@@ -36,5 +36,10 @@ export function useCalendarFeed() {
     }
   }
 
-  return { address, refusal, show: () => fetchAddress(false), reset, copy }
+  // A webcal address opens the calendar app on a phone or a Mac and subscribes in one press; Google
+  // Calendar takes the same address through its own "add by URL" link.
+  const subscribe = computed(() => address.value?.replace(/^https?:/, 'webcal:') ?? null)
+  const google = computed(() => subscribe.value ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(subscribe.value)}` : null)
+
+  return { address, subscribe, google, refusal, show: () => fetchAddress(false), reset, copy }
 }

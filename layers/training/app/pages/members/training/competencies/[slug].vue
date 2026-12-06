@@ -63,7 +63,10 @@ const lead = (held: boolean, until: number | null) => held
                 :label="w.held ? t('training.ways.held') : progress(w)"
               />
             </template>
-            <RecordList :label="w.label">
+            <RecordList
+              :label="w.label"
+              flush
+            >
               <RecordListItem
                 v-for="(i, n) in w.items"
                 :key="n"

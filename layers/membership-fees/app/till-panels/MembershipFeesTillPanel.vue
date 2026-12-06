@@ -104,7 +104,10 @@ const what = (fee: WaitingFee) => fee.lengthName ? `${fee.schemeName}, ${fee.len
       >
         {{ t('membership-fees.desk.none') }}
       </p>
-      <RecordList v-else-if="fees.length">
+      <RecordList
+        v-else-if="fees.length"
+        :label="t('membership-fees.desk.results')"
+      >
         <RecordListItem
           v-for="fee in fees"
           :key="fee.chargeId"
@@ -113,6 +116,7 @@ const what = (fee: WaitingFee) => fee.lengthName ? `${fee.schemeName}, ${fee.len
         >
           <UButton
             :label="t('membership-fees.desk.add')"
+            :aria-label="t('membership-fees.desk.add-for', { name: fee.accountName ?? t('membership-fees.desk.no-name') })"
             color="neutral"
             variant="outline"
             :disabled="locked || fee.beingPaid"

@@ -19,6 +19,13 @@ const facts = computed(() => {
     { label: t('availability.mine.unmarked'), value: t(`availability.levels.${p?.unmarked ?? 'unknown'}`) },
   ]
 })
+// Where the person sets up the rest; on a narrow screen they fold into one menu so the grid comes sooner.
+const links = computed(() => [
+  { to: '/members/availability/patterns', icon: 'i-lucide-repeat', label: t('availability.mine.patterns') },
+  { to: '/members/availability/requests', icon: 'i-lucide-inbox', label: t('availability.asked.title') },
+  { to: '/members/availability/calendars', icon: 'i-lucide-calendar-plus', label: t('availability.mine.calendars') },
+  { to: '/members/availability/privacy', icon: 'i-lucide-eye', label: t('availability.privacy.title') },
+])
 const asking = computed(() => (data.value?.requests ?? []).filter(r => r.open && r.state !== 'withdrawn'))
 const pendingPattern = computed(() => pending.value ? m.patternOn(pending.value.date)?.label ?? '' : null)
 
@@ -66,34 +73,28 @@ function when(e: Entry): string {
         >
           {{ heading }}
         </h2>
-        <UButton
-          to="/members/availability/patterns"
-          icon="i-lucide-repeat"
-          color="neutral"
-          variant="ghost"
-          :label="t('availability.mine.patterns')"
-        />
-        <UButton
-          to="/members/availability/requests"
-          icon="i-lucide-inbox"
-          color="neutral"
-          variant="ghost"
-          :label="t('availability.asked.title')"
-        />
-        <UButton
-          to="/members/availability/calendars"
-          icon="i-lucide-calendar-plus"
-          color="neutral"
-          variant="ghost"
-          :label="t('availability.mine.calendars')"
-        />
-        <UButton
-          to="/members/availability/privacy"
-          icon="i-lucide-eye"
-          color="neutral"
-          variant="ghost"
-          :label="t('availability.privacy.title')"
-        />
+        <div class="hidden flex-wrap gap-2 lg:flex">
+          <UButton
+            v-for="l in links"
+            :key="l.to"
+            :to="l.to"
+            :icon="l.icon"
+            color="neutral"
+            variant="ghost"
+            :label="l.label"
+          />
+        </div>
+        <UDropdownMenu
+          :items="links"
+          class="lg:hidden"
+        >
+          <UButton
+            icon="i-lucide-ellipsis"
+            color="neutral"
+            variant="outline"
+            :label="t('availability.mine.more')"
+          />
+        </UDropdownMenu>
         <AvailabilityPaintTools
           v-model:tool="tool"
           v-model:target="target"
@@ -118,10 +119,6 @@ function when(e: Entry): string {
             :color="r.state === 'answered' ? 'neutral' : 'info'"
             variant="subtle"
             :actions="r.state === 'answered' ? [{ label: t('availability.mine.open-request'), color: 'neutral', variant: 'outline', to: `/members/availability/requests/${r.id}` }] : [{ label: t('availability.mine.this-is-right'), onClick: () => m.answer(r.id) }, { label: t('availability.mine.open-request'), color: 'neutral', variant: 'outline', to: `/members/availability/requests/${r.id}` }]"
-          />
-          <FactStrip
-            :facts="facts"
-            row
           />
           <div class="space-y-2">
             <p class="text-sm text-muted">
@@ -152,6 +149,10 @@ function when(e: Entry): string {
             />
             <AvailabilityLegend :commitments="Object.keys(d.commitments).length > 0" />
           </div>
+          <FactStrip
+            :facts="facts"
+            row
+          />
           <PageSection
             :title="t('availability.mine.entries')"
             :description="t('availability.mine.entries-help')"

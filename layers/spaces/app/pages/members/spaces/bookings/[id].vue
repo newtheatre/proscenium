@@ -5,6 +5,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { BookingState } from '../../../../../shared/states'
 import type { BookingLink } from '../../../../../shared/booking-link'
+import type { DecideRow } from '../../../../components/SpacesDecideDialog.vue'
 
 interface Brief { id: string, bookableName: string, startsAt: number, endsAt: number }
 interface Booking {
@@ -42,7 +43,7 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const id = computed(() => String(route.params.id))
 
-const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean, bookerFlag: 'suspended' | 'no-standing' | null }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean, decide: boolean, bookerFlag: 'suspended' | 'no-standing' | null }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
 
 const b = computed(() => data.value?.booking)
 const live = computed(() => !!b.value && (b.value.state === 'confirmed' || b.value.state === 'requested') && b.value.endsAt > Date.now())
@@ -150,6 +151,20 @@ async function moved(result: { bookingId: string, state: string }) {
   else await refresh()
 }
 
+// A request decided where it is read, as on the list of requests, with what that list knows of it.
+const deciding = ref<'confirm' | 'decline' | null>(null)
+const decideRow = ref<DecideRow | null>(null)
+const decideOpen = computed({ get: () => !!deciding.value, set: (v: boolean) => { if (!v) deciding.value = null } })
+async function decideHere(verb: 'confirm' | 'decline') {
+  const x = b.value!
+  const all = (await $api<{ requests: (Omit<DecideRow, 'dates'>)[] }>('/api/spaces/requests').catch(() => ({ requests: [] }))).requests
+  const listed = all.find(r => r.id === x.id)
+  decideRow.value = listed
+    ? { ...listed, dates: listed.seriesId ? all.filter(r => r.seriesId === listed.seriesId).length : 1 }
+    : { id: x.id, title: x.title, external: false, seriesId: null, dates: 1, bookedForName: x.bookedForName, bumps: [] }
+  deciding.value = verb
+}
+
 // X6: staff mark a no-show on a booking that has happened.
 async function markNoShow(noShow: boolean) {
   refusal.value = null
@@ -168,8 +183,12 @@ const moveItems = computed<DropdownMenuItem[]>(() => [
         { label: t('spaces.booking-page.change-all'), icon: 'i-lucide-calendar-sync', onSelect: () => { movingSeries.value = 'all' } }]
     : []),
 ])
-const primary = computed(() => live.value && !elsewhere.value ? { label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil' } : undefined)
-const actions = computed<DropdownMenuItem[][]>(() => {
+const decides = computed(() => !!data.value?.decide && live.value)
+const primary = computed(() => decides.value
+  ? { label: t('spaces.requests.confirm'), icon: 'i-lucide-check' }
+  : live.value && !elsewhere.value ? { label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil' } : undefined)
+const onPrimary = () => decides.value ? decideHere('confirm') : startEdit()
+const ownActions = computed<DropdownMenuItem[][]>(() => {
   if (b.value?.state === 'completed' && data.value?.manage) {
     return [[b.value.noShow
       ? { label: t('spaces.booking-page.clear-no-show'), icon: 'i-lucide-user-check', onSelect: () => markNoShow(false) }
@@ -184,6 +203,11 @@ const actions = computed<DropdownMenuItem[][]>(() => {
   return [move, [one,
     { label: t('spaces.booking-page.cancel-later'), icon: 'i-lucide-calendar-x', color: 'error', onSelect: () => cancelSeries(true) },
     { label: t('spaces.booking-page.cancel-all'), icon: 'i-lucide-calendar-x-2', color: 'error', onSelect: () => cancelSeries(false) }]]
+})
+const actions = computed<DropdownMenuItem[][]>(() => {
+  const rest = ownActions.value
+  if (!decides.value) return rest
+  return [[{ label: t('spaces.requests.decline'), icon: 'i-lucide-x', onSelect: () => decideHere('decline') }, ...(elsewhere.value ? [] : [{ label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil', onSelect: startEdit }])], ...rest]
 })
 const summary = computed(() => {
   const x = b.value
@@ -221,7 +245,7 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
         :record-id="b.id"
         :tabs="tabs"
         :trail="[{ label: t('spaces.mine.title'), to: '/members/spaces/bookings' }]"
-        @primary="startEdit"
+        @primary="onPrimary"
       >
         <template #tab-details>
           <div class="space-y-4">
@@ -379,6 +403,12 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       </template>
     </UModal>
 
+    <SpacesDecideDialog
+      v-model:open="decideOpen"
+      :row="decideRow"
+      :verb="deciding ?? 'confirm'"
+      @decided="refresh()"
+    />
     <SpacesCancelBooking
       v-if="b"
       v-model:open="cancelling"

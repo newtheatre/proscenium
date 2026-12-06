@@ -44,8 +44,8 @@ export async function useClaim() {
   const toast = useToast()
   const request = await useAPI<ClaimView>(() => `/api/budgets/claims/${id.value}`, { key: `budgets:claim:${id.value}` })
 
-  /** Posts to one of the claim's actions; a refusal is a toast, and the claim is read again either way. */
-  async function act(path: string, body: Record<string, unknown>, done: string): Promise<boolean> {
+  /** Posts to one of the claim's actions; a refusal goes to `refused` (a dialog's own notice) or a toast, and the claim is read again either way. */
+  async function act(path: string, body: Record<string, unknown>, done: string, refused?: (refusal: ReturnType<typeof toRefusal>) => void): Promise<boolean> {
     try {
       await $api(`/api/budgets/claims/${id.value}${path}` as string, { method: 'POST', body })
       toast.add({ title: t(done), color: 'success' })
@@ -53,7 +53,8 @@ export async function useClaim() {
     }
     catch (e) {
       const refusal = toRefusal(e)
-      toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
+      if (refused) refused(refusal)
+      else toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
       return false
     }
     finally {

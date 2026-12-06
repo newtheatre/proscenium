@@ -15,6 +15,17 @@ const { t } = useT()
 // app.vue keys the frame on `framed`, so this is decided once: only a framed page has a store to read.
 const { data: panel } = props.framed ? usePracticePanel() : { data: ref<PracticePanelData>() }
 const open = ref(false)
+const { leave } = usePracticeActions()
+const leaving = ref(false)
+async function leaveNow() {
+  leaving.value = true
+  try {
+    await leave()
+  }
+  finally {
+    leaving.value = false
+  }
+}
 const tasks = computed(() => props.framed ? panel.value?.tasks ?? [] : [])
 const done = computed(() => tasks.value.filter(task => task.passedAt !== null).length)
 // Sticky headers below (PageLive's strip) sit under the banner rather than behind it.
@@ -49,6 +60,20 @@ useHead({ htmlAttrs: { style: '--practice-banner: 3.5rem' } })
       :aria-label="t('core.practice.panel.open')"
       :ui="{ label: 'hidden sm:inline' }"
       @click="open = true"
+    />
+    <!-- Leaving is one press from any screen (S5), so nobody has to find it inside the panel. -->
+    <UButton
+      v-if="framed"
+      color="neutral"
+      variant="ghost"
+      size="xl"
+      icon="i-lucide-log-out"
+      class="text-neutral-950 hover:bg-neutral-950/10 active:bg-neutral-950/15"
+      :label="t('core.practice.leave')"
+      :aria-label="t('core.practice.leave')"
+      :ui="{ label: 'hidden sm:inline' }"
+      :loading="leaving"
+      @click="leaveNow"
     />
   </div>
   <div

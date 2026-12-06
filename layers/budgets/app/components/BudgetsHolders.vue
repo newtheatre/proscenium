@@ -80,6 +80,7 @@ const describe = (h: Holder) => t('budgets.screens.holders.since', { day: day(h.
     <RecordList
       v-else
       :label="t('budgets.screens.holders.title')"
+      flush
     >
       <RecordListItem
         v-for="h in holders"
