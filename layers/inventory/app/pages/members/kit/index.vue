@@ -1,11 +1,12 @@
 <!-- Borrow kit (S12, INV-20): what the theatre lends to members with its first photo, by department. Choosing dates
-     shows what is free then; "Add to request" builds a basket sent from the request page. -->
+     shows what is free then; "Add to request" builds a basket, sent from the Request kit panel (S13). -->
 <script setup lang="ts">
 import type { CatalogueRow } from '../../../utils/catalogue'
 
 const { t } = useT()
 const { dates, has, add, remove, lines, countOf, setCount } = useKitBasket()
 const { data, status, error, refresh, q, groups } = useCatalogue(dates)
+const requesting = ref(false)
 
 function badge(r: CatalogueRow) {
   if (r.available === null) return null
@@ -15,7 +16,7 @@ function badge(r: CatalogueRow) {
 const describe = (r: CatalogueRow) => [r.category, r.items.length > 1 ? t('inventory.borrow.alike', { count: r.items.length }) : r.items[0]!.tag].join(' · ')
 // The request leads once the basket has something in it; on a phone My loans folds into the menu.
 const actions = computed(() => [
-  ...lines.value.length ? [{ label: t('inventory.borrow.request', { count: lines.value.length }), icon: 'i-lucide-send', to: '/members/kit/request' }] : [],
+  ...lines.value.length ? [{ label: t('inventory.borrow.request', { count: lines.value.length }), icon: 'i-lucide-send', onSelect: () => { requesting.value = true } }] : [],
   { label: t('inventory.borrow.my-loans'), icon: 'i-lucide-hand-helping', to: '/members/kit/loans', lesser: true },
 ])
 const aboutDepartment = (g: { guidance: string | null, contact: string | null }) => [g.guidance, g.contact ? t('inventory.borrow.ask', { contact: g.contact }) : null].filter(Boolean).join(' ') || undefined
@@ -119,5 +120,6 @@ const aboutDepartment = (g: { guidance: string | null, contact: string | null })
         </PageSection>
       </DataBoundary>
     </div>
+    <InventoryRequestPanel v-model:open="requesting" />
   </PageFrame>
 </template>

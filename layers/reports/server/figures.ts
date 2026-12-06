@@ -39,9 +39,11 @@ export async function readFigure(actor: Actor, question: FigureQuestion): Promis
   const rows = answer.rows.map(r => ({ ...r, keys: Object.fromEntries(Object.entries(r.keys).filter((e): e is [string, string] => e[1] !== undefined)) }))
   const labels: Record<string, string> = {}
   let starts: Record<string, number> | undefined
+  // On one production's report every performance is that production's, so its start alone names it (K6).
+  const ownTitles = question.scope?.kind === 'production'
   for (const key of by) {
     const values = rows.map(r => r.keys[key])
-    Object.assign(labels, await labelsFor(key, values))
+    if (key !== 'performance' || !ownTitles) Object.assign(labels, await labelsFor(key, values))
     if (key === 'performance') starts = await startsOf(values)
   }
   return { ...answer, rows, labels, ...(starts ? { starts } : {}) }

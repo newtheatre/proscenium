@@ -127,11 +127,11 @@ export default defineModule({
       { id: 'inventory.disposal', file: 'disposal' },
     ],
     // Counts beside the console entries and on the home cards (part 5, S16).
-    'core.count': ['loans-requested', 'loans-overdue', 'inspections-overdue', 'inspections-month'].map(file => ({ id: `inventory.${file}`, file })),
+    'core.count': ['loans-requested', 'loans-overdue', 'inspections-overdue', 'inspections-soon'].map(file => ({ id: `inventory.${file}`, file })),
     'core.home-card': [
       { id: 'inventory.overdue-kit', home: 'console', ability: 'inventory.loan.issue', component: 'InventoryOverdueCard', urgency: 'today', count: 'inventory.loans-overdue' },
       { id: 'inventory.loan-requests', home: 'console', ability: 'inventory.loan.approve', component: 'InventoryRequestsCard', urgency: 'today', count: 'inventory.loans-requested' },
-      { id: 'inventory.inspections-due', home: 'console', ability: 'inventory.inspection.record', component: 'InventoryInspectionsCard', urgency: 'info', count: 'inventory.inspections-month' },
+      { id: 'inventory.inspections-due', home: 'console', ability: 'inventory.inspection.record', component: 'InventoryInspectionsCard', urgency: 'info', count: 'inventory.inspections-soon' },
     ],
     // Five figures for Reports (INV-43): aggregates only.
     'core.measure': ['items', 'inspections-due', 'inspections-overdue', 'inspections-done', 'loans-out'].map(file => ({ id: `inventory.${file}`, file })),

@@ -79,11 +79,17 @@ function colourOf(id: string): CalendarItem['colour'] {
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) % 7 // not-policy: seven colours for productions
   return (hash + 1) as CalendarItem['colour']
 }
-const STATES = {
-  draft: { label: t('core.states.draft'), edge: 'dashed' as const },
-  scheduled: { label: t('core.states.scheduled'), edge: 'solid' as const, usual: true },
-  cancelled: { label: t('core.states.cancelled'), edge: 'dotted' as const },
-  completed: { label: t('core.states.completed'), edge: 'solid' as const },
+const STATES: Record<Performance['state'], CalendarItem['state']> = {
+  draft: { label: t('core.states.draft'), edge: 'dashed' },
+  scheduled: { label: t('core.states.scheduled'), edge: 'solid', usual: true },
+  cancelled: { label: t('core.states.cancelled'), edge: 'dotted' },
+  completed: { label: t('core.states.completed'), edge: 'solid' },
+}
+// A performance on a day closed to performances says so in its state's word (C-13).
+const stateOf = (p: Performance) => {
+  const state = STATES[p.state]
+  if (!onClosedDay(p, data.value?.closures ?? [])) return state
+  return { label: state.usual ? t('core.calendar.on-closed-day') : t('core.calendar.state-on-closed-day', { state: state.label }), edge: state.edge }
 }
 const items = computed<CalendarItem[]>(() => [
   ...(data.value?.performances ?? []).map(p => ({
@@ -95,7 +101,7 @@ const items = computed<CalendarItem[]>(() => [
     endsAt: p.endsAt,
     column: p.spaceId,
     colour: colourOf(p.productionId),
-    state: STATES[p.state],
+    state: stateOf(p),
     to: `/console/programme/productions/${p.productionId}`,
   })),
   ...(data.value?.closures ?? []).map(c => ({

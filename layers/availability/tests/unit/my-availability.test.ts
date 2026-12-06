@@ -26,10 +26,10 @@ async function setup(data: Mine, query: Record<string, unknown> = {}, opts: { ph
 }
 
 describe('the days in view', () => {
-  it('shows the week from Monday on a wide screen', async () => {
+  it('shows a rolling week from the day asked on a wide screen, not the week from Monday', async () => {
     const { view } = await setup(mine(), { from: '2026-03-05' })
-    expect(view.query.value).toEqual({ from: '2026-03-02', to: '2026-03-08' })
-    expect(view.heading.value).toBe('2026-03-02..2026-03-08')
+    expect(view.query.value).toEqual({ from: '2026-03-05', to: '2026-03-11' })
+    expect(view.heading.value).toBe('2026-03-05..2026-03-11')
   })
 
   it('shows three days from the day asked on a phone', async () => {
@@ -45,9 +45,9 @@ describe('the days in view', () => {
   it('moves by the days shown', async () => {
     const wide = await setup(mine(), { from: '2026-03-05' })
     await wide.view.move(1)
-    expect(wide.replaced.at(-1)).toEqual({ from: '2026-03-09' })
+    expect(wide.replaced.at(-1)).toEqual({ from: '2026-03-12' })
     await wide.view.move(-1)
-    expect(wide.replaced.at(-1)).toEqual({ from: '2026-02-23' })
+    expect(wide.replaced.at(-1)).toEqual({ from: '2026-02-26' })
     const narrow = await setup(mine(), { from: '2026-03-05' }, { phone: true })
     await narrow.view.move(1)
     expect(narrow.replaced.at(-1)).toEqual({ from: '2026-03-08' })

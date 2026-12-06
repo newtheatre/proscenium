@@ -2,9 +2,9 @@
      with the items going. Approved and promised in one step; a clash names each item in the way. -->
 <script setup lang="ts">
 const { t } = useT()
-const { data } = await useAPI<{ lending: { id: string, name: string }[] }>('/api/inventory/loans', { key: 'inventory:loans' })
+const { data } = await useAPI<{ lending: { id: string, name: string }[], loanDays: number }>('/api/inventory/loans', { key: 'inventory:loans' })
 const lending = computed(() => data.value?.lending ?? [])
-const { form, refusal, itemItems, kindItems, clashes, addScanned, send } = useLendForm(lending)
+const { form, refusal, itemItems, kindItems, clashes, addScanned, send } = useLendForm(lending, computed(() => data.value?.loanDays))
 const lendForm = useFormRef('lendForm')
 const departmentItems = computed(() => lending.value.map(d => ({ value: d.id, label: d.name })))
 const toast = useToast()

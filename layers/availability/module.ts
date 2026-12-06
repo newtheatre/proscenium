@@ -89,8 +89,9 @@ export default defineModule({
     'productions.workspace-tab': [{ id: 'availability.availability', ability: 'signed-in', component: 'AvailabilityWorkspaceTab', order: 40 }],
     'core.navigation': [
       { id: 'availability.mine', menu: 'members', to: '/members/availability', icon: 'i-lucide-calendar-check', order: 45, count: 'availability.asked' },
-      { id: 'availability.find', menu: 'members', to: '/members/find-a-time', icon: 'i-lucide-calendar-search', ability: 'availability.find.use', order: 46 },
-      { id: 'availability.requests', menu: 'members', to: '/members/find-a-time/requests', icon: 'i-lucide-send', ability: 'availability.request.send', order: 47 },
+      // One entry for asking people when they are free: Find a time sends whoever may only send requests to them.
+      { id: 'availability.find', menu: 'members', to: '/members/find-a-time', icon: 'i-lucide-calendar-search', ability: ['availability.find.use', 'availability.request.send'], order: 46 },
+      { id: 'availability.requests', menu: 'members', to: '/members/find-a-time/requests', icon: 'i-lucide-send', ability: 'availability.request.send', order: 47, unlisted: true },
     ],
     // Requests waiting for the person's answer, on the members' home and as the menu's count.
     'core.count': [{ id: 'availability.asked', file: 'asked' }],
