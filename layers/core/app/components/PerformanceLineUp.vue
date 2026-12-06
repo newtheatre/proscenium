@@ -120,13 +120,6 @@ async function place(from: number, to: number) {
   const ok = await act(() => $api(`${base.value}/${item!.id}/move` as string, { method: 'PUT', body: { after } }))
   if (ok) moved.value = t('core.line-up.moved', { name: item!.name, place: to + 1, total: list.length })
 }
-function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undefined {
-  const by = handleKeyMove(event)
-  if (!by) return
-  event.preventDefault()
-  const id = items.value[index]!.id
-  return moveKeepingFocus(id, () => place(index, index + by))
-}
 const actions = (item: Item, i: number): DropdownMenuItem[][] => [
   [{ label: t('core.line-up.edit'), icon: 'i-lucide-pencil', onSelect: () => start(item) }],
   [
@@ -193,7 +186,6 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
                   class="cursor-grab touch-none"
                   :label="t('core.line-up.drag', { name: item.name })"
                   aria-describedby="line-up-order-help"
-                  @keydown="onHandleKey($event, i)"
                 />
               </template>
               <StatusBadge
