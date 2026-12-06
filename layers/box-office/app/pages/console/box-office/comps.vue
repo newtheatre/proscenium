@@ -68,6 +68,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
                 <span class="inline-flex flex-wrap gap-2">
                   <UButton
                     size="sm"
+                    variant="outline"
                     loading-auto
                     :disabled="busy === r.id"
                     :label="t('box-office.comps.approve.button')"
