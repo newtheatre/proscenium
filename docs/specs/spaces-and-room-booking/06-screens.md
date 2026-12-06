@@ -125,7 +125,7 @@ A bookable's Record page has four tabs:
 
 ### Purposes
 
-A List page in tier order, with drag or keyboard reordering inside a tier. A purpose's page: name, description, tier, who it is open to, whether it needs a production, approval, the three limits (each "use the site setting" or a value), may repeat, can be bumped. Changing the tier states plainly: "Bookings already made keep their priority." A purpose in use is retired, never deleted.
+A List page in tier order, with drag or keyboard reordering inside a tier. A purpose's page (`/admin/modules/spaces/purposes/<id>`, and `/new` to add one; the form is too long for a panel): name, description, tier, who it is open to, whether it needs a production, approval, the three limits (each "use the site setting" or a value), may repeat, can be bumped; then the rooms and resources that take it, each with any approval of its own and a link to its Purposes tab. Changing the tier states plainly: "Bookings already made keep their priority." A purpose in use is retired, never deleted.
 
 ### Settings
 

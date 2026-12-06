@@ -173,7 +173,7 @@ Integration tests: `booking.test.ts` ("withdraws a suspended booker's open reque
 - **Requests.** Each row's Confirm is a soft button, so the queue has no competing solid buttons, and Confirm and Decline name the request to a screen reader. The empty queue says what waits there.
 - **Rooms and resources.** Lists sit flush in their cards. A bookable space's row is its link, with no menu repeating it; an archived one keeps Open in its menu. With no spaces and no resources, only the empty state shows. The add dialog (`SpacesNewBookableDialog`) has Cancel.
 - **A bookable's page.** The details form (`SpacesBookableDetails`) and the opening hours (`SpacesBookableHours`, over `shared/hours.ts`) are components with their own refusals; a refusal to pause or archive shows above the tabs. The midnight note shows only while hours are being set.
-- **Purposes.** Each tier's list sits flush in its card. The purpose dialog (`SpacesPurposeDialog`) puts its limits under a "Limits and rules" heading and has Cancel.
+- **Purposes.** Each tier's list sits flush in its card. The purpose form puts its limits under a "Limits and rules" heading and has Cancel (a page of its own since 6 December, below).
 
 ## Screens after the UI pass, 5 December 2026
 
@@ -200,3 +200,11 @@ Integration tests: `booking.test.ts` ("withdraws a suspended booker's open reque
 - **Counts count a series once (rule A7).** The console's Requests count and the home card's figure (`spaces.requests-waiting`), the home card's three soonest, and the daily `spaces.requests-waiting` reminder each count a series once, however many of its dates wait.
 
 Integration tests: `approval.test.ts` ("undoes a plain confirm before the booker is told…", and the confirm, outside-room and new-request tests, which check where each message leads) and `series.test.ts` ("sends a whole series for a decision…", which counts the series once). Unit tests: `deciding.test.ts`.
+
+## A purpose as a page (the UI review's proposal, Matt's approval), 6 December 2026
+
+- **A purpose's page.** Purposes' "Add a purpose" opens `/admin/modules/spaces/purposes/new`, and a row's Edit opens `/admin/modules/spaces/purposes/<id>`, in place of the dialog: the fields (`SpacesPurposeForm`) under two headings, "What it is and who decides" and "Limits and rules", with Save and Cancel; saving returns to Purposes. Below the form, an existing purpose lists the rooms and resources that take it (every one not archived whose Purposes tab does not turn it off), each with its own approval when it has one, "Paused" when paused, and a link to that room's Purposes tab.
+- **`GET /api/spaces/purposes/<id>`** (`spaces.purpose.manage`) answers `{ purpose, fallbacks, requirementChoices, rooms }`, where each room is `{ bookableId, name, kind, state, here }`; an unknown id refuses `spaces.purpose.not-found` (404). The list's answer is unchanged; its limits now come from the same `purposeFallbacks()`.
+
+Tests: integration `setup.test.ts` ("reads one purpose for its own page…"); browser `spaces-purposes.spec.ts`.
+
