@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WeekCall } from '../../shared/week'
 import { useRehearsalsWeek } from '../../app/composables/useRehearsalsWeek'
+import { callHeading } from '../../app/utils/callHeading'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -12,6 +13,7 @@ async function setup(query: Record<string, string | string[]> = {}, calls: WeekC
   const route = reactive({ query: { ...query } as Record<string, unknown> })
   const replaced: Record<string, unknown>[] = []
   vi.stubGlobal('computed', computed)
+  vi.stubGlobal('callHeading', callHeading)
   vi.stubGlobal('useT', () => ({ t: (key: string) => key }))
   vi.stubGlobal('useDates', () => ({ zone: ref('Europe/London'), range: (a: string, b: string) => `${a}..${b}`, toLocal: (ms: number) => `2026-03-0${ms / 1000}T10:00` }))
   vi.stubGlobal('useRoute', () => route)
