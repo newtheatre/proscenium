@@ -374,7 +374,7 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
   - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
   - Neither ever says how they voted. Every read goes through the account's scope.
 - **Screen 11** (`/account/elections`) shows its lists under headings, what waits on the person first:
-  - "Asked to support", each request with Answer;
+  - "Asked to support", each request a row that opens it (screen 5) to be answered, with no button of its own beside it (Matt, 6 December 2026);
   - "Your nominations", each named by its contest, with Accept and Decline while it awaits acceptance;
   - "Open to you", with Vote or Stand;
   - "Where you have voted".
