@@ -56,11 +56,10 @@ const waitingBadge = (w: Waiting) => ({ label: t(`companies.waiting.${w}`), tone
           :action="{ label: t('companies.navigation.companies.label'), to: '/console/companies' }"
         />
         <template v-else>
-          <EmptyState
+          <NoMatches
             v-if="!matching.length"
-            icon="i-lucide-search-x"
             :title="t('companies.engagements.no-match', { search: search.trim() })"
-            :action="{ label: t('companies.clear-search'), icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: clearSearch }"
+            @clear="clearSearch"
           />
           <RecordList
             v-if="live.length"

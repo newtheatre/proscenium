@@ -292,6 +292,13 @@ an icon that opens into a search box. Bind its `v-model:open` and, while it is o
 primary button `:ui="{ label: open ? 'max-sm:sr-only' : '' }"`, so on a phone the button drops to
 its icon and both stay on one row. Archived or finished records go below the others under a
 `CollapsibleDivider` (label and count, closed until opened), so the list shows what is current.
+Keep the words in the address with `useSearchInAddress()` (`search` for the box's `v-model`,
+`searching` for its `open`, and `clearSearch`), and when nothing matches show `NoMatches` with the
+module's own sentence ("No company matches “Arden”.") and `@clear="clearSearch"`; it offers "Clear
+the search", or "Clear the filters" with `filtered`. A filter, tab or view a page keeps in the
+address itself is `useQueryParam(key, { fallback, allowed })`: the fallback leaves the key out of
+the address and a value not in `allowed` reads as the fallback. A list built with `PageList` already
+keeps all of these.
 
 ## Calling the API, layouts and moving between pages
 
