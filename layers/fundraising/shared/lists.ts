@@ -23,7 +23,7 @@ export const donationsList = defineList('fundraising.donations', {
     fund: { label: 'Fund' },
     channel: { label: 'How given' },
     received: { label: 'Received', sort: 'received' },
-    amount: { label: 'Amount', sort: 'amount' },
+    amount: { label: 'Amount', sort: 'amount', figure: true },
     giftAid: { label: 'Gift Aid' },
     state: { label: 'State' },
   },
