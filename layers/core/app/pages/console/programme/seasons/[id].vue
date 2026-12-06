@@ -61,6 +61,7 @@ const primary = computed(() => ({ label: t('core.seasons.edit-season'), to: `/co
             <RecordList
               v-if="productions.length"
               :label="t('core.season.productions')"
+              flush
             >
               <RecordListItem
                 v-for="p in productions"

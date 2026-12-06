@@ -5,6 +5,7 @@ import { stubApp } from '../../../../tests/unit/app-stubs'
 import type { TaskPage, TaskRow } from '../../shared/productions'
 import type { ShowReportView } from '../../shared/show-reports'
 import { useTaskList } from '../../app/composables/useTaskList'
+import { useMyTasks } from '../../app/composables/useMyTasks'
 import { useShowReport } from '../../app/composables/useShowReport'
 import { useLiveShowReport } from '../../app/composables/useLiveShowReport'
 import { ruleChoices, ruleLabel } from '../../app/utils/taskRules'
@@ -20,8 +21,9 @@ describe('useTaskList', () => {
   const page = { tasks: [task('poster', { kind: 'milestone' }), task('lights', { mine: true, ownerName: 'Ada' }), task('flyers', { state: 'done' })] } as TaskPage
 
   it('filters by view and search and counts each view', async () => {
-    stubApp(page)
+    stubApp({ ...page, canManage: true })
     const list = await useTaskList(() => 'prd_1')
+    expect(list.view.value).toBe('open')
     expect(list.tasks.value.map(x => x.id)).toEqual(['poster', 'lights'])
     expect(list.counts.value).toEqual({ open: 2, mine: 1, milestones: 1, done: 1 })
     list.view.value = 'mine'
@@ -33,6 +35,13 @@ describe('useTaskList', () => {
     list.view.value = 'open'
     list.search.value = ' ada '
     expect(list.tasks.value.map(x => x.id)).toEqual(['lights'])
+  })
+
+  it('starts somebody who works tasks but does not run the production on their own', async () => {
+    stubApp({ ...page, canManage: false })
+    expect((await useTaskList(() => 'prd_1')).view.value).toBe('mine')
+    stubApp({ tasks: [task('poster')], canManage: false } as TaskPage)
+    expect((await useTaskList(() => 'prd_1')).view.value).toBe('open')
   })
 
   it('filters by department, owner and due, counts the filters on and clears them (PD-14)', async () => {
@@ -75,6 +84,22 @@ describe('useTaskList', () => {
     await list.toggle(page.tasks[2]!)
     expect(app.toasts.at(-1)).toMatchObject({ title: 'No', description: 'Ask', color: 'error' })
     expect(app.refreshes.count).toBe(4)
+  })
+})
+
+describe('useMyTasks', () => {
+  it('gathers my open tasks across productions, soonest first, flags the overdue and ticks in the right production (S13)', async () => {
+    const pages: Record<string, unknown> = {
+      '/api/productions/prd_a/tasks': { today: '2027-03-01', tasks: [task('set', { mine: true, dueOn: '2027-03-09' }), task('other', { dueOn: '2027-02-01' }), task('old', { mine: true, state: 'done' })] },
+      '/api/productions/prd_b/tasks': { today: '2027-03-01', tasks: [task('poster', { mine: true, dueOn: '2027-02-20' }), task('undated', { mine: true })] },
+    }
+    const app = stubApp({}, { reply: path => pages[path], fail: path => path.includes('prd_gone') ? { reason: 'Gone' } : undefined })
+    vi.stubGlobal('useAsyncData', async (_key: string, load: () => Promise<unknown>) => ({ data: ref(await load()), status: ref('success'), error: ref(null), refresh: async () => {} }))
+    const productions = [{ id: 'prd_a', title: 'A', slug: 'a' }, { id: 'prd_b', title: 'B', slug: 'b' }, { id: 'prd_gone', title: 'C', slug: 'c' }]
+    const mine = await useMyTasks(() => productions, 'test')
+    expect(mine.tasks.value.map(x => [x.task.id, x.production.id, x.overdue])).toEqual([['poster', 'prd_b', true], ['set', 'prd_a', false], ['undated', 'prd_b', false]])
+    await mine.tick(mine.tasks.value[1]!)
+    expect(app.calls.at(-1)).toMatchObject({ path: '/api/productions/prd_a/tasks/set/tick', options: { body: { to: 'done' } } })
   })
 })
 
