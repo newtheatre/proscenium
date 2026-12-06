@@ -35,7 +35,7 @@ _Diagram in the source doc: who may approve a claim · C1 to C5_
 
 ### Late claims
 
-An item whose `spent_on` is older than `budgets.claims.late-after` when submitted is marked late on the approver's screen. It is not refused: a theatre decides. A claim that names no spending request when its total is above `budgets.requests.expected-above` (unset by default) is marked "not asked first".
+An item whose `spent_on` is older than `budgets.claims.late-after` when submitted is marked late on the approver's screen. It is not refused: a theatre decides. A claim that names no spending request when its total is above `budgets.requests.expected-above` (unset by default) is marked "not asked first". A claim against a funding award is never marked: the award is its own permission to spend.
 
 ## What a claim posts
 

@@ -380,13 +380,13 @@ export function changed() {
   return { code: 'budgets.claim.changed', reason: 'This claim has just changed. Look again.' }
 }
 
-/** Marks for the approver (BC-28): items spent long before submission, and a large claim nobody asked about first. */
+/** Marks for the approver (BC-28): items spent long before submission, and a large claim nobody asked about first (an award is its own permission). */
 export async function marksOf(claim: Claim, items: readonly Item[]): Promise<{ lateItems: string[], notAskedFirst: boolean }> {
   const lateAfter = await useSetting('budgets.claims.late-after') as number
   const cutoff = await localDate((claim.submittedAt ?? nowMs()) - lateAfter * SECOND)
   const expected = await useSetting('budgets.requests.expected-above') as number | null
   return {
     lateItems: items.filter(i => i.spentOn < cutoff).map(i => i.id),
-    notAskedFirst: expected !== null && !claim.requestId && claim.totalMinor > expected,
+    notAskedFirst: expected !== null && !claim.requestId && !claim.awardId && claim.totalMinor > expected,
   }
 }
