@@ -17,3 +17,14 @@ A documentation check on 1 December 2026 compared the names in parts 3 to 7 with
 - **The till's split plan.** Who pays for each item stays a radio group per item, one button per person; the chosen person is a soft fill rather than a solid primary button, so a long split is not a column of solid buttons beside the one Pay.
 - **Out of use, folded away (UI review proposal, approved 6 December 2026).** Ledger accounts lists each kind's accounts in use, then a "Retired (n)" divider, closed until opened, with the retired ones; Tax codes lists the codes on offer, then a "Not offered (n)" divider with the stopped ones. Nothing else about either screen changes.
 - **A kind of posting inside a sentence.** Each posting kind has a catalogue word for a label (`finance.screens.ledger.kinds.*`, "Provider fee") and one for inside a sentence (`finance.screens.ledger.kind-in-sentence.*`, "provider fee"), read through `useFinanceWords()`. The Ledger's reverse question ("Reverse the provider fee of 3 Dec?") and the caption of a posting's entries use the second, so no screen lowercases a translated label.
+
+## Screen parts
+
+The till (`PaymentsTill.vue`) is split into parts that share one composable, `usePaymentsTill`, which the till provides and its parts inject. Nothing it does changed in the split.
+
+- **Where and when it sells** is `usePaymentsTillSession`: the open session, the place a sale opens it at, and moving it. The strip above the panels is `PaymentsTillSessionStrip`.
+- **The basket** is `usePaymentsTillBasket`: the panels, what each holds, the pricing given to them, the server's total after a pause, and the receipt's groups. The receipt is `PaymentsTillReceipt`, beside the panels on a wide screen and in the foot bar's sheet (`PaymentsTillFootBar`) on a narrow one.
+- **Splitting by item** is `usePaymentsTillSplit`, shown by `PaymentsTillSplitPlan` and `PaymentsTillPeople`.
+- **The sale** is `usePaymentsTillSale`: making it, keeping it on this device, asking how it stands, picking it up again and ending it.
+- **Taking a payment** is `usePaymentsTillPayment`: the ways to pay, cash tendered, a reader, cancelling and giving back. The step is `PaymentsTillPayment`.
+- **Linked tills** are `usePaymentsTillLink`: the device room, the shared sale, joining another person's till and noticing the link was lost. Its warnings are `PaymentsTillAlerts`.

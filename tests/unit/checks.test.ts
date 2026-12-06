@@ -109,6 +109,23 @@ describe('figure help (REP-17)', () => {
   })
 })
 
+describe('names of record kinds', () => {
+  const registry = { settings: new Map(), settingRules: new Map(), abilities: new Map(), settingPages: new Map(), records: new Map([['x-tally.count', { module: 'x-tally', decl: {} }]]) }
+  const problems = (strings: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'records-'))
+    mkdirSync(join(root, 'i18n'), { recursive: true })
+    writeFileSync(join(root, 'i18n', 'en-GB.json'), JSON.stringify({ 'x-tally.module.name': 'Tally', 'x-tally.module.description': 'Counts', ...strings }, null, 2))
+    return checkTranslations([{ found: { root: relative(ROOT, root) }, manifest: { id: 'x-tally' }, handlers: {} } as any], registry)
+  }
+
+  it('lets a module name a kind of record it declares, for the audit log', () => {
+    expect(problems({ 'x-tally.records.count': 'Count' })).toEqual([])
+  })
+  it('refuses a name for a kind of record nobody declares', () => {
+    expect(problems({ 'x-tally.records.tally': 'Tally' }).join('\n')).toContain('"x-tally.records.tally" is not used by any declaration')
+  })
+})
+
 describe('counts of changed rows', () => {
   it('allows a test against nought and refuses an exact count', async () => {
     const { exactChangeCounts } = await import('../../scripts/checks/source')

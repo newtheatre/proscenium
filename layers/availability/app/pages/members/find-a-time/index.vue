@@ -10,6 +10,8 @@ const { t } = useT()
 const dates = useDates()
 const f = await useFindATime()
 const { options, choices, found, refusal, searching, shown, picked } = f
+// The menu's one entry for asking when people are free: someone who may only send requests is sent there.
+if ((options.error.value as { statusCode?: number } | null)?.statusCode === 403) await navigateTo('/members/find-a-time/requests', { replace: true })
 const words = usePollWords()
 const sent = await useAPI<{ polls: PollRow[] }>('/api/availability/polls/sent', { key: 'availability:polls-sent' })
 const sending = ref(false)
@@ -47,6 +49,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
   >
     <template #primary>
       <UButton
+        v-if="options.data.value?.requests"
         to="/members/find-a-time/requests"
         icon="i-lucide-send"
         color="neutral"

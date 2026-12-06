@@ -73,6 +73,7 @@ const facts = computed(() => {
             :kinds="d.kinds"
             :people="breakdown.people.value"
             :units="d.units"
+            :members-of="breakdown.membersOf"
           />
         </PageSection>
         <PageSection

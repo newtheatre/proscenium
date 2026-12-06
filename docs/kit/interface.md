@@ -166,13 +166,16 @@ bordered list of records. Use these two for headings and lists; do not hand-buil
 holds what belongs under it (a short form, a detail). A row that is a link takes a second link or a
 button in its `trailing` slot, which is drawn beside the link and never inside it; `label` gives the
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
-with the name when the description runs to several lines. A row with `@select` and no `to` is a
+with the name when the description runs to several lines. On a narrow screen what the row ends with
+(a badge, a count) wraps under the name, but a `RowActions` in it stays on the first line, at the end. A row with `@select` and no `to` is a
 button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
 nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
 `flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
 or bottom only where it is the first or last thing in the card, so a line or an alert above it keeps
 its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
-sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
+sit in one card. Rows in headed groups inside one card (a team by department, warnings by kind) are
+one **RecordListGroup** (`title`) each: a small heading, then a flush list it names, with no wrapper
+between them and the card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
 holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
 needs someone: its value is coloured, marked with a shape and read out as needing attention. **FieldGroup** (`title`, `description`, `first`) is a
@@ -343,7 +346,8 @@ the server for actions and sources when it is first opened, not on every page.
 - `core.search-source` (data point): `{ id, record, ability, route, shells }`. `route` is an `/api/`
   route taking `?q=` and returning `{ ids: string[] }`; the palette resolves the ids to titles and
   addresses through that type's `core.record-resolver`, so every kind of record looks the same. The
-  type's name is `<module>.records.<name>`.
+  type's name is `<module>.records.<name>`, singular ("Gift"). A module may name any record kind it
+  declares the same way, which the audit log and Fact pins use too.
 - Settings search (UI-15) sits above every generated settings page and in the palette. Every word
   typed must appear in a setting's label or help text; label matches come first; a result opens the
   page with the setting highlighted (`?setting=<key>`). Settings on pages the viewer may not open,
@@ -397,7 +401,9 @@ the server for actions and sources when it is first opened, not on every page.
   absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
-  failed load says so with Try again (a refusal says the history is not available to you). The
+  failed load says so with Try again (a refusal says the history is not available to you). Two or more
+  changes by the system in a row fold into one line, "The system made 8 changes", which opens to list
+  them, so a person's change is not buried among the follow-on work (`RecordHistory`). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
   whole record must hear, such as a `RefusalNotice` for its primary action. A notice
   whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.
@@ -477,7 +483,13 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
   sets a code or an address in a fixed-width face; `copy-label` words the button ("Copy link").
   Do not write `navigator.clipboard` and a "Copied" flag by hand for this.
 - `RowActions`: the ellipsis menu a row or a record ends with. It takes `items` and a `label`
-  ("Actions for Hamlet") and draws nothing when there are no items.
+  ("Actions for Hamlet") and draws nothing when there are no items. An item that cannot be chosen
+  now stays in the menu with a `reason` ("It is taken, so it cannot be deleted."): it is disabled and
+  the reason is drawn under its label, so the person is told why rather than finding it missing.
+- **A link to a page the person may not open.** Offer it only where it will open:
+  `useViewer().opens('/admin/vocabularies/…')` answers from the navigation entries the server gave the
+  person (an entry's own page and those below it; a shell's home covers only itself). No component tests
+  a role or an ability in the browser.
 - **Right-click menus.** A row's right-click menu is its ellipsis menu, never a second list: a
   `RowActions` inside a `RecordListItem` (or a `SortableRow`) tells the row its items, and the row
   offers the same ones on a right click, followed by "Open in a new tab" where the row is a link.
@@ -578,7 +590,11 @@ item is dropped on another day of the week; the page does the moving and must of
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
 who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
-heading in the day view, such as Room bookings' link to book that room on that day.
+heading in the day view, such as Room bookings' link to book that room on that day. `legend` (a
+list of `{ colour, label }`) draws a one-line key to the colours above the calendar wherever a colour
+means something on its own, such as Rehearsals' red for a room still to settle. Its own words ("Free"
+in an empty column, "All day", "3 more", the day view's column menu, and "Nothing in this period."
+when no `empty` is given) come from `core.calendar.*`.
 
 Four rules:
 

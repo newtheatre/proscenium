@@ -12,6 +12,7 @@ import givePost from '../../server/api/fundraising/give/index.post'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import mineGet from '../../server/api/fundraising/mine/index.get'
 import cancelPost from '../../server/api/fundraising/mine/declarations/[id]/cancel.post'
+import declarePost from '../../server/api/fundraising/mine/declarations/index.post'
 import hidePost from '../../server/api/fundraising/mine/gifts/[id]/hide-amount.post'
 import givingGet from '../../server/api/fundraising/accounts/[id]/giving.get'
 
@@ -21,6 +22,7 @@ const handle = server({
   'POST /api/fundraising/give/:token/pay': payPost,
   'GET /api/fundraising/mine': mineGet,
   'POST /api/fundraising/mine/declarations/:id/cancel': cancelPost,
+  'POST /api/fundraising/mine/declarations': declarePost,
   'POST /api/fundraising/mine/gifts/:id/hide-amount': hidePost,
   'GET /api/fundraising/accounts/:id/giving': givingGet,
 })
@@ -41,16 +43,17 @@ async function commit(write: (unit: ReturnType<ReturnType<typeof createUnit>['vi
   })
 }
 
-async function give(body: Record<string, unknown>): Promise<string> {
-  const started = await req('POST', '/api/fundraising/give', { amountMinor: 1500, ...body }, donor)
+async function give(body: Record<string, unknown>, who: Who = donor): Promise<string> {
+  const started = await req('POST', '/api/fundraising/give', { amountMinor: 1500, ...body }, who)
   expect(started.status, JSON.stringify(started.body)).toBe(200)
-  const paying = await req('POST', `/api/fundraising/give/${started.body.token}/pay`, {}, donor)
+  const paying = await req('POST', `/api/fundraising/give/${started.body.token}/pay`, {}, who)
   await inContext(() => recordAnswer(paying.body.attemptId, { state: 'succeeded', providerRef: `cc_${paying.body.attemptId}` }, { kind: 'poll' }))
   const hash = await inContext(() => linkTokens.hash(started.body.token))
   return (await rows<{ id: string }>('SELECT id FROM fundraising_donations WHERE link_hash = ?', hash))[0]!.id
 }
 
 let first = ''
+let version = 0
 beforeAll(async () => {
   setClock(NOV_24)
   await saveKey('CORE_TURNSTILE_SECRET_KEY', null)
@@ -64,7 +67,7 @@ beforeAll(async () => {
     await changeSetting(unit, 'fundraising.gift-aid.hmrc-reference', 'AB12345', { confirm: true })
   })
   await commit(unit => changeSetting(unit, 'fundraising.gift-aid.enabled', true, { confirm: true }))
-  const version = (await inContext(() => currentPolicyVersion('gift-aid')))!.number
+  version = (await inContext(() => currentPolicyVersion('gift-aid')))!.number
   first = await give({ giftAid: { firstName: 'Ada', lastName: 'Lovelace', house: '12', postcode: 'NG7 2RD', scope: 'enduring', wordingVersion: version } })
 })
 
@@ -78,6 +81,35 @@ describe('your giving (A1)', () => {
     expect((await req('GET', '/api/fundraising/mine', undefined, stranger)).body.gifts).toEqual([])
     expect(await inContext(() => countMine.value(donor))).toBe(2)
     expect(await inContext(() => countMine.value(stranger))).toBe(0)
+  })
+})
+
+describe('adding Gift Aid from Your giving (FR-23a, ruling 12)', () => {
+  const declaring = (scope: 'single' | 'enduring' = 'enduring') => ({ firstName: 'Grace', lastName: 'Hopper', house: '3', postcode: 'ng1 5ab', scope, wordingVersion: version })
+
+  it('makes an enduring declaration on the donor\'s received gifts without giving again, and covers them', async () => {
+    const giver = person([])
+    await give({}, giver)
+    await give({ amountMinor: 2500 }, giver)
+    const before = await req('GET', '/api/fundraising/mine', undefined, giver)
+    expect(before.body.declare).toEqual({ offer: expect.objectContaining({ version }), gifts: 2 })
+    expect((await req('POST', '/api/fundraising/mine/declarations', declaring('single'), giver)).body.code).toBe('fundraising.gift-aid.enduring-only')
+    const made = await req('POST', '/api/fundraising/mine/declarations', declaring(), giver)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const after = await req('GET', '/api/fundraising/mine', undefined, giver)
+    expect(after.body.declare).toBeNull()
+    expect(after.body.declarations).toEqual([expect.objectContaining({ kind: 'enduring', coversFrom: '2022-04-06', postcode: 'NG1 5AB', endsOn: null })])
+    expect(after.body.gifts.map((g: { giftAid: string }) => g.giftAid)).toEqual(['eligible', 'eligible'])
+    expect(await rows('SELECT method, donation_id FROM fundraising_declarations WHERE account_id = ?', giver.accountId)).toEqual([{ method: 'online', donation_id: null }])
+    expect((await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.declaration-confirmed' AND account_id = ?", giver.accountId)).length).toBe(1)
+    expect((await req('POST', '/api/fundraising/mine/declarations', declaring(), giver)).body.code).toBe('fundraising.gift-aid.nothing-to-cover')
+  })
+
+  it('refuses someone with no received gift for it to cover, as an online declaration needs one', async () => {
+    const nobody = person([])
+    expect((await req('GET', '/api/fundraising/mine', undefined, nobody)).body.declare).toBeNull()
+    expect((await req('POST', '/api/fundraising/mine/declarations', declaring(), nobody)).body.code).toBe('fundraising.gift-aid.nothing-to-cover')
+    expect(await rows('SELECT 1 FROM fundraising_declarations WHERE account_id = ?', nobody.accountId)).toEqual([])
   })
 })
 
