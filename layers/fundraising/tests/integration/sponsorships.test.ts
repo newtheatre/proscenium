@@ -139,6 +139,22 @@ describe('Part 3 by task, and S2', () => {
     setClock(NOV_29)
   })
 
+  it('starts a whole season of sponsorships in one run, and reminds them all in the next', async () => {
+    const ids: string[] = []
+    for (let i = 0; i < 30; i++) {
+      const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2027-06-01', endsOn: '2027-07-31' }))).body.sponsorshipId
+      await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+      ids.push(id)
+    }
+    setClock(Date.UTC(2027, 5, 1, 12))
+    await runTerms()
+    expect((await Promise.all(ids.map(stateOf))).every(s => s === 'active')).toBe(true)
+    setClock(Date.UTC(2027, 5, 2, 12))
+    await runTerms()
+    setClock(NOV_29)
+    expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.sponsorship-renewal-due' AND subject_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids))).toHaveLength(30)
+  })
+
   it('renews as a new linked row with the same length and benefits, once', async () => {
     const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2026-09-01', endsOn: '2027-08-31' }))).body.sponsorshipId
     expect((await req('POST', `/api/fundraising/sponsorships/${id}/renew`, {})).body.code).toBe('fundraising.sponsorship.wrong-state')

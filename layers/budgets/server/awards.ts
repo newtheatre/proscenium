@@ -4,7 +4,7 @@
 // The company is an opaque Companies id, named through core.record-resolver so neither module imports the other.
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
-import { all, can, first, inAccountScope, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, inAccountScope, inOwnUnits, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
 import { previousDate } from '#kit/clock'
 import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
@@ -213,19 +213,17 @@ export async function closeLapsedAwards(unit: UnitView, on: string): Promise<voi
   const at = nowMs()
   // A claim made in time but not yet decided keeps its award open, so it can still be approved.
   const undecided = "NOT EXISTS (SELECT 1 FROM budgets_claims c WHERE c.award_id = budgets_awards.id AND c.state IN ('submitted', 'returned'))"
-  for (const { id } of await all<{ id: string }>(`SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ? AND ${undecided}`, on)) {
-    unit.add({ sql: `UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted' AND ${undecided}`, params: [at, at, id] })
-    unit.audit({ action: 'state', record: ['budgets.award', id], detail: { from: 'accepted', to: 'closed' } })
-  }
+  const lapsed = await all<{ id: string }>(`SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ? AND ${undecided}`, on)
+  if (!lapsed.length) return
+  unit.add({ sql: `UPDATE budgets_awards SET state = 'closed', closed_at = ?1, updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND state = 'accepted' AND ${undecided}`, params: [at, JSON.stringify(lapsed.map(a => a.id))] })
+  unit.audit(lapsed.map(({ id }) => ({ action: 'state' as const, record: ['budgets.award', id] as [string, string], detail: { from: 'accepted', to: 'closed' } })))
 }
 
 /** Reminds the contacts once of an offer still unanswered within budgets.awards.remind-before of its day to answer by (BC-39). */
-export async function remindUnanswered(unit: UnitView, on: string): Promise<void> {
+export async function remindUnanswered(on: string): Promise<void> {
   const until = await daysAfter(on, 'budgets.awards.remind-before')
-  for (const award of await listAwards()) {
-    if (award.state !== 'offered' || !award.respondBy || award.respondBy < on || award.respondBy > until) continue
-    await tellContacts(unit, award, award.respondBy, `award-reminder:${award.id}`)
-  }
+  const due = (await listAwards()).filter(a => a.state === 'offered' && a.respondBy && a.respondBy >= on && a.respondBy <= until)
+  await inOwnUnits(due, (unit, award) => tellContacts(unit, award, award.respondBy!, `award-reminder:${award.id}`), { event: 'budgets.award-reminder-failed', what: 'award' })
 }
 
 /** Offered or accepted awards on a budget's lines, which keep it from closing. */

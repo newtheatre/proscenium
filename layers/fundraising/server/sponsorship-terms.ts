@@ -1,6 +1,6 @@
 // Part 3 by task, daily: agreed sponsorships start, active ones end and unrenewed ones lapse on their
 // dates; S2 tells whoever looks after one, once, that its term is ending.
-import { all, dayInLanguage, first, nowMs, retentionSeconds, today, useSetting, type UnitView } from '#kit'
+import { all, dayInLanguage, first, nowMs, retentionSeconds, today, useSetting, type RecordRef, type UnitView } from '#kit'
 import { holdersOf, notify } from '#modules/core'
 import { sponsorships } from './db/schema'
 
@@ -12,11 +12,10 @@ const RENEWAL_AGREED = "EXISTS (SELECT 1 FROM fundraising_sponsorships r WHERE r
 type Move = { id: string, companyId: string | null }
 
 function move(unit: UnitView, rows: Move[], [from, to]: [string, string], at: number): void {
-  for (const s of rows) {
-    unit.add({ sql: 'UPDATE fundraising_sponsorships SET state = ?, updated_at = ? WHERE id = ? AND state = ?', params: [to, at, s.id, from] })
-    unit.audit({ action: 'state', record: ['fundraising.sponsorship', s.id], detail: { from, to } })
-    if (to === 'ended') unit.announce('fundraising.sponsorship.ended', { sponsorshipId: s.id, companyId: s.companyId }, { record: ['fundraising.sponsorship', s.id] })
-  }
+  if (!rows.length) return
+  unit.add({ sql: 'UPDATE fundraising_sponsorships SET state = ?1, updated_at = ?2 WHERE id IN (SELECT value FROM json_each(?3)) AND state = ?4', params: [to, at, JSON.stringify(rows.map(s => s.id)), from] })
+  unit.audit(rows.map(s => ({ action: 'state' as const, record: ['fundraising.sponsorship', s.id] as [string, string], detail: { from, to } })))
+  if (to === 'ended') for (const s of rows) unit.announce('fundraising.sponsorship.ended', { sponsorshipId: s.id, companyId: s.companyId }, { record: ['fundraising.sponsorship', s.id] })
 }
 
 export async function moveSponsorshipTerms(unit: UnitView): Promise<void> {
@@ -40,10 +39,11 @@ async function remindRenewals(unit: UnitView, day: string): Promise<void> {
       WHERE s.state = 'active' AND date(s.ends_on, '-' || ?2 || ' days') <= ?1 AND NOT ${RENEWED}`, day, notice)
   if (!due.length) return
   const managers = await holdersOf('fundraising.sponsorship.manage')
-  for (const s of due) {
-    const to = s.lookedAfterBy ? [s.lookedAfterBy] : managers
-    await notify(unit, 'fundraising.sponsorship-renewal-due', { to, variables: { sponsor: s.sponsorName, date: await dayInLanguage(s.endsOn) }, dedupeKey: `renewal:${s.id}`, subject: ['fundraising.sponsorship', s.id] })
-  }
+  const to = (await Promise.all(due.map(async (s) => {
+    const variables = { sponsor: s.sponsorName, date: await dayInLanguage(s.endsOn) }
+    return (s.lookedAfterBy ? [s.lookedAfterBy] : managers).map(accountId => ({ accountId, variables, dedupeKey: `renewal:${s.id}`, subject: ['fundraising.sponsorship', s.id] as RecordRef }))
+  }))).flat()
+  if (to.length) await notify(unit, 'fundraising.sponsorship-renewal-due', { to })
 }
 
 /** The contact on a finished sponsorship is anonymised once the retention has passed since its term ended. */
