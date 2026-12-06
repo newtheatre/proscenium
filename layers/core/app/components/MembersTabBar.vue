@@ -15,7 +15,8 @@ const { t } = useT()
 
 const shown = computed(() => props.sections.slice(0, SHOWN))
 const more = computed<DropdownMenuItem[]>(() => props.sections.slice(SHOWN).map(i => ({ label: t(i.label), icon: i.icon, to: i.to })))
-const tab = { base: 'min-h-(--proscenium-target-live) flex-1 flex-col justify-center gap-0.5 rounded-none text-xs', leadingIcon: 'size-5' }
+// Five tabs share a phone's width: a long label wraps onto two lines rather than pushing More off the screen.
+const tab = { base: 'min-h-(--proscenium-target-live) min-w-0 flex-1 basis-0 flex-col justify-center gap-0.5 rounded-none px-1 text-xs', label: 'line-clamp-2 whitespace-normal text-center leading-tight', leadingIcon: 'size-5' }
 </script>
 
 <template>

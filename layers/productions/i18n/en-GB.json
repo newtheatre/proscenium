@@ -539,6 +539,7 @@
   "productions.practice.note-action": "Stage left blue light flickered in act 1; check the cable.",
   "productions.report.house-is": "House: {count}",
   "productions.report.waiting": "Waiting to send",
+  "productions.report.submit-after-sending": "Submit once everything waiting to send has gone.",
   "productions.report.action-for-next-show": "Action for next show",
   "productions.navigation.live-report.label": "Show report",
   "productions.team.credited-title.one": "{count} person is credited but not on the team",

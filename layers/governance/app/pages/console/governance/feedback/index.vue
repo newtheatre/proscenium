@@ -9,8 +9,8 @@ import type { FeedbackState } from '../../../../../shared/governance'
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
-const state = ref<FeedbackState | 'all'>('all')
-const query = computed(() => ({ state: state.value === 'all' ? undefined : state.value }))
+const state = useListFilterInAddress('state', 'all')
+const query = computed(() => ({ state: (FEEDBACK_STATES as readonly string[]).includes(state.value) ? state.value : undefined }))
 const { data, status, error, refresh } = await useAPI<{ reports: FeedbackRow[] }>('/api/governance/feedback', { key: 'governance:feedback', query, watch: [query] })
 const forwarding = ref<FeedbackRow | null>(null)
 const forwardOpen = computed({ get: () => !!forwarding.value, set: (v) => { if (!v) forwarding.value = null } })
@@ -20,8 +20,10 @@ const stateItems = computed(() => [{ value: 'all', label: t('governance.feedback
 const stateName = computed(() => `${t('governance.feedback-queue.filter-state')}: ${stateItems.value.find(i => i.value === state.value)?.label ?? ''}`)
 const CLOSED: FeedbackState[] = ['done', 'dismissed']
 const showClosed = ref(false)
-const open = computed(() => (data.value?.reports ?? []).filter(r => !CLOSED.includes(r.state)))
-const closed = computed(() => (data.value?.reports ?? []).filter(r => CLOSED.includes(r.state)))
+// A state chosen shows its reports in one list; with all of them, done and dismissed fold away.
+const narrowed = computed(() => state.value !== 'all')
+const open = computed(() => (data.value?.reports ?? []).filter(r => narrowed.value || !CLOSED.includes(r.state)))
+const closed = computed(() => narrowed.value ? [] : (data.value?.reports ?? []).filter(r => CLOSED.includes(r.state)))
 async function forward(report: FeedbackRow, link: string) {
   if (await triage.move(report, 'forwarded', link)) forwarding.value = null
 }
@@ -48,8 +50,8 @@ async function forward(report: FeedbackRow, link: string) {
       <EmptyState
         v-if="!data?.reports.length"
         icon="i-lucide-message-square-warning"
-        :title="t('governance.feedback-queue.none.title')"
-        :description="t('governance.feedback-queue.none.description')"
+        :title="t(narrowed ? 'governance.feedback-queue.none-found' : 'governance.feedback-queue.none.title')"
+        :description="narrowed ? undefined : t('governance.feedback-queue.none.description')"
       />
       <div
         v-else
@@ -64,6 +66,7 @@ async function forward(report: FeedbackRow, link: string) {
             :key="r.id"
             :report="r"
             :items="triage.items(r)"
+            :muted="CLOSED.includes(r.state)"
           />
         </RecordList>
         <p

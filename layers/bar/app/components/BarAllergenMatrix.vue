@@ -24,7 +24,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
       class="min-h-0 overflow-auto overscroll-contain rounded-md border border-default print:max-h-none print:overflow-visible"
       :class="frame"
     >
-      <table class="w-max min-w-full border-separate border-spacing-0 text-sm">
+      <table class="w-max min-w-full border-separate print:w-full print:table-fixed border-spacing-0 text-sm print:text-xs print:leading-tight">
         <caption class="sr-only">
           {{ caption }}
         </caption>
@@ -32,7 +32,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
           <tr>
             <th
               scope="col"
-              class="sticky start-0 top-0 z-30 border-e border-b border-default bg-default p-2 text-start align-bottom font-medium"
+              class="sticky start-0 top-0 z-30 border-e border-b border-default bg-default p-2 text-start align-bottom font-medium print:w-52 print:px-1.5 print:py-1"
             >
               {{ t('bar.matrix.product') }}
             </th>
@@ -40,7 +40,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
               v-for="k in ALLERGENS"
               :key="k"
               scope="col"
-              class="sticky top-0 z-20 border-b border-default p-0.5 align-bottom"
+              class="sticky top-0 z-20 border-b border-default p-0.5 align-bottom print:px-0"
               :class="avoids(k) ? 'bg-elevated print:bg-default' : 'bg-default'"
             >
               <UButton
@@ -53,7 +53,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
                 :ui="{ label: 'max-h-36 whitespace-normal text-start leading-tight [writing-mode:vertical-rl] rotate-180' }"
                 @click="toggle(k)"
               />
-              <span class="hidden max-h-36 rotate-180 px-1.5 py-2 text-start text-sm leading-tight font-medium [writing-mode:vertical-rl] print:inline-block">{{ t(`bar.allergen.${k}`) }}</span>
+              <span class="hidden py-1 text-center text-[0.6rem] leading-tight font-medium print:block">{{ t(`bar.allergen.${k}`) }}</span>
             </th>
           </tr>
         </thead>
@@ -67,7 +67,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
               scope="colgroup"
               class="border-b border-default bg-muted p-0 text-start text-xs font-medium text-muted"
             >
-              <span class="sticky start-0 inline-block px-2 py-1.5">{{ section.heading }}</span>
+              <span class="sticky start-0 inline-block px-2 py-1.5 print:px-1.5 print:py-0.5">{{ section.heading }}</span>
             </th>
           </tr>
           <tr
@@ -77,7 +77,7 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
           >
             <th
               scope="row"
-              class="sticky start-0 z-10 w-36 min-w-36 border-e border-b border-default bg-default p-2 text-start align-top sm:w-48 sm:min-w-48 print:w-72 print:min-w-72"
+              class="sticky start-0 z-10 w-36 min-w-36 border-e border-b border-default bg-default p-2 text-start align-top sm:w-48 sm:min-w-48 print:w-52 print:min-w-52 print:px-1.5 print:py-0.5"
               :class="row.sub ? 'ps-6 font-normal text-muted' : 'font-medium'"
             >
               <span class="block">{{ row.name }}</span>
@@ -108,12 +108,12 @@ const ICONS = { error: 'i-lucide-octagon-alert', warning: 'i-lucide-triangle-ale
               >
                 <span
                   v-if="markOf(row, k) === 'contains'"
-                  class="inline-block size-3.5 rounded-full bg-error align-middle [print-color-adjust:exact]"
+                  class="inline-block size-3.5 rounded-full bg-error align-middle print:size-3 [print-color-adjust:exact]"
                   aria-hidden="true"
                 />
                 <span
                   v-else-if="markOf(row, k) === 'may-contain'"
-                  class="inline-block size-3.5 rounded-full border-2 border-warning align-middle"
+                  class="inline-block size-3.5 rounded-full border-2 border-warning align-middle print:size-3"
                   aria-hidden="true"
                 />
                 <span

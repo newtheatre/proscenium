@@ -30,7 +30,6 @@ async function send() {
 const writable = computed(() => !!data.value?.can.write && data.value.report?.state !== 'submitted')
 
 function addNote() {
-  if (!draft.body.trim()) return
   note({ departmentTermId: draft.departmentTermId ?? null, body: draft.body.trim(), action: draft.action })
   Object.assign(draft, { body: '', action: false })
 }
@@ -100,36 +99,47 @@ function addNote() {
               :description="x.waiting ? t('productions.report.waiting') : x.source === 'front-of-house' ? t('productions.report.from-front-of-house') : undefined"
             />
           </RecordList>
-          <div
+          <UForm
             v-if="writable"
+            :state="draft"
+            :validate="() => needs({ body: draft.body.trim() })"
             class="space-y-3"
+            novalidate
+            @submit="addNote"
           >
-            <USelect
-              v-model="draft.departmentTermId"
-              :items="departments"
-              :placeholder="t('productions.report.general')"
-              :aria-label="t('productions.report.department')"
-            />
-            <UTextarea
-              v-model="draft.body"
-              :rows="3"
-              maxlength="2000"
-              :placeholder="t('productions.report.about-the-show')"
-              :aria-label="t('productions.report.note')"
-            />
+            <UFormField
+              name="departmentTermId"
+              :label="t('productions.report.department')"
+            >
+              <USelect
+                v-model="draft.departmentTermId"
+                :items="departments"
+                :placeholder="t('productions.report.general')"
+              />
+            </UFormField>
+            <UFormField
+              name="body"
+              :label="t('productions.report.note')"
+              :help="t('productions.report.about-the-show')"
+            >
+              <UTextarea
+                v-model="draft.body"
+                :rows="3"
+                maxlength="2000"
+              />
+            </UFormField>
             <USwitch
               v-model="draft.action"
               :label="t('productions.report.action-for-next-show')"
             />
             <UButton
+              type="submit"
               block
               variant="outline"
               icon="i-lucide-plus"
               :label="t('productions.report.new-note')"
-              :disabled="!draft.body.trim()"
-              @click="addNote"
             />
-          </div>
+          </UForm>
           <RecordList
             v-if="d.notes.length || notes.length"
             :label="t('productions.report.notes-title')"
@@ -137,12 +147,14 @@ function addNote() {
             <RecordListItem
               v-for="n in d.notes"
               :key="n.id"
+              :icon="n.action ? 'i-lucide-circle-alert' : 'i-lucide-message-square'"
               :name="n.body"
               :description="[n.departmentName ?? t('productions.report.general'), n.action ? t('productions.report.action') : null].filter(Boolean).join(' · ')"
             />
             <RecordListItem
               v-for="n in notes"
               :key="n.id"
+              :icon="n.action ? 'i-lucide-circle-alert' : 'i-lucide-message-square'"
               :name="n.body"
               :description="t('productions.report.waiting')"
             />
@@ -166,6 +178,12 @@ function addNote() {
               :loading="busy"
               @click="send"
             />
+            <p
+              v-if="queue.count.value > 0"
+              class="text-sm text-muted"
+            >
+              {{ t('productions.report.submit-after-sending') }}
+            </p>
           </div>
         </div>
       </template>

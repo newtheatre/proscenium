@@ -175,6 +175,7 @@ const editAction = (a: ActionRow | null) => {
               v-if="d.actions.length"
               :actions="d.actions"
               :label="t('governance.meeting-record.tab.actions')"
+              flush
               :edit="manage"
               :close="manage"
               @edit="editAction"

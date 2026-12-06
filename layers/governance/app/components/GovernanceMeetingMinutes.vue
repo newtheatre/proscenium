@@ -47,6 +47,8 @@ async function download() {
       <div class="flex flex-wrap gap-2">
         <UButton
           :to="to"
+          color="neutral"
+          variant="outline"
           icon="i-lucide-file-text"
           :label="t('governance.minutes.open')"
         />

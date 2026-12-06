@@ -78,7 +78,10 @@ async function asked() {
           v-if="openClaims.length"
           :title="t('budgets.screens.claims.yours')"
         >
-          <RecordList :label="t('budgets.screens.claims.yours')">
+          <RecordList
+            :label="t('budgets.screens.claims.yours')"
+            flush
+          >
             <BudgetsMyClaimRow
               v-for="c in openClaims"
               :key="c.id"
@@ -90,7 +93,10 @@ async function asked() {
           v-if="openRequests.length"
           :title="t('budgets.screens.requests.yours')"
         >
-          <RecordList :label="t('budgets.screens.requests.yours')">
+          <RecordList
+            :label="t('budgets.screens.requests.yours')"
+            flush
+          >
             <BudgetsMyRequestRow
               v-for="r in openRequests"
               :key="r.id"

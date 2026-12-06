@@ -78,7 +78,10 @@ const nothing = (d: MyTraining) => !d.records.length && !d.places.length && !d.i
             v-if="d.places.length"
             :title="t('training.home.coming-up')"
           >
-            <RecordList :label="t('training.home.coming-up')">
+            <RecordList
+              :label="t('training.home.coming-up')"
+              flush
+            >
               <RecordListItem
                 v-for="p in d.places"
                 :key="p.id"
@@ -99,7 +102,10 @@ const nothing = (d: MyTraining) => !d.records.length && !d.places.length && !d.i
             v-if="d.inProgress.length"
             :title="t('training.home.going')"
           >
-            <RecordList :label="t('training.home.going')">
+            <RecordList
+              :label="t('training.home.going')"
+              flush
+            >
               <RecordListItem
                 v-for="c in d.inProgress"
                 :key="c.courseId"
@@ -130,7 +136,10 @@ const nothing = (d: MyTraining) => !d.records.length && !d.places.length && !d.i
                 :label="t('training.home.all-mine')"
               />
             </template>
-            <RecordList :label="t('training.home.held')">
+            <RecordList
+              :label="t('training.home.held')"
+              flush
+            >
               <RecordListItem
                 v-for="r in d.records"
                 :key="r.id"
