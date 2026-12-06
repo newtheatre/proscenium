@@ -29,6 +29,8 @@ with its SIL Open Font License beside it. `themeCss` writes the `@font-face` rul
 only, so a font nobody chose is never downloaded, and no page asks another site for a font. To offer
 another font, add its two files and `OFL.txt` under `public/fonts/<id>/`, an entry in `BRAND_FONTS` and
 its two option labels; only fonts whose licence allows self-hosting (OFL or similar) belong there.
+A browser keeps the files for a week (the `/fonts/**` route rule in `layers/core/nuxt.config.ts`), so
+replace a font under a new file name rather than changing a file in place.
 
 `/account /members /console /admin /live /book /sign-in /setup /api /files` are reserved. A page under a
 shell prefix is checked before it renders by `middleware/access.global.ts`, which asks
