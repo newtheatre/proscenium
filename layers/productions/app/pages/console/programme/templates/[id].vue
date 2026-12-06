@@ -1,5 +1,5 @@
-<!-- One production template (S11, PD-11): its name, the kind it is the default for, and its items in
-     order, dragged (or moved with the handle's arrow keys) into place. -->
+<!-- One production template (S11, PD-11): its name (Rename in the page's menu), the kind it is the default
+     for, and its items in order, dragged (or moved with the handle's arrow keys) into place. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { TemplateDetail, TemplateItemRow } from '../../../../../shared/productions'
@@ -76,6 +76,13 @@ async function remove(item: TemplateItemRow) {
   }
 }
 
+const renaming = ref(false)
+async function rename(name: string) {
+  await $api(`/api/productions/templates/${encodeURIComponent(id.value)}` as string, { method: 'PATCH', body: { name } })
+  toast.add({ title: t('productions.templates.renamed', { name }), color: 'success' })
+  await refresh()
+}
+
 const editing = ref<TemplateItemRow | null>(null)
 const dialog = ref(false)
 function edit(item: TemplateItemRow | null) {
@@ -105,7 +112,10 @@ const actions = (item: TemplateItemRow, i: number): DropdownMenuItem[][] => [
         :trail="[{ label: t('productions.navigation.templates.label'), to: '/console/programme/templates' }]"
       >
         <template #primary>
-          <PageActions :actions="[{ label: t('productions.templates.new-item'), icon: 'i-lucide-plus', onSelect: () => edit(null) }]" />
+          <PageActions
+            :actions="[{ label: t('productions.templates.new-item'), icon: 'i-lucide-plus', onSelect: () => edit(null) }]"
+            :menu="[{ label: t('productions.templates.rename'), icon: 'i-lucide-pencil', onSelect: () => { renaming = true } }]"
+          />
         </template>
         <div class="space-y-6">
           <PageSection :title="t('productions.templates.settings')">
@@ -178,6 +188,13 @@ const actions = (item: TemplateItemRow, i: number): DropdownMenuItem[][] => [
           </PageSection>
         </div>
       </PageFrame>
+      <ProductionsTemplateNameDialog
+        v-model:open="renaming"
+        :title="t('productions.templates.rename')"
+        :submit-label="t('productions.templates.rename-save')"
+        :name="d.template.name"
+        :save="rename"
+      />
       <ProductionsTemplateItemDialog
         v-model:open="dialog"
         :template-id="d.template.id"

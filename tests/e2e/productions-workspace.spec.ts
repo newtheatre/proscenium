@@ -1,5 +1,5 @@
 // My productions and the workspace in a real browser (S13, S14, S15): a team member sees their own
-// tasks first and ticks one with Undo, starts the Tasks tab on Mine, and a lead runs the team in place.
+// tasks first, starts the Tasks tab on Mine with its view in the address, and a lead runs the team.
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -83,6 +83,16 @@ test.describe('a team member', () => {
     await visit(page, `/members/productions/${slug}?tab=tasks`)
     await expect(page.getByRole('tab', { name: /^Mine/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText(`Book the hall ${stamp}`)).toHaveCount(0)
+    // The view and the search are kept in the address, so a reload keeps them.
+    await page.getByRole('tab', { name: /^Open/ }).click()
+    await expect(page).toHaveURL(/[?&]view=open/)
+    await page.getByRole('textbox', { name: 'Search tasks' }).fill('hall')
+    await expect(page).toHaveURL(/[?&]q=hall/)
+    await visit(page, page.url())
+    await expect(page.getByRole('tab', { name: /^Open/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('textbox', { name: 'Search tasks' })).toHaveValue('hall')
+    await expect(page.getByText(`Book the hall ${stamp}`)).toBeVisible()
+    await expect(page.getByText(`Find the skull ${stamp}`)).toHaveCount(0)
     await visit(page, `/members/productions/${slug}?tab=team`)
     await expect(page.getByRole('button', { name: 'Add person' })).toHaveCount(0)
   })

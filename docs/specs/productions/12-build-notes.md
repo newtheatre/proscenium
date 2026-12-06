@@ -83,10 +83,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
   given a new reference, whose reference already holds closes at once, as a template's does.
 - **Screens.** Production templates are under Programme (`/console/programme/templates`); a
-  template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
+  template's items reorder by drag or with the handle and the arrow keys, and Rename on its page
+  changes its name (`PATCH /api/productions/templates/<id>` with `name`). A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
   tick with Undo, and a menu (also on right click) for not needed (with Undo), reopen and edit. Somebody who
   works tasks but does not run the production, and has an open one of their own, starts on Mine.
+  The view, the search and the filters are kept in the address (`?view=`, `?q=`, `?department=`,
+  `?owner=`, `?due=`), so Back, a reload and a shared link keep them; with no `view` named, the tab
+  opens on that person's own default (Mine or Open), and choosing the default leaves `view` out.
 - **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
   departments), owner (each position or person owning a task) and due: overdue, in the next seven
   days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
@@ -184,7 +188,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   stacked migration is regenerated. Notes are append-only by trigger, as part 2 says.
 - **Timings.** The report screens record act up and down, holds and a show stop; the first five kinds
   wait for the show call. Each moment is once per act (holds repeat). The next expected one is a tap
-  away. Changing a time makes it typed.
+  away: an outline button on the console's report, where Submit is the one primary, and a large
+  solid one in Live, where the tap is the job. Changing a time makes it typed.
 - **Front of house's timings (PD-29, with FH-53).** Front of house now announces
   `front-of-house.timing.recorded` { performanceId, timingId, kind, at } on record and correction.
   Curtain up fills act 1 up, the interval act 1 down and act 2 up, curtain down the last act up's down;
