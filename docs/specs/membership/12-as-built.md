@@ -43,3 +43,12 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 ## Cross-module review correction (5 December 2026)
 
 - **The members list reads the number through the account scope** (rule X2). The member number, the joined date and the search by number now read every account in the scope, as `memberNumber()` does, so a membership the merge moved to the survivor still shows, finds and exports its number while the number row stays with the merged-away account.
+
+## UI review proposals (6 December 2026)
+
+Approved by Matt on 6 December 2026 (decisions 22 to 25).
+
+- **Ending one's own membership** says "Membership ended" and refreshes the page's data, the header and the viewer in place (`refreshNuxtData()`), where it used to reload the whole app. A members' scheme's ending still closes the members' area at once: the refreshed viewer no longer holds the members' side, so the header drops its entry and a `/members` address is asked of the server again, which sends a non-member to My membership.
+- **`::membership-schemes`** keeps a solid Join or Apply on a content page; My membership's are outline.
+- **Applications waiting** have their own view, `/console/membership/waiting` (`MembershipWaiting`, every application, oldest first, and "Nothing is waiting" when empty). Members shows "3 waiting" in its header while any wait, and no longer draws the queue above its rows. The console home card and the old `/console/membership/applications` address lead to the view. There is still no sidebar entry: the count stays beside Members.
+- **A scheme's page** puts Details first while the scheme is a draft and last once it has opened.
