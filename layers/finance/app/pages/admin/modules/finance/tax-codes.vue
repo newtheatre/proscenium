@@ -2,6 +2,8 @@
      A code's rate is fixed once the ledger uses it, so a change of rate is a new code and the old one
      stops being offered. -->
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
+
 interface TaxCode { code: string, label: string, rateBasisPoints: number, active: boolean, inScope: boolean, used: boolean }
 
 const { t } = useT()
@@ -11,6 +13,10 @@ const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ codes: TaxCode[] }>('/api/finance/tax-codes', { key: 'finance:tax-codes' })
 
 const { rate: percent } = useFinanceWords()
+// Codes on offer first; those no longer offered fold below a divider.
+const offered = computed(() => (data.value?.codes ?? []).filter(c => c.active))
+const stopped = computed(() => (data.value?.codes ?? []).filter(c => !c.active))
+const [DefineRow, CodeRow] = createReusableTemplate<{ c: TaxCode }>()
 
 const editing = ref<TaxCode | null>(null)
 const open = ref(false)
@@ -73,12 +79,8 @@ async function save() {
       :error="error"
       @retry="refresh()"
     >
-      <RecordList :label="t('finance.navigation.tax-codes.label')">
-        <RecordListItem
-          v-for="c in data?.codes ?? []"
-          :key="c.code"
-          :muted="!c.active"
-        >
+      <DefineRow v-slot="{ c }">
+        <RecordListItem :muted="!c.active">
           <template #name>
             <span class="flex items-baseline justify-between gap-3">
               <span>{{ c.label }}</span>
@@ -91,11 +93,6 @@ async function save() {
               · {{ t('finance.screens.tax-codes.out-of-scope') }}
             </template>
           </template>
-          <StatusBadge
-            v-if="!c.active"
-            tone="neutral"
-            :label="t('finance.screens.tax-codes.stopped')"
-          />
           <IconButton
             icon="i-lucide-pencil"
             :label="t('finance.screens.tax-codes.edit-label', { code: c.label })"
@@ -103,7 +100,28 @@ async function save() {
             @click="openEdit(c)"
           />
         </RecordListItem>
-      </RecordList>
+      </DefineRow>
+      <div class="space-y-3">
+        <RecordList :label="t('finance.navigation.tax-codes.label')">
+          <CodeRow
+            v-for="c in offered"
+            :key="c.code"
+            :c="c"
+          />
+        </RecordList>
+        <CollapsibleDivider
+          :label="t('finance.screens.tax-codes.stopped')"
+          :count="stopped.length"
+        >
+          <RecordList :label="t('finance.screens.tax-codes.stopped')">
+            <CodeRow
+              v-for="c in stopped"
+              :key="c.code"
+              :c="c"
+            />
+          </RecordList>
+        </CollapsibleDivider>
+      </div>
     </DataBoundary>
 
     <UModal

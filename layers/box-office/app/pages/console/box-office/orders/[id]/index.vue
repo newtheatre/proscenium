@@ -5,15 +5,13 @@
      its release time. A booking nobody owns can be given to a person, and one that lapsed unpaid can have money taken outside the site recorded. A reservation is cancelled one way, and a paid booking's tickets another. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { OrderPayment as Payment, OrderRefund as Refund } from '../../../../../components/BoxOfficeOrderPayments.vue'
+import type { OrderLine as Line } from '../../../../../components/BoxOfficeOrderTickets.vue'
 
 definePageMeta({ layout: 'console' })
 
 type State = 'reserved' | 'awaiting_payment' | 'confirmed' | 'cancelled' | 'expired'
-interface Line { id: string, kind: string, bandId: string | null, band: string | null, section?: string | null, ticketTypeId: string | null, ticketType: string | null, amountMinor: number, state: string, admittedAt: number | null, ticketState: string | null, requirementPending?: boolean, passEntry?: boolean }
 interface Cancellation { id: string, kind: string, note: string | null, lineCount: number, refunded: boolean, feeMinor: number, reason: string | null, by: string | null, at: number }
-interface Payment { intentId: string, amountMinor: number, refundedMinor: number, methods: string[], takenBy: string | null, point: string | null, at: number }
-type RefundState = 'requested' | 'approved' | 'sent' | 'succeeded' | 'failed' | 'declined'
-interface Refund { id: string, amountMinor: number, method: string, state: RefundState, handBack: boolean, requestedBy: string | null, approvedBy: string | null, at: number }
 interface Order {
   id: string
   reference: string
@@ -148,47 +146,6 @@ const passDetail = (p: Order['passes'][number]) => [
   p.state === 'void' ? t('box-office.order.passes.void') : p.paid ? null : t('box-office.order.passes.unpaid'),
 ].filter(Boolean).join(' · ')
 const trail = computed(() => [{ label: t('box-office.navigation.orders.label'), to: '/console/box-office/orders' }])
-
-// Alike tickets are one row: the same seats, type, price and state, and each used at the door or not.
-const tickets = computed(() => {
-  const groups = new Map<string, { line: Line, count: number }>()
-  for (const l of (data.value?.lines ?? []).filter(l => l.kind === 'ticket')) {
-    const pending = !!l.requirementPending && l.state === 'live'
-    const key = [l.bandId, l.ticketTypeId, l.amountMinor, l.state, !!l.admittedAt, pending].join('|')
-    const group = groups.get(key)
-    if (group) group.count++
-    else groups.set(key, { line: l, count: 1 })
-  }
-  return [...groups.values()]
-})
-const lineName = (l: Line, count: number) => {
-  const name = l.section ? t('box-office.order.line.title', { band: l.section, type: l.ticketType ?? '' }) : l.ticketType ?? ''
-  return count > 1 ? t('box-office.order.line.times', { count, name }) : name
-}
-const lineStatus = (l: Line) => l.state !== 'live'
-  ? { tone: 'neutral' as const, label: t(`box-office.order.line.${l.state}`) }
-  : l.admittedAt
-    ? { tone: 'success' as const, label: t('box-office.order.line.admitted') }
-    : null
-
-// Payments: what was paid, how and by whom; then each refund, where it stands, and whether
-// somebody has to hand the money back.
-const method = (m: string) => t(`box-office.order.payment.method.${m}`)
-const paymentName = (o: Order, p: Payment) => t('box-office.order.payment.title', { amount: money(p.amountMinor, o.currency), how: p.methods.map(method).join(', ') || t('box-office.order.payment.method.other_attested') })
-const paymentDetail = (o: Order, p: Payment) => [
-  p.takenBy ? t(p.point ? 'box-office.order.payment.taken-at' : 'box-office.order.payment.taken', { name: p.takenBy, point: p.point ?? '' }) : t('box-office.order.payment.online'),
-  dateTime(p.at),
-  p.refundedMinor ? t('box-office.order.payment.refunded', { amount: money(p.refundedMinor, o.currency) }) : null,
-].filter(Boolean).join(', ')
-const REFUND_TONES = { requested: 'warning', approved: 'info', sent: 'info', succeeded: 'success', failed: 'danger', declined: 'neutral' } as const
-const refundDetail = (o: Order, r: Refund) => {
-  const out = [r.requestedBy ? t('box-office.order.refund.asked', { name: r.requestedBy, when: dateTime(r.at) }) : dateTime(r.at)]
-  if (r.approvedBy && r.state !== 'requested') out.push(t('box-office.order.refund.approved-by', { name: r.approvedBy }))
-  if (r.state === 'requested') out.push(t('box-office.order.refund.waiting'))
-  if (r.handBack && (r.state === 'requested' || r.state === 'approved'))
-    out.push(t(`box-office.order.refund.hand-back-${r.method === 'cash' ? 'cash' : 'card'}${r.state === 'requested' ? '-later' : ''}`, { amount: money(r.amountMinor, o.currency) }))
-  return out.join('. ')
-}
 </script>
 
 <template>
@@ -213,29 +170,10 @@ const refundDetail = (o: Order, r: Refund) => {
         <template #tab-tickets>
           <div class="space-y-6">
             <RefusalNotice :refusal="refusal" />
-            <PageSection :title="t('box-office.order.tickets')">
-              <RecordList
-                :label="t('box-office.order.tickets')"
-                flush
-              >
-                <RecordListItem
-                  v-for="{ line, count } in tickets"
-                  :key="line.id"
-                  :name="lineName(line, count)"
-                  :description="[count > 1 ? t('box-office.order.line.each', { price: money(line.amountMinor, d.currency) }) : null, line.requirementPending && line.state === 'live' ? t('box-office.order.line.pending') : null].filter(Boolean).join(' ') || undefined"
-                  :muted="line.state !== 'live'"
-                >
-                  <span class="flex items-center gap-2">
-                    <StatusBadge
-                      v-if="lineStatus(line)"
-                      :tone="lineStatus(line)!.tone"
-                      :label="lineStatus(line)!.label"
-                    />
-                    <span class="tabular-nums">{{ money(line.amountMinor * count, d.currency) }}</span>
-                  </span>
-                </RecordListItem>
-              </RecordList>
-            </PageSection>
+            <BoxOfficeOrderTickets
+              :lines="d.lines"
+              :currency="d.currency"
+            />
             <PageSection
               v-if="d.passes.length"
               :title="t('box-office.order.passes.title')"
@@ -261,39 +199,13 @@ const refundDetail = (o: Order, r: Refund) => {
                 </RecordListItem>
               </RecordList>
             </PageSection>
-            <PageSection :title="t('box-office.order.payments')">
-              <p
-                v-if="!d.payments.length && !d.refunds.length"
-                class="text-sm text-muted"
-              >
-                {{ d.state === 'reserved' ? t('box-office.order.payment.none-reserved', { amount: money(d.totalMinor, d.currency) }) : t('box-office.order.payment.none') }}
-              </p>
-              <RecordList
-                v-else
-                :label="t('box-office.order.payments')"
-                flush
-              >
-                <RecordListItem
-                  v-for="p in d.payments"
-                  :key="p.intentId"
-                  icon="i-lucide-banknote"
-                  :name="paymentName(d, p)"
-                  :description="paymentDetail(d, p)"
-                />
-                <RecordListItem
-                  v-for="r in d.refunds"
-                  :key="r.id"
-                  icon="i-lucide-undo-2"
-                  :name="t('box-office.order.refund.title', { amount: money(r.amountMinor, d.currency), how: method(r.method) })"
-                  :description="refundDetail(d, r)"
-                >
-                  <StatusBadge
-                    :tone="REFUND_TONES[r.state]"
-                    :label="t(`box-office.order.refund.state.${r.state}`)"
-                  />
-                </RecordListItem>
-              </RecordList>
-            </PageSection>
+            <BoxOfficeOrderPayments
+              :payments="d.payments"
+              :refunds="d.refunds"
+              :currency="d.currency"
+              :reserved="d.state === 'reserved'"
+              :total-minor="d.totalMinor"
+            />
             <PageSection
               v-if="d.cancellations.length"
               :title="t('box-office.order.cancellations')"
