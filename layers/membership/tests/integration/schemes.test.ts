@@ -193,3 +193,13 @@ describe('holding a scheme', () => {
     expect((await req('POST', `/api/membership/schemes/${other}/members`, { address }, theOwner)).status).toBe(200)
   })
 })
+
+describe('the scheme filter', () => {
+  it('names a long list of schemes by id', async () => {
+    const id = await scheme()
+    const ids = [id, ...Array.from({ length: 120 }, (_, i) => `msc_missing${i}`)]
+    const found = await req('GET', `/api/membership/schemes/lookup?ids=${ids.join(',')}`)
+    expect(found.status, JSON.stringify(found.body)).toBe(200)
+    expect(found.body.rows.map((r: { value: string }) => r.value)).toEqual([id])
+  })
+})

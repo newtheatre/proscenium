@@ -8,7 +8,7 @@ import { findOrCreateAccount } from '#modules/core'
 import { confirmOrder } from '../../server/confirm'
 import { liveLines, ORDER, type OrderRow } from '../../server/orders'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows } from '../../../../tests/integration/helpers'
 import { buy, handle, house, NOV_16, ready, req, type House } from './stage'
 
 let h: House
@@ -79,5 +79,17 @@ describe('the sales report', () => {
     expect(text.split('\r\n')[0]).toBe('Performance,Starts,Ticket type,Channel,State,Tickets,Face value,Currency')
     expect(text).toContain(',Full price,online,sold,3,36.00,GBP')
     expect(text).toContain(',Full price,online,reserved,1,12.00,GBP')
+  })
+})
+
+describe('a long run', () => {
+  it('reports a production with more performances than D1 takes bound parameters', async () => {
+    const long = await house(10)
+    const columns = (await rows<{ name: string }>("SELECT name FROM pragma_table_info('core_performances')")).map(c => c.name)
+    const copied = columns.map(c => (c === 'id' ? 'p.id || \'-\' || n.i' : c === 'starts_at' || c === 'ends_at' ? `p.${c} + n.i * 86400000` : `p.${c}`)).join(', ')
+    await rows(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120) INSERT INTO core_performances (${columns.join(', ')}) SELECT ${copied} FROM core_performances p, n WHERE p.id = ? RETURNING id`, long.performanceId)
+    const seen = await req('GET', `/api/box-office/reports/sales?productionId=${long.productionId}`, undefined, reader())
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.report.performances).toHaveLength(121)
   })
 })
