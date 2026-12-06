@@ -13,7 +13,6 @@ const route = useRoute()
 const router = useRouter()
 const dates = useDates()
 const { t } = useT()
-const { data: settings } = usePublicSettings()
 
 const VIEWS: { value: CalendarView, label: string }[] = (['month', 'week', 'day', 'list'] as const).map(value => ({ value, label: t(`core.calendar.views.${value}`) }))
 const DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
@@ -27,10 +26,8 @@ function go(change: Record<string, string | undefined>) {
 }
 
 // The days drawn. A month shows the six weeks that hold it, from the theatre's first day of the week.
-const FIRST = { sunday: 0, monday: 1, saturday: 6 } as const
-const weekStart = computed(() => FIRST[(settings.value?.['core.organisation.week-start']?.value as keyof typeof FIRST | undefined) ?? 'monday'] ?? 1)
 const shift = (d: string, days: number) => parseDate(d).add({ days }).toString()
-const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() - weekStart.value + 7) % 7)) // not-policy: midday, clear of any zone's edge
+const { weekOf } = dates
 const days = computed(() => {
   if (view.value === 'day') return [day.value]
   if (view.value === 'week') return Array.from({ length: 7 }, (_, i) => shift(weekOf(day.value), i))

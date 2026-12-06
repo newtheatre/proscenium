@@ -31,6 +31,7 @@ const SHAPES = {
 type Shape = keyof typeof SHAPES
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
+const WEEK_STARTS = { sunday: 0, monday: 1, saturday: 6 } as const // not-policy: days counted from Sunday, as JavaScript does
 const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?$/ // not-policy: a local date and time's shape
 
 export function useDates() {
@@ -82,6 +83,21 @@ export function useDates() {
     return first === last ? first : formats.value[calendar ? 'calendar' : 'instant'].day.formatRange(at(from), at(to))
   }
 
+  /** "19:30 to 22:00": the hours of one sitting, in the theatre's zone; one time when it has no length. */
+  function timeSpan(from: number | Date, to: number | Date): string {
+    const [first, last] = [time(from), time(to)]
+    return first === last ? first : t('core.dates.range', { from: first, to: last })
+  }
+
+  /** The theatre's first day of the week (core.organisation.week-start), counted from Sunday as 0. */
+  const weekStart = computed<number>(() => WEEK_STARTS[settings.value?.['core.organisation.week-start']?.value as keyof typeof WEEK_STARTS] ?? 1)
+  /** The first day of the week that holds a calendar date ("2027-09-01" gives "2027-08-30" for a Monday start). */
+  function weekOf(date: string): string {
+    const at = new Date(`${date}T12:00:00Z`) // not-policy: midday, clear of any zone's edge
+    at.setUTCDate(at.getUTCDate() - (at.getUTCDay() - weekStart.value + 7) % 7) // not-policy: days in a week
+    return at.toISOString().slice(0, 10) // not-policy: the length of a date
+  }
+
   /** A month's name from its number, 1 to 12: "August". */
   const monthName = (month: number) => new Intl.DateTimeFormat(language.value, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2001, month - 1, 1)) // not-policy: any year, to name a month
 
@@ -98,5 +114,5 @@ export function useDates() {
   /** Today in the theatre's zone ("2027-09-01"), as the day a calendar date is compared with. */
   const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the length of a date
 
-  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, toLocal, today }
+  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, timeSpan, weekStart, weekOf, toLocal, today }
 }

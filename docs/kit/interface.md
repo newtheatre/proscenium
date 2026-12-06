@@ -423,7 +423,10 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date
   (`2027-09-01`) is never shifted. `today()` is the theatre's day now. A local date and time stored with no zone (`2027-07-01T19:30`)
-  goes through `dateTimeLocal`, which shows it as written. Do not call `Intl.DateTimeFormat` in a screen.
+  goes through `dateTimeLocal`, which shows it as written. `timeSpan(from, to)` names the hours of one
+  sitting ("19:30 to 22:00"). A week starts on the theatre's first day (`core.organisation.week-start`):
+  `weekStart` is that day counted from Sunday as 0, and `weekOf(date)` is the first day of the week that
+  holds a calendar date. Do not call `Intl.DateTimeFormat` in a screen, or count back to a Monday by hand.
 - **Now**: a countdown or a "starts in" line reads `useClock(every)`, which is null on the server and
   until the screen is mounted, then the time in milliseconds, refreshed every `every` (a minute by
   default). Reading `Date.now()` in setup draws one time on the server and another in the browser.

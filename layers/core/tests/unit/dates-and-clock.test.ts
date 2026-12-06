@@ -11,10 +11,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function stubDates(timeZone: string, language = 'en-GB') {
+function stubDates(timeZone: string, language = 'en-GB', weekStart?: string) {
   vi.stubGlobal('computed', computed)
-  vi.stubGlobal('useT', () => ({ t: (key: string) => key }))
-  vi.stubGlobal('usePublicSettings', () => ({ data: ref({ 'core.locale.language': { value: language }, 'core.locale.time-zone': { value: timeZone } }) }))
+  vi.stubGlobal('useT', () => ({ t: (key: string, words?: Record<string, string>) => words ? `${key} ${Object.values(words).join(' ')}` : key }))
+  vi.stubGlobal('usePublicSettings', () => ({ data: ref({ 'core.locale.language': { value: language }, 'core.locale.time-zone': { value: timeZone }, ...(weekStart ? { 'core.organisation.week-start': { value: weekStart } } : {}) }) }))
 }
 
 describe('a stored local date and time', () => {
@@ -90,7 +90,7 @@ describe('every shape useDates gives', () => {
   it('names a range and a span once when both ends fall on one day', () => {
     stubDates('Europe/London')
     const d = useDates()
-    expect(d.range('2027-09-01', '2027-09-04')).toBe('core.dates.range')
+    expect(d.range('2027-09-01', '2027-09-04')).toBe('core.dates.range 1 Sept 2027 4 Sept 2027')
     expect(d.range('2027-09-01', '2027-09-01')).toBe('1 Sept 2027')
     expect(d.span('2027-03-02', '2027-03-06')).toMatch(/^2\s–\s6 Mar 2027$/)
     expect(d.span('2027-03-02', '2027-03-02')).toBe('2 Mar 2027')
@@ -111,6 +111,26 @@ describe('every shape useDates gives', () => {
     vi.setSystemTime(Date.UTC(2027, 8, 1, 18, 30))
     stubDates('Pacific/Auckland')
     expect(useDates().today()).toBe('2027-09-02')
+  })
+})
+
+describe('a span of time and the week', () => {
+  const at = Date.UTC(2027, 8, 1, 18, 30)
+
+  it('names a span of hours in the theatre\'s zone, once when it has no length', () => {
+    stubDates('Europe/London')
+    const d = useDates()
+    expect(d.timeSpan(at, at + 9_000_000)).toBe('core.dates.range 19:30 22:00')
+    expect(d.timeSpan(at, at)).toBe('19:30')
+  })
+
+  it('starts a week on the theatre\'s first day, Monday until one is chosen', () => {
+    stubDates('Europe/London')
+    expect([useDates().weekStart.value, useDates().weekOf('2027-09-01'), useDates().weekOf('2027-09-06')]).toEqual([1, '2027-08-30', '2027-09-06'])
+    stubDates('Europe/London', 'en-GB', 'sunday')
+    expect([useDates().weekStart.value, useDates().weekOf('2027-09-01'), useDates().weekOf('2027-09-05')]).toEqual([0, '2027-08-29', '2027-09-05'])
+    stubDates('Europe/London', 'en-GB', 'saturday')
+    expect([useDates().weekStart.value, useDates().weekOf('2027-09-01'), useDates().weekOf('2027-01-01')]).toEqual([6, '2027-08-28', '2026-12-26'])
   })
 })
 
