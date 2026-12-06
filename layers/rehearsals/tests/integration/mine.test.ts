@@ -9,7 +9,6 @@ import others from '../../server/api/rehearsals/me/calls/[id]/others.get'
 import feed from '../../server/contributions/core.calendar-feed/calls'
 import thisWeek from '../../server/contributions/core.count/this-week'
 import { sweep } from '../../server/sweep'
-import { feedAddress } from '../../../calendar-feed/server/feed'
 import { DAY, NOV_24, at, castMember, code, grantedManager, kind, manager, ok, positions, production, ready, req } from './stage'
 
 const mine = server({ 'GET /api/rehearsals/me/calls': myCalls, 'POST /api/rehearsals/me/calls/:id/response': respond, 'GET /api/rehearsals/me/calls/:id/others': others })
@@ -70,11 +69,8 @@ describe('my rehearsals (I-14; V1, A1)', () => {
   it('says whether the person has a calendar address yet, so the page can fold its panel to a link', async () => {
     const someone = newId('acc')
     expect((await me(someone, 'GET', '/api/rehearsals/me/calls')).body.feed).toBe(false)
-    await inContext(async () => {
-      const unit = createUnit()
-      await feedAddress(unit.view(), someone)
-      await unit.commit()
-    })
+    // The address row as Calendar feed writes it; making it here would need the site's origin, which only a request records.
+    await rows('INSERT INTO calendar_feed_tokens (account_id, token_hash, generation, created_at) VALUES (?, ?, 1, ?)', someone, newId('hash'), NOV_24)
     expect((await me(someone, 'GET', '/api/rehearsals/me/calls')).body.feed).toBe(true)
   })
 
