@@ -41,6 +41,7 @@ test.beforeAll(async ({ playwright }) => {
   await send('put', '/api/core/modules/governance', { on: true })
   holderId = (await send('post', '/api/core/accounts', { name: `Hal Holder ${stamp}`, address: `hal.${stamp}@example.org` })).id
   const body = await send('post', '/api/governance/bodies', { name: `Executive ${stamp}` })
+  await send('post', '/api/governance/bodies', { name: `Board ${stamp}` })
   const post = await send('post', `/api/governance/bodies/${body.id}/posts`, { key: `secretary-${stamp}`, name: `Secretary ${stamp}`, termRule: 'year_end' })
   await send('post', `/api/governance/posts/${post.id}/terms`, { accountId: holderId, capacity: 'elected', startsOn: '2026-08-01' })
   const startsAt = stamp + 14 * DAY
@@ -128,6 +129,23 @@ test.describe.serial('meetings', () => {
     await page.getByRole('menuitem', { name: 'Mark as done' }).click()
     await expect(page.getByText('Marked as done', { exact: true })).toBeVisible()
     await expect(page.getByText('Nothing to do', { exact: true })).toBeVisible()
+    await page.context().close()
+  })
+
+  test('a manager adds an action from Actions with all bodies shown, choosing the body in the window', async ({ browser }) => {
+    const page = await pageAs(browser, manager)
+    await visit(page, '/console/governance/actions')
+    await page.getByRole('button', { name: 'New action' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: /^Body/ }).click()
+    await page.getByRole('option', { name: `Executive ${stamp}` }).click()
+    await sheet.getByLabel('What is to be done').fill('Send the accounts to the auditor')
+    await sheet.getByRole('button', { name: /^Post/ }).click()
+    await page.getByRole('option', { name: `Secretary ${stamp}` }).click()
+    await noViolations(page)
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Action added', { exact: true })).toBeVisible()
+    await expect(page.getByText('Send the accounts to the auditor')).toBeVisible()
     await page.context().close()
   })
 })

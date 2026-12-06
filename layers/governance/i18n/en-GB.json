@@ -562,6 +562,7 @@
   "governance.action-form.edit": "Edit action",
   "governance.action-form.added": "Action added",
   "governance.action-form.saved": "Action saved",
+  "governance.action-form.body": "Body",
   "governance.action-form.words": "What is to be done",
   "governance.action-form.words-help": "Such as \"Ask the SU about the room booking for the AGM\".",
   "governance.action-form.owner": "Owner",

@@ -473,8 +473,9 @@ actions that are theirs or a post's they hold today, overdue first, each marked 
 
 **Actions** in the console (`/console/governance/actions`, for whoever runs a body's meetings) lists
 every action of those bodies, narrowed by body, open ones first and done and dropped ones below a
-divider. An open action is edited or closed from its menu; **New action** adds one for the chosen body
-(or the only one), not tied to a meeting.
+divider. An open action is edited or closed from its menu; **New action** adds one, not tied to a meeting,
+for the body the list is narrowed to (or the only one). Narrowed to "All bodies" with more than one, the
+window asks for the body first; changing it clears the post chosen as owner.
 
 The counts `governance.my-meetings` (coming meetings whose agenda is out), `governance.my-actions` (open
 actions) and `governance.committee-home` (both) decide whether My account shows the two entries and

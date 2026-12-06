@@ -1,26 +1,30 @@
 <!-- New action and Edit action (GV-29.1, X1): what is to be done, its one owner (a post of the body or a
-     person), when it is due, and the agenda item it came from. A change of owner tells the new one. -->
+     person), when it is due, and the agenda item it came from. With no body given, it asks for one first. -->
 <script setup lang="ts">
 import { ACTION_LIMITS } from '../../shared/governance'
 import type { ActionRow, MeetingItem } from '../../shared/governance'
 
-const props = defineProps<{ bodyId: string, meetingId?: string, items?: MeetingItem[], action: ActionRow | null }>()
+const props = defineProps<{ bodyId: string, bodies?: { id: string, name: string }[], meetingId?: string, items?: MeetingItem[], action: ActionRow | null }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
-const blank = () => ({ words: '', dueOn: '', itemId: undefined as string | undefined, by: 'post' as 'post' | 'person', ownerPostId: undefined as string | undefined, ownerAccountId: undefined as string | undefined })
+const blank = () => ({ bodyId: '', words: '', dueOn: '', itemId: undefined as string | undefined, by: 'post' as 'post' | 'person', ownerPostId: undefined as string | undefined, ownerAccountId: undefined as string | undefined })
 const form = reactive(blank())
 const { t, act, refusal, busy, formEl, finish } = useGovernanceDialog(open, () => {
   const a = props.action
   Object.assign(form, a
-    ? { words: a.words, dueOn: a.dueOn ?? '', itemId: a.itemId ?? undefined, by: a.ownerPostId ? 'post' : 'person', ownerPostId: a.ownerPostId ?? undefined, ownerAccountId: a.ownerAccountId ?? undefined }
+    ? { bodyId: '', words: a.words, dueOn: a.dueOn ?? '', itemId: a.itemId ?? undefined, by: a.ownerPostId ? 'post' : 'person', ownerPostId: a.ownerPostId ?? undefined, ownerAccountId: a.ownerAccountId ?? undefined }
     : blank())
 })
-const { path: optionsPath, postItems } = useMeetingOptions(() => props.bodyId, open)
+const asksBody = computed(() => !props.bodyId)
+const body = computed(() => props.bodyId || form.bodyId)
+const bodyItems = computed(() => (props.bodies ?? []).map(b => ({ value: b.id, label: b.name })))
+const bodyName = computed(() => `${t('governance.action-form.body')}: ${bodyItems.value.find(b => b.value === form.bodyId)?.label ?? ''}`)
+const { path: optionsPath, postItems } = useMeetingOptions(() => body.value, open)
 const itemItems = computed(() => (props.items ?? []).map((i, n) => ({ value: i.id, label: t('governance.agenda.numbered', { n: n + 1, title: i.title }) })))
 const postName = computed(() => `${t('governance.action-form.owner-post')}: ${postItems.value.find(p => p.value === form.ownerPostId)?.label ?? ''}`)
 const itemName = computed(() => `${t('governance.action-form.item')}: ${itemItems.value.find(i => i.value === form.itemId)?.label ?? t('governance.action-form.no-item')}`)
 const byItems = computed(() => [{ value: 'post', label: t('governance.action-form.owned-by-post') }, { value: 'person', label: t('governance.action-form.owned-by-person') }])
-const validate = () => needs({ words: form.words.trim(), ...(form.by === 'post' ? { ownerPostId: form.ownerPostId } : { ownerAccountId: form.ownerAccountId }) })
+const validate = () => needs({ ...(asksBody.value ? { bodyId: form.bodyId } : {}), words: form.words.trim(), ...(form.by === 'post' ? { ownerPostId: form.ownerPostId } : { ownerAccountId: form.ownerAccountId }) })
 
 async function save() {
   const fields = {
@@ -29,7 +33,7 @@ async function save() {
   }
   const done = props.action
     ? await act(`/api/governance/actions/${encodeURIComponent(props.action.id)}`, { method: 'PATCH', body: fields }, formEl.value)
-    : await act('/api/governance/actions', { method: 'POST', body: { bodyId: props.bodyId, meetingId: props.meetingId, itemId: form.itemId, ...fields } }, formEl.value)
+    : await act('/api/governance/actions', { method: 'POST', body: { bodyId: body.value, meetingId: props.meetingId, itemId: form.itemId, ...fields } }, formEl.value)
   if (!done) return
   finish(t(props.action ? 'governance.action-form.saved' : 'governance.action-form.added'))
   emit('saved')
@@ -52,6 +56,20 @@ async function save() {
         @submit="save"
       >
         <RefusalNotice :refusal="refusal" />
+        <UFormField
+          v-if="asksBody"
+          name="bodyId"
+          :label="t('governance.action-form.body')"
+          required
+        >
+          <USelectMenu
+            v-model="form.bodyId"
+            value-key="value"
+            :items="bodyItems"
+            :aria-label="bodyName"
+            @update:model-value="form.ownerPostId = undefined"
+          />
+        </UFormField>
         <UFormField
           name="words"
           :label="t('governance.action-form.words')"
