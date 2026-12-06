@@ -44,11 +44,10 @@ watch(coverageQuery, async (q) => {
   }
 }, { immediate: true })
 
-const runs = ref<Run[]>([])
-async function loadRuns() {
-  runs.value = form.profileId ? (await $api<{ runs: Run[] }>('/api/invoicing/exports/runs', { query: { profileId: form.profileId } })).runs : []
-}
-watch(() => form.profileId, loadRuns, { immediate: true })
+const runsQuery = computed(() => ({ profileId: form.profileId }))
+const past = await useAPI<{ runs: Run[] }>('/api/invoicing/exports/runs', { key: 'invoicing:export-runs', query: runsQuery, watch: [runsQuery], immediate: !!form.profileId })
+const runs = computed(() => past.data.value?.runs ?? [])
+const loadRuns = () => past.refresh()
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 function checkRange() {
@@ -236,6 +235,7 @@ async function check(run: Run) {
         </UForm>
 
         <PageSection :title="t('invoicing.screens.exports.past')">
+          <RefusalNotice :refusal="past.error.value ? toRefusal(past.error.value) : null" />
           <p
             v-if="!runs.length"
             class="text-sm text-muted"
@@ -245,6 +245,7 @@ async function check(run: Run) {
           <RecordList
             v-else
             :label="t('invoicing.screens.exports.past')"
+            flush
           >
             <RecordListItem
               v-for="run in runs"

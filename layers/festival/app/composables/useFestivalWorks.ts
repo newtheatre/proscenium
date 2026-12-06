@@ -9,12 +9,11 @@ export async function useFestivalWorks(productionId: string) {
   const toast = useToast()
   const { toRefusal } = useRefusal()
   const { upload } = useDescribedUpload()
+  const { offer } = useUndo()
+  const { confirm } = useConfirm()
   const base = `/api/festival/productions/${encodeURIComponent(productionId)}`
   const { data, status, error, refresh } = await useAPI<WorksView>(`${base}/works`, { key: `festival:works:${productionId}` })
   const busy = ref(false)
-
-  const { offer } = useUndo()
-  const { confirm } = useConfirm()
 
   async function run(fn: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>): Promise<boolean> {
     busy.value = true

@@ -96,12 +96,16 @@ const actions = (c: Category): DropdownMenuItem[] => !data.value?.canManage
         v-if="!data?.categories.length"
         icon="i-lucide-tags"
         :title="t('budgets.screens.categories.empty')"
+        :action="data?.canManage ? { label: t('budgets.screens.categories.new'), icon: 'i-lucide-plus', color: 'neutral', variant: 'outline', onClick: () => start(null) } : undefined"
       />
       <div
         v-else
         class="space-y-4"
       >
-        <RecordList :label="t('budgets.navigation.categories.label')">
+        <RecordList
+          v-if="live.length"
+          :label="t('budgets.navigation.categories.label')"
+        >
           <RecordListItem
             v-for="c in live"
             :key="c.id"

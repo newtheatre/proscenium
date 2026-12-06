@@ -310,6 +310,7 @@
   "governance.feedback-queue.note": "Note",
   "governance.feedback-queue.closed-divider": "Done and dismissed",
   "governance.feedback-queue.none-open": "Nothing waiting: every report has been dealt with.",
+  "governance.feedback-queue.none-found": "No reports in this state",
   "governance.feedback-queue.browser": "Browser",
   "governance.feedback-queue.forward-title": "Forward the report",
   "governance.feedback-queue.link": "Link",
