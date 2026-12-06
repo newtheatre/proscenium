@@ -3,39 +3,55 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { inContext, person } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { tally } from '../../../../tests/integration/queries'
-import { buy, house, NOV_16, ready, req, type House } from './stage'
+import mineGet from '../../server/api/box-office/orders/mine.get'
+import whatsOn from '../../../public-site/server/api/public-site/productions/index.get'
+import showPage from '../../../public-site/server/api/public-site/productions/[slug].get'
+import { buy, house, NOV_16, publish, ready, req, type House } from './stage'
 
-const staff = person(['box-office.order.view', 'box-office.ticket.admit'])
+const staff = person(['box-office.order.view', 'box-office.ticket.admit', 'box-office.performance.manage'])
+const reader = server({ 'GET /api/box-office/orders/mine': mineGet, 'GET /api/public-site/productions': whatsOn, 'GET /api/public-site/productions/:slug': showPage })
 let guests = 0
 
-async function free(capacity: number, day: number): Promise<House> {
-  const h = await house(capacity, { startsAt: Date.UTC(2027, 0, day, 19, 30) })
+async function free(capacity: number, day: number, of?: House): Promise<House> {
+  const h = await house(capacity, { startsAt: Date.UTC(2027, 0, day, 19, 30), of })
+  if (of) return h
   expect((await req('POST', `/api/box-office/productions/${h.productionId}/prices`, { prices: [{ bandId: h.bandId, ticketTypeId: h.fullId, amountMinor: 0 }] })).status).toBe(200)
   return h
 }
 
-async function sell(h: House, orders: number): Promise<void> {
+async function sell(h: House, orders: number): Promise<string[]> {
+  const ids: string[] = []
   for (let i = 0; i < orders; i++) {
     const made = await buy(h, 2)
     if (!made.ok) throw new Error(made.code)
     const done = await req('POST', `/api/box-office/baskets/${made.basket.orderId}/checkout`, { expectedTotalMinor: 0, email: `counted${++guests}@example.org` }, null, { 'x-basket-token': made.basket.token })
     expect(done.body.state, JSON.stringify(done.body)).toBe('confirmed')
+    ids.push(made.basket.orderId)
   }
+  return ids
 }
 
-async function measured(path: string) {
+async function measured(path: string, actor: ReturnType<typeof person> | null = staff) {
   resetRateLimits()
-  const { result, tally: counted } = await tally(() => req('GET', path, undefined, staff))
+  const send = async () => {
+    if (!path.startsWith('/api/box-office/orders/mine') && !path.startsWith('/api/public-site/')) return req('GET', path, undefined, actor)
+    const response = await call(reader, 'GET', path, { actor: actor ?? undefined })
+    return { status: response.status, body: await response.json() as any }
+  }
+  const { result, tally: counted } = await tally(send)
   expect(result.status, JSON.stringify(result.body)).toBe(200)
   return { body: result.body, statements: counted.statements, rowsRead: counted.rowsRead }
 }
+
+const slugOf = async (h: House) => (await rows<{ slug: string }>('SELECT slug FROM core_productions WHERE id = ?', h.productionId))[0]!.slug
 
 beforeAll(async () => {
   setClock(NOV_16)
   resetRateLimits()
   await ready()
+  await setModule('public-site', true)
   await inContext(async () => {
     const unit = createUnit()
     await changeSetting(unit.view(), 'box-office.reservations.confirm-email', false, { reason: 'test', confirm: true })
@@ -64,5 +80,52 @@ describe('the door list', () => {
     const more = await measured(`/api/box-office/performances/${tonight.performanceId}/door`)
     expect(more.body.rows).toHaveLength(6)
     expect(more.rowsRead).toBe(some.rowsRead)
+  })
+})
+
+describe('lists that show one row per order or performance', () => {
+  it('My tickets sends the same statements for one booking as for three', async () => {
+    const fan = person([])
+    const own = async (h: House) => rows('UPDATE box_office_orders SET account_id = ? WHERE id = ?', fan.accountId!, (await sell(h, 1))[0]!)
+    await own(await free(10, 10))
+    const one = await measured('/api/box-office/orders/mine', fan)
+    expect(one.body.upcoming).toHaveLength(1)
+    await own(await free(10, 11))
+    await own(await free(10, 12))
+    const three = await measured('/api/box-office/orders/mine', fan)
+    expect(three.body.upcoming).toHaveLength(3)
+    expect(three.body.upcoming[2].tickets[0].doorCode).toMatch(/^tkt\./)
+    expect(three.statements).toBe(one.statements)
+  })
+
+  it('the orders list and the performances list send the same statements however many rows they show', async () => {
+    await sell(await free(10, 13), 1)
+    const orders = await measured('/api/box-office/orders?view=all')
+    const performances = await measured('/api/box-office/performances')
+    for (const day of [14, 15, 16]) await sell(await free(10, day), 2)
+    const moreOrders = await measured('/api/box-office/orders?view=all')
+    const morePerformances = await measured('/api/box-office/performances')
+    expect(moreOrders.body.total).toBe(orders.body.total + 6)
+    expect(moreOrders.body.rows[0].show).toEqual(expect.stringContaining('Box office show'))
+    expect(moreOrders.statements).toBe(orders.statements)
+    expect(morePerformances.body.performances.length).toBe(performances.body.performances.length + 3)
+    expect(morePerformances.statements).toBe(performances.statements)
+  })
+
+  it('what\'s on and a show\'s page send the same statements for one show or date as for three', async () => {
+    const first = await free(10, 20)
+    expect((await publish(first)).status).toBe(200)
+    const slug = await slugOf(first)
+    const listing = await measured('/api/public-site/productions', null)
+    const page = await measured(`/api/public-site/productions/${slug}`, null)
+    await free(10, 21, first)
+    await free(10, 22, first)
+    for (const day of [23, 24]) expect((await publish(await free(10, day))).status).toBe(200)
+    const longer = await measured('/api/public-site/productions', null)
+    const fuller = await measured(`/api/public-site/productions/${slug}`, null)
+    expect(longer.body.productions.length).toBe(listing.body.productions.length + 2)
+    expect(longer.statements).toBe(listing.statements)
+    expect(fuller.body.performances.length).toBe(page.body.performances.length + 2)
+    expect(fuller.statements).toBe(page.statements)
   })
 })
