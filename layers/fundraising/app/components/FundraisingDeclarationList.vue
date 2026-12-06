@@ -2,7 +2,7 @@
 <script setup lang="ts">
 export interface DeclarationLine { id: string, title: string | null, firstName: string, lastName: string, postcode: string | null, overseas: number, kind: 'single' | 'enduring', madeOn: string, method: string, endsOn: string | null, endReason: string | null }
 
-defineProps<{ declarations: DeclarationLine[], label: string }>()
+defineProps<{ declarations: DeclarationLine[], label: string, flush?: boolean }>()
 const { t } = useT()
 const { day } = useDates()
 const name = (d: DeclarationLine) => [d.title, d.firstName, d.lastName].filter(Boolean).join(' ')
@@ -10,7 +10,10 @@ const line = (d: DeclarationLine) => [t(`fundraising.declaration.kinds.${d.kind}
 </script>
 
 <template>
-  <RecordList :label="label">
+  <RecordList
+    :label="label"
+    :flush="flush"
+  >
     <RecordListItem
       v-for="d in declarations"
       :key="d.id"

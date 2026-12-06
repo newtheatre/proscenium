@@ -50,6 +50,7 @@ const total = computed(() => {
         <FundraisingDeclarationList
           :declarations="data.declarations"
           :label="t('fundraising.account-giving.declarations')"
+          flush
         />
       </PageSection>
     </div>
