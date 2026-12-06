@@ -293,3 +293,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The proposal.** An entry that came through the call shows "The proposal" at the top of Details, the answers as the proposer sent them (`GET /api/programme-planning/entries/<id>/proposal`), to whoever may read the call form's responses; anyone else sees no section.
 - **The plan page (screen 2).** One primary action, "Open the board", then All entries and Call and slots; adding an entry, bringing a production, telling acts and closing the plan are in the menu, so the season's name is never cut short. Tray rows open their entry.
 - **My entries (screen 12).** An open call is offered at the top ("Propose a show"). A proposal sent back for changes reads "Changes asked for" and leads to the response with "Send the changes"; any other proposal sent through the call offers "What you sent". `MyEntry.responseId` is the applicant's own response, never another person's.
+
+## As built: the entry page's windows (6 December 2026)
+
+- **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.

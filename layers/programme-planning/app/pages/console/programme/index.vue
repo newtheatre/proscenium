@@ -51,7 +51,10 @@ async function start(s: Season) {
         :description="t('programme-planning.plans.empty.description')"
         icon="i-lucide-layout-dashboard"
       />
-      <RecordList v-else-if="data">
+      <RecordList
+        v-else-if="data"
+        :label="t('programme-planning.navigation.plans.label')"
+      >
         <RecordListItem
           v-for="s in data.seasons"
           :key="s.id"
