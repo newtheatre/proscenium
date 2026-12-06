@@ -2,13 +2,13 @@
 // performances the desk can sell for.
 import { and, inArray, or, sql } from 'drizzle-orm'
 import { all, can, first, nowMs, requirements, searchWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { accountLabel, dayBounds, findAccounts, getPerformance, getProduction, listPerformances, operatingDayOf } from '#modules/core'
+import { accountLabel, dayBounds, findAccounts, getPerformance, getProduction, listPerformances, operatingDayOf, productionNames } from '#modules/core'
 import { signing } from '#kit/signing'
 import { passCodeHashes } from './pass-holding'
 import { hashOf } from './codes'
 import { DOOR_CODE_PURPOSE, signedPart, TICKET_KIND } from './tickets'
 import { orders } from './db/schema'
-import { availability } from './availability'
+import { availabilityMany } from './availability'
 
 export interface DeskOrder {
   orderId: string
@@ -161,11 +161,12 @@ export async function deskPerformances(): Promise<DeskPerformance[]> {
   const refsOf = new Map(kinds.map(t => [t.id, t.requirement_refs ? JSON.parse(t.requirement_refs) as string[] : []]))
   const described = await requirements.describe([...new Set([...refsOf.values()].flat())])
   const referenceOf = (typeId: string) => (refsOf.get(typeId) ?? []).map(ref => described[ref]?.presentable).find(Boolean)
-  return Promise.all(coming.map(async (performance) => {
-    const [production, available] = await Promise.all([getProduction(performance.productionId), availability(performance.id)])
+  const [titles, availableOf] = await Promise.all([productionNames(coming.map(p => p.productionId)), availabilityMany(coming.map(p => p.id))])
+  return coming.map((performance) => {
+    const available = availableOf.get(performance.id)!
     return {
       performanceId: performance.id,
-      title: production.title,
+      title: titles.get(performance.productionId)?.title ?? '',
       startsAt: performance.startsAt,
       state: sold.get(performance.id)!,
       currency: available.currency,
@@ -174,5 +175,5 @@ export async function deskPerformances(): Promise<DeskPerformance[]> {
         return { bandId: b.bandId, band: b.name, ticketTypeId: x.ticketTypeId, ticketType: names.get(x.ticketTypeId) ?? '', amountMinor: x.amountMinor, free: b.free, ...(reference ? { reference } : {}), ...(refsOf.get(x.ticketTypeId)?.length ? { holder: true as const } : {}), ...(companions.has(x.ticketTypeId) ? { companion: true as const } : {}) }
       })),
     }
-  }))
+  })
 }
