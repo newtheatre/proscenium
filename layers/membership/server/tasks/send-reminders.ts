@@ -2,8 +2,9 @@
 // each reminder is recorded in last_reminder in the unit that queues it, and the message carries a
 // dedupe key, so running twice sends once (R8). Nobody who has renewed gets one, and an indefinite
 // membership gets none. The lapse reminder goes only in the week after grace ends, so switching it
-// on does not write to everybody who ever lapsed.
-import { all, defineTask, siteUrl, useSetting } from '#kit'
+// on does not write to everybody who ever lapsed. Each kind goes set-wise, in units of at most
+// core.units.set-rows-limit members, so a whole year's cohort fits.
+import { all, defineTask, inOwnUnits, siteUrl, useSetting } from '#kit'
 import { notify } from '#modules/core'
 import { todayOrNull } from '../memberships'
 
@@ -12,7 +13,7 @@ const LAPSED_WITHIN = 7 // not-policy: how late a lapse reminder may still go ou
 
 interface Due { id: string, account_id: string, scheme_name: string, ends_on: string }
 
-export default defineTask(async (unit) => {
+export default defineTask(async () => {
   const day = await todayOrNull()
   if (!day) return
   const days = async (key: 'membership.reminders.first' | 'membership.reminders.final') => Math.floor(Number(await useSetting(key) ?? 0) / DAY)
@@ -35,16 +36,21 @@ export default defineTask(async (unit) => {
     : []
 
   const lastIds = new Set(last.map(m => m.id))
+  const size = await useSetting('core.units.set-rows-limit') as number
   const send = async (rows: Due[], kind: 'window-open' | 'final' | 'lapsed', type: string) => {
-    for (const m of rows) {
-      unit.add({ sql: 'UPDATE membership_memberships SET last_reminder = ? WHERE id = ?', params: [kind, m.id] })
+    const chunks: Due[][] = []
+    for (let i = 0; i < rows.length; i += size) chunks.push(rows.slice(i, i + size))
+    await inOwnUnits(chunks, async (unit, chunk) => {
+      unit.add({ sql: 'UPDATE membership_memberships SET last_reminder = ? WHERE id IN (SELECT value FROM json_each(?))', params: [kind, JSON.stringify(chunk.map(m => m.id))] })
       await notify(unit, type, {
-        to: m.account_id,
-        variables: { scheme: m.scheme_name, ends: m.ends_on, link },
-        subject: ['membership.membership', m.id],
-        dedupeKey: `${kind}:${m.id}`,
+        to: chunk.map(m => ({
+          accountId: m.account_id,
+          variables: { scheme: m.scheme_name, ends: m.ends_on, link },
+          dedupeKey: `${kind}:${m.id}`,
+          subject: ['membership.membership', m.id],
+        })),
       })
-    }
+    }, { event: 'membership.reminders-failed', what: kind })
   }
   // A membership due both reminders on one day gets only the last.
   await send(opened.filter(m => !lastIds.has(m.id)), 'window-open', 'membership.renewal-open')

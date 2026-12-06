@@ -217,7 +217,7 @@ These rules belong to `membership-fees`. With that module off, no scheme can req
 | Last reminder | `membership.reminders.final` before the end | The holder |
 | Lapsed | The day after the end of grace, when `membership.reminders.after-lapse` is on | The holder, always on the audience side, because the members' area is gone |
 
-- **R8.** Reminders are sent by a daily task. Each is recorded in `last_reminder` in the same unit that queues it, so a task run twice sends once. A holder who has already renewed gets none.
+- **R8.** Reminders are sent by a daily task. Each is recorded in `last_reminder` in the same unit that queues it, so a task run twice sends once. A holder who has already renewed gets none. Each kind goes set-wise in units of at most `core.units.set-rows-limit` memberships, so a cohort whose memberships all end on one day is told together.
 - **R9.** Reminders are service messages about something the person holds. They are transactional in core's sense and have no marketing preference switch.
 
 ## Ending
