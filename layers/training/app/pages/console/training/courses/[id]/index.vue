@@ -63,6 +63,7 @@ const shown = computed(() => data.value?.preparing
                 v-if="shown.steps.length"
                 :steps="shown.steps"
                 :label="shown.label"
+                flush
                 :course-path="`/console/training/courses/${encodeURIComponent(d.course.id)}`"
               />
               <EmptyState
