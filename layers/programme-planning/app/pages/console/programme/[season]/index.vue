@@ -1,21 +1,24 @@
 <!-- A season's plan (screen 2): before a plan is started, "Start a plan"; after, the entries by
      state, placed against wanted, and the tray: what still wants placing, accepted first (W9). -->
 <script setup lang="ts">
+import { stageTone, type CallStatus } from '../../../../../shared/plans'
+
 definePageMeta({ layout: 'console' })
 
 type EntryState = 'candidate' | 'accepted' | 'declined' | 'withdrawn'
 interface Plan { id: string, state: 'planning' | 'published' | 'closed', boardFrom: string, boardTo: string, publishedAt: number | null, version: number }
-interface Overview { counts: Record<EntryState, number>, placed: number, wanted: number }
+interface Overview { counts: Record<EntryState, number>, placed: number, wanted: number, proposals: number, toDecide: number }
 interface Page {
   season: { id: string, slug: string, name: string, startsOn: string, endsOn: string }
   plan: Plan | null
   overview: Overview | null
+  call: CallStatus | null
   may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean }
 }
-interface Entry { id: string, title: string, kind: string, shape: 'timed' | 'drop-in', state: EntryState, minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
+interface Entry { id: string, title: string, kind: string, shape: 'timed' | 'drop-in', state: EntryState, minutes: number | null, performancesWanted: number, placed: number, inTray: boolean, stageName: string | null, stageKind: string | null }
 
 const { t } = useT()
-const { span } = useDates()
+const { span, day } = useDates()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -43,7 +46,26 @@ const facts = computed(() => {
     { label: t('programme-planning.plan.facts.accepted'), value: String(o.counts.accepted) },
     { label: t('programme-planning.plan.facts.candidates'), value: String(o.counts.candidate) },
     { label: t('programme-planning.plan.facts.placed'), value: t('programme-planning.plans.placed', { placed: o.placed, wanted: o.wanted }) },
+    ...(callFact.value ? [callFact.value] : []),
   ]
+})
+// Where the call is, leading to Call and slots, and the one next step it asks for (PP-37).
+const callFact = computed(() => {
+  const c = data.value?.call
+  const o = data.value?.overview
+  if (!c || !o) return null
+  const count = o.proposals
+  const value = c.phase === 'not-yet' && c.opensAt
+    ? t('programme-planning.plan.call.opens', { date: day(c.opensAt) })
+    : c.phase === 'open' && c.closesAt
+      ? t('programme-planning.plan.call.open-until', { date: day(c.closesAt), count })
+      : t(`programme-planning.plan.call.${c.phase}`, { count })
+  return { label: t('programme-planning.plan.facts.call'), value, to: data.value?.may.manage ? `/console/programme/${data.value.season.slug}/call` : undefined }
+})
+const nextStep = computed(() => {
+  const n = data.value?.overview?.toDecide ?? 0
+  if (!n || !data.value?.call) return null
+  return t(data.value.call.phase === 'open' && data.value.call.closesAt ? 'programme-planning.plan.call.decide-before' : 'programme-planning.plan.call.decide', { count: n })
 })
 // The board is where a season is worked out, so it leads; the entries and the call sit beside it, and
 // adding by hand, bringing a production, telling acts and closing go in the ellipsis menu.
@@ -159,6 +181,17 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
           class="space-y-6"
         >
           <FactStrip :facts="facts" />
+          <p
+            v-if="nextStep"
+            class="text-sm"
+          >
+            <ULink
+              :to="`/console/programme/${data.season.slug}/entries?view=candidates`"
+              class="text-highlighted hover:underline"
+            >
+              {{ nextStep }}
+            </ULink>
+          </p>
           <PageSection
             v-if="data.may.viewEntries"
             :title="t('programme-planning.tray.title')"
@@ -183,7 +216,13 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
                 :name="e.title"
                 :description="describe(e)"
                 :muted="e.state === 'candidate'"
-              />
+              >
+                <StatusBadge
+                  v-if="e.state === 'candidate' && e.stageName"
+                  :tone="stageTone(e.stageKind)"
+                  :label="e.stageName"
+                />
+              </RecordListItem>
             </RecordList>
           </PageSection>
         </div>

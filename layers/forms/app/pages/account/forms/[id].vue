@@ -25,6 +25,11 @@ const { toRefusal } = useRefusal()
 const { dateTime } = useDates()
 const toast = useToast()
 const route = useRoute()
+// Back where the person came from in their account (My entries, say), else to My forms.
+const back = computed(() => {
+  const to = typeof route.query.back === 'string' ? route.query.back : ''
+  return to.startsWith('/account/') && !to.startsWith('/account/forms') ? to : null
+})
 const { data, error, refresh } = await useAPI<Own>(() => `/api/forms/mine/${encodeURIComponent(String(route.params.id))}`, { key: `forms:mine:${route.params.id}` })
 if (error.value || !data.value) throw createError({ statusCode: 404, statusMessage: t('forms.screens.answer.not-found'), fatal: true })
 const own = computed(() => data.value!)
@@ -163,9 +168,9 @@ async function withdraw() {
         />
         <div class="flex flex-wrap gap-2">
           <UButton
-            :label="t('forms.screens.mine.back')"
+            :label="back ? t('forms.screens.mine.back-there') : t('forms.screens.mine.back')"
             icon="i-lucide-arrow-left"
-            to="/account/forms"
+            :to="back ?? '/account/forms'"
             color="neutral"
             variant="subtle"
           />

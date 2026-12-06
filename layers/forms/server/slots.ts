@@ -23,6 +23,11 @@ export interface FormsSlot {
   /** A forms.source that names the subject's records, so a response can say what it is about. */
   source?: string
   /**
+   * The host lists its own responses once an outcome action has made a record from one (a proposal's
+   * entry, say), so My forms leaves those out and the person finds them in one place.
+   */
+  listedByHost?: boolean
+  /**
    * `submission` (when left out): a form answered once, attached to one record. `record`: custom
    * fields, a form attached once for every record of the type and filled in on each record's page.
    */
@@ -34,6 +39,17 @@ export interface FormsSlot {
 /** Where a record-mode form is attached: to every record of the slot's type, not to one of them. */
 export const EVERY = '*'
 export const modeOf = (slot: FormsSlot): 'submission' | 'record' => slot.mode ?? 'submission'
+
+/**
+ * The condition, as text, that the response aliased `alias` is sent in a slot whose host now lists it
+ * (`listedByHost`), because an action made a record from it. Binds nothing.
+ */
+export async function listedByHostSql(alias: string): Promise<string> {
+  const keys = (await slots()).filter(s => s.listedByHost).map(s => `'${s.id.replace(/'/g, '')}'`)
+  if (!keys.length) return '0'
+  return `(${alias}.state = 'submitted' AND (SELECT slot_key FROM forms_placements WHERE id = ${alias}.placement_id) IN (${keys.join(', ')})
+    AND EXISTS (SELECT 1 FROM forms_action_runs a WHERE a.response_id = ${alias}.id AND a.state = 'done' AND a.record_type IS NOT NULL))`
+}
 
 export async function slots(): Promise<FormsSlot[]> {
   return (await usePoint<FormsSlot>('forms.slot')).map(c => c.value)

@@ -10,6 +10,12 @@ type Person = EntryDetail['people'][number]
 const props = defineProps<{ entryId: string, people: Person[], manage: boolean }>()
 const emit = defineEmits<{ save: [people: Omit<Person, 'name'>[], done: string] }>()
 const { t } = useT()
+// PP-40: who the proposal named with an address no account has verified, from the proposal's own read.
+const { data: proposal } = await useAPI<{ unmatched?: string[] }>(() => `/api/programme-planning/entries/${encodeURIComponent(props.entryId)}/proposal`, {
+  key: `programme-planning:proposal:${props.entryId}`,
+  default: () => ({ unmatched: [] }),
+})
+const unmatched = computed(() => proposal.value?.unmatched ?? [])
 const adding = ref(false)
 const form = ref<{ accountId: string | undefined, role: PersonRole, told: boolean }>({ accountId: undefined, role: 'contact', told: true })
 const roles = computed(() => PERSON_ROLES.map(value => ({ value, label: t(`programme-planning.people.role.${value}`) })))
@@ -78,6 +84,21 @@ function actions(p: Person): DropdownMenuItem[] {
         />
       </RecordListItem>
     </RecordList>
+    <ul
+      v-if="unmatched.length"
+      class="mt-3 space-y-1 text-sm text-muted"
+    >
+      <li
+        v-for="name in unmatched"
+        :key="name"
+      >
+        <UIcon
+          name="i-lucide-user-x"
+          class="align-middle"
+        />
+        {{ t('programme-planning.people.unmatched', { name }) }}
+      </li>
+    </ul>
     <UModal
       v-model:open="adding"
       :title="t('programme-planning.people.add-title')"

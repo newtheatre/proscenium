@@ -37,6 +37,9 @@ export interface SlotForm {
   guest: boolean
   /** This person's unsent working copy, if they keep one there. */
   draft: { responseId: string, answers: Answers } | null
+  /** When the placement opens and closes for everyone, so a host can say where its call is. */
+  opensAt: number | null
+  closesAt: number | null
 }
 
 /**
@@ -64,6 +67,8 @@ export async function slotForms(slotId: string, subjectId: string, actor: Actor)
       version: version.number,
       guest: asksWho(form) && !actor.accountId,
       draft: draft ? { responseId: draft.response.id, answers: draft.answers } : null,
+      opensAt: place.opensAt,
+      closesAt: place.closesAt,
     })
   }
   return { today: await today(), forms: out }

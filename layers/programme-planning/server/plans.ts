@@ -7,6 +7,7 @@ import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
 import type { EntryKind, EntryShape, EntryState, PlanState } from '../shared/plans'
 import { STANDING } from './standing'
 import { tellBoards } from './live'
+import { stageColumns } from './call-stage'
 
 export interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, state: string }
 export interface Plan { id: string, seasonId: string, state: PlanState, boardFrom: string, boardTo: string, dayStarts: string, dayEnds: string, publishProductions: boolean, publishedAt: number | null, version: number }
@@ -25,6 +26,9 @@ export interface Entry {
   performancesWanted: number
   placed: number
   inTray: boolean
+  /** Where a call's entry is in its form's stages (PP-36); null for one added by hand. */
+  stageName: string | null
+  stageKind: string | null
 }
 
 const SEASON_COLUMNS = 'id, slug, name, starts_on AS startsOn, ends_on AS endsOn, state'
@@ -84,7 +88,7 @@ const PLACED = `(SELECT count(*) FROM programme_planning_placements pl JOIN core
 export async function entriesOf(planId: string): Promise<Entry[]> {
   const rows = await all<Omit<Entry, 'inTray'>>(`SELECT e.id, coalesce(p.title, e.title) AS title, e.kind, e.state, e.source, e.production_id AS productionId,
       coalesce(p.category_term_id, e.category_term_id) AS categoryTermId, coalesce(p.running_minutes, e.minutes) AS minutes, e.shape,
-      e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes, e.performances_wanted AS performancesWanted, ${PLACED} AS placed
+      e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes, e.performances_wanted AS performancesWanted, ${PLACED} AS placed, ${stageColumns('e')}
     FROM programme_planning_entries e LEFT JOIN core_productions p ON p.id = e.production_id
     WHERE e.plan_id = ?
     ORDER BY CASE e.state WHEN 'accepted' THEN 0 WHEN 'candidate' THEN 1 WHEN 'declined' THEN 2 ELSE 3 END, e.id`, planId) // not-policy: an order of states
@@ -95,6 +99,9 @@ export interface Overview {
   counts: Record<EntryState, number>
   placed: number
   wanted: number
+  /** Entries the call made, and those of them still to decide that are not back with their proposer (PP-37). */
+  proposals: number
+  toDecide: number
 }
 
 export async function overviewOf(planId: string): Promise<Overview> {
@@ -102,7 +109,11 @@ export async function overviewOf(planId: string): Promise<Overview> {
   const counts: Record<EntryState, number> = { candidate: 0, accepted: 0, declined: 0, withdrawn: 0 }
   for (const e of entries) counts[e.state]++
   const live = entries.filter(e => e.state === 'accepted')
-  return { counts, placed: live.reduce((n, e) => n + e.placed, 0), wanted: live.reduce((n, e) => n + e.performancesWanted, 0) }
+  const called = entries.filter(e => e.source === 'call')
+  return {
+    counts, placed: live.reduce((n, e) => n + e.placed, 0), wanted: live.reduce((n, e) => n + e.performancesWanted, 0),
+    proposals: called.length, toDecide: called.filter(e => e.state === 'candidate' && e.stageKind !== 'returned').length,
+  }
 }
 
 /** What the actor may do with a season's plan, for the screen's buttons. */

@@ -24,6 +24,9 @@ export interface EntryDetail {
     staffNote: string | null
     /** Whoever put it forward through the call, or null for one added by hand. */
     applicantName: string | null
+    /** Where a call's entry is in its form's stages (PP-36); null for one added by hand. */
+    stageName: string | null
+    stageKind: string | null
   }
   windows: { id: string, kind: WindowKind, startsAt: number, endsAt: number }[]
   needs: { termId: string, label: string, level: NeedLevel }[]

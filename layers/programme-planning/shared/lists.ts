@@ -13,6 +13,8 @@ export const entriesList = defineList('programme-planning.entries', {
     kind: { kind: 'choices', label: 'Kind', options: options(ENTRY_KINDS) },
     placed: { kind: 'choice', label: 'Placed', options: options(['short', 'full']) },
     warnings: { kind: 'yes-no', label: 'Has warnings' },
+    // PP-36: a proposal back with its proposer for changes, so nobody can decide it yet.
+    waiting: { kind: 'yes-no', label: 'Waiting on the proposer' },
     // The theatre's own collections: the page supplies them.
     collection: { kind: 'choices', label: 'Collection' },
   },
@@ -23,6 +25,7 @@ export const entriesList = defineList('programme-planning.entries', {
   columns: {
     title: { label: 'Title', sort: 'title', always: true, card: true },
     state: { label: 'State', card: true },
+    stage: { label: 'Call stage', card: true },
     kind: { label: 'Kind' },
     source: { label: 'Came from' },
     placed: { label: 'Placed', card: true },

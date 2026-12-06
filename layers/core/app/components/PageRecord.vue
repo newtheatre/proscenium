@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{
   title: string
   /** Always a word, never colour alone. */
   status?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
+  /** A lesser state beside the status, such as where a proposal is in its form's stages. */
+  secondary?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
   /** The most likely next step in this state; `hint` says why it is not ready yet, and it then shows quieter. */
   primary?: { label: string, to?: string, icon?: string, hint?: string, /** The press is being worked on: the button spins and waits. */ loading?: boolean }
   /** Everything else, destructive actions last. */
@@ -33,7 +35,7 @@ const props = withDefaults(defineProps<{
   checklist?: boolean
   /** On a phone, the side panel follows the tabs when it is reference and not the work (a poster). */
   asideBelow?: boolean
-}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, primary: undefined, actions: () => [], summary: () => [] })
+}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, secondary: undefined, primary: undefined, actions: () => [], summary: () => [] })
 const emit = defineEmits<{ (e: 'primary'): void }>()
 defineSlots<{
   /** A side panel that stays put beside the tabs on a laptop (a poster); above them on a phone. */
@@ -125,6 +127,11 @@ const { te } = useT()
         v-if="status"
         :tone="status.tone"
         :label="status.label"
+      />
+      <StatusBadge
+        v-if="secondary"
+        :tone="secondary.tone"
+        :label="secondary.label"
       />
     </template>
     <template #primary>
