@@ -9,6 +9,8 @@ export interface SessionView {
   trainers: { accountId: string, name: string | null }[]
   mine: Place | null
   times: SessionTimes
+  /** The reader's own training record for the course, when they hold it now. */
+  held: { expiresAt: number | null } | null
   actions: { book: boolean }
 }
 

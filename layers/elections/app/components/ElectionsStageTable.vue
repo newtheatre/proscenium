@@ -27,7 +27,7 @@ const rows = computed<Row[]>(() => options.value.map(id => ({
 })))
 const columns = computed<TableColumn<Row>[]>(() => [
   { accessorKey: 'label', header: t('elections.stages.option') },
-  ...props.count.stages.map(s => ({ id: `stage-${s.stage}`, header: t('elections.stages.stage', { stage: s.stage }) })),
+  ...props.count.stages.map(s => ({ id: `stage-${s.stage}`, header: t('elections.stages.stage', { stage: s.stage }), meta: { class: { th: 'text-right', td: 'text-right' } } })),
 ])
 // "Alex Chen elected at stage 3 with 61.4 votes", and who was excluded where.
 const lines = computed(() => {

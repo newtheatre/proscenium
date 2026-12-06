@@ -59,11 +59,13 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
               :to="`/elections/requests/${encodeURIComponent(r.id)}`"
               :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
             >
-              <UButton
-                :to="`/elections/requests/${encodeURIComponent(r.id)}`"
-                :label="t('elections.support.answer')"
-                size="sm"
-              />
+              <template #trailing>
+                <UButton
+                  :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+                  :label="t('elections.support.answer')"
+                  size="sm"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>
@@ -87,20 +89,27 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
               :name="e.title"
               :description="openLine(e)"
             >
-              <UButton
-                v-if="e.state === 'voting' && !e.voted"
-                :to="href(e.id, '/vote')"
-                :label="t('elections.mine.vote')"
-                size="sm"
-              />
-              <UButton
-                v-else-if="e.state === 'nominations'"
-                :to="href(e.id, '/stand')"
-                :label="t('elections.mine.stand')"
-                color="neutral"
-                variant="outline"
-                size="sm"
-              />
+              <template
+                v-if="(e.state === 'voting' && !e.voted) || e.state === 'nominations'"
+                #trailing
+              >
+                <UButton
+                  v-if="e.state === 'voting'"
+                  :to="href(e.id, '/vote')"
+                  :label="t('elections.mine.vote')"
+                  :aria-label="t('elections.mine.vote-in', { election: e.title })"
+                  size="sm"
+                />
+                <UButton
+                  v-else
+                  :to="href(e.id, '/stand')"
+                  :label="t('elections.mine.stand')"
+                  :aria-label="t('elections.mine.stand-in', { election: e.title })"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>

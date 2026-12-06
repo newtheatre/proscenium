@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { all, can, inAccountScope, nowMs, useSetting, type Actor } from '#kit'
 import { accountLabels, getPerformance, getProduction, getTerm, listPerformances } from '#modules/core'
 import { compsWhere, type CompRow, type CompState } from './comps'
+import { usedOn } from './company-comps'
 import { poolsOf } from './setup'
 
 const MOST = 200 // not-policy: how many performances the form offers at once
@@ -27,6 +28,10 @@ export interface CompView {
   route: 'asked' | 'booking'
   reservation: string | null
   givenSoFar?: number
+  /** Companies part 13 (CO-50): the company asked for, its allowance, and what it holds or waits for on the production. */
+  company: string | null
+  companyAllowance: number | null
+  companyUsed?: number
   /** Whether this person may open the order it made. */
   openable?: boolean
 }
@@ -42,6 +47,7 @@ function shape(r: CompRow, facts: { show: string, startsAt: number, band: string
     performanceId: r.performance_id, ...facts, forName: name(r.for_account_id), requestedBy: name(r.requested_by), decidedBy: r.decided_by ? name(r.decided_by) : null, route,
     // A request still waiting with an order already named makes that reservation complimentary.
     reservation: route === 'booking' && waiting ? order?.reference ?? null : null,
+    company: r.company_name, companyAllowance: r.company_allowance,
   }
 }
 
@@ -110,7 +116,13 @@ export async function compsScreen(actor: Actor) {
   const givenRows = await visibleGiven(actor, await compsWhere(sql`state = 'issued'`), new Set(mineRows.map(r => r.id)), async id => (await performanceOf(id)).productionId)
 
   const so = await givenOn(waitingRows.map(r => r.performance_id))
-  const waiting = (await view(waitingRows)).map(r => ({ ...r, givenSoFar: so.get(r.performanceId) ?? 0 }))
+  const waiting = []
+  for (const [i, r] of (await view(waitingRows)).entries()) {
+    const ref = waitingRows[i]!.company_ref
+    // What the company holds or waits for on the production, this request aside.
+    const companyUsed = ref ? await usedOn(ref, (await performanceOf(r.performanceId)).productionId) - r.quantity : undefined
+    waiting.push({ ...r, givenSoFar: so.get(r.performanceId) ?? 0, companyUsed })
+  }
 
   // Only performances still to start: tickets for one under way are no use to anyone.
   const performances = []

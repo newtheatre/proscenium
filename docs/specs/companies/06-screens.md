@@ -16,7 +16,8 @@ Companies has 14 screens: 10 in the console, 3 for contacts under My account, an
 | Settlement | Settlement tab | `settlement.view` | Figures from Finance, lines, balance, state, actions by ability | First |
 | Settlements | `/console/companies/settlements` | `settlement.view` | To prepare, proposed, queried, to approve, approved awaiting payment, paid | First |
 | Company tab on a production | core production page | `engagement.view` | The company, contact, state; "Link a company" or "Open engagement" | First |
-| Your companies | `/account/companies` | The fact | Each engagement as a card: dates, what needs doing ("Name 2 guests by Thu 14:00") | First |
+| Your companies | `/account/companies` | The fact | Each engagement as a card: dates, what needs doing ("Name 2 guests by Thu 14:00"); above them, the companies the person may ask complimentary tickets for (part 13) | First |
+| A company's tickets | `/account/companies/tickets/<company>` | `comps.ask` (fact `comps-contact`) | Productions on offer with what is left of the allowance, Ask, and the company's asks (part 13) | First |
 | Your engagement | `/account/companies/<engagement>` | The fact | Phone-first page, below | First |
 | Settlement statement | `/account/companies/<engagement>/settlement` | The fact | The proposed figures, Agree or Ask a question | First |
 | Calls section | Festival's venue-day sheet | `engagement.view` | Get-ins and get-outs in that space that day; day-of contact | With Festival |
