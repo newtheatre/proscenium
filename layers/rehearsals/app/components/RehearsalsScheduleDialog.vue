@@ -1,5 +1,5 @@
 <!-- Setting a production's rehearsal period and usual call (RH-05): the first and last day, and the
-     start, length and place a new call takes unless it says otherwise. -->
+     start, length and room or place a new call takes unless it says otherwise. -->
 <script setup lang="ts">
 import { parseTime } from '@internationalized/date'
 import type { Schedule } from '../../server/schedules'
@@ -13,13 +13,14 @@ const toast = useToast()
 const { toRefusal, fieldErrors } = useRefusal()
 const formEl = useFormRef('formEl')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const form = reactive({ period: { start: '', end: '' }, defaultStart: '', defaultLengthMinutes: null as number | null, defaultPlace: '' })
+const form = reactive({ period: { start: '', end: '' }, defaultStart: '', defaultLengthMinutes: null as number | null, defaultBookableId: undefined as string | undefined, defaultPlace: '' })
+const rooms = await useUsualRooms()
 
 watch(open, (now) => {
   if (!now) return
   refusal.value = null
   const s = props.schedule
-  Object.assign(form, { period: { start: s?.firstDate ?? '', end: s?.lastDate ?? '' }, defaultStart: s?.defaultStart ?? '', defaultLengthMinutes: s?.defaultLengthMinutes ?? null, defaultPlace: s?.defaultPlace ?? '' })
+  Object.assign(form, { period: { start: s?.firstDate ?? '', end: s?.lastDate ?? '' }, defaultStart: s?.defaultStart ?? '', defaultLengthMinutes: s?.defaultLengthMinutes ?? null, defaultBookableId: s?.defaultBookableId ?? undefined, defaultPlace: s?.defaultPlace ?? '' })
 })
 
 function timeOf(value: string) {
@@ -36,7 +37,7 @@ async function save() {
       method: 'PUT',
       body: {
         firstDate: form.period.start, lastDate: form.period.end, defaultStart: form.defaultStart || null, defaultLengthMinutes: form.defaultLengthMinutes,
-        defaultPlace: form.defaultPlace || null, defaultBookableId: props.schedule?.defaultBookableId ?? null, teamSees: props.schedule?.teamSees ?? null,
+        defaultPlace: form.defaultPlace || null, defaultBookableId: form.defaultBookableId || null, teamSees: props.schedule?.teamSees ?? null,
       },
     })
     toast.add({ title: t('rehearsals.schedule.saved'), color: 'success' })
@@ -90,6 +91,19 @@ async function save() {
           :label="t('rehearsals.schedule.usual-length')"
         >
           <MinutesInput v-model="form.defaultLengthMinutes" />
+        </UFormField>
+        <UFormField
+          name="defaultBookableId"
+          :label="t('rehearsals.schedule.usual-room')"
+          :help="t('rehearsals.schedule.usual-room-help')"
+        >
+          <USelectMenu
+            v-model="form.defaultBookableId"
+            :items="rooms.items.value"
+            value-key="value"
+            :placeholder="t('rehearsals.schedule.no-usual-room')"
+            clear
+          />
         </UFormField>
         <UFormField
           name="defaultPlace"

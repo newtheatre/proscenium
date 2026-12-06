@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Engagements (part 5): every company's dealings, those still going first and newest first; settled
-// and cancelled ones fold below. A new engagement starts from its company's page.
-import type { EngagementListRow } from '../../../../../shared/views'
+// and cancelled ones fold below. A badge says what each waits on. A new engagement starts from its company's page.
+import type { EngagementListRow, Waiting } from '../../../../../shared/views'
 
 const { t } = useT()
 const dates = useDates()
@@ -24,6 +24,8 @@ const describe = (e: EngagementListRow) => [
   t(`companies.kinds.${e.kind}`),
   e.firstDate ? (e.lastDate && e.lastDate !== e.firstDate ? dates.range(e.firstDate, e.lastDate) : dates.day(e.firstDate)) : null,
 ].filter(Boolean).join(' · ')
+const STAFF_WAITS = ['query', 'approve', 'settle']
+const waitingBadge = (w: Waiting) => ({ label: t(`companies.waiting.${w}`), tone: STAFF_WAITS.includes(w) ? 'warning' as const : 'info' as const })
 </script>
 
 <template>
@@ -72,6 +74,10 @@ const describe = (e: EngagementListRow) => [
               :name="e.title"
               :description="describe(e)"
             >
+              <StatusBadge
+                v-if="e.waiting"
+                v-bind="waitingBadge(e.waiting)"
+              />
               <StatusBadge v-bind="stateBadge(e.state)" />
             </RecordListItem>
           </RecordList>

@@ -286,9 +286,11 @@ const { te } = useT()
           class="space-y-5"
         >
           <span class="sr-only">{{ t('core.history.loading') }}</span>
+          <!-- The line above says it is loading; a skeleton is an alert to a screen reader, so the shapes are hidden. -->
           <div
             v-for="n in 4"
             :key="n"
+            aria-hidden="true"
             class="flex gap-3"
           >
             <USkeleton class="size-6 shrink-0 rounded-full" />

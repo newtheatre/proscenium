@@ -33,7 +33,7 @@ const withdrawable = computed(() => (r.value.state === 'requested' || r.value.st
     <RowActions
       v-if="withdrawable"
       :items="[{ label: t('budgets.screens.requests.withdraw'), icon: 'i-lucide-x', onSelect: () => emit('withdraw') }]"
-      :label="t('budgets.screens.requests.actions')"
+      :label="t('budgets.screens.requests.actions', { request: request.description })"
     />
   </RecordListItem>
 </template>

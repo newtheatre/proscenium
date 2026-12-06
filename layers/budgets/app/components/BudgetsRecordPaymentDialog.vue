@@ -81,6 +81,7 @@ async function save() {
       <UButton
         type="submit"
         form="budgets-record-payment"
+        :loading="formEl?.loading"
         :label="t('budgets.screens.to-pay.record-save', { amount: group ? text.money(total, group.currency) : '' })"
       />
     </template>
