@@ -302,3 +302,12 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 ## As built: the entry page's windows (6 December 2026)
 
 - **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.
+
+## UI/UX pass 3: the festival call (6 December 2026)
+
+Matt approved these from the third UI and UX pass (proposals P1 and P2 of the festival and companies review).
+
+| Id | Story | Done when |
+| --- | --- | --- |
+| PP-42 | As a festival act, I say which company or society I am applying for | The festival call template asks an optional "Company or society" (key `company`, after the title); the season's call does not. Programme planning answers Companies' `companies.entry-company` point with that answer for an entry from the call, read from the response when Companies asks. No event carries the name (events carry no free text) |
+| PP-43 | As an act whose entry was accepted, I go from My entries to my visit | An accepted entry under My entries shows the links other modules give through the new code point `programme-planning.entry-links`; Companies gives "Manage your visit" to the entry's engagement for a live contact of its company. A contributor that fails gives no link rather than failing the page |

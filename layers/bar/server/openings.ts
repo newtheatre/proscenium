@@ -43,8 +43,8 @@ async function closeLastNight(unit: UnitView, openingId: string, by: string | nu
 
 export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number, required: number }
 
-/** Openings, newest first: those still trading, then the last fortnight's closed ones. */
-export async function listOpenings(limit = 50): Promise<OpeningRow[]> { // not-policy: a screen's page of openings
+/** Openings, newest first: those still trading, then the latest closed ones; of one outlet when it is named. */
+export async function listOpenings(limit = 50, outletId?: string): Promise<OpeningRow[]> { // not-policy: a screen's page of openings
   return await all<OpeningRow>(
     `SELECT o.id, o.outlet_id AS outletId, t.name AS outlet, o.operating_day AS operatingDay, o.state, o.opened_at AS openedAt, o.closed_at AS closedAt, t.sell_requirement IS NOT NULL AS required,
             coalesce((SELECT sum(total_minor) FROM bar_sales WHERE opening_id = o.id AND state = 'paid'), 0) AS paidMinor,
@@ -52,8 +52,9 @@ export async function listOpenings(limit = 50): Promise<OpeningRow[]> { // not-p
             (SELECT count(*) FROM bar_sales WHERE opening_id = o.id AND state = 'awaiting_payment' AND tab_id IS NULL) AS waiting,
             (SELECT count(*) FROM bar_sales WHERE opening_id = o.id AND state = 'open') AS unpaid
        FROM bar_openings o JOIN bar_outlets t ON t.id = o.outlet_id
+      ${outletId === undefined ? '' : 'WHERE o.outlet_id = ?'}
       ORDER BY o.state = 'open' DESC, o.opened_at DESC, o.id LIMIT ?`,
-    limit,
+    ...(outletId === undefined ? [] : [outletId]), limit,
   )
 }
 
