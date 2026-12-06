@@ -11,6 +11,7 @@ const { dateTime } = useDates()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { offer } = useUndo()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ campaign: Campaign, image: { url: string, alt: string | null } | null, canViewGifts: boolean, checkout: { chosen: boolean, canChoose: boolean } }>(() => `/api/fundraising/campaigns/${id.value}`, { key: `fundraising:campaign:${id.value}` })
@@ -20,29 +21,27 @@ const editing = ref<Campaign | undefined>(undefined)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 type Step = 'publish' | 'close' | 'reopen' | 'archive' | 'restore'
-async function move(step: Step) {
+// Closing reopens and archiving restores; a draft archived comes back closed, so it has no Undo.
+const UNDO: Partial<Record<Step, Step>> = { close: 'reopen', archive: 'restore' }
+const patch = (step: Step) => $api(`/api/fundraising/campaigns/${id.value}` as string, { method: 'PATCH', body: { step } })
+const choose = (use: boolean) => $api(`/api/fundraising/campaigns/${id.value}/checkout` as string, { method: 'POST', body: { use } })
+async function attempt(run: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) {
   refusal.value = null
   try {
-    await $api(`/api/fundraising/campaigns/${id.value}` as string, { method: 'PATCH', body: { step } })
-    toast.add({ title: t(`fundraising.campaign.moved.${step}`), color: 'success' })
+    await run()
+    if (undo) offer(t(done), () => undo().then(() => refresh()))
+    else toast.add({ title: t(done), color: 'success' })
     await refresh()
   }
   catch (e) {
     refusal.value = toRefusal(e)
   }
 }
-
-async function forCheckout(use: boolean) {
-  refusal.value = null
-  try {
-    await $api(`/api/fundraising/campaigns/${id.value}/checkout` as string, { method: 'POST', body: { use } })
-    toast.add({ title: t(use ? 'fundraising.campaign.checkout.chosen' : 'fundraising.campaign.checkout.stopped'), color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
+function move(step: Step) {
+  const back = c.value?.state === 'draft' ? undefined : UNDO[step]
+  return attempt(() => patch(step), `fundraising.campaign.moved.${step}`, back && (() => patch(back)))
 }
+const forCheckout = (use: boolean) => attempt(() => choose(use), use ? 'fundraising.campaign.checkout.chosen' : 'fundraising.campaign.checkout.stopped', () => choose(!use))
 
 // A running campaign's likeliest next step is to look at, or share, its page; closing it is in the menu.
 const NEXT: Partial<Record<Campaign['state'], Step>> = { draft: 'publish', closed: 'reopen', archived: 'restore' }
@@ -99,12 +98,15 @@ const tabs = computed(() => [{ id: 'page', label: t('fundraising.campaign.page')
       :trail="[{ label: t('fundraising.navigation.campaigns.label'), to: '/console/fundraising/campaigns' }]"
       @primary="primary?.step && move(primary.step)"
     >
+      <template
+        v-if="refusal"
+        #notice
+      >
+        <RefusalNotice :refusal="refusal" />
+      </template>
       <template #tab-page>
         <div class="space-y-8">
-          <FundraisingCampaignPage
-            :campaign="c"
-            :refusal="refusal"
-          />
+          <FundraisingCampaignPage :campaign="c" />
           <FundraisingPicture
             kind="campaign-image"
             :endpoint="`/api/fundraising/campaigns/${c.id}/image`"

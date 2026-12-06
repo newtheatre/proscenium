@@ -42,14 +42,14 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
         v-else
         class="space-y-6"
       >
-        <section
+        <PageSection
           v-if="data.reportsDue.length"
-          class="space-y-2"
+          :title="t('fundraising.grants.reports-due')"
         >
-          <h2 class="text-sm font-semibold">
-            {{ t('fundraising.grants.reports-due') }}
-          </h2>
-          <RecordList :label="t('fundraising.grants.reports-due')">
+          <RecordList
+            :label="t('fundraising.grants.reports-due')"
+            flush
+          >
             <RecordListItem
               v-for="r in data.reportsDue"
               :key="r.reportId"
@@ -65,15 +65,15 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
               />
             </RecordListItem>
           </RecordList>
-        </section>
-        <section
+        </PageSection>
+        <PageSection
           v-if="deadlines.length"
-          class="space-y-2"
+          :title="t('fundraising.grants.deadlines')"
         >
-          <h2 class="text-sm font-semibold">
-            {{ t('fundraising.grants.deadlines') }}
-          </h2>
-          <RecordList :label="t('fundraising.grants.deadlines')">
+          <RecordList
+            :label="t('fundraising.grants.deadlines')"
+            flush
+          >
             <RecordListItem
               v-for="g in deadlines"
               :key="g.id"
@@ -83,15 +83,15 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
               :description="`${g.funderName} · ${dateTime(g.deadlineAt!)}`"
             />
           </RecordList>
-        </section>
-        <section class="space-y-2">
-          <h2
-            v-if="data.reportsDue.length || deadlines.length"
-            class="text-sm font-semibold"
+        </PageSection>
+        <PageSection
+          v-if="current.length"
+          :title="t('fundraising.grants.applications')"
+        >
+          <RecordList
+            :label="t('fundraising.grants.applications')"
+            flush
           >
-            {{ t('fundraising.grants.applications') }}
-          </h2>
-          <RecordList :label="t('fundraising.navigation.grants.label')">
             <RecordListItem
               v-for="g in current"
               :key="g.id"
@@ -106,7 +106,7 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
               />
             </RecordListItem>
           </RecordList>
-        </section>
+        </PageSection>
         <CollapsibleDivider
           :label="t('fundraising.grants.past')"
           :count="past.length"

@@ -13,6 +13,7 @@ const { money } = useMoneyText()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { confirm } = useConfirm()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean, logo: { url: string, alt: string | null } | null } & Money>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
@@ -35,6 +36,9 @@ async function act(run: () => Promise<unknown>, done: string) {
   }
 }
 const step = (to: 'agree' | 'withdraw') => act(() => $api(`/api/fundraising/sponsorships/${id.value}` as string, { method: 'PATCH', body: { step: to } }), `fundraising.sponsorship.moved.${to}`)
+async function withdraw() {
+  if (await confirm({ verb: t('fundraising.sponsorship.step.withdraw'), thing: t('fundraising.sponsorship.withdraw-thing', { sponsor: s.value!.sponsorName }), consequence: t('fundraising.sponsorship.withdraw-consequence'), button: t('fundraising.sponsorship.withdraw-button') })) await step('withdraw')
+}
 async function renew() {
   refusal.value = null
   try {
@@ -62,7 +66,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
   const groups: DropdownMenuItem[][] = []
   if (s.value.state !== 'withdrawn' && s.value.state !== 'lapsed') groups.push([{ label: t('fundraising.sponsorship.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = s.value } }])
   if (takesPayment.value && renewable.value) groups.push([{ label: t('fundraising.sponsorship.step.renew'), icon: 'i-lucide-refresh-ccw', onSelect: () => { void renew() } }])
-  if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { void step('withdraw') } }])
+  if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { void withdraw() } }])
   return groups
 })
 const summary = computed(() => s.value
@@ -101,8 +105,13 @@ const tabs = computed(() => [
       :trail="[{ label: t('fundraising.navigation.sponsorships.label'), to: '/console/fundraising/sponsorships' }]"
       @primary="primary?.run()"
     >
-      <template #tab-benefits>
+      <template
+        v-if="refusal"
+        #notice
+      >
         <RefusalNotice :refusal="refusal" />
+      </template>
+      <template #tab-benefits>
         <FundraisingSponsorshipBenefits
           :sponsorship="s"
           :benefits="data?.benefits ?? []"
