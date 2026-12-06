@@ -148,14 +148,18 @@ test('as a festival-first site, /events is the timetable and a show\'s page live
 })
 
 test('people counted in while the doors are open show on festival control, and in attendance', async ({ page }) => {
-  // A show whose doors are open now and whose start is in tonight's show night, which ends at 04:00:
-  // in its last half hour the show started ten minutes ago instead of starting in twenty.
+  // A show whose doors are open now and which starts later in tonight's show night (it ends at 04:00);
+  // core refuses to schedule a started show, so the last minutes wait for the next night instead.
+  if (minutesToNightEnd(Date.now()) <= 2) {
+    test.setTimeout(300_000)
+    await page.waitForTimeout((minutesToNightEnd(Date.now()) + 1) * 60_000)
+  }
   const made = await ok(await page.request.post('/api/core/productions', { data: { title: `Doors Open ${RUN}`, kind: 'event', seasonId } }))
   const category = (await ok(await page.request.get(`/api/core/productions?season=${seasonId}`))).rows.find((r: { categoryTermId: string | null }) => r.categoryTermId).categoryTermId
   await ok(await page.request.patch(`/api/core/productions/${made.id}`, { data: { summary: 'Doors open.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true } }))
   await ok(await page.request.post(`/api/core/productions/${made.id}/publish`, { data: {} }))
   const now = Date.now()
-  const start = now + (minutesToNightEnd(now) > 30 ? 20 : -10) * 60_000
+  const start = now + Math.min(20, minutesToNightEnd(now) - 1) * 60_000
   const date = await ok(await page.request.post(`/api/core/productions/${made.id}/performances`, { data: { ...spaces[studio], startsAt: start, endsAt: start + 60 * 60_000, doorsAt: start - 30 * 60_000, capacity: 100 } }))
   await ok(await page.request.post(`/api/core/performances/${date.id}/schedule`, { data: {} }))
   const tap = () => `hct_${Array.from({ length: 26 }, () => 'abcdefghijklmnopqrstuvwxyz234567'[Math.floor(Math.random() * 32)]).join('')}`
