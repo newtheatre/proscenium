@@ -171,6 +171,22 @@ describe('messages (A5, A6, SP-27, SP-31)', () => {
     setClock(NOV_24)
     expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE type_key = \'spaces.requests-waiting\' AND account_id = ?', approver)).toEqual([{ n: 1 }])
   })
+
+  it('reminds thirty approvers in the one run, within the unit\'s statement limit', async () => {
+    const approvers = []
+    for (let i = 0; i < 30; i++) approvers.push(await realDecider())
+    const r = await room()
+    await request(member(), r.id, await purpose(), at(90), at(91))
+    setClock(NOV_24 + 73 * 3_600_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      await remindApprovers(unit.view(), { dueAt: Date.now() })
+      await unit.commit()
+    })
+    setClock(NOV_24)
+    const told = await rows<{ account_id: string }>('SELECT account_id FROM core_notifications WHERE type_key = \'spaces.requests-waiting\' AND account_id IN (SELECT value FROM json_each(?))', JSON.stringify(approvers))
+    expect(told).toHaveLength(30)
+  })
 })
 
 describe('who can decide (SP-13)', () => {

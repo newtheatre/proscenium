@@ -92,6 +92,8 @@ export interface AddressRecipient {
   variables?: Record<string, string>
   dedupeKey?: string
   locale?: string
+  /** What this one is about, over the shared record: a reminder about each borrower's own loan. */
+  record?: RecordRef
 }
 
 export interface NotifyAddressesOptions {
@@ -112,6 +114,10 @@ export async function notifyAddress(unit: UnitView, typeKey: string, options: No
   return (await notifyAddresses(unit, typeKey, { to: [{ ...one, variables }], record }))[0]!
 }
 
+function recordOf(ref: RecordRef | undefined): { type: string | null, id: string | null } {
+  return !ref ? { type: null, id: null } : 'type' in ref ? { type: ref.type, id: ref.id ?? null } : { type: ref[0], id: ref[1] ?? null }
+}
+
 /**
  * The set form: one notification and one email delivery for each address, written set-wise in the
  * caller's unit. An address whose dedupe key was used before gets its earlier notification back.
@@ -125,7 +131,7 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
   const given = options.to.map((r) => {
     const address = r.address.trim()
     if (!z.email().safeParse(address).success) refuse('core.notifications.bad-address', 'This is not an email address.', { status: 422, fields: { address: 'invalid' } })
-    return { address, values: checkVariables(type.variables, { ...options.variables, ...r.variables }), dedupeKey: r.dedupeKey, locale: r.locale }
+    return { address, values: checkVariables(type.variables, { ...options.variables, ...r.variables }), dedupeKey: r.dedupeKey, locale: r.locale, record: recordOf(r.record ?? options.record) }
   })
   if (!given.length) return []
 
@@ -140,8 +146,6 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
 
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const sealedNames = Object.keys(type.variables).filter(name => type.variables[name] === 'sealed')
-  const ref = options.record
-  const record = !ref ? { type: null, id: null } : 'type' in ref ? { type: ref.type, id: ref.id ?? null } : { type: ref[0], id: ref[1] ?? null }
   const sealed = await Promise.all(fresh.map(r => (sealedNames.length ? sealSpecial(JSON.stringify(Object.fromEntries(Object.entries(r.values).filter(([k]) => sealedNames.includes(k))))) : Promise.resolve(null))))
   const actorId = useContext().actor.accountId ?? null
   const ids = unit.insertSet(notifications, fresh.map((r, i) => ({
@@ -150,8 +154,8 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
     accountId: null,
     address: r.address,
     locale: wordingLocale(type, [r.locale, fallbackLocale]),
-    subjectType: record.type,
-    subjectId: record.id,
+    subjectType: r.record.type,
+    subjectId: r.record.id,
     dedupeKey: r.hash,
     payload: Object.fromEntries(Object.entries(r.values).filter(([k]) => !sealedNames.includes(k))),
     sealedVariables: sealed[i],

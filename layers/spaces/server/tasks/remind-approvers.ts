@@ -17,7 +17,6 @@ export default defineTask(async (unit) => {
     }
   }
   const day = await localDate(at)
-  for (const [approver, count] of waiting) {
-    await notify(unit, 'spaces.requests-waiting', { to: approver, variables: { count: String(count) }, dedupeKey: `waiting:${approver}:${day}` })
-  }
+  const to = [...waiting].map(([accountId, count]) => ({ accountId, variables: { count: String(count) }, dedupeKey: `waiting:${accountId}:${day}` }))
+  if (to.length) await notify(unit, 'spaces.requests-waiting', { to })
 })

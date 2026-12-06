@@ -130,6 +130,25 @@ describe('reminding borrowers (INV-24, R1, R3)', () => {
     expect(await told('inventory.hired-in-due', { accountId: keeper })).toBe(1)
     expect(await payload('inventory.hired-in-due', keeper)).toMatchObject({ owner: 'Stage Hire Ltd', item: hired })
   })
+
+  it('tells thirty outside borrowers and of thirty hired-in items in the one run, within the unit\'s statement limit', async () => {
+    const s = await shelf()
+    const keeper = await holder('inventory.item.edit')
+    const addresses = Array.from({ length: 30 }, (_, i) => `crew${i}@albany.example`)
+    for (const email of addresses) await outLoan(s, 14, { email })
+    const hired: string[] = []
+    for (let i = 0; i < 30; i++) {
+      const id = await item(s)
+      await rows('UPDATE inventory_items SET ownership = \'hired-in\', owner_name = \'Stage Hire Ltd\', owner_due_back_on = ? WHERE id = ?', day(15), id)
+      hired.push(id)
+    }
+    setClock(at(13, 9))
+    await run(unit => remindLoans(unit))
+    for (const address of addresses) expect(await told('inventory.loan-due', { address })).toBe(1)
+    const loans = await rows<{ address: string, about: string }>('SELECT n.address, n.subject_type || \':\' || n.subject_id AS about FROM core_notifications n JOIN inventory_loans l ON l.id = n.subject_id AND l.borrower_email = n.address WHERE n.type_key = \'inventory.loan-due\' AND n.address IN (SELECT value FROM json_each(?))', JSON.stringify(addresses))
+    expect(loans.filter(l => l.about.startsWith('inventory.loan:'))).toHaveLength(30)
+    expect((await rows<{ n: number }>('SELECT count(*) AS n FROM core_notifications WHERE type_key = \'inventory.hired-in-due\' AND account_id = ? AND subject_id IN (SELECT value FROM json_each(?))', keeper, JSON.stringify(hired)))[0]!.n).toBe(30)
+  })
 })
 
 describe('telling people of decisions (part 5)', () => {

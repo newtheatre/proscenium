@@ -1,7 +1,7 @@
 // Availability requests (rules R1, R3 to R5, R7): a planner or a module asks people to check their
 // availability over a period. Answering moves checked_to; closing stops reminders and nothing else.
 import { sql, type SQL } from 'drizzle-orm'
-import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { can, first, inAccountScope, inOwnUnits, newId, notSetAside, nowMs, refuse, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import type { AskedState } from '../shared/levels'
 import { daysBetween } from '../shared/grid'
@@ -141,7 +141,7 @@ export async function waitingCount(accountId: string): Promise<number> {
 
 /** R5 and R7, daily: asked becomes lapsed after the due date; a request closes after its last date. */
 export async function sweepRequests(unit: UnitView): Promise<void> {
-  await followGroups(unit)
+  await followGroups()
   const { today } = await entryDates()
   const at = nowMs()
   unit.add(sql`UPDATE availability_request_people SET state = 'lapsed', updated_at = ${at}
@@ -162,29 +162,32 @@ async function sweepOldRequests(unit: UnitView): Promise<void> {
 /**
  * R2 and R6, daily: people who joined a chosen group are asked and told; people asked who are in
  * none of the groups any more, and were not named, are withdrawn, and asked and told again if they come
- * back. An organiser's own withdrawal stays. A group whose module is off is left alone.
+ * back. An organiser's own withdrawal stays. A group whose module is off is left alone. Each request
+ * commits in a unit of its own, so a busy term's requests do not outgrow one.
  */
-export async function followGroups(unit: UnitView): Promise<void> {
+export async function followGroups(): Promise<void> {
   const open = await useDb().all<RequestRow>(sql`SELECT * FROM availability_requests WHERE state = 'open' AND group_refs <> '[]'`)
   const at = nowMs()
-  for (const r of open) {
-    let current: SQL
-    try {
-      current = await membersSql(JSON.parse(r.group_refs) as string[], JSON.parse(r.account_refs) as string[])
-    }
-    catch {
-      continue
-    }
-    const joiners = (await useDb().all<{ id: string }>(sql`SELECT id FROM (${current}) WHERE id NOT IN (SELECT account_id FROM availability_request_people WHERE request_id = ${r.id})`)).map(j => j.id)
-    if (joiners.length) {
-      unit.insertSet(requestPeople, joiners.map(accountId => ({ requestId: r.id, accountId, state: 'asked' as const })))
-      const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
-      await notify(unit, 'availability.request-opened', { to: joiners.map(accountId => ({ accountId, variables, dedupeKey: `request:${r.id}` })) })
-    }
-    await askAgain(unit, r, current, at)
-    unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', left_groups = 1, updated_at = ${at}
-      WHERE request_id = ${r.id} AND state IN ('asked', 'lapsed') AND account_id NOT IN (${current})`) // exact-account: both sides are survivors
+  await inOwnUnits(open, (unit, r) => followRequest(unit, r, at), { event: 'availability.follow-groups-failed', what: 'request' })
+}
+
+async function followRequest(unit: UnitView, r: RequestRow, at: number): Promise<void> {
+  let current: SQL
+  try {
+    current = await membersSql(JSON.parse(r.group_refs) as string[], JSON.parse(r.account_refs) as string[])
   }
+  catch {
+    return
+  }
+  const joiners = (await useDb().all<{ id: string }>(sql`SELECT id FROM (${current}) WHERE id NOT IN (SELECT account_id FROM availability_request_people WHERE request_id = ${r.id})`)).map(j => j.id)
+  if (joiners.length) {
+    unit.insertSet(requestPeople, joiners.map(accountId => ({ requestId: r.id, accountId, state: 'asked' as const })))
+    const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
+    await notify(unit, 'availability.request-opened', { to: joiners.map(accountId => ({ accountId, variables, dedupeKey: `request:${r.id}` })) })
+  }
+  await askAgain(unit, r, current, at)
+  unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', left_groups = 1, updated_at = ${at}
+    WHERE request_id = ${r.id} AND state IN ('asked', 'lapsed') AND account_id NOT IN (${current})`) // exact-account: both sides are survivors
 }
 
 /** R6: someone the daily task withdrew for leaving every chosen group is asked again, and told, once back in one. */
@@ -213,14 +216,12 @@ export async function sendReminders(unit: UnitView): Promise<number> {
   const where = sql`p.state = 'asked' AND r.state = 'open' AND r.due_on >= ${today} AND p.reminders_sent < ${due} AND ${inUse('p.rowid')}`
   const people = await useDb().all<{ account_id: string, id: string, title: string, from_date: string, to_date: string, due_on: string, due: number }>(
     sql`SELECT p.account_id, r.id, r.title, r.from_date, r.to_date, r.due_on, ${due} AS due FROM availability_request_people p JOIN availability_requests r ON r.id = p.request_id WHERE ${where}`)
-  const byRequest = new Map<string, typeof people>()
-  for (const p of people) byRequest.set(p.id, [...byRequest.get(p.id) ?? [], p])
-  for (const [id, asked] of byRequest) {
-    const r = asked[0]!
-    const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
-    await notify(unit, 'availability.request-reminder', { to: asked.map(p => ({ accountId: p.account_id, variables, dedupeKey: `reminder:${id}:${p.due}` })) })
-  }
   if (!people.length) return 0
+  const said = new Map<string, Record<string, string>>()
+  for (const r of people) {
+    if (!said.has(r.id)) said.set(r.id, await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on }))
+  }
+  await notify(unit, 'availability.request-reminder', { to: people.map(p => ({ accountId: p.account_id, variables: said.get(p.id)!, dedupeKey: `reminder:${p.id}:${p.due}` })) })
   unit.add(sql`UPDATE availability_request_people AS p SET reminders_sent = (SELECT ${due} FROM availability_requests r WHERE r.id = p.request_id), updated_at = ${nowMs()}
     WHERE p.id IN (SELECT p.id FROM availability_request_people p JOIN availability_requests r ON r.id = p.request_id WHERE ${where})`)
   return people.length
