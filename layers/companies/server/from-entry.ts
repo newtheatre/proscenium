@@ -1,12 +1,13 @@
 // CO-13, rule E2: an entry accepted on the programme board opens a confirmed engagement for its new
-// production, with its company (the applicant's own, or one found or made by their name) and the applicant as primary.
-import { all, first, isEnabled, newId, nowMs, useContext, useSetting } from '#kit'
+// production, with its company (the one the proposal named, the applicant's own, or one found or made by name) and the applicant as primary.
+import { all, first, isEnabled, newId, nowMs, useContext, usePoint, useSetting } from '#kit'
 import type { UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { setProductionCompanyName } from '#modules/core'
 import { createCompany, type Company } from './companies'
+import type { EntryCompany } from './points/entry-company'
 import { addContact, isLiveContact } from './contacts'
-import { RECEIVES } from '../shared/companies'
+import { LIMITS, RECEIVES } from '../shared/companies'
 
 export interface AcceptedEntry { entryId: string, seasonId: string, productionId: string, applicantAccountId: string | null, companyId: string | null }
 
@@ -25,18 +26,36 @@ async function ownCompany(accountId: string): Promise<Company | null> {
   return rows.length === 1 ? rows[0]! : null
 }
 
-/** The entry's company if it is live, else the applicant's own company, else one found by the applicant's name (case ignored) or made with it. */
-async function companyFor(unit: UnitView, entry: AcceptedEntry): Promise<{ company: Company, made: boolean } | null> {
+/** CO-51: the company the entry's proposal named, from the first contributor that knows one. */
+async function namedOnProposal(entryId: string): Promise<string | null> {
+  for (const c of await usePoint<EntryCompany>('companies.entry-company')) {
+    const name = await c.value.companyNameFor(entryId).catch(() => null)
+    if (name) return name
+  }
+  return null
+}
+
+/** One found by name (case ignored), or made with it. */
+async function foundOrMade(unit: UnitView, name: string): Promise<{ company: Company, made: boolean }> {
+  const found = await first<Company>('SELECT id, name, public_name AS publicName, archived_at AS archivedAt FROM companies_companies WHERE lower(name) = lower(?) AND archived_at IS NULL', name)
+  if (found) return { company: found, made: false }
+  const id = await createCompany(unit, useContext().actor, { name })
+  return { company: { id, name, publicName: null, archivedAt: null }, made: true }
+}
+
+/**
+ * The entry's company if it is live; else the company the proposal named (CO-51), found by name or made; else the
+ * applicant's own company; else one found by the applicant's name or made with it.
+ */
+async function companyFor(unit: UnitView, entry: AcceptedEntry): Promise<{ company: Company, made: boolean, typed?: boolean } | null> {
   const named = entry.companyId ? await first<Company>('SELECT id, name, public_name AS publicName, archived_at AS archivedAt FROM companies_companies WHERE id = ? AND archived_at IS NULL', entry.companyId) : null
   if (named) return { company: named, made: false }
+  const asked = (await namedOnProposal(entry.entryId))?.trim().slice(0, LIMITS.name)
+  if (asked) return { ...await foundOrMade(unit, asked), typed: true }
   const own = entry.applicantAccountId ? await ownCompany(entry.applicantAccountId) : null
   if (own) return { company: own, made: false }
   const applicant = entry.applicantAccountId ? await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ? AND anonymised_at IS NULL', entry.applicantAccountId) : null
-  if (!applicant?.name) return null
-  const found = await first<Company>('SELECT id, name, public_name AS publicName, archived_at AS archivedAt FROM companies_companies WHERE lower(name) = lower(?) AND archived_at IS NULL', applicant.name)
-  if (found) return { company: found, made: false }
-  const id = await createCompany(unit, useContext().actor, { name: applicant.name })
-  return { company: { id, name: applicant.name, publicName: null, archivedAt: null }, made: true }
+  return applicant?.name ? foundOrMade(unit, applicant.name) : null
 }
 
 /** Opens the engagement once per entry: a second delivery finds it by its source and changes nothing. */
@@ -45,7 +64,7 @@ export async function openFromEntry(unit: UnitView, entry: AcceptedEntry): Promi
   const production = await first<{ title: string }>('SELECT title FROM core_productions WHERE id = ?', entry.productionId)
   const found = production && await companyFor(unit, entry)
   if (!found) return null
-  const { company, made } = found
+  const { company, made, typed } = found
   const actor = useContext().actor
   const id = newId('cpe')
   const at = nowMs()
@@ -61,7 +80,8 @@ export async function openFromEntry(unit: UnitView, entry: AcceptedEntry): Promi
   })
   await setProductionCompanyName(unit, entry.productionId, company.publicName ?? company.name)
   if (entry.applicantAccountId && (made || !(await isLiveContact(company.id, entry.applicantAccountId))))
-    await addContact(unit, actor, company, { accountId: entry.applicantAccountId, primary: true, receives: [...RECEIVES], known: { accountId: entry.applicantAccountId } })
+    // A company found by the name an applicant typed keeps its primary contact; the applicant is primary only if it has none.
+    await addContact(unit, actor, company, { accountId: entry.applicantAccountId, primary: typed && !made ? undefined : true, receives: [...RECEIVES], known: { accountId: entry.applicantAccountId } })
   unit.audit({ action: 'create', record: ['companies.engagement', id], detail: { companyId: company.id, entryId: entry.entryId, made } })
   unit.announce('companies.engagement.changed', { engagementId: id, from: null, to: 'confirmed' }, { record: ['companies.engagement', id] })
   return id

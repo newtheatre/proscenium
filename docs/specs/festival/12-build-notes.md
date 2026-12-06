@@ -146,10 +146,10 @@ FE-35 to FE-38, with TT-10 to TT-13 (29 November 2026).
 
 ## Festival information on an engagement
 
-FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` and Festival answers it with `festival.information`, so Festival `uses` Companies. An engagement whose season (its production's, else its own) has a festival that is not archived shows a Festival information section: the festival's name and days with their labels, the act's own performances in order with their spaces (a cancelled one marked), the visitor information, and a link to the public timetable once the festival is announced. It shows on Your engagement for the company's contacts and on the staff engagement page's Overview. Companies checks the viewer before Festival's part is read.
+FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` and Festival answers it with `festival.information`, so Festival `uses` Companies. An engagement whose season (its production's, else its own) has a festival that is not archived shows a Festival information section: the festival's name (its days since FE-39 are left to the timetable), the act's own performances in order with their spaces (a cancelled one marked), the visitor information, and a link to the public timetable once the festival is announced. It shows on Your engagement for the company's contacts and on the staff engagement page's Overview. Companies checks the viewer before Festival's part is read.
 
 - **The map.** The panel shows the festival map when there is one (below).
-- **Tests.** `layers/festival/tests/integration/engagement-panel.test.ts`: the days, slots in order with the cancelled one marked, and the information; nothing on an engagement outside a festival; a stranger refused.
+- **Tests.** `layers/festival/tests/integration/engagement-panel.test.ts`: slots in order with the cancelled one marked, and the information; nothing on an engagement outside a festival; a stranger refused.
 
 ## The festival map (part 3; 30 November 2026)
 
@@ -176,3 +176,7 @@ FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` an
 - **Festival today (console home).** The `core.home-card` `festival.today` shows while an announced festival has today as one of its days (count `festival.running-today`), for holders of `festival.control.view`: the festival's name, Festival control and the day's sheets.
 - **Festival list.** A festival on today is first and badged Running; one whose last day has gone is badged Over. The festival's page links to its public timetable (or a preview before it is announced) and, while it runs, to control.
 - **Smaller fixes.** The printed labels and price list, and a production's Works tab, no longer fail to load (the page read its helpers after waiting for data). Attendance tables head their first column with what it is (Day, Space) rather than the section's title. The day grid's help shows once, by the first day. A sheet note's Add says what is missing rather than staying disabled. The running order has a Line-up column only when an event has one. An empty plan links to the timetable. A starred event's star is filled rather than struck through, which read as not starred. On a phone an event's place and category always take their own line, so rows line up. The festival home marks today among its days while it runs.
+
+## UI/UX pass 3 (FE-39, 6 December 2026)
+
+- **The engagement panel without the festival's days.** `companies.engagement-panel`'s festival information no longer reads or returns `days`; the panel shows the festival's name, the act's slots, the information, the map and the timetable link. Tested in `engagement-panel.test.ts`.
