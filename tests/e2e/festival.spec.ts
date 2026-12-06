@@ -129,6 +129,11 @@ test('publishing the programme announces the festival, and a visitor reads its t
   await noViolations(public_)
   await public_.getByRole('button', { name: `Add Short Play ${RUN} to my plan` }).first().click()
   await expect(public_.getByRole('button', { name: `Remove Short Play ${RUN} from my plan` }).first()).toBeVisible()
+  // The List or Grid choice is kept for the next day, not reset to the screen's width.
+  await public_.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(public_).toHaveURL(/view=list/)
+  await visit(public_, `/festival/${seasonSlug}/${tomorrow}`)
+  await expect(public_.getByRole('button', { name: 'List', exact: true, pressed: true })).toBeVisible()
   await visit(public_, `/festival/${seasonSlug}/plan`)
   await expect(public_.getByRole('heading', { name: 'My plan', level: 1 })).toBeVisible()
   await expect(public_.getByText(`Short Play ${RUN}`).first()).toBeVisible()
