@@ -103,7 +103,7 @@ test('an outlet is made and changed on its own page, and the price lists sit bel
   await page.getByRole('button', { name: 'Create outlet' }).click()
   await expect(page.getByText(`Foyer ${stamp} created.`).first()).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/modules\/bar\/outlets\/bout_/)
-  await expect(page.getByRole('heading', { name: `Foyer ${stamp}`, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Foyer ${stamp}`, level: 2 })).toBeVisible()
 
   // The row opens the page; a change is saved there.
   await visit(page, '/admin/modules/bar/outlets')
