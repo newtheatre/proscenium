@@ -6,6 +6,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
+const latePaymentForm = useFormRef('latePaymentForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -45,6 +46,7 @@ async function submit() {
     <template #body>
       <UForm
         id="box-office-late-payment"
+        ref="latePaymentForm"
         class="space-y-4"
         :state="form"
         :validate="() => needs({ providerAccountId: form.providerAccountId, note: form.note.trim() })"
@@ -81,6 +83,7 @@ async function submit() {
       <UButton
         type="submit"
         form="box-office-late-payment"
+        :loading="latePaymentForm?.loading"
         :label="t('box-office.order.late-payment.button', { amount })"
       />
     </template>

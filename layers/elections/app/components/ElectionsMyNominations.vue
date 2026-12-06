@@ -13,19 +13,25 @@ const asking = ref<MyNomination | null>(null)
 const askOpen = computed({ get: () => !!asking.value, set: (v) => {
   if (!v) asking.value = null
 } })
-const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null, supportersLine(n.supporters)].filter(Boolean).join(' · ')
+const describe = (n: MyNomination) => [n.election, t('elections.mine.on-paper-as', { name: n.ballotName }), n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null, supportersLine(n.supporters)].filter(Boolean).join(' · ')
 const href = (n: MyNomination) => `/elections/${encodeURIComponent(n.electionId)}`
 </script>
 
 <template>
-  <div class="space-y-2">
+  <PageSection
+    :title="t('elections.mine.nominations')"
+    :description="t('elections.mine.nominations-help')"
+  >
     <RefusalNotice :refusal="refusal" />
-    <RecordList :label="t('elections.mine.nominations')">
+    <RecordList
+      :label="t('elections.mine.nominations')"
+      flush
+    >
       <RecordListItem
         v-for="n in nominations"
         :key="n.id"
         :to="href(n)"
-        :name="n.election"
+        :name="n.contest"
         :description="describe(n)"
       >
         <StatusBadge v-bind="nominationStatus(n.state)" />
@@ -70,5 +76,5 @@ const href = (n: MyNomination) => `/elections/${encodeURIComponent(n.electionId)
       :nomination="asking"
       @asked="emit('changed')"
     />
-  </div>
+  </PageSection>
 </template>

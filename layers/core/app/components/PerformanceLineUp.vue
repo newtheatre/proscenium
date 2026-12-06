@@ -20,6 +20,7 @@ interface Choice { id: string, label: string }
 const props = defineProps<{ productionId: string, creditsPublic: boolean, performance: { id: string, startsAt: number, endsAt: number } }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const dates = useDates()
 const { toRefusal, fieldErrors } = useRefusal()
@@ -48,9 +49,9 @@ async function act(fn: () => Promise<unknown>, done?: string, form?: { setErrors
 }
 
 const describe = (i: Item) => [
-  i.startsAt !== null ? `On at ${dates.time(i.startsAt)}` : null,
-  i.minutes ? `${i.minutes} min` : null,
-  i.production ? 'Their own production' : null,
+  i.startsAt !== null ? t('core.line-up.on-at', { time: dates.time(i.startsAt) }) : null,
+  i.minutes ? t('core.line-up.minutes', { minutes: i.minutes }) : null,
+  i.production ? t('core.line-up.own-production') : null,
   i.note,
 ].filter(Boolean).join(' · ') || undefined
 
@@ -97,14 +98,14 @@ async function save() {
     announced: form.value.announced,
   }
   const ok = editing.value
-    ? await act(() => $api(`${base.value}/${editing.value!.id}` as string, { method: 'PATCH', body }), 'Act saved', formRef.value)
-    : await act(() => $api(base.value as string, { method: 'POST', body: { ...body, productionId: form.value.production?.id ?? null } }), 'Act added', formRef.value)
+    ? await act(() => $api(`${base.value}/${editing.value!.id}` as string, { method: 'PATCH', body }), t('core.line-up.saved'), formRef.value)
+    : await act(() => $api(base.value as string, { method: 'POST', body: { ...body, productionId: form.value.production?.id ?? null } }), t('core.line-up.added'), formRef.value)
   if (ok) open.value = false
 }
 
 async function remove(item: Item) {
-  if (!await confirm({ verb: 'Remove', thing: item.name, consequence: 'The act leaves this line-up, with any credits for it.', button: 'Remove act' })) return
-  if (await act(() => $api(`${base.value}/${item.id}` as string, { method: 'DELETE', body: {} }), 'Act removed')) await refreshNuxtData(`core:production:${props.productionId}:credits:${props.performance.id}`)
+  if (!await confirm({ verb: t('core.line-up.remove'), thing: item.name, consequence: t('core.line-up.remove-consequence'), button: t('core.line-up.remove-button') })) return
+  if (await act(() => $api(`${base.value}/${item.id}` as string, { method: 'DELETE', body: {} }), t('core.line-up.removed'))) await refreshNuxtData(`core:production:${props.productionId}:credits:${props.performance.id}`)
 }
 
 // Order: the list is redrawn at once and the saved order follows.
@@ -117,7 +118,7 @@ async function place(from: number, to: number) {
   if (data.value) data.value = { items: list }
   const after = to === 0 ? null : list[to - 1]!.id
   const ok = await act(() => $api(`${base.value}/${item!.id}/move` as string, { method: 'PUT', body: { after } }))
-  if (ok) moved.value = `${item!.name} is now ${to + 1} of ${list.length}`
+  if (ok) moved.value = t('core.line-up.moved', { name: item!.name, place: to + 1, total: list.length })
 }
 function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undefined {
   const by = handleKeyMove(event)
@@ -127,24 +128,24 @@ function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undef
   return moveKeepingFocus(id, () => place(index, index + by))
 }
 const actions = (item: Item, i: number): DropdownMenuItem[][] => [
-  [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => start(item) }],
+  [{ label: t('core.line-up.edit'), icon: 'i-lucide-pencil', onSelect: () => start(item) }],
   [
-    { label: 'Move up', icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => { void place(i, i - 1) } },
-    { label: 'Move down', icon: 'i-lucide-arrow-down', disabled: i === items.value.length - 1, onSelect: () => { void place(i, i + 1) } },
+    { label: t('core.line-up.move-up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => { void place(i, i - 1) } },
+    { label: t('core.line-up.move-down'), icon: 'i-lucide-arrow-down', disabled: i === items.value.length - 1, onSelect: () => { void place(i, i + 1) } },
   ],
-  [{ label: 'Remove', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void remove(item) } }],
+  [{ label: t('core.line-up.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void remove(item) } }],
 ]
 </script>
 
 <template>
   <div class="space-y-6">
     <PageSection
-      title="Line-up"
-      description="The acts at this performance, in running order. An act that is one of the theatre's own productions links to its page, and its page says it appears here."
+      :title="t('core.line-up.title')"
+      :description="t('core.line-up.description')"
     >
       <template #actions>
         <UButton
-          label="Add act"
+          :label="t('core.line-up.add')"
           icon="i-lucide-plus"
           color="neutral"
           variant="outline"
@@ -165,12 +166,12 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
           <EmptyState
             v-if="!items.length"
             icon="i-lucide-list-ordered"
-            title="No line-up"
-            description="Add acts when this performance is a showcase, a double bill or a festival programme."
+            :title="t('core.line-up.empty')"
+            :description="t('core.line-up.empty-description')"
           />
           <SortableList
             v-else
-            label="Line-up"
+            :label="t('core.line-up.title')"
             @reorder="({ from, to }) => place(from, to)"
           >
             <SortableRow
@@ -190,7 +191,7 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
                   icon="i-lucide-grip-vertical"
                   size="sm"
                   class="cursor-grab touch-none"
-                  :label="`Drag to move ${item.name}`"
+                  :label="t('core.line-up.drag', { name: item.name })"
                   aria-describedby="line-up-order-help"
                   @keydown="onHandleKey($event, i)"
                 />
@@ -198,18 +199,18 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
               <StatusBadge
                 v-if="!item.announced"
                 tone="neutral"
-                label="Not announced"
+                :label="t('core.line-up.not-announced')"
               />
               <RowActions
                 :items="actions(item, i)"
-                :label="`Actions for ${item.name}`"
+                :label="t('core.line-up.actions-for', { name: item.name })"
               />
             </SortableRow>
           </SortableList>
           <span
             id="line-up-order-help"
             class="sr-only"
-          >Press the up or down arrow to move this act, or drag it.</span>
+          >{{ t('core.line-up.order-help') }}</span>
           <span
             class="sr-only"
             aria-live="polite"
@@ -227,8 +228,8 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
 
     <UModal
       v-model:open="open"
-      :title="editing ? 'Edit act' : 'Add act'"
-      :description="`At the performance on ${dates.dayNamed(performance.startsAt)}, ${dates.time(performance.startsAt)} to ${dates.time(performance.endsAt)}.`"
+      :title="editing ? t('core.line-up.edit-act') : t('core.line-up.add')"
+      :description="t('core.line-up.at-performance', { day: dates.dayNamed(performance.startsAt), from: dates.time(performance.startsAt), to: dates.time(performance.endsAt) })"
     >
       <template #body>
         <UForm
@@ -243,8 +244,8 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
           <RefusalNotice :refusal="refusal" />
           <UFormField
             v-if="!editing"
-            label="Production"
-            help="Optional. Choose one of the theatre's productions, or just give the act a name."
+            :label="t('core.line-up.production')"
+            :help="t('core.line-up.production-help')"
           >
             <UInputMenu
               v-model="form.production"
@@ -252,14 +253,14 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
               :items="productionItems"
               :loading="searching"
               ignore-filter
-              placeholder="Search productions"
+              :placeholder="t('core.line-up.search-productions')"
               class="w-full"
             />
           </UFormField>
           <UFormField
             name="name"
-            label="Name"
-            help="As it should be printed."
+            :label="t('core.line-up.name')"
+            :help="t('core.line-up.name-help')"
             required
           >
             <UInput
@@ -269,8 +270,8 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
           </UFormField>
           <UFormField
             name="note"
-            label="Note"
-            help="Optional, shown beside the name. Such as “with the Year 2 band”."
+            :label="t('core.line-up.note')"
+            :help="t('core.line-up.note-help')"
           >
             <UInput
               v-model="form.note"
@@ -280,8 +281,8 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField
               name="startsAt"
-              label="Set time"
-              help="Optional. Within the performance."
+              :label="t('core.line-up.set-time')"
+              :help="t('core.line-up.set-time-help')"
             >
               <UInputTime
                 :model-value="timeValue(form.time)"
@@ -291,29 +292,29 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
             </UFormField>
             <UFormField
               name="minutes"
-              label="Length"
-              help="Optional."
+              :label="t('core.line-up.length')"
+              :help="t('core.line-up.optional')"
             >
               <DurationInput
                 v-model="form.seconds"
                 min="1m"
                 max="10h"
                 :units="['hour', 'minute']"
-                label="Length"
+                :label="t('core.line-up.length')"
               />
             </UFormField>
           </div>
           <UCheckbox
             v-model="form.announced"
-            label="Announce it"
-            description="Shown on the public page. Leave unticked for a surprise guest or an act not yet confirmed."
+            :label="t('core.line-up.announce')"
+            :description="t('core.line-up.announce-help')"
           />
         </UForm>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
           <UButton
-            label="Cancel"
+            :label="t('core.line-up.cancel')"
             color="neutral"
             variant="ghost"
             @click="open = false"
@@ -321,7 +322,7 @@ const actions = (item: Item, i: number): DropdownMenuItem[][] => [
           <UButton
             type="submit"
             form="line-up-form"
-            :label="editing ? 'Save act' : 'Add act'"
+            :label="editing ? t('core.line-up.save-act') : t('core.line-up.add')"
           />
         </div>
       </template>

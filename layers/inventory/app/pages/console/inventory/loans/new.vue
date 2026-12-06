@@ -4,10 +4,13 @@
 const { t } = useT()
 const { data } = await useAPI<{ lending: { id: string, name: string }[] }>('/api/inventory/loans', { key: 'inventory:loans' })
 const lending = computed(() => data.value?.lending ?? [])
-const { form, refusal, itemItems, kindItems, clashes, send } = useLendForm(lending)
+const { form, refusal, itemItems, kindItems, clashes, addScanned, send } = useLendForm(lending)
 const lendForm = useFormRef('lendForm')
 const departmentItems = computed(() => lending.value.map(d => ({ value: d.id, label: d.name })))
 const toast = useToast()
+function scanned(code: string) {
+  if (!addScanned(code)) toast.add({ title: t('inventory.lend.not-lendable'), color: 'warning' })
+}
 
 async function submit() {
   const loanId = await send()
@@ -105,14 +108,22 @@ const validate = () => needs({
         <FieldDateRange v-model="form.dates" />
       </UFormField>
       <UFormField :label="t('inventory.lend.items')">
-        <USelectMenu
-          v-model="form.itemIds"
-          multiple
-          value-key="value"
-          :items="itemItems"
-          :placeholder="t('inventory.lend.items-placeholder')"
-          class="min-w-72"
-        />
+        <div class="flex gap-2">
+          <USelectMenu
+            v-model="form.itemIds"
+            multiple
+            value-key="value"
+            :items="itemItems"
+            :placeholder="t('inventory.lend.items-placeholder')"
+            class="min-w-0 flex-1"
+          />
+          <CodeScanButton
+            icon-only
+            continuous
+            :label="t('inventory.items.scan')"
+            @scanned="scanned"
+          />
+        </div>
       </UFormField>
       <UFormField :label="t('inventory.lend.purpose')">
         <UTextarea

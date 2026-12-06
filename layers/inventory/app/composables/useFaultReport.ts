@@ -31,7 +31,9 @@ export function useFaultReport() {
     }
   }
 
-  function validate() {
+  // A tag typed and not looked up yet is looked up on sending, so "Find" is never a required step.
+  async function validate() {
+    if (!found.value && state.code.trim()) await find()
     const errors: { name: string, message: string }[] = []
     if (!found.value) errors.push({ name: 'code', message: t(notFound.value ? 'inventory.fault.no-item' : 'inventory.fault.item-needed') })
     if (!state.description.trim()) errors.push({ name: 'description', message: t('inventory.fault.description-needed') })

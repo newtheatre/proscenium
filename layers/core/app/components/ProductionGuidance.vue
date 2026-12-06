@@ -20,6 +20,7 @@ interface Options { advisories: Warning[], advisoryGroups: Heading[], effects: E
 const props = defineProps<{ productionId: string, production: Guidance, options: Options }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -28,8 +29,8 @@ const base = computed(() => `/api/core/productions/${props.productionId}`)
 
 // ---- Age
 const NO_AGE = -1
-const ages = [{ value: NO_AGE, label: 'No age set' }, ...Array.from({ length: 22 }, (_, n) => ({ value: n, label: n === 0 ? 'All ages' : `${n} and over` }))]
-const KINDS = [{ value: 'recommendation', label: 'A recommendation' }, { value: 'restriction', label: 'A restriction: nobody younger is admitted' }]
+const ages = computed(() => [{ value: NO_AGE, label: t('core.production-guidance.age.none') }, ...Array.from({ length: 22 }, (_, n) => ({ value: n, label: n === 0 ? t('core.production-guidance.age.all') : t('core.production-guidance.age.over', { age: n }) }))])
+const KINDS = computed(() => [{ value: 'recommendation', label: t('core.production-guidance.kind.recommendation') }, { value: 'restriction', label: t('core.production-guidance.kind.restriction') }])
 const age = reactive({ min: NO_AGE, kind: 'recommendation' })
 
 // ---- Staging effects
@@ -39,8 +40,7 @@ const shownEffects = computed(() => props.options.effects.filter(e => !e.retired
 const anyEffect = computed(() => shownEffects.value.some(e => effectsOn[e.id]?.on))
 
 // ---- Content warnings
-const LEVELS = [{ value: 'mentioned', label: 'Mentioned' }, { value: 'discussed', label: 'Discussed' }, { value: 'depicted', label: 'Depicted' }]
-const LEVEL_HELP = 'Mentioned: said in passing. Discussed: talked about at length. Depicted: shown on stage.'
+const LEVELS = computed(() => ['mentioned', 'discussed', 'depicted'].map(value => ({ value, label: t(`core.production-guidance.level.${value}`) })))
 const picked = reactive<Record<string, { on: boolean, level: Level | '', detail: string, assumed: boolean }>>({})
 const warningsNone = ref(false)
 const search = ref('')
@@ -66,7 +66,7 @@ const attempted = ref(false)
 watch(() => [props.production, props.options] as const, reset, { immediate: true, deep: true })
 
 const OTHER = '__other'
-const headings = computed(() => [...props.options.advisoryGroups, { id: OTHER, label: 'Other' }])
+const headings = computed(() => [...props.options.advisoryGroups, { id: OTHER, label: t('core.production-guidance.other') }])
 const headingOf = (w: Warning) => headings.value.find(h => h.id === (w.groupId ?? OTHER))?.label ?? ''
 const chosen = computed(() => props.options.advisories.filter(w => picked[w.id]?.on))
 const ungraded = computed(() => chosen.value.filter(w => !picked[w.id]!.level))
@@ -104,7 +104,7 @@ const noneDirty = computed(() => effectsNoneNow.value !== (props.production.effe
   || warningsNoneNow.value !== (props.production.advisoriesConfirmedNone && !props.production.advisories.length))
 const dirty = computed(() => ageDirty.value || effectsDirty.value || warningsDirty.value || noneDirty.value)
 
-useLeaveGuard(dirty, { query: ['tab'], thing: 'this tab' })
+useLeaveGuard(dirty, { query: ['tab'], thing: t('core.production-guidance.this-tab') })
 
 async function save() {
   attempted.value = true
@@ -133,7 +133,7 @@ async function save() {
     if (Object.keys(last).length) await $api(base.value, { method: 'PATCH', body: last })
     attempted.value = false
     emit('changed')
-    toast.add({ title: 'Age, effects and warnings saved', color: 'success' })
+    toast.add({ title: t('core.production-guidance.saved'), color: 'success' })
   }
   catch (e) {
     refusal.value = toRefusal(e)
@@ -152,11 +152,11 @@ async function save() {
     <RefusalNotice :refusal="refusal" />
 
     <PageSection
-      title="Who it is for"
-      description="A minimum age shows on the production's page and on its cards. A recommendation advises; a restriction means nobody younger is admitted."
+      :title="t('core.production-guidance.who.title')"
+      :description="t('core.production-guidance.who.description')"
     >
       <div class="grid gap-4 sm:grid-cols-2">
-        <UFormField label="Minimum age">
+        <UFormField :label="t('core.production-guidance.age.label')">
           <USelectMenu
             v-model="age.min"
             :items="ages"
@@ -165,8 +165,8 @@ async function save() {
           />
         </UFormField>
         <UFormField
-          label="This age is"
-          :help="age.min === NO_AGE ? 'Set an age first.' : undefined"
+          :label="t('core.production-guidance.kind.label')"
+          :help="age.min === NO_AGE ? t('core.production-guidance.kind.help') : undefined"
         >
           <USelect
             v-model="age.kind"
@@ -178,8 +178,8 @@ async function save() {
     </PageSection>
 
     <PageSection
-      title="Staging effects"
-      description="What the room will do to the audience. This is safety information, so it is always shown. List the effects, or confirm there are none: publishing needs one or the other."
+      :title="t('core.production-guidance.effects.title')"
+      :description="t('core.production-guidance.effects.description')"
     >
       <div class="space-y-3">
         <div
@@ -196,8 +196,8 @@ async function save() {
           <UInput
             v-if="effectsOn[e.id]!.on"
             v-model="effectsOn[e.id]!.detail"
-            placeholder="Detail, such as when it happens"
-            :aria-label="`Detail for ${e.label}`"
+            :placeholder="t('core.production-guidance.detail.placeholder')"
+            :aria-label="t('core.production-guidance.detail.for', { name: e.label })"
             maxlength="300"
             size="sm"
             class="min-w-48 flex-1"
@@ -206,37 +206,37 @@ async function save() {
         <UCheckbox
           v-if="!anyEffect"
           v-model="effectsNone"
-          label="This production has no staging effects to warn about"
+          :label="t('core.production-guidance.effects.none')"
         />
       </div>
     </PageSection>
 
     <PageSection
-      title="Content warnings"
-      description="What the story is about that someone may want to know first. Grade each by how much of it the show holds. They sit behind a &quot;show&quot; control on the public page, because they can spoil the plot. List them, or confirm there are none."
+      :title="t('core.production-guidance.warnings.title')"
+      :description="t('core.production-guidance.warnings.description')"
     >
       <!-- What is chosen comes first, with its level and detail, so the long list below can stay folded. -->
       <FieldGroup
         v-if="chosen.length"
-        :title="`Chosen (${chosen.length})`"
-        :description="LEVEL_HELP"
+        :title="t('core.production-guidance.chosen', { count: chosen.length })"
+        :description="t('core.production-guidance.level.help')"
         first
       >
         <template
           v-if="chosen.length > 1"
           #actions
         >
-          <UFormField label="Set all chosen to">
+          <UFormField :label="t('core.production-guidance.set-all')">
             <USelect
               v-model="setAll"
               :items="LEVELS"
-              placeholder="Choose a level"
+              :placeholder="t('core.production-guidance.level.choose')"
               class="w-44"
               @update:model-value="applySetAll"
             />
           </UFormField>
         </template>
-        <RecordList label="Chosen content warnings">
+        <RecordList :label="t('core.production-guidance.chosen.label')">
           <RecordListItem
             v-for="w in chosen"
             :key="w.id"
@@ -245,34 +245,34 @@ async function save() {
             <template #leading>
               <UCheckbox
                 v-model="picked[w.id]!.on"
-                :aria-label="`${w.label}: chosen`"
+                :aria-label="t('core.production-guidance.chosen.tick', { name: w.label })"
               />
             </template>
             <UBadge
               v-if="picked[w.id]!.assumed"
               color="warning"
               variant="subtle"
-              label="Level assumed: set the real one"
+              :label="t('core.production-guidance.level.assumed')"
             />
             <UFormField
               :name="`level-${w.id}`"
-              :error="attempted && !picked[w.id]!.level ? 'Choose a level' : undefined"
+              :error="attempted && !picked[w.id]!.level ? t('core.production-guidance.level.choose') : undefined"
               class="w-40"
             >
               <USelect
                 :id="`level-${w.id}`"
                 v-model="picked[w.id]!.level"
                 :items="LEVELS"
-                placeholder="Choose a level"
-                :aria-label="`Level for ${w.label}`"
+                :placeholder="t('core.production-guidance.level.choose')"
+                :aria-label="t('core.production-guidance.level.for', { name: w.label })"
                 size="sm"
               />
             </UFormField>
             <template #below>
               <UInput
                 v-model="picked[w.id]!.detail"
-                placeholder="Detail, such as when it happens"
-                :aria-label="`Detail for ${w.label}`"
+                :placeholder="t('core.production-guidance.detail.placeholder')"
+                :aria-label="t('core.production-guidance.detail.for', { name: w.label })"
                 maxlength="300"
                 size="sm"
               />
@@ -282,13 +282,13 @@ async function save() {
       </FieldGroup>
 
       <UFormField
-        label="Find a warning"
-        help="Searches each warning's name and description, so a word like &quot;gun&quot; or &quot;swearing&quot; finds it."
+        :label="t('core.production-guidance.find')"
+        :help="t('core.production-guidance.find.help')"
       >
         <UInput
           v-model="search"
           icon="i-lucide-search"
-          placeholder="Search the list"
+          :placeholder="t('core.production-guidance.find.placeholder')"
         />
       </UFormField>
       <p
@@ -296,7 +296,7 @@ async function save() {
         role="status"
         class="text-sm text-muted"
       >
-        No warning matches “{{ needle }}”. Try another word, or ask an administrator to add it to the list.
+        {{ t('core.production-guidance.find.none', { needle }) }}
       </p>
       <UAccordion
         type="multiple"
@@ -307,7 +307,7 @@ async function save() {
         <template #default="{ item }">
           <span class="font-medium text-highlighted">{{ item.label }}</span>
           <span class="ms-auto me-2 text-sm font-normal text-muted">
-            {{ chosenIn(item.terms) ? `${chosenIn(item.terms)} of ${item.terms.length} chosen` : item.terms.length }}
+            {{ chosenIn(item.terms) ? t('core.production-guidance.chosen-of', { chosen: chosenIn(item.terms), total: item.terms.length }) : item.terms.length }}
           </span>
         </template>
         <template #body="{ item }">
@@ -325,7 +325,7 @@ async function save() {
       <UCheckbox
         v-if="!chosen.length"
         v-model="warningsNone"
-        label="This production has no content warnings"
+        :label="t('core.production-guidance.warnings.none')"
       />
     </PageSection>
 
@@ -336,24 +336,24 @@ async function save() {
         role="alert"
         class="me-auto text-sm text-error"
       >
-        Give {{ ungraded.length === 1 ? 'the warning' : `all ${ungraded.length} warnings` }} marked above a level first.
+        {{ t('core.production-guidance.ungraded', { count: ungraded.length }) }}
       </p>
       <p
         v-else-if="dirty"
         class="me-auto text-sm text-muted"
       >
-        You have changes that have not been saved.
+        {{ t('core.production-guidance.unsaved') }}
       </p>
       <UButton
         v-if="dirty"
-        label="Discard changes"
+        :label="t('core.production-guidance.discard')"
         color="neutral"
         variant="ghost"
         @click="reset()"
       />
       <UButton
         type="submit"
-        label="Save"
+        :label="t('core.production-guidance.save')"
         loading-auto
       />
     </div>

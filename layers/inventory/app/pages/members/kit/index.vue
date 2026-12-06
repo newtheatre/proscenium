@@ -1,17 +1,19 @@
 <!-- Borrow kit (S12, INV-20): what the theatre lends to members with its first photo, by department. Choosing dates
      shows what is free then; "Add to request" builds a basket sent from the request page. -->
 <script setup lang="ts">
-import type { CatalogueItem } from '../../../../shared/borrowing'
+import type { CatalogueRow } from '../../../utils/catalogue'
 
 const { t } = useT()
-const { dates, has, add, remove, lines } = useKitBasket()
+const { dates, has, add, remove, lines, countOf, setCount } = useKitBasket()
 const { data, status, error, refresh, q, groups } = useCatalogue(dates)
 
-function badge(i: CatalogueItem) {
-  if (i.available === null) return null
-  if (!i.available) return { tone: 'danger' as const, label: t('inventory.borrow.not-free') }
-  return { tone: 'success' as const, label: i.tracking === 'counted' ? t('inventory.borrow.free-count', { count: i.available }) : t('inventory.loan.free') }
+function badge(r: CatalogueRow) {
+  if (r.available === null) return null
+  if (!r.available) return { tone: 'danger' as const, label: t('inventory.borrow.not-free') }
+  return { tone: 'success' as const, label: r.items.length > 1 || r.items[0]!.tracking === 'counted' ? t('inventory.borrow.free-count', { count: r.available }) : t('inventory.loan.free') }
 }
+const describe = (r: CatalogueRow) => [r.category, r.items.length > 1 ? t('inventory.borrow.alike', { count: r.items.length }) : r.items[0]!.tag].join(' · ')
+const aboutDepartment = (g: { guidance: string | null, contact: string | null }) => [g.guidance, g.contact ? t('inventory.borrow.ask', { contact: g.contact }) : null].filter(Boolean).join(' ') || undefined
 </script>
 
 <template>
@@ -21,9 +23,16 @@ function badge(i: CatalogueItem) {
   >
     <template #primary>
       <UButton
+        to="/members/kit/loans"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-hand-helping"
+        :label="t('inventory.borrow.my-loans')"
+      />
+      <UButton
+        v-if="lines.length"
         to="/members/kit/request"
         icon="i-lucide-send"
-        :disabled="!lines.length"
         :label="t('inventory.borrow.request', { count: lines.length })"
       />
     </template>
@@ -38,12 +47,6 @@ function badge(i: CatalogueItem) {
             icon="i-lucide-search"
           />
         </UFormField>
-        <UButton
-          to="/members/kit/loans"
-          color="neutral"
-          variant="link"
-          :label="t('inventory.borrow.my-loans')"
-        />
       </div>
       <DataBoundary
         :data="data"
@@ -58,42 +61,51 @@ function badge(i: CatalogueItem) {
         />
         <PageSection
           v-for="g in groups"
-          :key="g.department"
+          :key="g.id"
           :title="g.department"
+          :description="aboutDepartment(g)"
         >
           <RecordList :label="g.department">
             <RecordListItem
-              v-for="i in g.items"
-              :key="i.id"
-              :icon="i.photo ? undefined : 'i-lucide-package'"
-              :name="i.name"
-              :description="`${i.category} · ${i.tag}`"
+              v-for="r in g.rows"
+              :key="r.key"
+              :icon="r.photo ? undefined : 'i-lucide-package'"
+              :name="r.name"
+              :description="describe(r)"
             >
               <template
-                v-if="i.photo"
+                v-if="r.photo"
                 #leading
               >
                 <img
-                  :src="i.photo"
+                  :src="r.photo"
                   alt=""
                   class="size-12 shrink-0 rounded-md border border-default object-cover"
                   loading="lazy"
                 >
               </template>
               <StatusBadge
-                v-if="badge(i)"
-                :tone="badge(i)!.tone"
-                :label="badge(i)!.label"
+                v-if="badge(r)"
+                :tone="badge(r)!.tone"
+                :label="badge(r)!.label"
               />
               <template #trailing>
+                <FieldNumber
+                  v-if="r.items.length > 1 && countOf(r)"
+                  :model-value="countOf(r)"
+                  :min="0"
+                  :max="r.available ?? r.items.length"
+                  :aria-label="t('inventory.borrow.how-many', { name: r.name })"
+                  @update:model-value="setCount(r, Number($event ?? 0))"
+                />
                 <UButton
-                  v-if="has(i.id)"
+                  v-else-if="r.items.length === 1 && has(r.items[0]!.id)"
                   color="neutral"
                   variant="ghost"
                   icon="i-lucide-check"
                   :label="t('inventory.borrow.added')"
-                  :aria-label="t('inventory.borrow.added-named', { name: i.name })"
-                  @click="remove(i.id)"
+                  :aria-label="t('inventory.borrow.added-named', { name: r.name })"
+                  @click="remove(r.items[0]!.id)"
                 />
                 <UButton
                   v-else
@@ -101,9 +113,9 @@ function badge(i: CatalogueItem) {
                   variant="outline"
                   icon="i-lucide-plus"
                   :label="t('inventory.borrow.add')"
-                  :aria-label="t('inventory.borrow.add-named', { name: i.name })"
-                  :disabled="i.available === 0"
-                  @click="add(i)"
+                  :aria-label="t('inventory.borrow.add-named', { name: r.name })"
+                  :disabled="r.available === 0"
+                  @click="r.items.length > 1 ? setCount(r, 1) : add(r.items[0]!)"
                 />
               </template>
             </RecordListItem>

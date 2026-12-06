@@ -156,7 +156,6 @@
   "core.grants.invite.link-description": "The theatre cannot send email yet, so the invitation was not emailed. The link signs them in once, until {when}. It is shown only now.",
   "core.grants.invite.link": "Invitation link",
   "core.grants.invite.copy": "Copy link",
-  "core.grants.invite.copied": "Copied",
   "core.grants.empty.title": "Nobody holds a role yet",
   "core.grants.empty.description": "Roles given to people appear here, with when each ends. Give someone a role to start.",
   "core.people.hidden.lead": "Also matching, not shown here:",

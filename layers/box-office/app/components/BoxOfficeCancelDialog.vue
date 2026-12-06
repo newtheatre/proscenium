@@ -12,6 +12,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ cancelled: [result: { refund: { state: string, amountMinor: number } | null }] }>()
 
 const { t } = useT()
+const cancelForm = useFormRef('cancelForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { money } = await useMoney()
@@ -84,6 +85,7 @@ async function cancel() {
     <template #body>
       <UForm
         id="box-office-cancel"
+        ref="cancelForm"
         class="space-y-4"
         :state="form"
         :validate="() => needs({ lineIds: form.lineIds, reasonTermId: paid ? form.reasonTermId : true })"
@@ -159,6 +161,7 @@ async function cancel() {
       <UButton
         type="submit"
         form="box-office-cancel"
+        :loading="cancelForm?.loading"
         :label="t(paid ? 'box-office.order.cancel.button' : 'box-office.order.cancel.reservation-title')"
         color="error"
       />
