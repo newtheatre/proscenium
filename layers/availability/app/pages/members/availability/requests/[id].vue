@@ -18,6 +18,9 @@ const m = await useMyAvailability({ home })
 const { data, status, error, refresh, query, heading, tool, target, pending, saving, patternLabels } = m
 const pendingPattern = computed(() => pending.value ? m.patternOn(pending.value.date)?.label ?? '' : null)
 const r = computed(() => request.data.value?.request)
+// A stretch away (exams, a holiday) is quicker said as one change than painted day by day, above all on a phone.
+const adding = ref(false)
+const firstOpen = computed(() => [data.value?.today ?? '', r.value?.from ?? ''].sort().at(-1)!)
 const inPeriod = computed(() => (data.value?.days ?? []).filter(x => x.date >= query.value.from && x.date <= query.value.to))
 
 async function answer() {
@@ -84,6 +87,13 @@ async function answer() {
         >
           {{ heading }}
         </h2>
+        <UButton
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          :label="t('availability.mine.add')"
+          @click="adding = true"
+        />
         <AvailabilityPaintTools
           v-model:tool="tool"
           v-model:target="target"
@@ -142,6 +152,21 @@ async function answer() {
         </div>
       </template>
     </DataBoundary>
+    <USlideover
+      v-if="data"
+      v-model:open="adding"
+      :title="t('availability.entry.title')"
+      :description="t('availability.entry.description')"
+    >
+      <template #body>
+        <AvailabilityEntryForm
+          :today="firstOpen"
+          :horizon="data.horizon"
+          :step="data.grid.step"
+          @saved="adding = false; refresh()"
+        />
+      </template>
+    </USlideover>
     <AvailabilityPatternAsk
       :pattern="pendingPattern"
       @choose="m.choose"
