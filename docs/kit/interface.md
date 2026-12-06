@@ -166,7 +166,8 @@ bordered list of records. Use these two for headings and lists; do not hand-buil
 holds what belongs under it (a short form, a detail). A row that is a link takes a second link or a
 button in its `trailing` slot, which is drawn beside the link and never inside it; `label` gives the
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
-with the name when the description runs to several lines. A row with `@select` and no `to` is a
+with the name when the description runs to several lines. On a narrow screen what the row ends with
+(a badge, a count) wraps under the name, but a `RowActions` in it stays on the first line, at the end. A row with `@select` and no `to` is a
 button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
 nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
 `flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
@@ -400,7 +401,9 @@ the server for actions and sources when it is first opened, not on every page.
   absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
-  failed load says so with Try again (a refusal says the history is not available to you). The
+  failed load says so with Try again (a refusal says the history is not available to you). Two or more
+  changes by the system in a row fold into one line, "The system made 8 changes", which opens to list
+  them, so a person's change is not buried among the follow-on work (`RecordHistory`). The
   `notice` slot sits under the summary and above the tabs, whichever is open: the place for what the
   whole record must hear, such as a `RefusalNotice` for its primary action. A notice
   whose content renders nothing leaves no gap, so the slot can hold a notice behind a `v-if`.

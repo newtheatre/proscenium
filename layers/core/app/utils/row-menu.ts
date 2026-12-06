@@ -33,3 +33,8 @@ export function rowMenu(items: Items | undefined, to: string | undefined, openLa
   const opening = to ? [[{ label: openLabel, icon: 'i-lucide-external-link', to, target: '_blank' }]] : []
   return [...groups, ...opening] as ContextMenuItem[][]
 }
+
+/** What a row ends with, split into what may wrap under its name and its own menu, which stays on the first line. */
+export function rowEnding<T extends { type: unknown }>(nodes: readonly T[], menu: unknown): { rest: T[], menu: T[] } {
+  return { rest: nodes.filter(n => n.type !== menu), menu: nodes.filter(n => n.type === menu) }
+}

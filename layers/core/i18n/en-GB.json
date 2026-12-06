@@ -649,6 +649,7 @@
   "core.history.failed": "The history could not be loaded",
   "core.history.empty": "Nothing has changed yet",
   "core.history.system": "The system",
+  "core.history.system-run": "The system made {count} changes",
   "core.history.loading": "Loading the history…",
   "core.history.changed": "{action} {fields}",
   "core.history-fields.runningMinutes": "running time in minutes",
