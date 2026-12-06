@@ -11,6 +11,7 @@ import type { PromotionTarget, Scope, TargetField } from './points/target'
 import { parseSchedule, scheduleInput, type Schedule } from './schedule'
 import { batchesOf, batchInput, makeBatch, type CodeBatch } from './batches'
 import { CODE_FIELDS, PER_PERSON, forBuyer, least, personUses, refsOf, refuseUnlessForBuyer, runsNow, staleOf } from './eligible'
+import { normaliseCode, PROMOTION_LIMITS as LIMITS, promotionCodeText } from '../shared/promotion-checks'
 
 export type Trigger = typeof TRIGGERS[number]
 export type Effect = typeof EFFECTS[number]
@@ -90,9 +91,6 @@ const toPromotion = (r: Row, codes: CodeRow[], targets: PromotionTargetRow[], ba
   targets,
 })
 
-/** A code as typed: spaces dropped and upper-case, so "spring 25" and "SPRING25" are the same code. */
-export const normaliseCode = (typed: string) => typed.replace(/\s+/g, '').toUpperCase()
-
 /** The kinds of item the modules that are on sell, by kind. */
 export async function targetKinds(): Promise<Map<string, PromotionTarget>> {
   return new Map((await usePoint<PromotionTarget>('promotions.target')).map(c => [c.id, c.value]))
@@ -100,38 +98,38 @@ export async function targetKinds(): Promise<Map<string, PromotionTarget>> {
 
 const scope = z.record(z.string().min(1).max(40), z.string().min(1).max(64)) // not-policy: a field's id; an id
 export const promotionInput = z.object({
-  name: z.string().trim().min(1).max(80), // not-policy: as long as a name a person may type
-  label: z.string().trim().min(1).max(60), // not-policy: fits beside a price
+  name: z.string().trim().min(1).max(LIMITS.name),
+  label: z.string().trim().min(1).max(LIMITS.label),
   trigger: z.enum(TRIGGERS),
   effect: z.enum(EFFECTS),
   value: z.number().int().min(0).max(10_000_000), // not-policy: a sanity bound; percent_off is held to 10000 basis points
-  buyQuantity: z.number().int().min(2).max(50).nullable().optional(), // not-policy: a group no till rings up
-  freeQuantity: z.number().int().min(1).max(49).nullable().optional(), // not-policy: fewer than the group
+  buyQuantity: z.number().int().min(2).max(LIMITS.group).nullable().optional(),
+  freeQuantity: z.number().int().min(1).max(LIMITS.group - 1).nullable().optional(),
   channel: z.enum(CHANNELS).optional(),
   validFrom: z.number().int().positive().nullable().optional(),
   validUntil: z.number().int().positive().nullable().optional(),
   schedule: scheduleInput.nullable().optional(),
   minSpendMinor: z.number().int().min(1).max(10_000_000).nullable().optional(), // not-policy: a sanity bound
-  maxUses: z.number().int().min(1).max(1_000_000).nullable().optional(), // not-policy: a sanity bound
+  maxUses: z.number().int().min(1).max(LIMITS.uses).nullable().optional(),
   countBy: z.enum(COUNT_BY).optional(),
-  maxPerSale: z.number().int().min(1).max(500).nullable().optional(), // not-policy: the desk cap's own ceiling
+  maxPerSale: z.number().int().min(1).max(LIMITS.perSale).nullable().optional(),
   requirementRefs: z.array(z.string().min(3).max(120)).max(10).optional(), // not-policy: a reference; more than a form offers
-  maxPerPerson: z.number().int().min(1).max(1000).nullable().optional(), // not-policy: a sanity bound
+  maxPerPerson: z.number().int().min(1).max(LIMITS.perPerson).nullable().optional(),
   combines: z.boolean().optional(),
   notWithRequirements: z.boolean().optional(),
   needsReason: z.boolean().optional(),
-  note: z.string().trim().max(200).nullable().optional(), // not-policy: one line about who it is for
+  note: z.string().trim().max(LIMITS.note).nullable().optional(),
   codes: z.array(z.object({
     id: z.string().max(40).optional(), // not-policy: an id
-    code: z.string().trim().min(3).max(32).regex(/^[A-Za-z0-9 _-]+$/, 'Letters, numbers, hyphens and underscores only.'), // not-policy: a code someone can type
-    maxUses: z.number().int().min(1).max(1_000_000).nullable().optional(), // not-policy: a sanity bound
-    note: z.string().trim().max(200).nullable().optional(), // not-policy: one line
+    code: promotionCodeText(),
+    maxUses: z.number().int().min(1).max(LIMITS.uses).nullable().optional(),
+    note: z.string().trim().max(LIMITS.note).nullable().optional(),
   }).strict()).max(50).optional(), // not-policy: more codes than a form shows
   targets: z.array(z.object({
     role: z.enum(['applies', 'requires']),
     kind: z.string().min(3).max(60), // not-policy: a kind's id
     scope: scope.optional(),
-    quantity: z.number().int().min(1).max(50).optional(), // not-policy: more than any sale holds of one thing
+    quantity: z.number().int().min(1).max(LIMITS.quantity).optional(),
   }).strict()).min(1).max(20), // not-policy: more than a form shows
   /** A batch of single-use codes to make with it, for a code promotion. */
   batch: batchInput.optional(),

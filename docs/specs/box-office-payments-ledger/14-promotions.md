@@ -69,6 +69,20 @@ saving records the buyer (`promotions_redemptions.account_id`) where the seller 
 - **Not on reduced prices.** A promotion can leave alone prices that are already reduced for who
   the buyer is, such as member and concession tickets.
 
+## The promotion's form
+
+The promotion's page checks its form with a schema, `promotionFormSchema` in
+`layers/promotions/shared/promotion-checks.ts`, passed to the form as `:schema`. The route's input
+takes its bounds from the same file (`PROMOTION_LIMITS`: the lengths of a name, label, code and note,
+the size of a group, and the most uses for a promotion, for one sale and for one person), and both
+check a code with `promotionCodeText`: letters, numbers, hyphens and underscores, at least three once
+its spaces go (the route used to count the spaces, so "a b" passed it and was stored as a two-letter
+code). The route sends a code's problem as a catalogue key, which the form shows in the same words
+it uses itself. The checks across fields (a code or a batch for a code promotion, a value for each
+kind of reduction, a group with fewer free than in it, an end after the start, a complete window of
+the week) are the schema's too, worded from the module's catalogue, and every problem shows at once.
+The list of promotions reads the same `Promotion` type as the page (Matt, 6 December 2026).
+
 ## In Reports
 
 Promotions gives Reports two figures: **Promotion uses** and **Given away in promotions** (the money
