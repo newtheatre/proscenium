@@ -969,6 +969,7 @@
   "fundraising.thanks.see-giving": "See all your gifts",
   "fundraising.thanks.back": "Back to Support us",
   "fundraising.support.give-to-campaign": "Give to {campaign}",
+  "fundraising.support.give-amount": "Give {amount}",
   "fundraising.mine.give": "Give",
   "fundraising.mine.declare-help": "If you are a UK taxpayer, {charity} can claim Gift Aid of {rate}% from HMRC on {count} of your gifts, at no cost to you, and on any you give in future.",
   "fundraising.mine.declare-help.one": "If you are a UK taxpayer, {charity} can claim Gift Aid of {rate}% from HMRC on your gift, at no cost to you, and on any you give in future.",
