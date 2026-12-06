@@ -264,6 +264,19 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
     })
 
+    test('headed groups of rows sit in one card, and a menu item that cannot be chosen says why', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample team' })
+      await expect(section.getByRole('list', { name: 'Front of house' })).toContainText('Rosa Diaz')
+      await expect(section.getByRole('list', { name: 'Stage' })).toContainText('Sam Okafor')
+      await section.getByRole('button', { name: 'Actions for Rosa Diaz' }).click()
+      const remove = page.getByRole('menuitem', { name: /Remove/ })
+      await expect(remove).toContainText('Rosa is on tonight\'s rota.')
+      await expect(remove).toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Escape')
+      await noViolations(page)
+    })
+
     test('a choice row is a button, a figure that needs someone says so, and a flush list keeps the gap under the words above it', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const section = page.getByRole('region', { name: 'Sample choices' })

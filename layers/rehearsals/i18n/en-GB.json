@@ -88,6 +88,7 @@
   "rehearsals.breakdown.called": "Called",
   "rehearsals.breakdown.tick": "{name} in {unit}",
   "rehearsals.navigation.kinds.label": "Call kinds and rooms",
+  "rehearsals.kinds.edit-list": "Edit call kinds",
   "rehearsals.kinds.help": "The room purpose each kind of call books its room for, which sets its priority in Spaces. Rename or add call kinds in Admin's lists.",
   "rehearsals.kinds.purpose": "Room purpose for {kind}",
   "rehearsals.kinds.saved": "{kind} now books rooms for that purpose",

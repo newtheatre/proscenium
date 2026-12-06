@@ -41,6 +41,27 @@ async function cancel() {
         icon="i-lucide-file-down"
         working
       />
+      <PageSection title="Sample team">
+        <RecordListGroup title="Front of house">
+          <RecordListItem
+            name="Rosa Diaz"
+            description="Duty manager"
+          >
+            <template #trailing>
+              <RowActions
+                :items="[{ label: 'Edit' }, { label: 'Remove', reason: 'Rosa is on tonight\'s rota.' }]"
+                label="Actions for Rosa Diaz"
+              />
+            </template>
+          </RecordListItem>
+        </RecordListGroup>
+        <RecordListGroup title="Stage">
+          <RecordListItem
+            name="Sam Okafor"
+            description="Stage manager"
+          />
+        </RecordListGroup>
+      </PageSection>
       <PageSection title="Sample choices">
         <FactStrip :facts="[{ label: 'Seats left', value: 12 }, { label: 'Unpaid', value: 3, tone: 'warning' }]" />
         <p data-testid="above-list">
