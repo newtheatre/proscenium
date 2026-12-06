@@ -148,10 +148,10 @@ function refuseFor(need: keyof PackAccess, pack: PackRow): never {
   refuse('core.access.denied', 'You cannot change this handover pack.', { status: 403 })
 }
 
-/** Ready and received packs a person takes over: Your posts links them, for an incoming holder with no console. */
+/** Packs a person takes over, from the moment they open: Your posts links them, for an incoming holder with no console. */
 export async function incomingPacks(actor: Actor): Promise<Pick<PackRow, 'id' | 'postName' | 'state'>[]> {
   if (actor.kind !== 'person' || !actor.accountId) return []
-  const rows = await all<PackRow>(`${PACK} WHERE h.state IN ('ready', 'received') AND EXISTS (SELECT 1 FROM governance_terms t
+  const rows = await all<PackRow>(`${PACK} WHERE EXISTS (SELECT 1 FROM governance_terms t
       WHERE t.post_id = h.post_id AND t.starts_on >= h.year_from AND t.account_id IN (${accountScopeSql('?1')}))
     ORDER BY h.state = 'received', h.year_from DESC LIMIT 20`, actor.accountId) // not-policy: a short list on Your posts
   const incoming = await Promise.all(rows.map(r => incomingTermOf(actor, r)))

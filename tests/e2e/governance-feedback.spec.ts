@@ -71,6 +71,10 @@ test.describe.serial('feedback', () => {
 
     await row.getByRole('button', { name: /Actions for the report/ }).click()
     await page.getByRole('menuitem', { name: 'Mark done' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Mark this report done?' })
+    await confirm.getByLabel('Note').fill('Fixed in the next release.')
+    await noViolations(page)
+    await confirm.getByRole('button', { name: 'Mark done' }).click()
     await expect(page.getByText('Report marked done', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: /Done and dismissed/ }).click()
     await expect(page.getByRole('listitem').filter({ hasText: words })).toContainText('Done')
