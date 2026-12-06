@@ -91,8 +91,9 @@ export async function ownerEntries(unit: UnitView, invoice: Pick<Invoice, 'direc
     const amountMinor = sign * l.netMinor
     const entries = await owner!.entries(unit, { sourceType: invoice.sourceType!, sourceId: invoice.sourceId!, key: l.ownerKey!, netMinor: l.netMinor, amountMinor, action })
     if (!entries.length || entries.reduce((n, e) => n + e.amountMinor, 0) !== amountMinor) throw new Error(`Line owner ${invoice.sourceModule} answered entries that do not total the line's net`)
-    const own = entries.map(e => ({ ...e, forModule: invoice.sourceModule! }))
-    out.push({ ...own[0]!, taxCode: l.taxCode, taxMinor: sign * l.taxMinor }, ...own.slice(1))
+    // The line's VAT rides on an entry signed like its net: the ledger refuses tax signed unlike its entry.
+    const taxed = Math.max(0, entries.findIndex(e => Math.sign(e.amountMinor) === Math.sign(amountMinor)))
+    out.push(...entries.map((e, i) => ({ ...e, forModule: invoice.sourceModule!, ...(i === taxed ? { taxCode: l.taxCode, taxMinor: sign * l.taxMinor } : {}) })))
   }
   return out
 }

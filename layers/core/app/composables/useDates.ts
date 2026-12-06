@@ -31,6 +31,7 @@ const SHAPES = {
 type Shape = keyof typeof SHAPES
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
+const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?$/ // not-policy: a local date and time's shape
 
 export function useDates() {
   const { t } = useT()
@@ -60,6 +61,11 @@ export function useDates() {
   const dayAxis = (value: DateInput) => format('dayAxis', value)
   const monthBrief = (value: DateInput) => format('monthBrief', value)
   const time = (value: number | Date) => format('time', value)
+  /** A stored local date and time with no zone ("2027-07-01T19:30") as it was written: Thu, 1 Jul 2027, 19:30. */
+  function dateTimeLocal(value: string | null | undefined): string {
+    const found = value ? LOCAL_DATE_TIME.exec(value) : null
+    return found ? formats.value.calendar.dateTime.format(new Date(`${found[1]}T${found[2]}:00Z`)) : ''
+  }
   /** "1 Sept 2027 to 4 Sept 2027", or one day when both ends fall on the same one; times on one day name it once. */
   function range(from: DateInput, to: DateInput, shape: 'day' | 'dayLong' | 'dayNamed' | 'dateTime' = 'day'): string {
     const [first, last] = [format(shape, from), format(shape, to)]
@@ -90,5 +96,5 @@ export function useDates() {
     return toCalendarDateTime(fromAbsolute(ms, zone.value)).toString().slice(0, 16) // not-policy: the length of a date and time to the minute
   }
 
-  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, range, span, toLocal }
+  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, toLocal }
 }

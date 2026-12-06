@@ -67,6 +67,13 @@ test.describe('an administrator checking a practice', () => {
     await expect(page.getByText(/You left practice|This practice has ended/)).toBeVisible()
     await page.getByRole('button', { name: 'Start again' }).click()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
+    // On a phone the banner keeps its count in full, clear of the panel button (practice review 4.5).
+    await page.setViewportSize({ width: 390, height: 844 })
+    const count = page.getByRole('status').getByText('0 of 1 done')
+    await expect(count).toBeVisible()
+    const [counted, button] = [await count.boundingBox(), await page.getByRole('button', { name: 'Practice panel' }).boundingBox()]
+    expect(counted!.x + counted!.width).toBeLessThanOrEqual(button!.x)
+    expect(await count.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     await page.getByRole('button', { name: 'Practice panel' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Leave practice' }).click()
     await expect(page).toHaveURL(/\/live$/)

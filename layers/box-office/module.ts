@@ -366,6 +366,8 @@ export default defineModule({
     'payments.desk-basket': [{ id: 'box-office' }],
     // BO-75: a company's named guests get complimentary tickets.
     'companies.guest-issuer': [{ id: 'box-office', file: 'box-office' }],
+    // Companies part 13: a company's asks are complimentary ticket requests like any other.
+    'companies.comp-issuer': [{ id: 'box-office', file: 'box-office' }],
     // A performance with bookings is not cancelled, rescheduled or moved until someone decides what happens to them.
     'core.change-guard': [{ id: 'box-office' }],
     // N7: who booked, for a notice from Communications about a performance or a production.
@@ -565,6 +567,35 @@ export default defineModule({
         'en-GB': {
           subject: 'Your reservation has been released: {{ show }}, {{ when }}',
           body: 'Your reservation **{{ reference }}** for **{{ show }}**, {{ when }}, was not paid for in time, so the seats have gone back on sale. Nothing was charged.\n\nWe have kept your booking. If you still come, show your booking reference at the box office: if seats are still free, we will seat you and you pay then.',
+        },
+      },
+    }, {
+      // Companies part 13 (CO-49): the contact who asked for a company, once an approver decides.
+      id: 'box-office.company-comps-issued',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets approved: {{ show }}',
+          body: 'The box office at {{ theatre }} has approved the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nThe tickets have been emailed to {{ forName }}.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
+      id: 'box-office.company-comps-declined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets not given: {{ show }}',
+          body: 'The box office at {{ theatre }} has declined the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nNo tickets have been sent. If you would like to know why, get in touch with the box office.',
+          action: 'Open Your companies',
         },
       },
     }, {

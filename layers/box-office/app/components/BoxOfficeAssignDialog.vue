@@ -8,6 +8,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ assigned: [] }>()
 
 const { t } = useT()
+const assignForm = useFormRef('assignForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -48,6 +49,7 @@ async function assign() {
     <template #body>
       <UForm
         id="box-office-assign"
+        ref="assignForm"
         class="space-y-4"
         :state="form"
         :validate="() => needs({ buyer: form.buyer })"
@@ -78,6 +80,7 @@ async function assign() {
       <UButton
         type="submit"
         form="box-office-assign"
+        :loading="assignForm?.loading"
         :label="t('box-office.order.assign.button')"
       />
     </template>

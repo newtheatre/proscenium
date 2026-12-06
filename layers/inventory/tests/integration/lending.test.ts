@@ -123,7 +123,9 @@ describe('who sees loans (S4, S5)', () => {
     expect(list.loans[0]).toMatchObject({ borrower: 'Albany Players', state: 'approved', lines: 1 })
     expect(list.lending).toEqual([])
     const seen = ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, viewer)).loan
-    expect(seen.can).toEqual({ approve: false, edit: false, cancel: false, submit: false, extend: false, askMoreTime: true })
+    expect(seen.can).toEqual({ approve: false, edit: false, cancel: false, submit: false, extend: false, askMoreTime: true, issue: false })
+    const issuer = person([], { grants: [{ ability: 'inventory.loan.issue', via: 'role', record: { type: 'inventory.department', id: mine.departmentId } }] } as any)
+    expect(ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, issuer)).loan.can.issue).toBe(true)
     expect((await req('GET', '/api/inventory/loans', undefined, person([]))).status).toBe(403)
   })
 })

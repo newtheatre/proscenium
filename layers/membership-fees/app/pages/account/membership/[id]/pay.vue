@@ -15,6 +15,7 @@ const { day } = useDates()
 const { data, status, error, refresh } = await useAPI<Pay>(() => `/api/membership-fees/mine/${id.value}`, { key: `membership-fees:pay:${id.value}` })
 useSeoMeta({ title: () => t('membership-fees.pay.title'), robots: 'noindex' })
 
+const STATE_TONE = { 'to-pay': 'warning', 'checking': 'info', 'paid': 'success', 'closed': 'neutral' } as const
 const { money } = useMoneyText()
 const amount = computed(() => data.value?.amountMinor && data.value.currency ? money(data.value.amountMinor, data.value.currency) : '')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -86,6 +87,12 @@ async function pay() {
         class="space-y-6"
       >
         <PageSection :title="data.schemeName">
+          <template #actions>
+            <StatusBadge
+              :tone="STATE_TONE[data.state]"
+              :label="t(`membership-fees.pay.states.${data.state}`)"
+            />
+          </template>
           <p v-if="data.state === 'paid'">
             {{ t('membership-fees.pay.paid', { scheme: data.schemeName }) }}
           </p>
@@ -101,7 +108,7 @@ async function pay() {
               v-if="data.expiresAt"
               class="text-sm text-muted"
             >
-              {{ t('membership-fees.pay.by', { date: day(new Date(data.expiresAt).toISOString().slice(0, 10)) }) }}
+              {{ t('membership-fees.pay.by', { date: day(data.expiresAt) }) }}
             </p>
           </template>
         </PageSection>

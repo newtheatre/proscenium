@@ -2,4 +2,5 @@
 import type { EntryState } from './plans'
 
 export interface MySlot { startsAt: number, endsAt: number, space: string, venue: string }
-export interface MyEntry { id: string, title: string, state: EntryState, season: string, slots: MySlot[] }
+/** `responseId` is the proposal the person sent through the call, read back under My forms; null otherwise. */
+export interface MyEntry { id: string, title: string, state: EntryState, season: string, responseId: string | null, slots: MySlot[] }

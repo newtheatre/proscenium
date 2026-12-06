@@ -16,6 +16,9 @@ export const requestKitInput = z.object({
 }).strict().refine(v => v.dueBackOn >= v.startsOn, { message: 'It cannot be due back before it goes out.', path: ['dueBackOn'] })
 export type RequestKitInput = z.infer<typeof requestKitInput>
 
+/** A lending department's word to borrowers (data model: guidance and contact). */
+export interface CatalogueDepartment { id: string, guidance: string | null, contact: string | null }
+
 // I9: a member sees what an item is and whether it is free, never its value, serial or owner.
 export interface CatalogueItem {
   id: string

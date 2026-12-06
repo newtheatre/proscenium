@@ -74,8 +74,8 @@ function amount(i: Item, quantity: number | null): string {
 }
 const columns = computed(() => [
   { accessorKey: 'name', header: t('bar.screens.stock-levels.item') },
-  ...(location.value === ALL ? (data.value?.locations ?? []).map(l => ({ id: `at-${l.id}`, header: l.name })) : []),
-  { id: 'total', header: location.value === ALL ? t('bar.screens.stock-levels.total') : t('bar.screens.stock-levels.here') },
+  ...(location.value === ALL ? (data.value?.locations ?? []).map(l => ({ id: `at-${l.id}`, header: l.name, meta: figureColumn })) : []),
+  { id: 'total', header: location.value === ALL ? t('bar.screens.stock-levels.total') : t('bar.screens.stock-levels.here'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.stock-levels.state') },
   { id: 'actions' },
 ])
@@ -83,6 +83,7 @@ const columns = computed(() => [
 // Write off, or move: one item, an amount typed in its count unit, its packs or its base unit.
 const act = ref<{ kind: 'waste' | 'move', item: Item, locationId: string, toLocationId: string, reasonId: string, quantity: number | null, unit: EntryUnit['value'] } | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const actForm = useFormRef('actForm')
 function open(kind: 'waste' | 'move', item: Item) {
   refusal.value = null
   const from = location.value !== ALL ? location.value : item.levels.find(l => l.quantity > 0)?.locationId ?? data.value?.locations[0]?.id ?? ''
@@ -143,8 +144,13 @@ const needsFor = (a: NonNullable<typeof act.value>) => needs({
 // How an item moved, newest first.
 const history = ref<{ item: Item, rows: Movement[] } | null>(null)
 async function openHistory(item: Item) {
-  const answer = await $api<{ movements: Movement[] }>('/api/bar/stock/movements', { query: { item: item.id } })
-  history.value = { item, rows: answer.movements }
+  try {
+    const answer = await $api<{ movements: Movement[] }>('/api/bar/stock/movements', { query: { item: item.id } })
+    history.value = { item, rows: answer.movements }
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+  }
 }
 const locationName = (id: string) => data.value?.locations.find(l => l.id === id)?.name ?? ''
 const kindLabel = (k: string) => t(`bar.screens.stock-levels.kinds.${k}`)
@@ -331,6 +337,7 @@ function outsideRow(event: Event) {
         <UForm
           v-if="act"
           id="bar-stock-act"
+          ref="actForm"
           :state="act"
           :validate="() => needsFor(act!)"
           class="space-y-4"
@@ -413,6 +420,7 @@ function outsideRow(event: Event) {
         <UButton
           type="submit"
           form="bar-stock-act"
+          :loading="actForm?.loading"
           :label="act?.kind === 'waste' ? t('bar.screens.stock-levels.waste') : t('bar.screens.stock-levels.move')"
         />
       </template>

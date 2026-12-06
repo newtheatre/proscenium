@@ -19,6 +19,9 @@ const reasons = computed(() => EXCUSE_REASONS.map(r => ({ value: r, label: t(`in
 const recordingOpen = computed({ get: () => !!recording.value, set: (v) => { if (!v) recording.value = null } })
 const excusingOpen = computed({ get: () => !!excusing.value, set: (v) => { if (!v) excusing.value = null } })
 watch(excusing, () => { reason.value = undefined })
+const certificateForm = useFormRef('certificateForm')
+const excuseForm = useFormRef('excuseForm')
+const excuse = async () => { if (excusing.value && reason.value) await setApplies(excusing.value.kindId, false, reason.value) }
 
 const live = computed(() => props.page.item.state !== 'disposed' && props.page.item.state !== 'missing')
 function resultActions(r: (typeof results.value)[number]) {
@@ -38,7 +41,10 @@ function dueActions(d: (typeof dues.value)[number]) {
 
 <template>
   <div class="space-y-6">
-    <RefusalNotice :refusal="refusal" />
+    <RefusalNotice
+      v-if="!attaching && !excusing"
+      :refusal="refusal"
+    />
     <UButton
       v-if="notMet"
       color="neutral"
@@ -77,7 +83,10 @@ function dueActions(d: (typeof dues.value)[number]) {
       v-if="results.length"
       :title="t('inventory.inspection.results')"
     >
-      <RecordList :label="t('inventory.inspection.results')">
+      <RecordList
+        flush
+        :label="t('inventory.inspection.results')"
+      >
         <RecordListItem
           v-for="r in results"
           :key="r.id"
@@ -128,24 +137,37 @@ function dueActions(d: (typeof dues.value)[number]) {
       :title="t('inventory.inspection.add-certificate-title', { kind: attaching?.kind ?? '' })"
     >
       <template #body>
-        <UFormField
-          :label="t('inventory.inspection.certificate')"
-          :help="t('inventory.inspection.certificate-help')"
+        <UForm
+          id="inventory-certificate"
+          ref="certificateForm"
+          class="space-y-4"
+          :state="{ file }"
+          :validate="() => needs({ file })"
+          novalidate
+          @submit="attach(file)"
         >
-          <UFileUpload
-            v-model="file"
-            accept="application/pdf,image/png,image/jpeg,image/webp"
-            :label="t('inventory.inspection.certificate-drop')"
-            layout="list"
-          />
-        </UFormField>
+          <RefusalNotice :refusal="refusal" />
+          <UFormField
+            name="file"
+            :label="t('inventory.inspection.certificate')"
+            :help="t('inventory.inspection.certificate-help')"
+            required
+          >
+            <UFileUpload
+              v-model="file"
+              accept="application/pdf,image/png,image/jpeg,image/webp"
+              :label="t('inventory.inspection.certificate-drop')"
+              layout="list"
+            />
+          </UFormField>
+        </UForm>
       </template>
       <template #footer>
         <UButton
+          type="submit"
+          form="inventory-certificate"
+          :loading="certificateForm?.loading"
           :label="t('inventory.inspection.add-certificate')"
-          :disabled="!file"
-          loading-auto
-          @click="attach(file)"
         />
       </template>
     </UModal>
@@ -154,22 +176,36 @@ function dueActions(d: (typeof dues.value)[number]) {
       :title="t('inventory.inspection.excuse-title', { kind: excusing?.kind ?? '' })"
     >
       <template #body>
-        <UFormField
-          :label="t('inventory.inspection.excuse-reason')"
-          :help="t('inventory.inspection.excuse-help')"
+        <UForm
+          id="inventory-excuse"
+          ref="excuseForm"
+          class="space-y-4"
+          :state="{ reason }"
+          :validate="() => needs({ reason })"
+          novalidate
+          @submit="excuse"
         >
-          <USelect
-            v-model="reason"
-            :items="reasons"
-            :placeholder="t('inventory.inspection.excuse-choose')"
-          />
-        </UFormField>
+          <RefusalNotice :refusal="refusal" />
+          <UFormField
+            name="reason"
+            :label="t('inventory.inspection.excuse-reason')"
+            :help="t('inventory.inspection.excuse-help')"
+            required
+          >
+            <USelect
+              v-model="reason"
+              :items="reasons"
+              :placeholder="t('inventory.inspection.excuse-choose')"
+            />
+          </UFormField>
+        </UForm>
       </template>
       <template #footer>
         <UButton
+          type="submit"
+          form="inventory-excuse"
+          :loading="excuseForm?.loading"
           :label="t('inventory.inspection.excuse')"
-          :disabled="!reason"
-          @click="excusing && reason && setApplies(excusing.kindId, false, reason)"
         />
       </template>
     </UModal>

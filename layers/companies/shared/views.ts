@@ -244,3 +244,68 @@ export interface MergePreview { engagements: number, contacts: number, ended: nu
 /** CO-14: the room bookings a hire is for, as their owner has them now; `inUse` is false while no module offers bookings. */
 export interface HireBookingRow { bookingId: string, place: string, title: string, startsAt: number, endsAt: number, state: string }
 export interface HireBookings { inUse: boolean, bookings: HireBookingRow[], canManage: boolean }
+
+/** A company's complimentary tickets arrangement for its record tab (part 13). */
+export interface CompArrangementView {
+  arrangement: {
+    reasonTermId: string
+    reason: string | null
+    places: number
+    needsApproval: boolean
+    endsOn: string | null
+    note: string | null
+    endedAt: number | null
+    live: boolean
+  } | null
+  canManage: boolean
+  defaults: { places: number, endsOn: string | null }
+  /** Whether a selling module gives the tickets; with Box office off nothing can be asked for. */
+  issuer: boolean
+  asks: CompAsk[]
+}
+
+/** A live arrangement ending soon, for the console home card (CT10). */
+export interface CompArrangementEnding { companyId: string, name: string, endsOn: string }
+
+export type CompAskState = 'requested' | 'approved' | 'declined' | 'issued' | 'withdrawn'
+
+/** A production on sale the company may ask for, with what it has used of its allowance there. */
+export interface CompOffer {
+  productionId: string
+  title: string
+  used: number
+  performances: { id: string, startsAt: number, label: string | null }[]
+}
+
+/** One ask made for the company, newest first in a list. */
+export interface CompAsk {
+  requestId: string
+  state: CompAskState
+  quantity: number
+  forName: string
+  performanceId: string
+  productionId: string
+  title: string
+  startsAt: number
+  reference: string | null
+  askedBy: string
+  askedById: string
+  createdAt: number
+  /** Whether the company may still withdraw it or cancel its tickets (CT9). */
+  cancellable: boolean
+}
+
+/** A company the person may ask complimentary tickets for, on My account (CO-49). */
+export interface MyCompTickets { companyId: string, company: string, places: number, needsApproval: boolean, endsOn: string | null }
+
+/** A company's complimentary tickets as its contacts see them (CO-49). */
+export interface CompTickets {
+  company: string
+  places: number
+  needsApproval: boolean
+  endsOn: string | null
+  note: string | null
+  issuer: boolean
+  offers: (CompOffer & { left: number })[]
+  asks: CompAsk[]
+}

@@ -12,9 +12,13 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const words = ref('')
 const found = ref<TillTab[]>([])
+// The words the list answers, so "none found" is said only once a search has come back.
+const searched = ref('')
 const person = ref<string | undefined>()
 watchDebounced(words, async (v) => {
-  found.value = v.trim().length < 2 ? [] : (await $api<{ tabs: TillTab[] }>('/api/bar/tabs/staff', { query: { q: v.trim() } })).tabs
+  const q = v.trim()
+  found.value = q.length < 2 ? [] : (await $api<{ tabs: TillTab[] }>('/api/bar/tabs/staff', { query: { q } })).tabs
+  searched.value = q.length < 2 ? '' : q
 }, { debounce: 250 })
 function start(picked: { id: string, name: string | null, label: string } | undefined) {
   if (!picked) return
@@ -51,6 +55,13 @@ function start(picked: { id: string, name: string | null, label: string } | unde
         @settle="emit('settle', $event)"
       />
     </ul>
+    <p
+      v-else-if="searched && searched === words.trim()"
+      class="text-sm text-muted"
+      role="status"
+    >
+      {{ t('bar.tabs.staff.none', { words: searched }) }}
+    </p>
     <UFormField
       v-if="adding && mayAdd && mayPick"
       :label="t('bar.tabs.staff.start')"

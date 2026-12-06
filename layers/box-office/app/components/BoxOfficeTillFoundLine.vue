@@ -54,7 +54,7 @@ const lineFree = (line: TillOrderLine) => (line.free ? t(`box-office.screens.pan
     </span>
     <span class="flex shrink-0 items-center gap-2">
       <span v-if="line.admittedAt">{{ t('box-office.screens.panel.admitted') }}</span>
-      <span>{{ money(line.amountMinor, order.currency) }}</span>
+      <span class="tabular-nums">{{ money(line.amountMinor, order.currency) }}</span>
       <IconButton
         v-if="order.state === 'reserved' && order.lines.length > 1"
         icon="i-lucide-x"

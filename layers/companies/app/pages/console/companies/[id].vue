@@ -2,7 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CompanyDetail } from '../../../../shared/views'
 
-// One company (part 5): its contacts first, its engagements, then its details. Archived, it is kept
+// One company (part 5): its contacts first, its engagements, complimentary tickets (part 13), then its details. Archived, it is kept
 // as it was and restored in one step (CO-09); merged into another, the page goes there with Undo (CO-10).
 const { t } = useT()
 const route = useRoute()
@@ -49,6 +49,7 @@ const summary = computed(() => {
 const tabs = computed(() => [
   { id: 'contacts', label: t('companies.tabs.contacts') },
   { id: 'engagements', label: t('companies.tabs.engagements') },
+  { id: 'comps', label: t('companies.tabs.comps') },
   { id: 'details', label: t('companies.tabs.details') },
 ])
 </script>
@@ -85,6 +86,9 @@ const tabs = computed(() => [
       </template>
       <template #tab-engagements>
         <CompaniesEngagementList :company="company" />
+      </template>
+      <template #tab-comps>
+        <CompaniesCompsTab :company="company" />
       </template>
       <template #tab-details>
         <CompaniesDetailsForm

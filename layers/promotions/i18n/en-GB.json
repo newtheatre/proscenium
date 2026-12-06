@@ -16,6 +16,7 @@
   "promotions.retire": "Retire",
   "promotions.restore": "Bring back",
   "promotions.save": "Save promotion",
+  "promotions.create": "Create promotion",
   "promotions.actions": "Actions for {name}",
   "promotions.added": "{name} added.",
   "promotions.saved": "{name} saved.",

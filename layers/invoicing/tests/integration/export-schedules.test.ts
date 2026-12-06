@@ -141,3 +141,35 @@ describe('a monthly schedule to the union (IE-30)', () => {
     expect(await runsOf(made.body.id)).toHaveLength(2)
   })
 })
+
+describe('a weekly schedule and a late posting (ruling R3)', () => {
+  const HOUR = 3_600_000 // not-policy: a test's hour
+  const sale = (key: string, occurredAt: number) => commit(unit => postEntries(unit.view(), {
+    key,
+    source: { module: 'payments', type: 'payments.intent', id: key },
+    kind: 'sale',
+    occurredAt,
+    entries: [{ account: { key: 'payments.bank' }, amountMinor: 500 }, { account: { key: 'tickets.income' }, amountMinor: -500, forModule: 'tickets' }],
+  }))
+  const rowsOf = async (id: string) => (await rows<{ rows: number }>('SELECT rows FROM invoicing_export_runs WHERE schedule_id = ? ORDER BY created_at', id)).map(r => r.rows)
+
+  it('takes a posting dated into a week already sent in the next week\'s file, so it goes out once', async () => {
+    setClock(Date.UTC(2027, 2, 3, 12))
+    const made = await json('POST', '/api/invoicing/exports/schedules', { ...monthly, profileId, cadence: 'weekly', onDay: 1, periodRule: 'last-week', onlyClosed: false })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const first = (await schedule(made.body.id)).next_due_at!
+    expect(first).toBe(Date.UTC(2027, 2, 8, 7))
+    await sale('week-1', Date.UTC(2027, 2, 3, 12))
+    setClock(first + HOUR)
+    await run()
+    const [one] = await rowsOf(made.body.id)
+    expect(one).toBeGreaterThan(0)
+
+    setClock(first + 2 * HOUR)
+    await sale('week-1-late', Date.UTC(2027, 2, 5, 12))
+    await sale('week-2', Date.UTC(2027, 2, 10, 12))
+    setClock(first + 7 * 24 * HOUR + HOUR)
+    await run()
+    expect(await rowsOf(made.body.id)).toEqual([one, 2 * one!])
+  })
+})

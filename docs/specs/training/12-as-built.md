@@ -96,7 +96,7 @@ Where the build departs from, or is narrower than, this specification and the se
 
 - **Navigation.** One entry, `training.home` ("Training", `/members/training`, shown with `training.course.view`). The teaching entry is described below.
 - **M1 Training** (`/members/training`) reads `GET /api/training/me`: the latest record per course that a version has not replaced, each with its status word and, when it has lapsed, is expiring or ends early, the next published session still taking sign-ups; the person's places; courses part-way through (live courses with any sign-off counted, part of a step done several times included, that are not complete and not held now); and their latest evidence on each step that was not approved. Its cards run lapsed, ending, not approved, places, then part-way through; then "What you hold".
-- **M2 Courses** (`/members/training/courses`) reads `GET /api/training/catalogue`: live courses only, each with its ways to learn (rule W1) and the person's status with steps done of steps needed. It filters by a way to learn and by "Only ones I do not hold", both kept in the address. Course categories are not offered yet, since the category vocabulary is not declared.
+- **M2 Courses** (`/members/training/courses`) reads `GET /api/training/catalogue`: live courses only, each with its ways to learn (rule W1) and the person's status with steps done of steps needed. It filters by category (only those live courses use), by a way to learn and by "Only ones I do not hold", all kept in the address, and names each course's category beside its ways to learn.
 - **M3 A course** (`/members/training/courses/<slug>`) reads `GET /api/training/me/courses/<slug>`, which refuses a course that is not published or has no live version (`training.course.not-found`, 404). A course counts as in progress once the person has any sign-off counted on it or holds a place on one of its sessions. Each step carries its action by kind: a session step names the person's own place on a session to come and links to it, or else points to the Sessions tab, a practical step says a trainer signs it off, reading opens the material and confirms it, a lesson or quiz says how far the person is and opens its screen (M10, M11), a certificate or declaration opens its panel or shows it waiting or why it was not approved, and an activity step names what counts. A declaration whose step has its own questions is sent from M12 (below). The tabs are Steps, Sessions (published sessions to come) and What changed (every published version with its note).
 - **M4 A session** (`/members/training/sessions/<id>`) reads the session route, which now also answers the course's address and `times`: when sign-up closes, until when the person may cancel (the start, for a place that came up from the waiting list), whether the waiting list is on, the person's place in line, and the course's next published session for a full one.
 - **M5 My training** (`/members/training/mine`) lists every training record the person has held, with its standing and dates, and the evidence they sent with its state and any reason; waiting evidence can be withdrawn there. "Add a certificate" opens the courses learnt from outside, since a certificate is sent against a course's step.
@@ -335,7 +335,7 @@ From the documentation correctness pass. The specs (Training records and this on
 
 - **Renamed.** The Teaching menu's count is `training.teaching-waiting`, not `training.sign-offs-waiting`. The Stream credentials are `TRAINING_STREAM_TOKEN` and `TRAINING_STREAM_SIGNING_KEY` (part 6 called them `training.stream-token` and `training.stream-signing-key`). Making a quiz or declaration form needs Forms' `forms.form.create` and `forms.form.edit`; there is no `forms.form.manage`.
 - **Withdrawn, and named in the specs only as withdrawn:** the form slot `training.knowledge-check`, the outcome action `training.sign-off-step`, the table `training_competency_courses` (replaced by routes) and the setting `training.lessons.video-hosts` (core's `core.video.player-hosts` instead).
-- **Not built.** The job `training.build-export`: the K5 and K7 exports are built in the request (`GET /api/training/console/records/export`, `GET /api/training/console/matrix/export`), as other modules' exports are. The task `training.send-digest` and the notice `training.weekly-digest` (TR-26, later): `training.records.digest` is declared but nothing reads it. The notice `training.attendance-overdue`: sessions left unmarked are the console count `training.sessions-unmarked` and the Sessions home card instead. The vocabulary `training.course-category` and the file slot `training.step-material`: their columns (`category_term_id`, `material_file_id`) are stored as sent, but no screen offers either. The form slot for questions at sign-up (`training.session-signup`, TR-33, later). The guard `core.delete-guard` on a space with a published future session.
+- **Not built.** The job `training.build-export`: the K5 and K7 exports are built in the request (`GET /api/training/console/records/export`, `GET /api/training/console/matrix/export`), as other modules' exports are. The task `training.send-digest` and the notice `training.weekly-digest` (TR-26, later): `training.records.digest` is declared but nothing reads it. The notice `training.attendance-overdue`: sessions left unmarked are the console count `training.sessions-unmarked` and the Sessions home card instead. The file slot `training.step-material`: its column `material_file_id` is stored as sent, but no screen offers it. The form slot for questions at sign-up (`training.session-signup`, TR-33, later). The guard `core.delete-guard` on a space with a published future session.
 - **Stories with no id cited before:** TR-16 (warned before training lapses) is built in `server/lapsing.ts` and the daily `training.sweep-records`, with the notices `training.record-expiring` and `training.record-lapsed`, the members' home card `training.lapsing` and the count `training.lapsing-soon`; a verdict reads the record's dates, so a lapse holds whether or not the task ran. TR-24 (who holds what) is K5, `GET /api/training/console/records` and its export, with K6 as the Training tab on a person's account (`training.account`). TR-27 was withdrawn (TR-42 to TR-45 replace it), TR-28 is built as TR-49 (above), and TR-30 is a later story: this spec changes what it will offer, not its release.
 
 ## Review corrections (1 December 2026)
@@ -343,9 +343,50 @@ From the documentation correctness pass. The specs (Training records and this on
 - **Evidence files (T2).** Uploading an evidence file now goes through core's `stageUpload`, as other
   modules' personal uploads do, rather than a copy of it. Sending evidence with a file checks that the
   sender uploaded that file, under the evidence id given; evidence sent with no file always gets a new
-  id, whatever id the request carries.
+  id, whatever id the request carries. Sending attaches the file through core's `attachFile` (cross-module
+  review, 5 December 2026), so Training writes nothing to `core_files` itself.
 - **One piece waiting (T3).** "Already waiting to be checked" is now the predicate on the insert, so
   two pieces sent at once for one step leave one, and the other is refused with
   `training.evidence.waiting`.
 - **The queue (T4)** reads each piece's person and course in the one statement and each distinct step
   once, instead of three reads a row.
+
+## Course categories, 5 December 2026
+
+- **The vocabulary** `training.course-category` ("Course categories") is declared with five starting terms (Safety, Front of house, Technical, Stage management, Production), edited on Training's Lists tab in Admin. `GET /api/training/course-categories` gives the live terms to anyone with `training.course.view`.
+- **Saving.** K1's "New course" and K2's "Edit details" offer the category, or none. The insert or update carries the predicate that the term is a live term of this vocabulary, so a retired term or another vocabulary's is refused `training.course.bad-category` (422 by the unit); a course keeps a category retired since it was given, as long as the change leaves it alone.
+- **Lists.** K1 has a Category column and filter; M2 filters by category and names it on each course. The catalogue row carries `category: { id, label } | null`, labelled from retired terms too.
+
+## UI/UX pass (5 December 2026)
+
+- **One session per session step (S6, amended).** Attendance signs off the person's next session step
+  not yet met, rather than every session step at once. M3 gives the person's places to come to the
+  unmet session steps in date order, so each session step names the place that will count for it,
+  the first one without a place offers "Choose a session" with the next date, and the course's primary
+  action reads "Book session 2" when the course has several. Its Sessions tab marks the person's own
+  places.
+- **In progress** now also counts a lesson section reached, a quiz tried, or evidence waiting to be
+  checked, so an online course part-way through no longer says "Not started" on M2 and M3.
+- **M1** puts urgent news (lapsed, running out, not approved) first as alerts, then lists "Coming up"
+  (the person's places) and "Part-way through" (each course with how far, its next session and one
+  "Carry on" that opens the lesson in progress or the course), then "What you hold" with a link to M5.
+- **M2** says for a course not begun when it can be started: "Online, start any time", "Next session"
+  with the date, or "No sessions planned". The catalogue now answers `nextSession` and `needsSession`.
+- **M3** drops the "You" fact (the badge says it), shows "You hold this until ..." when held and "No
+  sessions are planned yet" when the next step needs one, and shows the Sessions tab only for a course
+  taught at sessions and What changed only once there is a second version.
+- **M10 and M11 lead on.** Finishing a lesson goes straight to the next lesson or quiz not yet done; a
+  passed quiz offers "Next: ..." the same way. When the step completes the course, the screen says
+  "You now hold ...".
+- **M4** tells someone who already holds the course so before they book; the session route answers
+  `held`.
+- **K1** shows the ways to learn of a course not yet published from its version in preparation. **K2**
+  shows the Sessions tab and the next session only for a course taught at sessions. **K4**'s course
+  fact links to the course.
+- **Marking a whole register at once (T4).** `PUT /api/training/sessions/:id/attendance` writes every
+  change set-wise: one statement for the places, one for the sign-offs, one for any voids, and the
+  records earned (with their supersedes, events, audit and notices) as one set. Before, each place took
+  several statements, and a register of more than about eight attended was refused as too large.
+- **M10** shows a progress bar under "3 of 4". The section it opens on (the first not yet reached) is now
+  worked out the same on the server as in the browser; before, the server always rendered the first.
+- **M2** says "Start any time" for a course with no session to come to and no online step.

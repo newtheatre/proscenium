@@ -2,7 +2,7 @@
 // the board's own function (W13); publishing schedules every draft placement or none, and sells nothing.
 import { all, nowMs, refuse, theatreTimeZone, useSetting } from '#kit'
 import type { Actor, UnitOfWork } from '#kit'
-import { publishingNeeds, publishProduction, schedulePerformances, turnaroundMs } from '#modules/core'
+import { publishingNeeds, publishProductions, schedulePerformances, turnaroundMs } from '#modules/core'
 import { occupancy } from '#modules/occupancy'
 import type { Warning } from '../shared/warnings'
 import { touchAt } from './plans'
@@ -95,7 +95,7 @@ export async function publish(unit: UnitOfWork, plan: Plan, input: { version: nu
     const byId = new Map(review.drafts.map(d => [d.performanceId, d]))
     refuse('programme-planning.publish.refused', refused.length === 1 ? '1 performance cannot be scheduled.' : `${refused.length} performances cannot be scheduled.`, { status: 409, remedy: `Nothing was changed. ${refused.map(r => `${say(byId.get(r.id)!)}: ${r.reason}`).join('; ')}.` })
   }
-  for (const p of review.productions.publish) await publishProduction(unit, p.id)
+  await publishProductions(unit, review.productions.publish.map(p => p.id))
   const at = nowMs()
   unit.add({ sql: 'UPDATE programme_planning_plans SET state = \'published\', published_at = ?, published_by = ? WHERE id = ?', params: [at, actor.accountId ?? null, plan.id] })
   unit.audit({ action: 'state', record: ['programme-planning.plan', plan.id], detail: { from: plan.state, to: 'published', scheduled: scheduled.length } })

@@ -11,7 +11,7 @@ const { data: mine } = await useAPI<{ coming: MyShift[] }>('/api/front-of-house/
 const { data: open } = await useAPI<{ shifts: OpenShift[] }>('/api/front-of-house/open-shifts', { key: 'front-of-house:open-shifts-home' })
 const next = computed(() => mine.value?.coming[0])
 const takeable = computed(() => (open.value?.shifts ?? []).filter(s => s.eligible && !s.overlaps).length)
-const name = (s: MyShift) => s.productionTitle ? t('front-of-house.shift.of-show', { duty: s.dutyName, show: s.productionTitle }) : s.title ? t('front-of-house.shift.of-occasion', { duty: s.dutyName, title: s.title }) : s.dutyName
+const name = useShiftName()
 </script>
 
 <template>

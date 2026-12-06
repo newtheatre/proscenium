@@ -59,6 +59,15 @@ describe('the catalogue (INV-20, L3, I9)', () => {
     expect([coat, chairs].map(id => later.find((i: any) => i.id === id).available)).toEqual([1, 8])
   })
 
+  it('carries what each lending department says to borrowers, and whom to ask', async () => {
+    const s = await shelf('members')
+    await rows('UPDATE inventory_departments SET guidance = ?, contact = ? WHERE id = ?', 'Collect from the wardrobe on Wednesdays.', 'the Wardrobe Manager', s.departmentId)
+    const hidden = await shelf('productions')
+    const { departments } = ok(await req('GET', '/api/inventory/catalogue', undefined, member()))
+    expect(departments).toContainEqual({ id: s.departmentId, guidance: 'Collect from the wardrobe on Wednesdays.', contact: 'the Wardrobe Manager' })
+    expect(departments.map((d: any) => d.id)).not.toContain(hidden.departmentId)
+  })
+
   it('shows each item with its first photo that core has passed (S12)', async () => {
     const s = await shelf('members')
     const [lamp, rug] = [await item(s), await item(s)]
@@ -100,7 +109,7 @@ describe('asking and my loans (INV-20, INV-27, L2, L4, L16)', () => {
     expect(ok(await req('GET', '/api/inventory/my/loans', undefined, me)).loans.map((l: any) => l.id).sort()).toEqual([...loanIds].sort())
     expect(ok(await req('GET', '/api/inventory/my/loans', undefined, member())).loans).toEqual([])
     const mine = ok(await req('GET', `/api/inventory/my/loans/${loanIds[0]}`, undefined, me)).loan
-    expect(mine.can).toEqual({ approve: false, edit: false, cancel: true, submit: false, extend: false, askMoreTime: false })
+    expect(mine.can).toEqual({ approve: false, edit: false, cancel: true, submit: false, extend: false, askMoreTime: false, issue: false })
     expect((await req('GET', `/api/inventory/my/loans/${loanIds[0]}`, undefined, member())).status).toBe(403)
   })
 

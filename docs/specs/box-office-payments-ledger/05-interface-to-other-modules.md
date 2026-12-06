@@ -24,6 +24,7 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `reversePosting(uow, postingId, reason)` | write | Adds the mirror-image posting with `reverses_id` set |
 | `accountFor(systemKey, scope?)` | read | The account id behind a system key, such as the clearing account of a provider account |
 | `balances(filter)` | read | Totals by account, period, production or performance. The only way another module reads the ledger |
+| `performanceBalances(filter, performances)` | read | The same totals by account and performance, for the performances a subquery selects, in one read, with when each last moved |
 | `isPeriodOpen(date)` | read | For screens that warn before a late posting |
 | `accountsOf(module, kind?)`, `incomeSources()`, `accountCodes(ids)` | read | Accounts given to a module; the system-keyed income accounts a budget line may read; account codes by id. Other modules read no `finance_` table |
 
@@ -233,6 +234,7 @@ An account merge needs no listener. Identity moves or aliases every row from the
 | box-office.reservation-confirm | the buyer | The link a buyer who is not signed in must press before their basket becomes a reservation (part 3, "Confirming by email"). Email only: the link is a sealed variable. Sent with notifyAddress to the address the basket holds, because no account exists until the link is pressed. A sealed message cannot be sent again once cleared, so "send it again" issues a new link |
 | `box-office.order-reserved`, `box-office.reservation-reminder`, `box-office.reservation-released` | the buyer | Reserved, by email only because it carries the desk code and the order's link, both declared as sealed variables (Core part 4, "A variable that carries a secret"); the reminder with the amount due; released unclaimed |
 | `box-office.order-cancelled` | the buyer | Lines cancelled, with any refund; email and inbox |
+| `box-office.company-comps-issued`, `box-office.company-comps-declined` | the contact who asked | An approver issued or declined complimentary tickets a company's contact asked for (Companies part 13, CO-49); email and inbox. Requests without a company tell nobody |
 | `box-office.performance-cancelled`, `box-office.performance-rescheduled`, `box-office.performance-moved` | every ticket holder | The core's change, with what happens to their tickets |
 | `box-office.ticket-reminder` | the buyer | `box-office.tickets.reminder-before` ahead, when set |
 | `box-office.waiting-list-joined`, `box-office.waiting-list-offer` | the address on the entry | Joined; seats offered |

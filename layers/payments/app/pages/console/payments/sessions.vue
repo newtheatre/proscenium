@@ -142,15 +142,15 @@ async function changed() {
       />
     </template>
     <template #cell-expected="{ row }">
-      {{ row.handlesCash ? money(row.expectedCashMinor, row.currency) : '' }}
+      <span class="tabular-nums">{{ row.handlesCash ? money(row.expectedCashMinor, row.currency) : '' }}</span>
     </template>
     <template #cell-counted="{ row }">
-      {{ row.countedCashMinor === null || !row.handlesCash ? '' : money(row.countedCashMinor, row.currency) }}
+      <span class="tabular-nums">{{ row.countedCashMinor === null || !row.handlesCash ? '' : money(row.countedCashMinor, row.currency) }}</span>
     </template>
     <template #cell-difference="{ row }">
       <template v-if="!row.handlesCash" />
       <template v-else-if="row.varianceMinor">
-        <span class="font-medium">{{ signed(row.varianceMinor, row.currency) }}</span>
+        <span class="font-medium tabular-nums">{{ signed(row.varianceMinor, row.currency) }}</span>
         <span
           v-if="row.varianceNote"
           class="block text-sm text-muted"
