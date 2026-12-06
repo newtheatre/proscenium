@@ -219,3 +219,10 @@ These first-release stories were built, but no code, commit or note named them o
 ## Get your theatre ready, 2 December 2026
 
 - **Setup step (part 5, `core.setup-step`), 2 December 2026.** "Check the call kinds and the room purpose each uses", optional, opening the call kinds screen; done while there is a call kind in use and every one books its rooms for a purpose Spaces has in use (B7).
+
+## Screens after the UI pass, 5 December 2026
+
+- **From availability to a call.** On the Rehearsals tab, a manager chooses a day's heading in the team's availability grid to open a new call on that day in the planner (`?week=<day>&new=<day>`); a row under the grid says how many of the team are free each day.
+- **Usual room.** Setting the rehearsal period also sets the usual room (RH-05), which a new call asks for unless another is chosen; the tab's facts show it.
+- **Call headings** name the kind once when the title only repeats it ("Read-through", not "Read-through: Read-through"), on the planner, the console's week and the call sheet.
+- **My rehearsals** lists the requests still asking the person for their availability first, each one tap from answering, and its lists sit flush in their sections.

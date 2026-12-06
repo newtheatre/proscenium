@@ -242,6 +242,7 @@ export default defineModule({
       },
     }],
     'core.count': [{ id: 'spaces.requests-waiting', file: 'requests-waiting' }],
+    'core.home-card': [{ id: 'spaces.requests', home: 'console', ability: 'spaces.booking.decide', component: 'SpacesRequestsCard', urgency: 'today', count: 'spaces.requests-waiting' }],
     'core.health-check': [{ id: 'spaces.no-approver', file: 'no-approver' }],
     'core.space-busy': [{ id: 'spaces.room-bookings', file: 'room-bookings' }],
     'core.erasure-handler': [{ id: 'spaces.bookings', file: 'bookings' }],

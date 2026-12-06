@@ -64,5 +64,6 @@ test('a member asks to borrow a gown, sees it under My loans and cancels it', as
   await expect(page.getByText('Requested', { exact: false }).first()).toBeVisible()
   await noViolations(page)
   await page.getByRole('button', { name: 'Cancel request' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel request' }).click()
   await expect(page.getByText('Cancelled', { exact: false }).first()).toBeVisible()
 })

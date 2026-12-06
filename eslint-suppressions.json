@@ -79,44 +79,12 @@
       "count": 1
     }
   },
-  "layers/bar/app/components/BarChoices.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/bar/app/pages/admin/modules/bar/stock.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/bar/allergens.vue": {
     "max-params": {
       "count": 1
     }
   },
-  "layers/bar/app/pages/console/bar/age-checks.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/pages/console/bar/stock/deliveries/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/bar/app/pages/console/bar/stock/index.vue": {
     "max-lines": {
       "count": 1
     },
@@ -130,15 +98,6 @@
     }
   },
   "layers/bar/app/till-panels/BarTillPanel.vue": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
-    },
     "vue/no-unused-properties": {
       "count": 2
     }
@@ -1638,14 +1597,6 @@
     }
   },
   "layers/front-of-house/app/pages/admin/modules/front-of-house/checklists.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/console/front-of-house/crew-calls/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
       "count": 1
     }

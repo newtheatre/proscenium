@@ -53,7 +53,9 @@ const facts = computed(() => {
     { label: t('budgets.screens.figures.budgeted'), value: money(v.totals.budgetedMinor), strong: true },
     { label: t('budgets.screens.figures.committed'), value: money(v.totals.committedMinor) },
     { label: t('budgets.screens.figures.spent'), value: money(v.totals.actualMinor) },
-    { label: t('budgets.screens.figures.remaining'), value: v.totals.remainingMinor < 0 ? t('budgets.screens.over-by', { amount: money(-v.totals.remainingMinor) }) : money(v.totals.remainingMinor) },
+    v.totals.remainingMinor < 0
+      ? { label: t('budgets.screens.figures.remaining'), value: t('budgets.screens.over-by', { amount: money(-v.totals.remainingMinor) }), tone: 'warning' as const }
+      : { label: t('budgets.screens.figures.remaining'), value: money(v.totals.remainingMinor) },
     ...(v.totals.pendingMinor ? [{ label: t('budgets.screens.figures.pending'), value: money(v.totals.pendingMinor) }] : []),
     ...(v.lines.some(l => l.kind === 'income') ? [{ label: t('budgets.screens.figures.income'), value: t('budgets.screens.figures.income-of', { received: money(v.totals.incomeActualMinor), planned: money(v.totals.incomeBudgetedMinor) }) }] : []),
     { label: t('budgets.screens.budget.year'), value: text.year(b.value.yearStartsOn) },
@@ -240,7 +242,10 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
           :title="t('budgets.screens.budget.funds')"
           :description="t('budgets.screens.budget.funds-help')"
         >
-          <RecordList :label="t('budgets.screens.budget.funds')">
+          <RecordList
+            :label="t('budgets.screens.budget.funds')"
+            flush
+          >
             <RecordListItem
               v-for="s in data.subBudgets"
               :key="s.id"

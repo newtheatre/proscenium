@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { approveComps } from '../../../../comps'
+import { tellCompany } from '../../../../company-comps'
 import { fromRequest } from '../../../../links'
 
 export default defineRoute({
@@ -14,5 +15,6 @@ export default defineRoute({
   // The tickets are sent with a link to them.
   await fromRequest(event)
   const { orderId, reference } = await approveComps(unit.view(), record!.id!)
+  await tellCompany(unit.view(), record!.id!, 'issued')
   return { state: 'issued', orderId, reference }
 })

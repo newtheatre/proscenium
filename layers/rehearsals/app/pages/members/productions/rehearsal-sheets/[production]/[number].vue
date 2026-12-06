@@ -14,7 +14,7 @@ const { data, status, error, refresh, days, planner } = sheet
 const own = (p: PrintedCall['people'][number]) => p.fromAt && p.untilAt
   ? t('rehearsals.print.own-between', { from: time(p.fromAt), until: time(p.untilAt) })
   : p.fromAt ? t('rehearsals.print.own-from', { time: time(p.fromAt) }) : p.untilAt ? t('rehearsals.print.own-until', { time: time(p.untilAt) }) : ''
-const heading = (c: PrintedCall) => c.title ? `${c.kind}: ${c.title}` : c.kind
+const heading = (c: PrintedCall) => callHeading(c.kind, c.title)
 useHead({ title: () => t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }) })
 const { printedAt, print, download, downloading, canDownload } = usePrint(() => [t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }), data.value?.production.title].filter(Boolean).join(' - '))
 </script>

@@ -11,7 +11,6 @@ const toast = useToast()
 const { dates, lines, remove, clear, departments } = useKitBasket()
 const purpose = ref('')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
 const validate = () => needs({ dates: dates.value.end, purpose: purpose.value.trim() })
 // Alike items chosen together read as one line with their tags, as the catalogue showed them.
 const shown = computed(() => {
@@ -26,7 +25,6 @@ const removeAll = (row: { lines: BasketLine[] }) => { for (const l of row.lines)
 
 async function send() {
   refusal.value = null
-  busy.value = true
   try {
     const { loanIds } = await $api<{ loanIds: string[] }>('/api/inventory/requests', { method: 'POST', body: {
       startsOn: dates.value.start, dueBackOn: dates.value.end, purpose: purpose.value, lines: lines.value.map(l => ({ itemId: l.item.id, quantity: l.quantity })),
@@ -37,9 +35,6 @@ async function send() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -54,12 +49,8 @@ async function send() {
       v-if="!lines.length"
       icon="i-lucide-shopping-basket"
       :title="t('inventory.borrow.empty')"
-    >
-      <UButton
-        to="/members/kit"
-        :label="t('inventory.borrow.title')"
-      />
-    </EmptyState>
+      :action="{ label: t('inventory.borrow.title'), to: '/members/kit' }"
+    />
     <UForm
       v-else
       class="space-y-4"
@@ -119,7 +110,7 @@ async function send() {
       />
       <UButton
         type="submit"
-        :loading="busy"
+        loading-auto
         :label="t('inventory.borrow.send', { count: departments.length })"
       />
     </UForm>

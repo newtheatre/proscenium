@@ -19,6 +19,8 @@ const pricing = ref(false)
 const { money } = useMoneyText()
 const matching = ref<LoanLine | null>(null)
 const note = ref('')
+const declineForm = useFormRef('declineForm')
+const { confirm } = useConfirm()
 const wanted = ref('')
 
 const TONE = { draft: 'neutral', requested: 'warning', approved: 'info', out: 'info', returned: 'success', declined: 'neutral', cancelled: 'neutral' } as const
@@ -29,7 +31,7 @@ const actions = computed((): DropdownMenuItem[][] => {
     l.can.approve && l.state === 'requested' ? [{ label: t('inventory.loan.decline'), icon: 'i-lucide-x', onSelect: () => { declining.value = true } }] : [],
     l.can.extend ? [{ label: t('inventory.loan.change-due-back'), icon: 'i-lucide-calendar-clock', onSelect: () => { redating.value = true } }] : [],
     l.can.approve && l.kind === 'production' && !['declined', 'cancelled'].includes(l.state) ? [{ label: t('inventory.loan.hire-fee'), icon: 'i-lucide-receipt', onSelect: () => { pricing.value = true } }] : [],
-    l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancel() } }] : [],
+    l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancelIt() } }] : [],
   ].filter(g => g.length)
 })
 const overdue = computed(() => loan.value?.state === 'out' && loan.value.dueBackAt < Date.now())
@@ -68,6 +70,10 @@ async function sendDecline() {
 async function pickDueBack(dueBackOn: string) {
   if (await changeDueBack(dueBackOn)) redating.value = false
 }
+async function cancelIt() {
+  const l = loan.value
+  if (l && await confirm({ verb: t('inventory.loan.cancel-confirm.verb'), thing: t('inventory.loan.cancel-confirm.thing', { borrower: l.borrower || t('inventory.loans.no-borrower') }), consequence: t('inventory.loan.cancel-confirm.consequence'), button: t('inventory.loan.cancel') })) await cancel()
+}
 async function addWanted() {
   if (wanted.value.trim() && await addLine({ wanted: wanted.value.trim() })) wanted.value = ''
 }
@@ -95,7 +101,10 @@ async function addWanted() {
       >
         <template #tab-lines>
           <div class="max-w-3xl space-y-4">
-            <RefusalNotice :refusal="refusal" />
+            <RefusalNotice
+              v-if="!declining && !redating"
+              :refusal="refusal"
+            />
             <p
               v-if="d.loan.purpose"
               class="text-sm"
@@ -109,8 +118,8 @@ async function addWanted() {
               icon="i-lucide-calendar-clock"
               :title="t('inventory.loan.more-time-asked', { day: day(d.loan.moreTimeOn) })"
               :actions="[
-                { label: t('inventory.loan.extend-to', { day: day(d.loan.moreTimeOn) }), color: 'neutral', variant: 'outline', onClick: () => { void changeDueBack(d.loan.moreTimeOn!) } },
-                { label: t('inventory.loan.say-no'), color: 'neutral', variant: 'ghost', onClick: () => { void refuseMoreTime() } },
+                { label: t('inventory.loan.extend-to', { day: day(d.loan.moreTimeOn) }), color: 'neutral', variant: 'outline', loadingAuto: true, onClick: () => changeDueBack(d.loan.moreTimeOn!) },
+                { label: t('inventory.loan.say-no'), color: 'neutral', variant: 'ghost', loadingAuto: true, onClick: () => refuseMoreTime() },
               ]"
             />
             <UAlert
@@ -127,7 +136,7 @@ async function addWanted() {
               icon="i-lucide-circle-alert"
               :title="t('inventory.loan.in-the-way', { count: inTheWay.length })"
               :description="t('inventory.loan.in-the-way-help')"
-              :actions="[{ label: t('inventory.loan.take-off', { count: inTheWay.length }), color: 'neutral', variant: 'outline', onClick: () => { void takeOffInTheWay() } }]"
+              :actions="[{ label: t('inventory.loan.take-off', { count: inTheWay.length }), color: 'neutral', variant: 'outline', loadingAuto: true, onClick: () => takeOffInTheWay() }]"
             />
             <EmptyState
               v-if="!d.loan.lineList.length"
@@ -209,29 +218,43 @@ async function addWanted() {
         :help="t('inventory.loan.change-due-back-help')"
         :action="t('inventory.loan.change-due-back')"
         :due-back-on="d.loan.dueBackOn"
-        @pick="pickDueBack"
+        :refusal="refusal"
+        :save="pickDueBack"
       />
       <UModal
         v-model:open="declining"
         :title="t('inventory.loan.decline')"
       >
         <template #body>
-          <UFormField
-            :label="t('inventory.loan.decline-note')"
-            :help="t('inventory.loan.decline-help')"
+          <UForm
+            id="inventory-decline"
+            ref="declineForm"
+            class="space-y-4"
+            :state="{ note }"
+            novalidate
+            @submit="sendDecline"
           >
-            <UTextarea
-              v-model="note"
-              maxlength="500"
-              :rows="3"
-            />
-          </UFormField>
+            <RefusalNotice :refusal="refusal" />
+            <UFormField
+              name="note"
+              :label="t('inventory.loan.decline-note')"
+              :help="t('inventory.loan.decline-help')"
+            >
+              <UTextarea
+                v-model="note"
+                maxlength="500"
+                :rows="3"
+              />
+            </UFormField>
+          </UForm>
         </template>
         <template #footer>
           <UButton
+            type="submit"
+            form="inventory-decline"
             color="error"
+            :loading="declineForm?.loading"
             :label="t('inventory.loan.decline')"
-            @click="sendDecline"
           />
         </template>
       </UModal>

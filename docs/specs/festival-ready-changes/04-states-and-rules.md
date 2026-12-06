@@ -137,7 +137,7 @@ A general OpenID Connect provider follows the same path, keyed by issuer and sub
 
 ## Calendar feed
 
-- **CF1.** Each account has one feed token. Only a keyed hash of it is stored; Reset raises the generation, so the old address stops working at once. The address shows only the holder's own events. A merge leaves each account's token where it is, so both addresses keep working and the survivor's is the one shown; Reset ends both.
+- **CF1.** Each account has one feed token. Only a keyed hash of it is stored; Reset raises the generation, so the old address stops working at once. The address shows only the holder's own events. A merge leaves each account's token where it is, so both addresses keep working and the survivor's is the one shown; Reset ends both. Your calendar shows the address as it opens (opening it is the asking); the panel offers Subscribe in my calendar (the address as `webcal:`, which a phone or a Mac opens in its calendar app), Add to Google Calendar, and the address to copy for anything else.
 - **CF2.** The feed address needs no sign-in, answers private and no-store, and is rate limited like other token addresses. An unknown or reset token answers not found, never an empty calendar.
 - **CF3.** Every UID ends in the site marker: the site's host when the feed is first served, kept in core's configuration so a later change of domain does not change any UID. Availability drops imported events whose UID ends in it.
 - **CF4.** Titles and locations are public-safe: a duty, call or meeting name and a venue, never another person's name, a reason, a note or anything classed personal.
