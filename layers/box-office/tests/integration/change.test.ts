@@ -244,4 +244,21 @@ describe('a performance with bookings', () => {
     const bodies = JSON.stringify(await rows('SELECT * FROM core_notifications WHERE type_key = ? AND subject_id = ?', 'box-office.guidance-added', bought))
     expect(bodies.toLowerCase()).not.toContain('violence')
   })
+
+  it('tells every holder of a full house when guidance is added, each once', async () => {
+    await rows("INSERT INTO core_settings (key, value, updated_at) VALUES ('core.site.origin', ?, 0) ON CONFLICT (key) DO UPDATE SET value = excluded.value", JSON.stringify('https://theatre.example'))
+    const h = await house(40)
+    const orders: string[] = []
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      orders.push(await reserved(h, 1))
+    }
+    await rows("UPDATE core_productions SET state = 'published', published_at = 1 WHERE id = ?", h.productionId)
+    const haze = (await inContext(() => listTerms('core.staging-effect'))).find(t => t.slug === 'haze')!.id
+    expect((await req('PUT', `/api/core/productions/${h.productionId}/effects`, { effects: [{ termId: haze }] })).status).toBe(200)
+    await deliver()
+    const counts = await rows<{ subject_id: string, n: number }>('SELECT subject_id, count(*) AS n FROM core_notifications WHERE type_key = ? AND subject_id IN (SELECT value FROM json_each(?)) GROUP BY subject_id', 'box-office.guidance-added', JSON.stringify(orders))
+    expect(counts.map(c => c.subject_id).sort()).toEqual([...orders].sort())
+    expect(counts.every(c => c.n === 1)).toBe(true)
+  })
 })
