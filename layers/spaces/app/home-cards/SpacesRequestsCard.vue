@@ -1,5 +1,5 @@
 <!-- The console home card for room booking requests this person may decide (core.home-card): how many
-     wait, the three that start soonest, each opening the booking where it can be decided. -->
+     wait, the three that start soonest, a series once (A7), each opening the booking where it can be decided. -->
 <script setup lang="ts">
 interface Waiting { id: string, title: string, bookableName: string, startsAt: number, endsAt: number, seriesId: string | null, own: boolean, urgent: boolean }
 
@@ -8,7 +8,7 @@ defineProps<{ count?: number }>()
 const { t } = useT()
 const dates = useDates()
 const { data } = await useAPI<{ requests: Waiting[] }>('/api/spaces/requests', { key: 'spaces:requests' })
-const soonest = computed(() => (data.value?.requests ?? []).filter(r => !r.own).slice(0, SHOWN))
+const soonest = computed(() => onePerSeries((data.value?.requests ?? []).filter(r => !r.own)).slice(0, SHOWN))
 </script>
 
 <template>

@@ -11,6 +11,8 @@ export interface DecideRow {
   dates: number
   bookedForName: string
   bumps: { title: string, bookedForName: string, startsAt: number, endsAt: number }[]
+  /** Confirmed at once with Undo (A4): it moves nothing aside or along and nothing else owns it. */
+  plain: boolean
 }
 
 const props = defineProps<{ row: DecideRow | null, verb: 'confirm' | 'decline' }>()

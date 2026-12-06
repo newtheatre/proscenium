@@ -138,17 +138,15 @@ async function moved(result: { bookingId: string, state: string }) {
 }
 
 // A request decided where it is read, as on the list of requests, with what that list knows of it.
-const deciding = ref<'confirm' | 'decline' | null>(null)
-const decideRow = ref<DecideRow | null>(null)
-const decideOpen = computed({ get: () => !!deciding.value, set: (v: boolean) => { if (!v) deciding.value = null } })
-async function decideHere(verb: 'confirm' | 'decline') {
+const { deciding, open: decideOpen, start: decide } = useDecideRequest(() => refresh())
+async function decideHere(verb: 'confirm' | 'decline', withNote = false) {
   const x = b.value!
   const all = (await $api<{ requests: (Omit<DecideRow, 'dates'>)[] }>('/api/spaces/requests').catch(() => ({ requests: [] }))).requests
   const listed = all.find(r => r.id === x.id)
-  decideRow.value = listed
+  const row = listed
     ? { ...listed, dates: listed.seriesId ? all.filter(r => r.seriesId === listed.seriesId).length : 1 }
-    : { id: x.id, title: x.title, external: false, seriesId: null, dates: 1, bookedForName: x.bookedForName, bumps: [] }
-  deciding.value = verb
+    : { id: x.id, title: x.title, external: false, seriesId: null, dates: 1, bookedForName: x.bookedForName, bumps: [], plain: false }
+  await decide(row, verb, withNote)
 }
 
 // X6: staff mark a no-show on a booking that has happened.
@@ -193,7 +191,7 @@ const ownActions = computed<DropdownMenuItem[][]>(() => {
 const actions = computed<DropdownMenuItem[][]>(() => {
   const rest = ownActions.value
   if (!decides.value) return rest
-  return [[{ label: t('spaces.requests.decline'), icon: 'i-lucide-x', onSelect: () => decideHere('decline') }, ...(elsewhere.value ? [] : [{ label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil', onSelect: startEdit }])], ...rest]
+  return [[{ label: t('spaces.requests.confirm-with-note'), icon: 'i-lucide-message-square-plus', onSelect: () => decideHere('confirm', true) }, { label: t('spaces.requests.decline'), icon: 'i-lucide-x', onSelect: () => decideHere('decline') }, ...(elsewhere.value ? [] : [{ label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil', onSelect: startEdit }])], ...rest]
 })
 const summary = computed(() => {
   const x = b.value
@@ -351,8 +349,8 @@ const hasNotice = computed(() => !!b.value && !!(refusal.value || elsewhere.valu
 
     <SpacesDecideDialog
       v-model:open="decideOpen"
-      :row="decideRow"
-      :verb="deciding ?? 'confirm'"
+      :row="deciding?.row ?? null"
+      :verb="deciding?.verb ?? 'confirm'"
       @decided="refresh()"
     />
     <SpacesCancelBooking

@@ -97,7 +97,7 @@ A List page, and the approver's working screen. Only requests the viewer may dec
 
 - **Row.** Bookable, time, purpose and tier, booker, how long it has waited, and badges: "Clashes with 2 other requests", "Would bump 1 booking", "External", "Series of 12", "Change to an existing booking".
 - **Opening a row** shows, without leaving the list: the request in full; a strip of that day in that bookable with the request drawn in; each clashing request and each booking that would be bumped, with their bookers and tiers; the booker's no-shows and late cancellations in 90 days; the answers to any extra questions.
-- **Actions.** Confirm, Decline (a note is required), and for an external bookable Mark as asked, then Confirm with a reference. Confirming something that bumps asks once, naming who will be displaced.
+- **Actions.** Confirm, Decline (a note is required), and for an external bookable Mark as asked, then Confirm with a reference. Confirming something that bumps asks once, naming who will be displaced. A plain request (rule A4) is confirmed in one tap with an Undo toast; a series, a bump, a change or an outside room asks in the dialog.
 - **Own requests.** A request that is for the viewer is listed greyed with "Someone else must decide this".
 - **Several at once.** Requests may be selected and confirmed together; any that fail are reported one by one and the rest stand.
 - **Empty state.** "Nothing is waiting for a decision."
