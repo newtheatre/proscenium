@@ -289,6 +289,34 @@ test('the Ledger lists the sale with its entries open, and the Refunds view leav
   await expect(page.getByRole('cell', { name: 'Sale' })).toHaveCount(0)
 })
 
+test('Ledger accounts and Tax codes fold what is out of use under a divider, closed until opened', async ({ page, playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(treasurer) })
+  const stamp = Date.now()
+  const account = `Old float ${stamp}`
+  const made = await api.post('/api/finance/accounts', { data: { code: `OLD${stamp}`, name: account, kind: 'asset', module: 'payments' }, headers: { 'idempotency-key': crypto.randomUUID() } })
+  expect(made.ok()).toBe(true)
+  const { accountId } = await made.json() as { accountId: string }
+  expect((await api.patch(`/api/finance/accounts/${accountId}`, { data: { active: false } })).ok()).toBe(true)
+  const code = `old-${stamp}`
+  const rate = `Old rate ${stamp}`
+  expect((await api.post('/api/finance/tax-codes', { data: { code, label: rate, rateBasisPoints: 1750, inScope: true }, headers: { 'idempotency-key': crypto.randomUUID() } })).ok()).toBe(true)
+  expect((await api.patch(`/api/finance/tax-codes/${code}`, { data: { active: false } })).ok()).toBe(true)
+  await api.dispose()
+
+  await visit(page, '/admin/modules/finance/accounts')
+  const assets = page.getByRole('region', { name: 'Assets' })
+  await expect(page.getByText(account, { exact: true })).toBeHidden()
+  await assets.getByRole('button', { name: /^Retired \(\d+\)$/ }).click()
+  await expect(page.getByText(account, { exact: true })).toBeVisible()
+  await noViolations(page)
+
+  await visit(page, '/admin/modules/finance/tax-codes')
+  await expect(page.getByText(rate, { exact: true })).toBeHidden()
+  await page.getByRole('button', { name: /^Not offered \(\d+\)$/ }).click()
+  await expect(page.getByText(rate, { exact: true })).toBeVisible()
+  await noViolations(page)
+})
+
 test('Providers takes a Stripe account\'s keys, shows only their last four characters, and removes one', async ({ page, playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(treasurer) })
   const label = `Stripe keys ${Date.now()}`
