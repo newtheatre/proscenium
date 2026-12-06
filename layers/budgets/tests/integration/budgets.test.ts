@@ -439,6 +439,32 @@ describe('holders (BC-14)', () => {
     setClock(NOV_24)
   })
 
+  it('lists a holder without budget.view the budgets they hold, and refuses someone who holds none', async () => {
+    const holderId = await account('Yolanda Yours')
+    const holder = person([], { accountId: holderId, reassertedAt: NOV_24 })
+    const { budgetId } = await approved()
+    const other = await approved()
+    expect((await req('GET', '/api/budgets/budgets', undefined, holder)).body.code).toBe('core.access.denied')
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    const listed = await ok('GET', '/api/budgets/budgets', undefined, holder)
+    expect(listed.budgets.map((b: { id: string }) => b.id)).toEqual([budgetId])
+    expect(listed).toMatchObject({ seesAll: false, holdsAny: true, canManage: false, years: ['2026-08-01'] })
+    expect((await ok('GET', '/api/budgets/budgets?mine=false', undefined, holder)).budgets.map((b: { id: string }) => b.id)).toEqual([budgetId])
+    expect((await ok('GET', '/api/budgets/budgets', undefined)).budgets.map((b: { id: string }) => b.id)).toContain(other.budgetId)
+  })
+
+  it('narrows the list to "Your budgets" for someone who may see every budget', async () => {
+    const managerId = await account('Mina Mine')
+    const manager = person(ALL, { accountId: managerId, reassertedAt: NOV_24 })
+    const { budgetId } = await approved()
+    expect(await ok('GET', '/api/budgets/budgets', undefined, manager)).toMatchObject({ seesAll: true, holdsAny: false })
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: managerId })
+    const all = await ok('GET', '/api/budgets/budgets', undefined, manager)
+    expect(all).toMatchObject({ seesAll: true, holdsAny: true })
+    expect(all.budgets.length).toBeGreaterThan(1)
+    expect((await ok('GET', '/api/budgets/budgets?mine=true', undefined, manager)).budgets.map((b: { id: string }) => b.id)).toEqual([budgetId])
+  })
+
   it('an erased person stops holding any budget', async () => {
     const goneId = await account('Gus Gone')
     const { budgetId } = await approved()

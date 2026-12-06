@@ -1,7 +1,7 @@
 // A budget's holders (BC-14): people whoever manages budgets names on it. Holding is the fact
 // budgets.holder-of, read from budgets_holders at each request, which the theatre maps to
 // budgets.budget.hold (by default). Removing a holder takes effect on their next request.
-import { all, first, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { instantOfLocal, localDateOf, previousDate } from '#kit/clock'
 import { accountLabel, canonicalAccount } from '#modules/core'
@@ -29,6 +29,15 @@ export async function holdersOn(budgetId: string): Promise<Holder[]> {
 /** Whether the person behind this account holds the budget, whichever of their merged ids it names. */
 export async function holds(accountId: string, budgetId: string): Promise<boolean> {
   return !!(await first(`SELECT 1 FROM budgets_holders WHERE budget_id = ?1 AND added_at >= ?3 AND account_id IN (${accountScopeSql('?2')})`, budgetId, accountId, await holdingSince()))
+}
+
+/** The budgets this person holds and may view, as the theatre maps holding to abilities ("Your budgets"). */
+export async function budgetsHeldBy(actor: Actor): Promise<Set<string>> {
+  if (!actor.accountId) return new Set()
+  const rows = await all<{ id: string }>(`SELECT DISTINCT budget_id AS id FROM budgets_holders WHERE account_id IN (${accountScopeSql('?1')}) AND added_at >= ?2`, actor.accountId, await holdingSince())
+  const out = new Set<string>()
+  for (const { id } of rows) if ((await can(actor, 'budgets.budget.view', ['budgets.budget', id])).allowed) out.add(id)
+  return out
 }
 
 /** Every holder of a budget, as surviving account ids, for the fact's holders(). */

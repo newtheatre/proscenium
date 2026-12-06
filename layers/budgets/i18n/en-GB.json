@@ -519,5 +519,11 @@
   "budgets.screens.list.search": "Search budgets",
   "budgets.screens.list.kind": "Kind of budget",
   "budgets.screens.list.all-kinds": "All kinds",
-  "budgets.screens.list.none-match": "No budgets match"
+  "budgets.screens.list.none-match": "No budgets match",
+  "budgets.screens.list.which": "Which budgets",
+  "budgets.screens.list.all-budgets": "All budgets",
+  "budgets.screens.list.yours": "Your budgets",
+  "budgets.screens.list.yours-help": "The budgets you hold: you approve spending on their lines.",
+  "budgets.screens.list.yours-empty": "You hold no budgets for this year",
+  "budgets.screens.list.yours-empty-help": "Whoever manages budgets names the people who hold each one."
 }

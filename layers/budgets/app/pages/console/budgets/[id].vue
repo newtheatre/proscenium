@@ -32,6 +32,7 @@ interface View {
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -152,7 +153,7 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
 <template>
   <PageFrame
     :title="b?.name ?? t('budgets.navigation.budgets.label')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
+    :trail="budgetsCrumb"
   >
     <template
       v-if="b"

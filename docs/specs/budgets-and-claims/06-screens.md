@@ -11,7 +11,7 @@ Claimants work on a phone in the members' area; approvers and the treasurer work
 | Claim | Members, record | Its claimant | State, each item with its approved amount and reasons, the log, how and when it was paid. Edit while draft or returned; withdraw until decided |
 | Ask to spend | Members, form | `budgets.request.make` | Line, amount, what for, needed by |
 | Your bank details | Payments' payee form, linked | The claimant | Owned by Payments. Linked from a claim whose route is bank transfer |
-| Budgets | Console, list | `budgets.budget.view` | By finance year; filter by scope and state; budgeted, spent, remaining and a bar per budget; archived below the divider |
+| Budgets | Console, list | `budgets.budget.view`; a holder of any budget sees "Your budgets" | By finance year; filter by scope and state; budgeted, spent, remaining and a bar per budget; archived below the divider. "Your budgets" narrows it to the budgets the viewer holds, and is all a holder without `budgets.budget.view` sees |
 | Budget | Console, record | Same, on that budget | Wireframe B. Lines with budgeted, committed, pending, spent, remaining; income lines; holders; history; propose, approve, revise, close |
 | Budget editor | Console, form within the record | `budgets.budget.manage`, or the production's lead in draft | Lines added, dragged to order (`@dnd-kit/vue`), amounts typed; copy from another budget |
 | Approvals | Console, queue | Holders of any budget; `budgets.claim.approve-any` | Claims and requests waiting on me, oldest first, with over-budget and late marks; right-click to open, approve, send back |

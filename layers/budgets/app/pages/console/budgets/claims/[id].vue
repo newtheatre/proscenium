@@ -12,6 +12,7 @@ type NoteKind = 'return' | 'decline' | 'void'
 type RefusalShown = ReturnType<typeof toRefusal>
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { day } = useDates()
 const text = useBudgetText()
 const { data, status, error, refresh, act, title } = await useClaim()
@@ -89,7 +90,7 @@ const menu = computed(() => [
 <template>
   <PageFrame
     :title="title"
-    :trail="[{ label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
+    :trail="[...budgetsCrumb, { label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
   >
     <template #primary>
       <PageActions
