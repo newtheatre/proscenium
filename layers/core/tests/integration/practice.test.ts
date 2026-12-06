@@ -134,6 +134,15 @@ describe('starting practice (PM-08, S1 to S4, S8)', () => {
     expect(listed.offeredBy).not.toContain('seats')
   })
 
+  it('names the live screen each scenario opens, for the list to group its cards under (PM-S1)', async () => {
+    const listed = await call(handle, 'GET', '/api/core/practice', { actor: admin() }).then(r => r.json()) as any
+    expect(listed.scenarios.length).toBeGreaterThan(0)
+    for (const s of listed.scenarios) {
+      expect(s).toHaveProperty('screen')
+      if (s.screen) expect(s.routes[0] === s.screen.to || s.routes[0].startsWith(`${s.screen.to}/`)).toBe(true)
+    }
+  })
+
   it('tells an administrator which switched-off modules bring practices (practice review 4.6)', async () => {
     await setModule('seats', false)
     try {

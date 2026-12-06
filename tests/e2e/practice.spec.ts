@@ -27,6 +27,9 @@ test.describe('an administrator checking a practice', () => {
     await visit(page, '/practice')
     await expect(page.getByText('Checking as an administrator')).toBeVisible()
     await framed(page)
+    // Each card sits under the live screen it opens, named as the live hub names it (PM-S1).
+    const screen = page.getByRole('region', { name: 'Sample door' })
+    await expect(screen.getByRole('heading', { level: 3, name: 'Practise the sample door' })).toBeVisible()
     const card = page.getByRole('listitem').filter({ hasText: 'Practise the sample door' })
     await card.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
