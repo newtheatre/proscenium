@@ -1,5 +1,6 @@
 <!-- M2 Courses (training-records part 5; amended part 5): live courses with their category, ways to
-     learn and the person's own status. Filtered by category, a way to learn, or to the ones not yet held. -->
+     learn and the person's own status, or for one not begun, when it can be started: any time online,
+     the next session, or none planned yet. Filtered by category, a way to learn, or to the ones not yet held. -->
 <script setup lang="ts">
 import type { CatalogueRow } from '../../../../../server/learner'
 import { WAYS } from '../../../../../shared/states'
@@ -33,6 +34,12 @@ const shown = computed(() => (data.value?.courses ?? []).filter(c =>
   (category.value === 'any' || c.category?.id === category.value)
   && (way.value === 'any' || c.ways.includes(way.value as CatalogueRow['ways'][number]))
   && (!notHeld.value || !HELD.has(c.mine?.status ?? 'not-started'))))
+const { dayNamed } = useDates()
+/** For a course not begun: any time (online, or with no session to come to), the next session, or none planned. */
+function when(c: CatalogueRow): { tone: 'info' | 'neutral', label: string } {
+  if (!c.needsSession) return { tone: 'info', label: t(c.ways.includes('online') ? 'training.courses.any-time' : 'training.courses.start-any-time') }
+  return c.nextSession ? { tone: 'info', label: t('training.courses.next-session', { when: dayNamed(c.nextSession.startsAt) }) } : { tone: 'neutral', label: t('training.courses.no-sessions') }
+}
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
 
@@ -104,6 +111,10 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
                 :status="c.mine.status"
                 :done="c.mine.done"
                 :of="c.mine.of"
+              />
+              <StatusBadge
+                v-else
+                v-bind="when(c)"
               />
             </RecordListItem>
           </RecordList>
