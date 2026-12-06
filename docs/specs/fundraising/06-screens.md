@@ -1,20 +1,19 @@
 # 5. Screens
 
-Twenty-eight screens and one till panel, in the shells and page types Interface defined: public pages on the theatre's site, a section of My account, console pages in a Fundraising group, and settings in the cog modal. Every list follows the list design (search icon by New, archived below a collapsible divider, right-click menu on rows); every money field is a minor-units input with the currency shown; every form validates inline with Nuxt UI, never a browser popup. Gift Aid words appear only when Gift Aid is on (principle 4).
+Twenty-seven screens and one till panel, in the shells and page types Interface defined: public pages on the theatre's site, a section of My account, console pages in a Fundraising group, and settings in the cog modal. Every list follows the list design (search icon by New, archived below a collapsible divider, right-click menu on rows); every money field is a minor-units input with the currency shown; every form validates inline with Nuxt UI, never a browser popup. Gift Aid words appear only when Gift Aid is on (principle 4).
 
 ## Inventory
 
 | # | Screen | Address | Shell and type | Who sees it |
 | --- | --- | --- | --- | --- |
 | P1 | Support us | `/support` | Public, content page | Everyone. Lists open campaigns, the offered funds, sponsors who may be named; a Give button. The theatre may add its own Nuxt Content text above |
-| P2 | Campaign | `/support/<slug>` | Public, content page | Everyone. Title, image, body, progress (if shown), names (if listed), Give |
-| P3 | Give | `/support/give` (with `?campaign=` or `?fund=`) | Public, form | Everyone. Amount presets and own amount, fund (outside a campaign), name and email or signed in, Gift Aid box and declaration, acknowledgement, message, then the card form |
+| P2 | Campaign | `/support/<slug>` | Public, content page | Everyone. Title, image, body, progress (if shown), names (if listed), Give. While open, the Give page's amount buttons, each opening Give with that amount chosen |
+| P3 | Give | `/support/give` (with `?campaign=` or `?fund=`, and `?amount=` in pence to start on an amount) | Public, form | Everyone. Amount presets and own amount, fund (outside a campaign), name and email or signed in, Gift Aid box and declaration, acknowledgement, message, then the card form |
 | P4 | Thank you | `/support/thanks/<token>` | Public, confirmation | The donor, by the receipt link. Reference, amount, Gift Aid status, "Add Gift Aid" if missing (G6), share link for a campaign |
 | P5 | Add Gift Aid | `/support/gift-aid/<token>` | Public, form | A donor from a till or guest thanks email. Declaration for that gift and optionally the past four years and future |
 | P6 | Checkout donation step | In Box office's basket | Public, basket section | Buyers, when `fundraising.checkout.enabled`. Wireframe 1 |
-| A1 | Your giving | `/account/giving` | My account, audience side | Signed-in donors with any gift or declaration. Gifts, the declaration in force with Cancel, past declarations, Gift Aid status per gift |
+| A1 | Your giving | `/account/giving` | My account, audience side | Signed-in donors with any gift or declaration. Gifts, the declaration in force with Cancel, past declarations, Gift Aid status per gift. With none in force and a gift of theirs Gift Aid would cover, "Add Gift Aid to my gifts": an enduring declaration made without giving again |
 | A2 | Cancel Gift Aid | Modal on A1 | My account | The donor. Choose today or a later date; states that past gifts stay covered (G8) |
-| C1 | Fundraising overview | `/console/fundraising` | Console, home | `fundraising.donation.view`. Raised this month and year by fund, open campaigns with progress, Gift Aid claimable, sponsorships due for renewal |
 | C2 | Donations | `/console/fundraising/donations` | Console, list | `fundraising.donation.view`. Columns: reference, donor, amount, fund, campaign, channel, received, Gift Aid. Filters by each. New: "Record a gift" |
 | C3 | Donation | `/console/fundraising/donations/<id>` | Console, record | As C2. Facts, the payment (link to Payments), Gift Aid status and reason, declaration, claim; actions Refund, Correct, Send thanks again |
 | C4 | Record a gift | Modal from C2 | Console, form | `fundraising.donation.record`. Donor (find an account or type a name and email, or an organisation from Companies), amount, fund, campaign, how received, date, paper declaration (with upload) |
@@ -29,7 +28,7 @@ Twenty-eight screens and one till panel, in the shells and page types Interface 
 | T1 | Account record tab | Giving, on a person's record | Console, record tab | `fundraising.donation.view`. Their gifts and declarations |
 | T2 | Company record tab | Sponsorships, on a Companies company | Console, record tab | `fundraising.sponsorship.view` |
 | T3 | Production record tab | Fundraising, on a production | Console, record tab | `fundraising.campaign.manage`. Campaigns and sponsors for the show |
-| S1 | Fundraising settings | Cog modal on C1 | Console, settings | `fundraising.settings.manage`. Tabs: Giving, Funds, Gift Aid, Sponsorship, Vocabularies |
+| S1 | Fundraising settings | Cog modal on Fundraising's console pages | Console, settings | `fundraising.settings.manage`. Tabs: Giving, Funds, Gift Aid, Sponsorship, Vocabularies |
 | D1 | Donation till panel | In the combined till | Till panel and live panel | `fundraising.donation.take`. Presets, own amount, fund, optional email |
 | 25 | Cash collections (named so to tell it from Programme's collections, 1 December 2026) | `/console/fundraising/collections` | Console, list page | `fundraising.collection.record`; with the Small Donations Scheme or collections for another charity on; a For column shows the fund or the charity, and charity rows show Held or Handed over with a Record hand-over action |
 | 26 | Collection count | `/console/fundraising/collections/new` | Console, form page | `fundraising.collection.record`; the second counter confirms on their own device or by signing in on the same one; with collections on, a "For" choice of a fund or another charity, and choosing a charity swaps the fund field for the charity's name |
