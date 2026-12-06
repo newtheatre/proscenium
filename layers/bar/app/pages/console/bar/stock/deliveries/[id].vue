@@ -8,9 +8,8 @@
      each item on it whose label is due a fresh look, before it is received and after. -->
 <script setup lang="ts">
 import type { LabelDue } from '../../../../../components/BarLabelsDue.vue'
+import type { DeliveryItem as FormItem, DeliveryLine as Line } from '../../../../../composables/useBarDelivery'
 
-interface FormItem { id: string, name: string, baseUnit: StockUnit, packSize: number, packName: string, countUnitSize: number, costMinor: number | null }
-interface Line { stockItemId: string, packs: number, looseUnits: number, packCostMinor: number | null }
 interface Delivery { id: string, locationId: string, supplierTermId: string | null, supplier: string | null, supplierRef: string | null, state: 'draft' | 'received', createdBy: string, receivedBy: string | null, receivedAt: number | null, createdAt: number, lines: (Line & { quantity: number })[] }
 interface FormData { items: FormItem[], locations: { id: string, name: string }[], suppliers: { id: string, label: string }[] }
 
@@ -18,11 +17,9 @@ const { t } = useT()
 const route = useRoute()
 const router = useRouter()
 const { $api } = useNuxtApp()
-const { money } = await useMoney()
 const { dateTime } = useDates()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
-const { amount } = useStockAmounts()
 const toast = useToast()
 
 const id = computed(() => route.params.id as string)
@@ -43,9 +40,7 @@ watch(data, (d) => {
 }, { immediate: true })
 const received = computed(() => data.value?.delivery?.state === 'received')
 
-const itemOf = (itemId: string) => data.value?.items.find(i => i.id === itemId)
-const locationItems = computed(() => (data.value?.locations ?? []).map(l => ({ value: l.id, label: l.name })))
-const supplierItems = computed(() => [{ value: NONE, label: t('bar.screens.deliveries.no-supplier') }, ...(data.value?.suppliers ?? []).map(s => ({ value: s.id, label: s.label }))])
+const { itemOf, arriving } = useBarDeliveryItems(() => data.value?.items)
 // A supplier typed that is not on the list is added to it, and chosen.
 const addingSupplier = ref(false)
 async function addSupplier(label: string) {
@@ -63,21 +58,6 @@ async function addSupplier(label: string) {
   finally {
     addingSupplier.value = false
   }
-}
-// The item picker ticks what is on the delivery: ticking adds a line, unticking takes it off.
-const itemChoices = computed(() => (data.value?.items ?? []).map(i => ({ value: i.id, label: i.name })))
-const onDelivery = computed(() => form.value.lines.map(l => l.stockItemId))
-function pick(itemIds: string[]) {
-  const kept = form.value.lines.filter(l => itemIds.includes(l.stockItemId))
-  const added = itemIds.filter(i => !kept.some(l => l.stockItemId === i)).map(stockItemId => ({ stockItemId, packs: 1, looseUnits: 0, packCostMinor: null }))
-  form.value.lines = [...kept, ...added]
-}
-const removeLine = (itemId: string) => { form.value.lines = form.value.lines.filter(l => l.stockItemId !== itemId) }
-
-function arriving(line: Line): string {
-  const item = itemOf(line.stockItemId)
-  if (!item) return ''
-  return amount(item, (line.packs || 0) * item.packSize + (line.looseUnits || 0))
 }
 const locationName = computed(() => data.value?.locations.find(l => l.id === form.value.locationId)?.name ?? '')
 
@@ -177,14 +157,6 @@ function labelChecked() {
   if (checking.value) checked.value.push(checking.value.stockItemId)
   checking.value = null
 }
-const columns = computed(() => [
-  { id: 'item', header: t('bar.screens.deliveries.item') },
-  { id: 'packs', header: t('bar.screens.deliveries.packs') },
-  { id: 'loose', header: t('bar.screens.deliveries.loose') },
-  { id: 'cost', header: t('bar.screens.deliveries.pack-cost') },
-  { id: 'arriving', header: t('bar.screens.deliveries.arriving'), meta: figureColumn },
-  { id: 'remove' },
-])
 const title = computed(() => isNew.value
   ? t('bar.screens.deliveries.new')
   : received.value
@@ -217,32 +189,13 @@ const title = computed(() => isNew.value
           class="space-y-6"
         >
           <RefusalNotice :refusal="refusal" />
-          <FactStrip
-            :facts="[
-              { label: t('bar.screens.deliveries.location'), value: locationName },
-              { label: t('bar.screens.deliveries.supplier'), value: d.delivery.supplier ?? t('bar.screens.deliveries.no-supplier') },
-              ...(d.delivery.supplierRef ? [{ label: t('bar.screens.deliveries.note-number'), value: d.delivery.supplierRef }] : []),
-              { label: t('bar.screens.deliveries.received-by'), value: d.delivery.receivedBy ?? '' },
-            ]"
-          />
-          <BarLabelsDue
-            v-if="labelsShown.length"
-            :due="labelsShown"
+          <BarDeliveryReceived
+            :delivery="d.delivery"
+            :items="d.items"
+            :location="locationName"
+            :labels-due="labelsShown"
             @check="checkLabel"
           />
-          <RecordList :label="t('bar.screens.deliveries.lines')">
-            <RecordListItem
-              v-for="l in d.delivery.lines"
-              :key="l.stockItemId"
-              :name="itemOf(l.stockItemId)?.name ?? ''"
-              :description="l.packCostMinor !== null ? t('bar.screens.deliveries.cost-each', { amount: money(l.packCostMinor), pack: itemOf(l.stockItemId)?.packName ?? '' }) : undefined"
-            >
-              <span class="text-sm tabular-nums">{{ arriving(l) }}</span>
-            </RecordListItem>
-          </RecordList>
-          <p class="text-sm text-muted">
-            {{ t('bar.screens.deliveries.final') }}
-          </p>
         </div>
         <UForm
           v-else
@@ -260,196 +213,20 @@ const title = computed(() => isNew.value
             :due="labelsShown"
             @check="checkLabel"
           />
-          <PageSection :title="t('bar.screens.deliveries.details')">
-            <div class="grid gap-4 sm:grid-cols-3">
-              <UFormField
-                :label="t('bar.screens.deliveries.location')"
-                :help="t('bar.screens.deliveries.location-help')"
-                name="locationId"
-                required
-              >
-                <USelectMenu
-                  v-model="form.locationId"
-                  :items="locationItems"
-                  value-key="value"
-                />
-              </UFormField>
-              <UFormField
-                :label="t('bar.screens.deliveries.supplier')"
-                :help="t('bar.screens.deliveries.supplier-help')"
-                name="supplierTermId"
-              >
-                <USelectMenu
-                  v-model="form.supplierTermId"
-                  :items="supplierItems"
-                  value-key="value"
-                  create-item
-                  :loading="addingSupplier"
-                  @create="addSupplier"
-                >
-                  <template #create-item-label="{ item }">
-                    {{ t('bar.screens.deliveries.add-supplier', { name: item }) }}
-                  </template>
-                </USelectMenu>
-              </UFormField>
-              <UFormField
-                :label="t('bar.screens.deliveries.note-number')"
-                name="supplierRef"
-              >
-                <UInput
-                  v-model="form.supplierRef"
-                  :maxlength="40"
-                />
-              </UFormField>
-            </div>
-          </PageSection>
-          <PageSection
-            :title="t('bar.screens.deliveries.lines')"
-            :description="t('bar.screens.deliveries.lines-help')"
-          >
-            <template #actions>
-              <USelectMenu
-                :model-value="onDelivery"
-                :items="itemChoices"
-                value-key="value"
-                multiple
-                icon="i-lucide-plus"
-                :search-input="{ placeholder: t('bar.screens.deliveries.find-item') }"
-                :aria-label="t('bar.screens.deliveries.add-item')"
-                class="min-w-48"
-                @update:model-value="pick"
-              >
-                <template #default>
-                  {{ t('bar.screens.deliveries.add-item') }}
-                </template>
-              </USelectMenu>
-            </template>
-            <!-- On a phone: one item a row, its fields under its name. -->
-            <p
-              v-if="!form.lines.length"
-              class="text-sm text-muted"
-            >
-              {{ t('bar.screens.deliveries.no-lines') }}
-            </p>
-            <TableOrList
-              v-else
-              :rows="form.lines"
-              :columns="columns"
-              :label="t('bar.screens.deliveries.lines')"
-              flush
-            >
-              <template #item="{ row: l }">
-                <RecordListItem
-                  :name="itemOf(l.stockItemId)?.name ?? ''"
-                  :description="arriving(l)"
-                >
-                  <IconButton
-                    icon="i-lucide-x"
-                    :label="t('bar.screens.deliveries.remove', { name: itemOf(l.stockItemId)?.name ?? '' })"
-                    @click="removeLine(l.stockItemId)"
-                  />
-                  <template #below>
-                    <div class="grid grid-cols-2 gap-3">
-                      <UFormField :label="t('bar.screens.deliveries.packs')">
-                        <UFieldGroup>
-                          <FieldNumber
-                            v-model="l.packs"
-                            :min="0"
-                            size="lg"
-                            :aria-label="t('bar.screens.deliveries.packs-of', { name: itemOf(l.stockItemId)?.name ?? '' })"
-                          />
-                          <UBadge
-                            color="neutral"
-                            variant="outline"
-                            size="lg"
-                            :label="itemOf(l.stockItemId)?.packName ?? ''"
-                          />
-                        </UFieldGroup>
-                      </UFormField>
-                      <UFormField :label="t('bar.screens.deliveries.loose')">
-                        <UFieldGroup>
-                          <FieldNumber
-                            v-model="l.looseUnits"
-                            :min="0"
-                            size="lg"
-                            :aria-label="t('bar.screens.deliveries.loose-of', { name: itemOf(l.stockItemId)?.name ?? '' })"
-                          />
-                          <UBadge
-                            color="neutral"
-                            variant="outline"
-                            size="lg"
-                            :label="t(`bar.screens.stock.units.${itemOf(l.stockItemId)?.baseUnit ?? 'each'}`)"
-                          />
-                        </UFieldGroup>
-                      </UFormField>
-                      <UFormField
-                        :label="t('bar.screens.deliveries.pack-cost')"
-                        class="col-span-2"
-                      >
-                        <FieldMoney
-                          v-model="l.packCostMinor"
-                          :steppers="false"
-                          :placeholder="itemOf(l.stockItemId)?.costMinor != null ? money(itemOf(l.stockItemId)!.costMinor!) : undefined"
-                          :aria-label="t('bar.screens.deliveries.cost-of', { name: itemOf(l.stockItemId)?.name ?? '' })"
-                        />
-                      </UFormField>
-                    </div>
-                  </template>
-                </RecordListItem>
-              </template>
-              <template #item-cell="{ row }">
-                <span class="font-medium">{{ itemOf(row.original.stockItemId)?.name }}</span>
-              </template>
-              <template #packs-cell="{ row }">
-                <UFieldGroup>
-                  <FieldNumber
-                    v-model="row.original.packs"
-                    :min="0"
-                    :aria-label="t('bar.screens.deliveries.packs-of', { name: itemOf(row.original.stockItemId)?.name ?? '' })"
-                  />
-                  <UBadge
-                    color="neutral"
-                    variant="outline"
-                    size="lg"
-                    :label="itemOf(row.original.stockItemId)?.packName ?? ''"
-                  />
-                </UFieldGroup>
-              </template>
-              <template #loose-cell="{ row }">
-                <UFieldGroup>
-                  <FieldNumber
-                    v-model="row.original.looseUnits"
-                    :min="0"
-                    :aria-label="t('bar.screens.deliveries.loose-of', { name: itemOf(row.original.stockItemId)?.name ?? '' })"
-                  />
-                  <UBadge
-                    color="neutral"
-                    variant="outline"
-                    size="lg"
-                    :label="t(`bar.screens.stock.units.${itemOf(row.original.stockItemId)?.baseUnit ?? 'each'}`)"
-                  />
-                </UFieldGroup>
-              </template>
-              <template #cost-cell="{ row }">
-                <FieldMoney
-                  v-model="row.original.packCostMinor"
-                  :steppers="false"
-                  :placeholder="itemOf(row.original.stockItemId)?.costMinor != null ? money(itemOf(row.original.stockItemId)!.costMinor!) : undefined"
-                  :aria-label="t('bar.screens.deliveries.cost-of', { name: itemOf(row.original.stockItemId)?.name ?? '' })"
-                />
-              </template>
-              <template #arriving-cell="{ row }">
-                <span class="tabular-nums">{{ arriving(row.original) }}</span>
-              </template>
-              <template #remove-cell="{ row }">
-                <IconButton
-                  icon="i-lucide-x"
-                  :label="t('bar.screens.deliveries.remove', { name: itemOf(row.original.stockItemId)?.name ?? '' })"
-                  @click="removeLine(row.original.stockItemId)"
-                />
-              </template>
-            </TableOrList>
-          </PageSection>
+          <BarDeliveryDetails
+            v-model:location-id="form.locationId"
+            v-model:supplier-term-id="form.supplierTermId"
+            v-model:supplier-ref="form.supplierRef"
+            :locations="d.locations"
+            :suppliers="d.suppliers"
+            :none="NONE"
+            :adding="addingSupplier"
+            @create="addSupplier"
+          />
+          <BarDeliveryLines
+            v-model:lines="form.lines"
+            :items="d.items"
+          />
         </UForm>
       </template>
     </DataBoundary>
