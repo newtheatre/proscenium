@@ -13,7 +13,7 @@ const { data, status, error, refresh } = await useAPI<{ figures: Figure[], peopl
 // Someone who may make reports goes from a figure straight to a report of it, with its figures read live.
 const { data: reports } = await useAPI<{ mayCreate: boolean }>('/api/reports/definitions', { key: 'reports:definitions' })
 
-const { search, searching } = useReportSearch()
+const { search, searching, clearSearch } = useSearchInAddress()
 const all = computed(() => [
   ...(data.value?.figures ?? []).map(f => ({ ...f, perPerson: false })),
   ...(data.value?.people ?? []).map(f => ({ ...f, perPerson: true })),
@@ -73,11 +73,10 @@ const modules = computed(() => {
         tabindex="0"
         class="space-y-6 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        <EmptyState
+        <NoMatches
           v-if="!matching.length"
           :title="t('reports.figures.no-match', { search: search.trim() })"
-          icon="i-lucide-search-x"
-          :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+          @clear="clearSearch"
         />
         <PageSection
           v-for="m in modules"

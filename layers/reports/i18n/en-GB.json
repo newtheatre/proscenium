@@ -9,7 +9,6 @@
   "reports.empty-description": "Reports appear here when a module that offers them is switched on and you may see its figures.",
   "reports.change-question": "Change what it shows",
   "reports.no-match": "No report matches “{search}”",
-  "reports.clear-search": "Clear the search",
   "reports.areas.box-office": "Box office",
   "reports.areas.front-of-house": "Front of house",
   "reports.areas.bar": "Bar",
