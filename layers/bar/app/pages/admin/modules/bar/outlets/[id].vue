@@ -24,10 +24,7 @@ const { data: openings } = await useAPI<{ openings: Opening[] }>(() => `/api/bar
   key: `bar:outlet-openings:${id.value}`,
   immediate: !isNew.value && !!may.value?.sales?.view,
 })
-const openingLine = (o: Opening) => [
-  t('bar.screens.openings.takings', { amount: money(o.paidMinor), count: o.sales }),
-  o.state === 'open' ? t('bar.screens.openings.since', { time: time(o.openedAt) }) : t('bar.screens.openings.closed-at', { time: time(o.closedAt!) }),
-].join(' · ')
+const openingLine = (o: Opening) => barOpeningLine(o, { t, money, time })
 
 const title = computed(() => isNew.value ? t('bar.screens.outlets.new') : outlet.value?.name ?? t('bar.navigation.outlets.label'))
 const trail = computed(() => [{ label: t('bar.navigation.outlets.label'), to: '/admin/modules/bar/outlets' }])
