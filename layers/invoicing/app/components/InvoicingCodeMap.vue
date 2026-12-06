@@ -21,7 +21,10 @@ const kindsOf = (a: ProfileAccount) => [null, ...a.codes.filter(c => c.postingKi
       :key="g.module"
       :title="t(`${g.module}.module.name`)"
     >
-      <RecordList :label="t(`${g.module}.module.name`)">
+      <RecordList
+        flush
+        :label="t(`${g.module}.module.name`)"
+      >
         <RecordListItem
           v-for="a in g.accounts"
           :key="a.id"

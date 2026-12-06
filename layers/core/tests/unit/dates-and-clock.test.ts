@@ -105,6 +105,13 @@ describe('every shape useDates gives', () => {
     expect([d.toLocal(null), d.toLocal(undefined)]).toEqual(['', ''])
     expect(d.zone.value).toBe('Europe/London')
   })
+
+  it('says today in the theatre\'s zone, which is already tomorrow in Auckland', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.UTC(2027, 8, 1, 18, 30))
+    stubDates('Pacific/Auckland')
+    expect(useDates().today()).toBe('2027-09-02')
+  })
 })
 
 describe('the Modules screen\'s words', () => {

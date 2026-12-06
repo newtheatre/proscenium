@@ -3,11 +3,11 @@
 <script setup lang="ts">
 const props = defineProps<{ production: ShowPage, prefix: string }>()
 const { t } = useT()
-const { dateTime, dayNamed, time } = useDates()
+const { dateTime, dayNamed, time, language } = useDates()
 const { word } = usePublicWords(() => props.production.wording)
 
 const dates = computed(() => props.production.performances)
-const priceLine = computed(() => props.production.price ? priceSummary(props.production.price, t) : '')
+const priceLine = computed(() => props.production.price ? priceSummary(props.production.price, t, language.value) : '')
 const venues = computed(() => [...new Set(dates.value.map(p => p.venue.name))])
 // A date says when latecomers are let in only where it differs from the show (one with no interval).
 const differs = (p: ShowPagePerformance) => !!p.latecomers && p.state === 'scheduled' && p.latecomers !== props.production.latecomers

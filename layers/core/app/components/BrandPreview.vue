@@ -67,6 +67,7 @@ const modes = computed(() => {
     />
     <USkeleton
       v-if="!preview && !failed"
+      aria-hidden="true"
       class="h-48 w-full"
     />
     <div
