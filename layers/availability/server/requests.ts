@@ -132,6 +132,13 @@ export async function myRequests(accountId: string): Promise<{ id: string, title
   return rows.map(r => ({ id: r.id, title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on, state: r.state, open: !!r.open }))
 }
 
+/** How many open requests still wait for this person's answer: the members' home card and menu count. */
+export async function waitingCount(accountId: string): Promise<number> {
+  const row = await useDb().get<{ n: number }>(sql`SELECT count(*) AS n FROM availability_request_people p JOIN availability_requests r ON r.id = p.request_id
+    WHERE ${inAccountScope('p.account_id', accountId)} AND p.state = 'asked' AND r.state = 'open' AND ${inUse('p.rowid')}`)
+  return row?.n ?? 0
+}
+
 /** R5 and R7, daily: asked becomes lapsed after the due date; a request closes after its last date. */
 export async function sweepRequests(unit: UnitView): Promise<void> {
   await followGroups(unit)

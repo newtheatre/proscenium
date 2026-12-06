@@ -541,7 +541,8 @@ It emits `day` when a day is chosen, to open the day view, and `move` (`{ id, da
 item is dropped on another day of the week; the page does the moving and must offer an equal way that
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
-who is away.
+who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
+heading in the day view, such as Room bookings' link to book that room on that day.
 
 Four rules:
 
@@ -659,16 +660,18 @@ const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number
   name; when it was printed; the title in the brand's heading font with an optional subtitle and a
   `#head` slot; and a rule in the brand's colour. The page's own on-screen heading and buttons take
   `print:hidden`, so the title appears once. Everything outside the sheet (the shell's header and
-  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`.
+  navigation, banners, toasts, the page's own controls) stays off the paper, by one rule in `main.css`;
+  the wrappers around the sheet give up their padding, so the page's margins are its only margins.
 - **The foot**, on every page: the theatre and when it was printed on the left, "Page 1 of 3" on
   the right. Both are `@page` margin boxes (`app/utils/print.ts`), which replace the browser's own
   address and date.
 - **Paper is light.** Under `@media print` the colour tokens are reset to near-black text, firmer
   greys and `--brand-ink` (the brand's light-mode primary, written by `themeCss` for both modes), so
   a page printed from live mode's dark screens is not a dark page.
-- **Page shape.** A4 portrait by default. `orientation="landscape"` and `variant="labels"` (8 mm
-  margins, no head or foot) use named pages, so one page's shape never leaks into another's
-  printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
+- **Page shape.** A4 portrait by default, with 14 mm margins. `orientation="landscape"`,
+  `margins="narrow"` (8 mm, keeping the head and foot, for a dense chart such as the bar's allergen
+  chart) and `variant="labels"` (8 mm margins, no head or foot) use named pages, so one page's shape
+  never leaks into another's printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
   the same.
 - **`usePrint`** sets `printedAt` once mounted (so the server and the browser draw the same page),
   titles the document "title - theatre" for the PDF's file name, waits for the logo, then prints.

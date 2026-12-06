@@ -27,45 +27,16 @@ interface Report {
 }
 
 const { t } = useT()
-const write = useAct()
-const { toRefusal } = useRefusal()
-const toast = useToast()
 const { dateTime, time } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<Report>(() => `/api/front-of-house/performances/${encodeURIComponent(id.value)}/report`, { key: `front-of-house:report:${id.value}` })
 
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const refusal = ref<Refusal | null>(null)
 const dialog = ref<'note' | 'sign-off' | null>(null)
-const noteForm = ref({ topic: 'other' as Topic, body: '' })
-const noShows = ref<string[]>([])
-const topics = computed(() => (['audience', 'building', 'show', 'staffing', 'other'] as const).map(value => ({ value, label: t(`front-of-house.report.topic.${value}`) })))
 const base = computed(() => `/api/front-of-house/performances/${encodeURIComponent(id.value)}/report`)
-
-async function submit() {
-  refusal.value = null
-  try {
-    if (dialog.value === 'note') {
-      await write(`${base.value}/notes`, { method: 'POST', body: { topic: noteForm.value.topic, body: noteForm.value.body.trim() } })
-      toast.add({ title: t(data.value?.state === 'signed_off' ? 'front-of-house.report.addendum-added' : 'front-of-house.report.note-added'), color: 'success' })
-    }
-    else {
-      await write(`${base.value}/sign-off`, { method: 'POST', body: { noShows: noShows.value } })
-      toast.add({ title: t('front-of-house.report.signed'), color: 'success' })
-    }
-    dialog.value = null
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
 function open(which: 'note' | 'sign-off') {
   refusal.value = null
-  noteForm.value = { topic: 'other', body: '' }
-  // Once anyone was marked arrived, the rest start as not come (they can be unticked).
-  const people = data.value?.unresolved?.people ?? []
-  noShows.value = people.some(p => p.arrived) ? people.filter(p => !p.arrived).map(p => p.assignmentId) : []
   dialog.value = which
 }
 
@@ -112,7 +83,6 @@ function problem(checklistId: string, x: { item: string, reasonCode: string | nu
 const figure = useFigureValue()
 const trail = computed(() => [{ label: t('front-of-house.navigation.night-reports.label'), to: '/console/front-of-house/night-reports' }])
 const title = computed(() => data.value?.performance ? t('front-of-house.report.title', { show: data.value.performance.title }) : t('front-of-house.navigation.night-reports.label'))
-const dialogForm = useFormRef('dialogForm')
 </script>
 
 <template>
@@ -256,77 +226,13 @@ const dialogForm = useFormRef('dialogForm')
         </div>
       </PageFrame>
 
-      <UModal
-        :open="dialog !== null"
-        :title="dialog === 'sign-off' ? t('front-of-house.report.sign-off') : d.state === 'signed_off' ? t('front-of-house.report.add-addendum') : t('front-of-house.report.add-note')"
-        @update:open="v => { if (!v) dialog = null }"
-      >
-        <template #body>
-          <UForm
-            id="front-of-house-report-dialog"
-            ref="dialogForm"
-            class="space-y-4"
-            :state="{ noteForm, noShows }"
-            :validate="() => needs({ body: dialog === 'note' ? noteForm.body : true })"
-            novalidate
-            @submit="submit"
-          >
-            <RefusalNotice :refusal="refusal" />
-            <template v-if="dialog === 'note'">
-              <UFormField :label="t('front-of-house.report.topic-label')">
-                <USelect
-                  v-model="noteForm.topic"
-                  :items="topics"
-                  value-key="value"
-                />
-              </UFormField>
-              <UFormField
-                name="body"
-                :label="t('front-of-house.report.note-body')"
-                required
-              >
-                <UTextarea
-                  v-model="noteForm.body"
-                  :rows="4"
-                  maxlength="2000"
-                />
-              </UFormField>
-            </template>
-            <template v-else-if="d.unresolved">
-              <p
-                v-if="d.unresolved.missingTimings.length"
-                class="text-sm"
-              >
-                {{ t('front-of-house.report.missing-timings', { timings: d.unresolved.missingTimings.map(k => t(`front-of-house.timings.${k}`)).join(', ') }) }}
-              </p>
-              <p
-                v-if="d.unresolved.openChecklists.length"
-                class="text-sm"
-              >
-                {{ t('front-of-house.report.open-checklists', { count: d.unresolved.openChecklists.length }) }}
-              </p>
-              <UCheckboxGroup
-                v-if="d.unresolved.people.length"
-                v-model="noShows"
-                :legend="t('front-of-house.report.no-shows')"
-                :description="t('front-of-house.report.no-shows-help')"
-                :items="d.unresolved.people.map(p => ({ value: p.assignmentId, label: `${d.names[p.accountId] ?? ''} (${p.duty})`, description: t(p.arrived ? 'front-of-house.report.arrived' : 'front-of-house.report.not-marked-arrived') }))"
-              />
-              <p class="text-sm text-muted">
-                {{ t('front-of-house.report.sign-off-final') }}
-              </p>
-            </template>
-          </UForm>
-        </template>
-        <template #footer>
-          <UButton
-            type="submit"
-            :loading="dialogForm?.loading"
-            form="front-of-house-report-dialog"
-            :label="dialog === 'sign-off' ? t('front-of-house.report.sign-off') : t('front-of-house.save')"
-          />
-        </template>
-      </UModal>
+      <FrontOfHouseReportDialog
+        v-model:dialog="dialog"
+        v-model:refusal="refusal"
+        :report="d"
+        :base="base"
+        :refresh="refresh"
+      />
     </template>
   </DataBoundary>
 </template>

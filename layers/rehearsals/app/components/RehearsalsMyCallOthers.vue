@@ -18,7 +18,10 @@ const own = (o: OtherCalled) => o.fromAt || o.untilAt
     v-if="others.length"
     :title="t('rehearsals.mine.others')"
   >
-    <RecordList :label="t('rehearsals.mine.others')">
+    <RecordList
+      :label="t('rehearsals.mine.others')"
+      flush
+    >
       <RecordListItem
         v-for="(o, i) in others"
         :key="i"
