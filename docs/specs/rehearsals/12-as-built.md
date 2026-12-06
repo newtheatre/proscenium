@@ -226,3 +226,10 @@ These first-release stories were built, but no code, commit or note named them o
 - **Usual room.** Setting the rehearsal period also sets the usual room (RH-05), which a new call asks for unless another is chosen; the tab's facts show it.
 - **Call headings** name the kind once when the title only repeats it ("Read-through", not "Read-through: Read-through"), on the planner, the console's week and the call sheet.
 - **My rehearsals** lists the requests still asking the person for their availability first, each one tap from answering, and its lists sit flush in their sections.
+
+## UI review pass, 6 December 2026
+
+- **My rehearsals and a call** show their title while loading. On a call's own page its state sits beside the title, and Seen and Can't make it come straight after the times, before the running order. In the list, Seen is an outline button, since every row offers it.
+- **The Rehearsals tab** keeps Issue call sheet as its one solid button; Paste units and Ask the team are outline.
+- **Rehearsals this week** has its week and filter in the page's toolbar; a filter that matches nothing says so, with Show every call.
+- **Call kinds** says so when no kind is in use, and where to add one.
