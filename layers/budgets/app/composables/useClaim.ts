@@ -32,6 +32,8 @@ export interface ClaimView {
   mine: boolean
   review: { yours: string[], overMinor: number, marks: { lateItems: string[], notAskedFirst: boolean }, any: boolean, awaitingSecond: boolean, mayApproveSecond: boolean } | null
   canVoid: boolean
+  /** What a payer may record paid on this approved claim (BC-30); null for anyone else. */
+  toPay: { owedMinor: number, paymentsOn: boolean } | null
 }
 
 /** The claim the page's address names. */

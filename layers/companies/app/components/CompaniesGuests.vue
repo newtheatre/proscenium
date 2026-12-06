@@ -7,7 +7,7 @@ const props = defineProps<{ engagementId: string }>()
 const { t } = useT()
 const dates = useDates()
 const { offer } = useUndo()
-const { data, status, error, refresh, refusal, open, withdraw } = await useGuestPlaces(() => props.engagementId)
+const { data, status, error, refresh, refusal, open, withdraw, phase } = await useGuestPlaces(() => props.engagementId)
 const naming = ref<AllocationRow | null>(null)
 const dialog = ref(false)
 
@@ -15,7 +15,7 @@ const left = (a: AllocationRow) => a.places - a.named
 const canName = (a: AllocationRow) => !!data.value?.canName && !!data.value.issuer && open(a) && left(a) > 0
 const describe = (a: AllocationRow) => [
   t('companies.guests.count', { named: a.named, places: a.places }),
-  a.state === 'open' ? t('companies.guests.due', { when: dates.dateTime(a.namesDueAt) }) : t(`companies.guests.states.${a.state}`),
+  { due: () => t('companies.guests.due', { when: dates.dateTime(a.namesDueAt) }), passed: () => t('companies.guests.deadline-passed'), released: () => t('companies.guests.states.released') }[phase(a)](),
 ].join(' · ')
 const guestActions = (a: AllocationRow, g: GuestRow) => data.value?.canName && open(a)
   ? [[{ label: t('companies.guests.withdraw'), icon: 'i-lucide-user-x', color: 'error' as const, onSelect: () => withdraw(g) }]]

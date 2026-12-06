@@ -16,12 +16,12 @@ Training goes from 18 screens to 23: four new in the members' area (a lesson, a 
 | Screen | Change |
 | --- | --- |
 | M1 Training | New cards: "Carry on with Fire safety, 3 of 5 sections"; "You can try the Till quiz again from 18:00"; "Your declaration for Sound desk was not approved: see why". A home-page requirement refusal elsewhere links to M13 |
-| M2 Courses | Each row shows its ways to learn as words ("Online", "In person", "On shift", "From outside"); a filter by them. Competencies are listed above courses when the person lacks one a host has asked about |
+| M2 Courses | Each row shows its ways to learn as words ("Online", "In person", "On shift", "From outside"); a filter by them. Competencies are listed above courses when the person lacks one a host has asked about. A course that gives its length says "About 20 minutes" (6 December 2026) |
 | M3 A course | The Steps tab gives each step its own action by kind: "Start the lesson", "Take the quiz", "Declare your experience", "Send a certificate", "Shadow a shift" (links to Front of house's sign-up with the duty filtered), "Sign up for a session" |
 | M4 A session | Warns, before booking, of each course to take first the person will not hold by the session's start (6 December 2026) |
 | M5 My training | Lists declarations beside certificates under "Evidence I sent", each with its state and any reason; "Withdraw" asks first, since it cannot be undone |
 | M6 Add a certificate | Where the step lists recognised qualifications, a searchable dropdown of them first, with "Something else" only when allowed |
-| M7 Teaching | A list "Used their quiz attempts" for courses I train, each with "Allow another try". Shadowed shifts confirmed this week, for information |
+| M7 Teaching | A list "Used their quiz attempts" for courses I train, each with "Allow another try". Shadowed shifts confirmed this week, for information. "Asked for": each course I train that people asked for, with how many are waiting (6 December 2026) |
 
 ## Console: new
 
@@ -34,7 +34,7 @@ Training goes from 18 screens to 23: four new in the members' area (a lesson, a 
 | Screen | Change |
 | --- | --- |
 | K1 Courses | A "Ways to learn" column |
-| K2 A course | The step editor adds the four kinds. Quiz: a form picker limited to the `training.quiz` slot, with "Create a quiz" from the template, and attempts, wait and show-answers fields (shown only when changed from the defaults, by the forms convention of hiding rarely changed defaults). Activity: a source dropdown, then the source's own picker. Certificate: the recognised qualifications list. Declaration: an optional questions form. A new tab "Results" for a course with quizzes: attempts, first-attempt pass rate per quiz, and who is locked out |
+| K2 A course | The step editor adds the four kinds. Quiz: a form picker limited to the `training.quiz` slot, with "Create a quiz" from the template, and attempts, wait and show-answers fields (shown only when changed from the defaults, by the forms convention of hiding rarely changed defaults). Activity: a source dropdown, then the source's own picker. Certificate: the recognised qualifications list. Declaration: an optional questions form. A new tab "Results" for a course with quizzes: attempts, first-attempt pass rate per quiz, and who is locked out. The step editor also takes "About how long it takes, in minutes", and the facts add "Asked for a session" while anyone is waiting (6 December 2026) |
 | K5 People | A "Held through" column for competency filters (R11) |
 | K8 A competency | The courses list becomes a Routes editor: routes as cards in order, each with items (a course, or a recognised requirement picked from the sources' options), "Add a route", drag to reorder, retire. Saving shows holders before and after (R9) |
 | K9 Evidence to check | Certificates and declarations in one queue, oldest first, with a kind filter. A declaration's panel shows the statement, dates, link, referee, file and answers, with "Approve" and "Not approved" (reason required) |

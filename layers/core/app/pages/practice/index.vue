@@ -1,5 +1,5 @@
-<!-- Practice (PM-S1, PM-12): the scenarios this person's training courses open, each a card with its
-     summary, how long it takes and one button. The active session's card reads "Carry on", with
+<!-- Practice (PM-S1, PM-12): the scenarios this person's training courses open, grouped under the live
+     screen each opens, each a card with its summary, how long it takes and one button. The active session's card reads "Carry on", with
      "Start again" beside it; starting another first asks to leave the active one (S2). A scenario that
      cannot start here says why, with no button. An administrator sees every scenario. -->
 <script setup lang="ts">
@@ -16,8 +16,10 @@ const { data: list, status, error, refresh } = usePracticeList()
 onMounted(() => refresh())
 const failed = computed(() => status.value === 'error' && !list.value ? toRefusal(error.value) : null)
 
-type Scenario = PracticeList['scenarios'][number]
-const scenarios = computed(() => list.value?.scenarios ?? [])
+// The list names the live screen each scenario opens (PM-S1), which the cards are grouped under.
+type Scenario = PracticeList['scenarios'][number] & { screen?: PracticeGroupScreen | null }
+const scenarios = computed<Scenario[]>(() => list.value?.scenarios ?? [])
+const groups = computed(() => practiceGroups(scenarios.value))
 const active = computed(() => list.value?.active ?? null)
 const labelOf = (id: string) => {
   const s = scenarios.value.find(c => c.id === id)
@@ -105,78 +107,94 @@ async function begin(id: string, options: { again?: boolean } = {}) {
         :description="t('core.practice.list.none-description')"
         :action="{ label: t('core.practice.list.my-training'), to: '/members/training' }"
       />
-      <ul
+      <section
+        v-for="g in groups"
         v-else
-        class="grid grid-cols-1 gap-4 lg:grid-cols-2"
+        :key="g.key"
+        :aria-labelledby="`practice-screen-${g.key || 'other'}`"
+        class="flex flex-col gap-3"
       >
-        <li
-          v-for="s in scenarios"
-          :key="s.id"
+        <h2
+          :id="`practice-screen-${g.key || 'other'}`"
+          class="flex items-center gap-2 text-lg font-semibold text-highlighted"
         >
-          <UCard class="h-full">
-            <div class="flex h-full flex-col gap-3">
-              <div class="flex flex-col gap-1">
-                <h2 class="text-lg font-semibold text-highlighted">
-                  {{ t(s.label) }}
-                </h2>
-                <p class="text-pretty text-muted">
-                  {{ t(s.summary) }}
+          <UIcon
+            v-if="g.screen?.icon"
+            :name="g.screen.icon"
+            class="size-5 shrink-0 text-muted"
+          />
+          {{ g.screen ? t(g.screen.label) : t('core.practice.list.other-screens') }}
+        </h2>
+        <ul class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <li
+            v-for="s in g.scenarios"
+            :key="s.id"
+          >
+            <UCard class="h-full">
+              <div class="flex h-full flex-col gap-3">
+                <div class="flex flex-col gap-1">
+                  <h3 class="text-base font-semibold text-highlighted">
+                    {{ t(s.label) }}
+                  </h3>
+                  <p class="text-pretty text-muted">
+                    {{ t(s.summary) }}
+                  </p>
+                  <p class="text-sm text-muted">
+                    {{ factsOf(s) }}
+                  </p>
+                </div>
+                <p
+                  v-if="s.unavailable"
+                  class="mt-auto flex items-start gap-2 text-warning"
+                >
+                  <UIcon
+                    name="i-lucide-triangle-alert"
+                    class="mt-0.5 size-5 shrink-0"
+                  />
+                  {{ why(s.unavailable) }}
                 </p>
-                <p class="text-sm text-muted">
-                  {{ factsOf(s) }}
-                </p>
-              </div>
-              <p
-                v-if="s.unavailable"
-                class="mt-auto flex items-start gap-2 text-warning"
-              >
-                <UIcon
-                  name="i-lucide-triangle-alert"
-                  class="mt-0.5 size-5 shrink-0"
-                />
-                {{ why(s.unavailable) }}
-              </p>
-              <div
-                v-else-if="active?.scenarioId === s.id"
-                class="mt-auto flex flex-wrap items-center gap-2"
-              >
+                <div
+                  v-else-if="active?.scenarioId === s.id"
+                  class="mt-auto flex flex-wrap items-center gap-2"
+                >
+                  <UButton
+                    size="xl"
+                    icon="i-lucide-play"
+                    :loading="busy === s.id"
+                    :disabled="busy !== null"
+                    :label="t('core.practice.list.carry-on')"
+                    @click="begin(s.id)"
+                  />
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    size="xl"
+                    icon="i-lucide-rotate-ccw"
+                    :loading="busy === `${s.id}:again`"
+                    :disabled="busy !== null"
+                    :label="t('core.practice.panel.again')"
+                    @click="begin(s.id, { again: true })"
+                  />
+                  <span class="text-sm text-muted">{{ t('core.practice.list.started', { time: time(active.startedAt) }) }}</span>
+                </div>
+                <!-- With a practice under way, carrying on is the one solid button; starting another means leaving it. -->
                 <UButton
+                  v-else
                   size="xl"
+                  class="mt-auto self-start"
                   icon="i-lucide-play"
+                  :color="active ? 'neutral' : 'primary'"
+                  :variant="active ? 'outline' : 'solid'"
                   :loading="busy === s.id"
                   :disabled="busy !== null"
-                  :label="t('core.practice.list.carry-on')"
+                  :label="t('core.practice.list.start')"
                   @click="begin(s.id)"
                 />
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  size="xl"
-                  icon="i-lucide-rotate-ccw"
-                  :loading="busy === `${s.id}:again`"
-                  :disabled="busy !== null"
-                  :label="t('core.practice.panel.again')"
-                  @click="begin(s.id, { again: true })"
-                />
-                <span class="text-sm text-muted">{{ t('core.practice.list.started', { time: time(active.startedAt) }) }}</span>
               </div>
-              <!-- With a practice under way, carrying on is the one solid button; starting another means leaving it. -->
-              <UButton
-                v-else
-                size="xl"
-                class="mt-auto self-start"
-                icon="i-lucide-play"
-                :color="active ? 'neutral' : 'primary'"
-                :variant="active ? 'outline' : 'solid'"
-                :loading="busy === s.id"
-                :disabled="busy !== null"
-                :label="t('core.practice.list.start')"
-                @click="begin(s.id)"
-              />
-            </div>
-          </UCard>
-        </li>
-      </ul>
+            </UCard>
+          </li>
+        </ul>
+      </section>
     </div>
   </PageLive>
 </template>

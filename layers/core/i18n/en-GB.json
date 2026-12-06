@@ -895,6 +895,7 @@
   "core.practice.list.offered-by": "Practices come with {modules}. Switch one on to check its practices here.",
   "core.practice.list.offered-by-none": "None of the modules this site has brings a practice.",
   "core.practice.list.modules": "Modules",
+  "core.practice.list.other-screens": "Other screens",
   "core.practice.unavailable.module": "{module} is switched off",
   "core.practice.unavailable.switched-off": "Practice is switched off",
   "core.practice.unavailable.scenario-off": "This practice is switched off",
