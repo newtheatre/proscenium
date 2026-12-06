@@ -95,5 +95,8 @@
     "vue-tsc": "^3.3.14",
     "wrangler": "4.162.0"
   },
-  "trustedDependencies": ["esbuild", "workerd", "@parcel/watcher", "better-sqlite3"]
+  "trustedDependencies": ["esbuild", "workerd", "@parcel/watcher", "better-sqlite3"],
+  "patchedDependencies": {
+    "@vitejs/plugin-vue@6.0.11": "patches/@vitejs%2Fplugin-vue@6.0.11.patch"
+  }
 }
