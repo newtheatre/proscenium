@@ -29,12 +29,12 @@ watch(token, (link) => {
       @retry="refresh()"
     >
       <template #default="{ data: loaded }">
-        <p
+        <EmptyState
           v-if="!loaded.online"
-          class="text-muted"
-        >
-          {{ t('fundraising.give.no-online') }}
-        </p>
+          icon="i-lucide-hand-heart"
+          :title="t('fundraising.give.no-online')"
+          :description="t('fundraising.give.no-online-help')"
+        />
         <UAlert
           v-else-if="campaign && !campaign.open"
           color="info"

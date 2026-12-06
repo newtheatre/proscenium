@@ -18,9 +18,11 @@ const { data, status, error, refresh } = await useAPI<{ gifts: Gift[], declarati
 const current = computed(() => data.value ? declarationInForce(data.value.declarations, data.value.today) : undefined)
 const past = computed(() => (data.value?.declarations ?? []).filter(d => d !== current.value))
 const cancelling = ref(false)
-const giftLine = (g: Gift) => [dayLong(g.receivedOn), g.campaign ?? g.fund, g.reference].filter(Boolean).join(' · ')
+const giftLine = (g: Gift) => [dayLong(g.receivedOn), g.reference].filter(Boolean).join(' · ')
+const hiding = ref<string | null>(null)
 
 async function hideAmount(g: Gift) {
+  hiding.value = g.id
   try {
     await $api(`/api/fundraising/mine/gifts/${g.id}/hide-amount` as string, { method: 'POST', body: {} })
     toast.add({ title: t('fundraising.mine.amount-hidden'), color: 'success' })
@@ -30,6 +32,7 @@ async function hideAmount(g: Gift) {
     toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
   }
   await refresh()
+  hiding.value = null
 }
 </script>
 
@@ -104,12 +107,13 @@ async function hideAmount(g: Gift) {
             <RecordList
               v-else
               :label="t('fundraising.mine.gifts')"
+              flush
             >
               <RecordListItem
                 v-for="g in giving.gifts"
                 :key="g.id"
                 icon="i-lucide-hand-heart"
-                :name="money(g.amountMinor, g.currency)"
+                :name="g.campaign ?? g.fund"
                 :description="giftLine(g)"
               >
                 <StatusBadge
@@ -122,14 +126,20 @@ async function hideAmount(g: Gift) {
                   :tone="g.giftAid === 'ineligible' ? 'neutral' : 'success'"
                   :label="t(`fundraising.mine.gift-aid-status.${g.giftAid}`)"
                 />
-                <UButton
+                <span class="ms-auto font-medium tabular-nums">{{ money(g.amountMinor, g.currency) }}</span>
+                <template
                   v-if="g.showAmount"
-                  size="xs"
-                  color="neutral"
-                  variant="link"
-                  :label="t('fundraising.mine.hide-amount')"
-                  @click="hideAmount(g)"
-                />
+                  #below
+                >
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="link"
+                    :loading="hiding === g.id"
+                    :label="t('fundraising.mine.hide-amount')"
+                    @click="hideAmount(g)"
+                  />
+                </template>
               </RecordListItem>
             </RecordList>
           </PageSection>
