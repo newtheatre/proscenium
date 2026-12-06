@@ -150,8 +150,11 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   await expect(async () => {
     if (await nightMusic.count()) return
     await page.mouse.up()
+    // The column is taller than the window, so scrolling to it can lift the tray's row above the top;
+    // the row is then brought back, which leaves the column's first hours in view too.
     await column.scrollIntoViewIfNeeded()
-    await expect(handle).toBeVisible()
+    await handle.scrollIntoViewIfNeeded()
+    await expect(handle).toBeInViewport()
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     const grip = (await handle.boundingBox())!
     const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
