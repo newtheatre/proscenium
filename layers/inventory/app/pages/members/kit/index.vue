@@ -60,7 +60,6 @@ const aboutDepartment = (g: { guidance: string | null, contact: string | null })
           :description="aboutDepartment(g)"
         >
           <RecordList
-            flush
             :label="g.department"
           >
             <RecordListItem

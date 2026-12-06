@@ -118,7 +118,6 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
             :title="t('programme-planning.entry-page.choices')"
           >
             <RecordList
-              flush
               :label="t('programme-planning.entry-page.choices')"
             >
               <RecordListItem

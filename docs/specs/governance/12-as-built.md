@@ -52,7 +52,7 @@ The module `governance` is switchable. It has five tables, all from part 2: `gov
 The Committee screen (`/console/governance`, menu Governance > Committee, ability
 `governance.term.view`) lists every live body the reader may see, in order, each with its posts in
 constitution order. A post's row says who holds it and until when, and shows **Vacant** or how many
-seats are free; **Name hidden** marks a holder who has not agreed to be named publicly. Whoever
+seats are free; **Name hidden** marks a holder who chose not to be named publicly. Whoever
 records terms sees **Record a term** on a row with a free seat; right-clicking a row, or its menu,
 offers recording, ending each holder's term and editing the post.
 
@@ -60,9 +60,8 @@ offers recording, ending each holder's term and editing the post.
   shows on the public page. **New post** opens a side panel: name, key (filled from the name until
   edited), what the post does, the post's own address, seats, how long a term lasts (number of days
   only when the rule asks for it), whether it is filled by election, and whether it is listed.
-- The Body screen (`/console/governance/bodies/:id`) shows one body, archived or not, with its
-  posts, posts count, free seats and whether it is public. Edit body and Archive or Restore are in
-  its menu; archiving offers Undo.
+- A body's settings (posts count, free seats, whether it is public, Edit body, Archive or Restore)
+  are a side panel on Committee; the Body screen was removed on 6 December 2026 (below).
 - The Post screen (`/console/governance/posts/:id`) shows every term of the post, newest first,
   with its state (Starts later, In office, Ended), capacity, dates and end reason. **Record a term**
   is the main action; a term not yet ended can be ended from its row.
@@ -72,10 +71,10 @@ offers recording, ending each holder's term and editing the post.
 - End a term asks why and the last day in office. **Recorded in error** asks no date: the term is
   removed from history (its last day becomes the day before it started).
 
-Routes added: `GET /api/governance/committee` (`{ bodies, mayManageBodies }`), `GET
+Routes added: `GET /api/governance/committee` (`{ bodies, archived, mayManageBodies }`), `GET
 /api/governance/bodies/:id` (one body's view and `mayManageBody`) and the people picker above. A
 member of one body, holding `governance.term.view` through **Member of a body**, sees only that body
-on the Committee screen and is refused another's Body screen.
+on the Committee screen and is refused another body's view.
 
 ## The public committee page, listing consent and Your posts (GV-05, GV-06, GV-22)
 
@@ -617,3 +616,31 @@ From the documentation correctness pass; parts 5 and 6 were corrected to match.
 - **No `governance.check-holders` task and no `governance.terms.check-requirements` setting.** Holders who no longer meet a post's requirements are found when the health check `governance.holders-unmet` runs (above), which cannot be switched off.
 - **GV-30, reporting bugs upstream, is not built.** The setting `governance.feedback.upstream`, the queue consumer and the reporter's tick box wait for Matt's decision on how reports should reach the project (1 December 2026); until then nothing leaves the theatre's own feedback queue.
 
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Committee names who takes over next.** Each post row in `GET /api/governance/committee` carries
+  `incoming`: terms of the post starting after today and not ended before they begin, soonest first,
+  each `{ termId, name, startsOn }`. Committee shows them under the holders: "Then: Ellie Marsh from
+  1 Jan 2027".
+- **"Name hidden" only by choice.** A holder carries `hidden`, true only where the holder answered
+  and chose not to be named. Under the default listing choice ("ask"), a holder who has not answered
+  is no longer marked. `currentTerms` (services) gains `answered`.
+- **A body's settings are a side panel on Committee.** "Settings" on a body's section opens it (for
+  `governance.body.manage`): posts, free seats, whether the public page shows it, Edit body, and
+  Archive or Restore (archiving offers Undo). The committee route answers `archived` (archived
+  bodies, for whoever manages bodies, else empty); they fold below an "Archived bodies" divider and
+  open the same panel. The Body page is removed: `/console/governance/bodies/**` redirects to
+  Committee, the body's record link and the Post page's trail open `/console/governance?body=<id>`.
+  `GET /api/governance/bodies/:id` is unchanged.
+- **Minutes waiting for approval.** `GET /api/governance/meetings/:id` answers `minutes` for members
+  and managers once minutes are opened: `{ latest, waiting, maySignOff }`. The Minutes tab says
+  "Waiting for approval" with the version once one is uploaded and not yet signed off, and offers
+  "Sign off the minutes" (confirmed) to whoever may sign them off.
+- **Your posts lists a pack from the moment it opens.** `GET /api/governance/mine` answers
+  `handovers` in every state, so the incoming holder sees a pack "Being written" and can start
+  reading. The members' home card still counts ready packs only.
+- **One documents list in a handover pack.** While a pack is open it shows the post's documents
+  live and leaves out the frozen "Documents this post owns" section; once ready, `documents` is
+  empty and only the frozen section shows.
+- **A note when closing a feedback report.** Mark done and Dismiss now confirm in a dialog with an
+  optional note, sent as the triage route's existing `note`.

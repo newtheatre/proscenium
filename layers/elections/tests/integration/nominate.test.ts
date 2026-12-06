@@ -69,6 +69,29 @@ describe('nominating someone else (EL-12)', () => {
   })
 })
 
+describe('nominating by name (EL-12, N3 amended 6 December 2026)', () => {
+  it('finds only others the electorate includes, by name only, for a member while nominations are open', async () => {
+    const { id, contest } = await nominating()
+    const proposer = await member('Picker Proposer')
+    const fellow = await member('Fiona Fellowmember')
+    const outsider = await someone('Fiona Outsider')
+    const search = (q: string, actor: Actor) => req('GET', `/api/elections/${id}/nominees?q=${encodeURIComponent(q)}`, undefined, actor)
+    const found = await search('Fiona', proposer)
+    expect(found.status, JSON.stringify(found.body)).toBe(200)
+    expect(found.body.people).toEqual([{ id: fellow.accountId, label: 'Fiona Fellowmember', name: 'Fiona Fellowmember' }])
+    expect((await search('Picker', proposer)).body.people).toEqual([])
+    expect((await search('Fiona', outsider)).body.code).toBe('elections.not-entitled')
+
+    const made = await nominate(contest, { accountId: fellow.accountId, ballotName: 'Fiona F' }, proposer)
+    expect(made.body).toEqual({ id: expect.any(String), state: 'awaiting-acceptance' })
+    expect(await stateOf(made.body.id)).toMatchObject({ state: 'awaiting-acceptance', nominated_by: proposer.accountId })
+    const refused = await nominate(contest, { accountId: outsider.accountId, ballotName: 'Fiona O' }, proposer)
+    expect(refused.body).toMatchObject({ code: 'elections.nomination.not-in-electorate', fields: { accountId: expect.any(String) } })
+    expect((await nominate(contest, { accountId: proposer.accountId, ballotName: 'Me' }, proposer)).body.code).toBe('elections.nomination.self')
+    expect((await nominate(contest, { ballotName: 'Nobody' }, proposer)).status).toBe(422)
+  })
+})
+
 describe('withdrawing (EL-14)', () => {
   it('leaves the paper before voting opens', async () => {
     const { id, contest } = await nominating()

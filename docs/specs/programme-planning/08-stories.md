@@ -319,3 +319,12 @@ Matt approved these on 6 December 2026 from the pass's review of Productions and
 | PP-41 | As a proposer I find my proposals in one place | My entries' links to a proposal carry where they came from, so the response page's back link returns there ("Back"); My forms leaves out a call response once it has its entry, and its count on My account does too | Screen 12 |
 
 - **As built.** The stage is read in the same statement as the entries (`server/call-stage.ts`): the response named by the entry's `source_ref`, while sent, and the stage's name in the version it answered. The plan page's call comes from forms' `slotForms`, which now also returns each placement's `opensAt` and `closesAt`; the overview gains `proposals` and `toDecide`. The home card is `programme-planning.to-decide` on `core.home-card` and `core.count`, read from `GET /api/programme-planning/to-decide`. The call's slot sets forms' new `listedByHost`, so My forms marks a call response with an entry `elsewhere` and leaves it out.
+
+## UI/UX pass 3: the festival call (6 December 2026)
+
+Matt approved these from the third UI and UX pass (proposals P1 and P2 of the festival and companies review).
+
+| Id | Story | Done when |
+| --- | --- | --- |
+| PP-42 | As a festival act, I say which company or society I am applying for | The festival call template asks an optional "Company or society" (key `company`, after the title); the season's call does not. Programme planning answers Companies' `companies.entry-company` point with that answer for an entry from the call, read from the response when Companies asks. No event carries the name (events carry no free text) |
+| PP-43 | As an act whose entry was accepted, I go from My entries to my visit | An accepted entry under My entries shows the links other modules give through the new code point `programme-planning.entry-links`; Companies gives "Manage your visit" to the entry's engagement for a live contact of its company. A contributor that fails gives no link rather than failing the page |

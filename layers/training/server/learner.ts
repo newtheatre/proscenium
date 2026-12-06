@@ -10,6 +10,7 @@ import { firstCoursesFor, type FirstCourseHeld } from './first'
 import { lessonFor, lessonReached } from './lessons'
 import { progressOn, recordsOf, type RecordView, type StepProgress } from './progress'
 import { quizState } from './quizzes'
+import { requestedAt } from './requests'
 import { listSessions, placeFor, placesOfPerson, type Session } from './sessions'
 import { stepSource } from './sources'
 import type { Actor } from '#kit'
@@ -74,6 +75,7 @@ export interface CatalogueRow {
   nextSession: NextSession | null
   /** Whether a step needs a session, so "no sessions planned" can be said. */
   needsSession: boolean
+  durationMinutes: number | null
 }
 
 /** M2: live courses, each with its ways to learn and the person's own standing. */
@@ -88,7 +90,7 @@ export async function catalogue(accountId: string | undefined): Promise<Catalogu
     const kinds = course.liveVersionId ? (await stepsOf(course.liveVersionId)).map(s => s.kind) : []
     const needsSession = kinds.includes('session')
     const category = course.categoryTermId && labels.has(course.categoryTermId) ? { id: course.categoryTermId, label: labels.get(course.categoryTermId)! } : null
-    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, category, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null, nextSession: needsSession ? await nextSessionOf(id) : null, needsSession })
+    out.push({ id, slug: course.slug, title: course.title, summary: course.summary, category, ways: waysToLearn(kinds), mine: accountId ? await mine(course, accountId, records) : null, nextSession: needsSession ? await nextSessionOf(id) : null, needsSession, durationMinutes: course.durationMinutes })
   }
   return out
 }
@@ -172,7 +174,7 @@ async function placeSessionSteps(accountId: string | undefined, courseId: string
 }
 
 export interface LearnerCourse {
-  course: Pick<Course, 'id' | 'slug' | 'title' | 'summary' | 'expires' | 'validFor' | 'selfSignUp'>
+  course: Pick<Course, 'id' | 'slug' | 'title' | 'summary' | 'expires' | 'validFor' | 'selfSignUp' | 'durationMinutes'>
   ways: Way[]
   mine: MyCourse | null
   steps: MyStep[]
@@ -180,6 +182,8 @@ export interface LearnerCourse {
   sessions: (Session & { placesLeft: number, mine: PlaceState | null })[]
   changes: { number: number, publishedAt: number | null, changeKind: string | null, changeNote: string | null }[]
   first: FirstCourseHeld[]
+  /** When the person asked for the course, while no session has answered them. */
+  requestedAt: number | null
 }
 
 /** M3: one live course by its address, with the person's progress and an action on each step. */
@@ -202,13 +206,14 @@ export async function learnerCourse(actor: Actor, slug: string): Promise<Learner
     course.id,
   )
   return {
-    course: { id: course.id, slug: course.slug, title: course.title, summary: course.summary, expires: course.expires, validFor: course.validFor, selfSignUp: course.selfSignUp },
+    course: { id: course.id, slug: course.slug, title: course.title, summary: course.summary, expires: course.expires, validFor: course.validFor, selfSignUp: course.selfSignUp, durationMinutes: course.durationMinutes },
     ways: waysToLearn(steps.map(s => s.kind)),
     mine: actor.accountId ? await mine(course, actor.accountId, await recordsOf(actor.accountId)) : null,
     steps: out,
     sessions,
     changes,
     first: await firstCoursesFor(course.id, actor.accountId),
+    requestedAt: await requestedAt(course.id, actor.accountId),
   }
 }
 

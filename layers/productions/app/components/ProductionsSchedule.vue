@@ -49,7 +49,6 @@ const hours = (e: ScheduleEntry) => e.endsAt ? t('productions.schedule.from-to',
         >
           <RecordList
             :label="g.day"
-            flush
           >
             <RecordListItem
               v-for="e in g.entries"

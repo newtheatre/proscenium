@@ -176,7 +176,6 @@ async function withdraw(a: Mine['applications'][number]) {
           :title="t('membership.screens.mine.applications')"
         >
           <RecordList
-            flush
             :label="t('membership.screens.mine.applications')"
           >
             <RecordListItem

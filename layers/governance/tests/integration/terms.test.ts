@@ -312,7 +312,27 @@ describe('the console\'s Committee screen (part 5)', () => {
     expect(rowOf(view, b, single)).toMatchObject({ vacancies: 1, holders: [] })
     expect(view.bodies.find((x: any) => x.body.id === b)).toMatchObject({ mayEditPosts: true, mayManageTerms: true })
     expect(view.bodies.some((x: any) => x.body.id === gone)).toBe(false)
+    expect(view.archived).toEqual(expect.arrayContaining([expect.objectContaining({ id: gone, archived: true })]))
+    expect(view.archived.some((x: any) => x.id === b)).toBe(false)
     expect((await req('GET', `/api/governance/bodies/${gone}`)).body).toMatchObject({ body: { archived: true }, mayManageBody: true })
+  })
+
+  it('names the incoming holder under the post, and marks a name hidden only where the holder chose so', async () => {
+    const b = await body()
+    const handing = await post(b, { termRule: 'open' })
+    const asked = await post(b)
+    const outgoing = await account('Tom Outgoing')
+    await record(handing, outgoing, { endsOn: '2026-12-31' })
+    await record(handing, await account('Ellie Marsh'), { startsOn: '2027-01-01' })
+    const shy = await someone([], 'Shy Holder')
+    const term = (await record(asked, shy.accountId!)).body.id
+    const before = (await req('GET', '/api/governance/committee')).body
+    expect(rowOf(before, b, handing)).toMatchObject({ holders: [{ name: 'Tom Outgoing', hidden: false }], incoming: [{ name: 'Ellie Marsh', startsOn: '2027-01-01' }] })
+    expect(rowOf(before, b, asked)).toMatchObject({ holders: [{ name: 'Shy Holder', showName: false, hidden: false }], incoming: [] })
+
+    expect((await req('PUT', `/api/governance/terms/${term}/listing`, { showName: false }, shy)).status).toBe(200)
+    const after = (await req('GET', '/api/governance/committee')).body
+    expect(rowOf(after, b, asked).holders).toMatchObject([{ showName: false, hidden: true }])
   })
 
   it('lets a body\'s members read it but not change it', async () => {
@@ -325,6 +345,7 @@ describe('the console\'s Committee screen (part 5)', () => {
     await record(p, member.accountId!)
     const view = (await req('GET', '/api/governance/committee', undefined, member)).body
     expect(view.mayManageBodies).toBe(false)
+    expect(view.archived).toEqual([])
     expect(view.bodies.find((x: any) => x.body.id === b)).toMatchObject({ mayEditPosts: false, mayManageTerms: false })
     expect(view.bodies.some((x: any) => x.body.id === other)).toBe(false)
     expect((await req('GET', `/api/governance/bodies/${other}`, undefined, member)).status).toBe(403)

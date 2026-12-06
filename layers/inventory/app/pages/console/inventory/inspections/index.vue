@@ -59,7 +59,6 @@ const kindMenu = computed(() => kindItems.value.map(k => ({ label: k.label, to: 
               />
             </template>
             <RecordList
-              flush
               :label="g.name"
             >
               <RecordListItem

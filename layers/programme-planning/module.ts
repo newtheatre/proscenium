@@ -67,9 +67,13 @@ export default defineModule({
   // PP-29: a season's board days from another module, such as a festival's own days.
   points: {
     'programme-planning.board-days': point({ kind: 'code', contract: 'board-days' }),
+    // PP-43: where else a person deals with an accepted entry, such as Companies' engagement, linked from My entries.
+    'programme-planning.entry-links': point({ kind: 'code', contract: 'entry-links' }),
   },
 
   contributes: {
+    // PP-42: the company a festival call's proposal named, for Companies to find or make at acceptance.
+    'companies.entry-company': [{ id: 'programme-planning.call', file: 'call' }],
     // P1: pencils take a space tentatively and yield to everything.
     'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
     // P2: an entry's people are pencilled too, advisory, so Rehearsals and Availability see it.

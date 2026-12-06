@@ -37,7 +37,6 @@ const lineDetail = (l: OrderLine, count: number) => [
   <PageSection :title="t('box-office.order.tickets')">
     <RecordList
       :label="t('box-office.order.tickets')"
-      flush
     >
       <RecordListItem
         v-for="{ line, count } in tickets"

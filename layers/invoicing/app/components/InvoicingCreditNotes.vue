@@ -14,7 +14,6 @@ const text = useInvoiceText()
   >
     <RecordList
       :label="t('invoicing.screens.credit.against')"
-      flush
     >
       <RecordListItem
         :to="`/console/invoicing/${base}/${credits.id}`"
@@ -29,7 +28,6 @@ const text = useInvoiceText()
   >
     <RecordList
       :label="t('invoicing.screens.credit.notes')"
-      flush
     >
       <RecordListItem
         v-for="n in notes"

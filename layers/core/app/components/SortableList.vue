@@ -9,7 +9,7 @@
 import { DragDropProvider } from '@dnd-kit/vue'
 import { isSortable } from '@dnd-kit/vue/sortable'
 
-defineProps<{ label?: string, /** No frame of its own, for a list that fills a PageSection. */ flush?: boolean }>()
+defineProps<{ label?: string, /** No frame of its own beside other content in a card; all of a PageSection, it is flush already. */ flush?: boolean }>()
 const emit = defineEmits<{ reorder: [move: { id: string, from: number, to: number }] }>()
 
 function onDragEnd(event: { canceled: boolean, operation: { source: unknown } }) {

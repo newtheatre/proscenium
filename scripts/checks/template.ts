@@ -77,12 +77,12 @@ function rowProblems(tags: Tag[]): Problem[] {
     .map(inner => ({ line: inner.line, problem: `a ${inner.name} inside a row that is itself a link, which nests one control in another; put it in the row's #trailing slot, or make the row plain` })))
 }
 
-/** A list that is a section's only content and still draws its own frame. */
+/** A list that is a section's only content and says `flush`, which PageSection gives it already. */
 function sectionProblems(tags: Tag[]): Problem[] {
   return tags.filter(t => t.name === 'PageSection').flatMap((section) => {
     const body = section.children.filter(c => !(c.name === 'template' && c.slot && c.slot !== 'default'))
     const only = body.length === 1 ? body[0]! : null
-    return only && LISTS.has(only.name) && !has(only.attrs, 'flush') ? [{ line: only.line, problem: `a ${only.name} that fills a PageSection without flush, which draws a border inside the card; add flush` }] : []
+    return only && LISTS.has(only.name) && /(^|\s)flush(\s|\/|$)/.test(only.attrs.replace(/"[^"]*"|'[^']*'/g, '""')) ? [{ line: only.line, problem: `a ${only.name} that is all of a PageSection and says flush, which it is already; drop flush` }] : []
   })
 }
 

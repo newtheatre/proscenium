@@ -43,7 +43,6 @@ const sent = computed(() => (data.value?.sent ?? []).filter(s => !s.elsewhere))
         >
           <RecordList
             :label="t('forms.screens.mine.reviews')"
-            flush
           >
             <RecordListItem
               v-for="r in data.reviews"
@@ -65,7 +64,6 @@ const sent = computed(() => (data.value?.sent ?? []).filter(s => !s.elsewhere))
         >
           <RecordList
             :label="t('forms.screens.mine.drafts')"
-            flush
           >
             <RecordListItem
               v-for="d in data.drafts"
@@ -87,7 +85,6 @@ const sent = computed(() => (data.value?.sent ?? []).filter(s => !s.elsewhere))
         >
           <RecordList
             :label="t('forms.screens.mine.sent')"
-            flush
           >
             <RecordListItem
               v-for="s in sent"

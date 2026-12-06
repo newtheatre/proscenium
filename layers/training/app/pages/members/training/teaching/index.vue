@@ -1,5 +1,5 @@
 <!-- M7 Teaching (training-records part 5; TR-45): sessions to mark, quiz tries used, sessions coming
-     up, people part-way through my courses and this week's shadowed shifts. -->
+     up, courses people asked for, people part-way through my courses and this week's shadowed shifts. -->
 <script setup lang="ts">
 import type { Teaching } from '../../../../../server/teaching'
 
@@ -13,7 +13,7 @@ const signOff = (courseId: string) => `/members/training/teaching/sign-off?cours
 const where = (s: Teaching['upcoming'][number]) => [dateTime(s.startsAt), s.spaceName ?? s.placeNote].filter(Boolean).join(', ')
 const nothing = computed(() => {
   const d = data.value
-  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.partWay.length && !d.shadowed.length
+  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.requests.length && !d.partWay.length && !d.shadowed.length
 })
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
@@ -60,7 +60,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.to-mark')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.toMark"
@@ -84,7 +83,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.tries-used')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.triesUsed"
@@ -112,7 +110,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.upcoming')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.upcoming"
@@ -127,12 +124,34 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
             </RecordList>
           </PageSection>
           <PageSection
+            v-if="d.requests.length"
+            :title="t('training.teaching.requests')"
+            :description="t('training.teaching.requests-help')"
+          >
+            <RecordList
+              :label="t('training.teaching.requests')"
+              flush
+            >
+              <RecordListItem
+                v-for="r in d.requests"
+                :key="r.courseId"
+                :to="`/members/training/courses/${encodeURIComponent(r.slug)}`"
+                icon="i-lucide-hand"
+                :name="r.title"
+              >
+                <StatusBadge
+                  tone="info"
+                  :label="t('training.teaching.requests-count', { count: r.count })"
+                />
+              </RecordListItem>
+            </RecordList>
+          </PageSection>
+          <PageSection
             v-if="d.partWay.length"
             :title="t('training.teaching.part-way')"
           >
             <RecordList
               :label="t('training.teaching.part-way')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.partWay"
@@ -156,7 +175,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.teaching.shadowed')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.shadowed"

@@ -1,12 +1,12 @@
 <!-- M2 Courses (training-records part 5; amended part 5): live courses with their category, ways to
-     learn and the person's own status, or for one not begun, when it can be started: any time online,
+     learn, about how long they take and the person's own status, or for one not begun, when it can be started: any time online,
      the next session, or none planned yet. Filtered by category, a way to learn, or to the ones not yet held. -->
 <script setup lang="ts">
 import type { CatalogueRow } from '../../../../../server/learner'
 import { WAYS } from '../../../../../shared/states'
 
 const { t } = useT()
-const { ways } = useTrainingWords()
+const { ways, duration } = useTrainingWords()
 const route = useRoute()
 const router = useRouter()
 const { data, status, error, refresh } = await useAPI<{ courses: CatalogueRow[] }>('/api/training/catalogue', { key: 'training:catalogue' })
@@ -106,7 +106,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
               :to="`/members/training/courses/${encodeURIComponent(c.slug)}`"
               icon="i-lucide-graduation-cap"
               :name="c.title"
-              :description="[c.category?.label, ways(c.ways), c.summary].filter(Boolean).join(' · ')"
+              :description="[c.category?.label, ways(c.ways), c.durationMinutes ? duration(c.durationMinutes) : null, c.summary].filter(Boolean).join(' · ')"
             >
               <TrainingStatusBadge
                 v-if="c.mine && c.mine.status !== 'not-started'"

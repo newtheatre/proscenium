@@ -137,7 +137,6 @@ const actions = (l: Layout) => [[
           >
             <RecordList
               :label="t('box-office.layouts.of-space', { space: g.space.name })"
-              flush
             >
               <RecordListItem
                 v-for="l in g.layouts"

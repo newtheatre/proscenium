@@ -202,7 +202,6 @@ const actions = (group: { purposes: Purpose[] }, p: Purpose): DropdownMenuItem[]
             >
               <SortableList
                 :label="t('spaces.purposes.tier', { tier: group.tier })"
-                flush
                 @reorder="onReorder(group, $event)"
               >
                 <SortableRow
