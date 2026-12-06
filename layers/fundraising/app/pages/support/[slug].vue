@@ -83,6 +83,7 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
           :to="`/support/give?campaign=${c.slug}`"
           icon="i-lucide-hand-heart"
           size="lg"
+          variant="subtle"
           block
           :label="t('fundraising.support.give-to-campaign', { campaign: c.title })"
         />
@@ -99,7 +100,7 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
               <span>{{ n.name }}</span>
               <span
                 v-if="beside(n, c.currency)"
-                class="text-muted"
+                class="text-end text-muted tabular-nums"
               >{{ beside(n, c.currency) }}</span>
             </li>
           </ul>
