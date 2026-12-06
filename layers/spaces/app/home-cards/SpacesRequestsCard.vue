@@ -3,39 +3,24 @@
 <script setup lang="ts">
 interface Waiting { id: string, title: string, bookableName: string, startsAt: number, endsAt: number, seriesId: string | null, own: boolean, urgent: boolean }
 
-const SHOWN = 3 // not-policy: as the other home cards
 defineProps<{ count?: number }>()
 const { t } = useT()
 const dates = useDates()
 const { data } = await useAPI<{ requests: Waiting[] }>('/api/spaces/requests', { key: 'spaces:requests' })
-const soonest = computed(() => (data.value?.requests ?? []).filter(r => !r.own).slice(0, SHOWN))
+const soonest = computed(() => (data.value?.requests ?? []).filter(r => !r.own).map(r => ({
+  id: r.id,
+  title: r.title,
+  detail: [dates.range(r.startsAt, r.endsAt, 'dateTime'), r.bookableName, r.urgent ? t('spaces.requests.urgent') : null].filter(Boolean).join(' · '),
+  to: `/members/spaces/bookings/${encodeURIComponent(r.id)}`,
+})))
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('spaces.home-card.title', { count: count ?? 0 }) }}
-    </p>
-    <ul class="space-y-2">
-      <li
-        v-for="r in soonest"
-        :key="r.id"
-      >
-        <NuxtLink
-          :to="`/members/spaces/bookings/${encodeURIComponent(r.id)}`"
-          class="block rounded-md outline-primary hover:bg-elevated focus-visible:outline-2"
-        >
-          <span class="block text-sm font-medium">{{ r.title }}</span>
-          <span class="block text-xs text-muted">{{ [dates.range(r.startsAt, r.endsAt, 'dateTime'), r.bookableName, r.urgent ? t('spaces.requests.urgent') : null].filter(Boolean).join(' · ') }}</span>
-        </NuxtLink>
-      </li>
-    </ul>
-    <UButton
-      to="/console/spaces/requests"
-      :label="t('spaces.home-card.all')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('spaces.home-card.title', { count: count ?? 0 })"
+    to="/console/spaces/requests"
+    :action="t('spaces.home-card.all')"
+  >
+    <HomeCardList :items="soonest" />
+  </HomeCardLink>
 </template>

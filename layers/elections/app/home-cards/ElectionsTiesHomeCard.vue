@@ -5,19 +5,10 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('elections.home.ties', { count: props.count ?? 0 }) }}
-    </p>
-    <p class="text-sm text-muted">
-      {{ t('elections.home.ties-help') }}
-    </p>
-    <UButton
-      to="/console/elections"
-      :label="t('elections.home.ties-action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('elections.home.ties', { count: props.count ?? 0 })"
+    :description="t('elections.home.ties-help')"
+    to="/console/elections"
+    :action="t('elections.home.ties-action')"
+  />
 </template>

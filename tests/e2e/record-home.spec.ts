@@ -35,6 +35,15 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a home card names the three soonest, each a link, and the way to its page', async ({ page }) => {
+    await visit(page, '/console')
+    const card = page.getByRole('listitem').filter({ hasText: '3 sample drafts are waiting.' })
+    await expect(card.getByRole('link', { name: /Hamlet/ })).toHaveAttribute('href', '/console/gallery/drafts?draft=d0')
+    await expect(card.getByRole('link', { name: /Twelfth Night/ })).toBeVisible()
+    await expect(card.getByText('Woyzeck')).toHaveCount(0)
+    await expect(card.getByRole('link', { name: 'Review drafts' })).toHaveAttribute('href', '/console/gallery/drafts')
+  })
+
   test('a console home that cannot be read says so and offers Try again, never "nothing is waiting"', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await page.route('**/api/core/home**', route => route.abort())

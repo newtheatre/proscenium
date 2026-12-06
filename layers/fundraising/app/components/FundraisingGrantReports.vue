@@ -10,28 +10,20 @@ const { t } = useT()
 const { day } = useDates()
 const text = useGrantText()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
-const { offer } = useUndo()
+const { act } = useUndo()
 const adding = ref(false)
 const settling = ref<{ report: GrantReport, step: 'send' | 'waive' } | null>(null)
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const refusal = ref<RefusalView | null>(null)
 const open = computed(() => props.canManage && props.grant.state === 'awarded')
 
-async function remove(r: GrantReport) {
-  refusal.value = null
-  try {
-    await $api(`/api/fundraising/grants/${props.grant.id}/reports/${r.id}` as string, { method: 'DELETE', body: {} })
-    // A removed report was still due, so adding it back with its kind and day undoes the removal.
-    offer(t('fundraising.grant.report-removed'), async () => {
-      await $api(`/api/fundraising/grants/${props.grant.id}/reports` as string, { method: 'POST', body: { kind: r.kind, dueOn: r.dueOn }, headers: { 'idempotency-key': crypto.randomUUID() } })
-      emit('changed')
-    })
-    emit('changed')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
+// A removed report was still due, so adding it back with its kind and day undoes the removal.
+const remove = (r: GrantReport) => act({
+  run: () => $api(`/api/fundraising/grants/${props.grant.id}/reports/${r.id}` as string, { method: 'DELETE', body: {} }),
+  done: t('fundraising.grant.report-removed'),
+  undo: () => $api(`/api/fundraising/grants/${props.grant.id}/reports` as string, { method: 'POST', body: { kind: r.kind, dueOn: r.dueOn }, headers: { 'idempotency-key': crypto.randomUUID() } }),
+  refresh: () => emit('changed'),
+  refused: refusal,
+})
 const menu = (r: GrantReport): DropdownMenuItem[][] => [
   [
     { label: t('fundraising.grant.report-step.send'), icon: 'i-lucide-send', onSelect: () => { settling.value = { report: r, step: 'send' } } },

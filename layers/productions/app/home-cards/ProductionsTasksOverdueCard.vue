@@ -6,25 +6,20 @@ interface Behind { productionId: string, title: string, count: number }
 defineProps<{ count?: number }>()
 const { t } = useT()
 const { data } = await useAPI<{ productions: Behind[] }>('/api/productions/overdue', { key: 'productions:overdue', default: () => ({ productions: [] }) })
+const items = computed(() => (data.value?.productions ?? []).map(p => ({
+  id: p.productionId,
+  title: p.title,
+  detail: t('productions.home-cards.tasks-overdue-line', { count: p.count }),
+  to: `/console/programme/productions/${encodeURIComponent(p.productionId)}?tab=productions.tasks&due=overdue`,
+})))
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('productions.home-cards.tasks-overdue', { count: count ?? 0 }) }}
-    </p>
-    <ul class="space-y-1 text-sm">
-      <li
-        v-for="p in data?.productions ?? []"
-        :key="p.productionId"
-      >
-        <ULink
-          :to="`/console/programme/productions/${encodeURIComponent(p.productionId)}?tab=productions.tasks&due=overdue`"
-          class="text-highlighted hover:underline"
-        >
-          {{ t('productions.home-cards.tasks-overdue-line', { title: p.title, count: p.count }) }}
-        </ULink>
-      </li>
-    </ul>
-  </div>
+  <HomeCardLink
+    :text="t('productions.home-cards.tasks-overdue', { count: count ?? 0 })"
+    to="/console/programme/productions"
+    :action="t('productions.home-cards.tasks-overdue-action')"
+  >
+    <HomeCardList :items="items" />
+  </HomeCardLink>
 </template>

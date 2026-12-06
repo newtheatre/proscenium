@@ -5,16 +5,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('public-site.readiness.card.line', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/admin/site-readiness"
-      :label="t('public-site.readiness.card.action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('public-site.readiness.card.line', { count: count ?? 0 })"
+    to="/admin/site-readiness"
+    :action="t('public-site.readiness.card.action')"
+  />
 </template>
