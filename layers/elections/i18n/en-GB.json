@@ -670,7 +670,6 @@
   "elections.support.closed.requested": "This request can no longer be answered: the nomination has moved on or nominations have closed.",
   "elections.support.closed.confirmed": "You have confirmed your support.",
   "elections.support.closed.declined": "You declined this request.",
-  "elections.support.answer": "Answer",
   "elections.support.ask": "Ask for support",
   "elections.support.ask-for": "Ask for support for {contest}",
   "elections.support.ask-title": "Ask for support for {contest}",
