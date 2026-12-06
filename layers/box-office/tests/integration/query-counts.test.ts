@@ -128,4 +128,15 @@ describe('lists that show one row per order or performance', () => {
     expect(fuller.body.performances.length).toBe(page.body.performances.length + 2)
     expect(fuller.statements).toBe(page.statements)
   })
+
+  it('the sales report sends the same statements however many productions have sold', async () => {
+    const reports = person(['box-office.report.view'])
+    const first = await free(10, 25)
+    await sell(first, 1)
+    const before = await measured(`/api/box-office/reports/sales?productionId=${first.productionId}`, reports)
+    for (const day of [26, 27, 28]) await sell(await free(10, day), 1)
+    const after = await measured(`/api/box-office/reports/sales?productionId=${first.productionId}`, reports)
+    expect(after.body.productions.length).toBe(before.body.productions.length + 3)
+    expect(after.statements).toBe(before.statements)
+  })
 })
