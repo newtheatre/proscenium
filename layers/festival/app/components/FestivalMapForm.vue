@@ -92,6 +92,8 @@ async function remove() {
         <UButton
           type="submit"
           :label="t('festival.map.use')"
+          color="neutral"
+          variant="outline"
           :loading="busy"
         />
         <UButton
