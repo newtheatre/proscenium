@@ -139,3 +139,8 @@ What the build has settled that the parts above leave open, slice by slice.
 - **Guest names (CO-52).** The Guests section reads each performance's names from its deadline (`app/utils/guestPhase.ts`): "Names by ..." before it, "The deadline for names has passed" from it, whether or not the deadline task has closed the places yet; "Places released" as before. The stored state and the server's refusals are unchanged.
 - **Entry links (CO-53).** Companies contributes `programme-planning.entry-links`: for accepted entries whose engagement (by its source) is not cancelled and the person is a live contact of its company, "Manage your visit" to `/account/companies/<engagement>`.
 - **Tests.** `layers/programme-planning/tests/integration/festival-call.test.ts`; unit `layers/companies/tests/unit/guest-phase.test.ts`.
+
+## UI proposals (6 December 2026)
+
+- **Your companies as one list.** Each engagement is a row of one "Engagements" list rather than a section of its own: the title, what is waiting on the person (or "Nothing to do"), the company and dates, and the state; the row opens Your engagement. The order is unchanged.
+- **Agreement withdraw and discard** keep asking first (built in #1571), the first of the two choices offered; no Undo route was added.
