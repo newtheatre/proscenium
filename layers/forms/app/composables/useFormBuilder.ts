@@ -2,8 +2,8 @@
 // selected, and saving. Each edit replaces the definition with a new one; a change is saved within
 // two seconds with no Save button, and a save from a stale revision stops saving and says so.
 import type { ComputedRef, InjectionKey, Ref, ShallowRef } from 'vue'
-import { checkDefinition, type Definition, type Problem } from '../../shared/engine'
-import { find } from '../../shared/builder/edit'
+import { checkDefinition, type Condition, type Definition, type Problem, type Question } from '../../shared/engine'
+import { change, earlier, find } from '../../shared/builder/edit'
 
 export interface BuilderForm { id: string, slug: string, title: string, mode: string, status: string, anonymous: boolean, allowEdits: boolean, retentionDays: number | null, retentionDeclinedDays: number | null, liveVersion: number | null, archivedAt: number | null }
 export interface PublishedField { questionId: string, key: string, type: string, dataClass: string, retired: boolean }
@@ -65,6 +65,25 @@ export interface FormBuilder {
 }
 export const FORM_BUILDER: InjectionKey<FormBuilder> = Symbol('forms.builder')
 export const useBuilder = (): FormBuilder => inject(FORM_BUILDER)!
+
+/** What each part of the details panel edits through: the selection, the questions before it, and its edits. */
+export function useFormsDetails() {
+  const builder = useBuilder()
+  const def = computed(() => builder.definition.value)
+  const found = computed(() => builder.selected.value ? find(def.value, builder.selected.value) : null)
+  const before = computed(() => builder.selected.value ? earlier(def.value, builder.selected.value) : [])
+  /** Edits the selected thing. `field` names the edit, so typing in one box is one undo step. */
+  function edit<T>(fn: (target: T) => void, field?: string) {
+    const id = builder.selected.value
+    if (id) builder.apply(change(def.value, id, fn), field ? `${id}:${field}` : undefined)
+  }
+  const setQ = <K extends keyof Question>(key: K, value: Question[K] | undefined, typing = false) => edit<Question>((q) => {
+    if (value === undefined) Reflect.deleteProperty(q, key)
+    else q[key] = value
+  }, typing ? key : undefined)
+  const condition = (c: Condition | undefined) => c ? formsConditionSentence(c, def.value) : ''
+  return { builder, def, found, before, edit, setQ, condition }
+}
 
 /** `asks`: whether the form records who answers now, so its draft must ask a guest's address once. */
 export function useFormBuilder(data: BuilderData, fields: () => PublishedField[], asks: () => boolean): FormBuilder {

@@ -79,6 +79,8 @@ test('a seller applies to the access scheme with somebody at the till, then sell
   await visit(page, '/console/box-office/sell')
   const another = page.getByRole('combobox', { name: 'Another performance' })
   if (await another.isVisible()) {
+    // The choice sits in the walk-up's heading, beside the performance it changes.
+    await expect(page.getByRole('region', { name: /^Walk-up/ }).locator('header').getByRole('combobox', { name: 'Another performance' })).toBeVisible()
     await another.click()
     await page.getByRole('option', { name: new RegExp(`Till Access Show ${stamp}`) }).click()
   }

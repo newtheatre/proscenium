@@ -80,7 +80,6 @@ async function asked() {
         >
           <RecordList
             :label="t('budgets.screens.claims.yours')"
-            flush
           >
             <BudgetsMyClaimRow
               v-for="c in openClaims"
@@ -95,7 +94,6 @@ async function asked() {
         >
           <RecordList
             :label="t('budgets.screens.requests.yours')"
-            flush
           >
             <BudgetsMyRequestRow
               v-for="r in openRequests"

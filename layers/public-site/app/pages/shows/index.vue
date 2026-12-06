@@ -33,12 +33,16 @@ const year = computed(() => (typeof route.query.year === 'string' ? route.query.
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : undefined))
 const { data } = await useAPI<Archive>('/api/public-site/archive', { key: 'public-site:archive', query: { year, q }, watch: [year, q] })
 if (!data.value) throw createError({ statusCode: 404, statusMessage: t('public-site.whats-on.not-found'), fatal: true })
-useSeoMeta({ title: () => t('public-site.archive.title'), description: () => t('public-site.archive.description') })
-
 const searching = computed(() => (data.value?.words.length ?? 0) > 0)
+// The heading, and so the tab, names the year or the search, so no two of the archive's pages share a title.
+const title = computed(() => {
+  if (searching.value) return t('public-site.archive.title-search', { q: q.value ?? '' })
+  return data.value?.year ? t('public-site.archive.title-year', { year: data.value.year }) : t('public-site.archive.title')
+})
+useSeoMeta({ title, description: () => t('public-site.archive.description') })
 const heading = computed(() => (searching.value
   ? t('public-site.archive.results', { count: data.value!.productions.length, q: q.value ?? '' })
-  : data.value?.year ? String(data.value.year) : ''))
+  : t('public-site.archive.count', { count: data.value?.productions.length ?? 0 })))
 const years = computed(() => (data.value?.years ?? []).map(y => ({
   label: String(y.year),
   to: { path: '/shows', query: { year: y.year } },
@@ -54,7 +58,7 @@ const find = () => navigateTo({ path: '/shows', query: search.q.trim() ? { q: se
 
 <template>
   <PageFrame
-    :title="t('public-site.archive.title')"
+    :title="title"
     :description="t('public-site.archive.description')"
     width="full"
   >

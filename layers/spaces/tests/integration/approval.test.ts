@@ -9,6 +9,7 @@ import requests from '../../server/api/spaces/requests/index.get'
 import confirm from '../../server/api/spaces/bookings/[id]/confirm.post'
 import decline from '../../server/api/spaces/bookings/[id]/decline.post'
 import placed from '../../server/api/spaces/bookings/[id]/placed.post'
+import undoConfirm from '../../server/api/spaces/bookings/[id]/undo-confirm.post'
 import people from '../../server/api/spaces/bookables/[id]/people.get'
 import { sweepBookings } from '../../server/changes'
 import remindApprovers from '../../server/tasks/remind-approvers'
@@ -21,6 +22,7 @@ const app = server({
   'POST /api/spaces/bookings/:id/confirm': confirm,
   'POST /api/spaces/bookings/:id/decline': decline,
   'POST /api/spaces/bookings/:id/placed': placed,
+  'POST /api/spaces/bookings/:id/undo-confirm': undoConfirm,
   'GET /api/spaces/bookables/:id/people': people,
 })
 
@@ -47,6 +49,15 @@ async function request(who: Actor, bookableId: string, purposeId: string, starts
 }
 
 const told = (type: string, subjectId: string) => rows<{ account_id: string }>('SELECT account_id FROM core_notifications WHERE type_key = ? AND subject_id = ? ORDER BY account_id', type, subjectId)
+// Where the inbox copy of a message leads.
+const linkOf = (type: string, subjectId: string) => rows<{ link: string }>(`SELECT i.link FROM core_inbox_items i JOIN core_notification_deliveries d ON d.id = i.delivery_id
+  JOIN core_notifications n ON n.id = d.notification_id WHERE n.type_key = ? AND n.subject_id = ?`, type, subjectId).then(r => r.map(x => x.link))
+// A4: a plain confirm tells its booker once the Undo has passed.
+async function afterUndo(): Promise<void> {
+  setClock(NOV_24 + 91_000)
+  await deliver()
+  setClock(NOV_24)
+}
 
 beforeAll(async () => {
   await ready()
@@ -94,7 +105,11 @@ describe('deciding (A4, SP-26, SP-28)', () => {
     const b = await request(who, r.id, slow, at(32), at(33))
     expect((await req(decider(), 'POST', `/api/spaces/bookings/${a}/confirm`, { note: 'Enjoy' })).status).toBe(200)
     expect((await rows('SELECT state, decision_note FROM spaces_bookings WHERE id = ?', a))[0]).toEqual({ state: 'confirmed', decision_note: 'Enjoy' })
+    expect(await told('spaces.request-confirmed', a)).toEqual([])
+    await afterUndo()
     expect((await told('spaces.request-confirmed', a)).map(n => n.account_id)).toEqual([who.accountId])
+    // The message opens the booking itself.
+    expect(await linkOf('spaces.request-confirmed', a)).toEqual([`/members/spaces/bookings/${a}`])
     expect((await req(member(), 'POST', '/api/spaces/bookings', ask(r.id, quick, at(32), at(33)))).body.state).toBe('confirmed')
     expect(code(await req(decider(), 'POST', `/api/spaces/bookings/${b}/confirm`, {}))).toBe('spaces.clash')
     expect((await rows('SELECT state FROM spaces_bookings WHERE id = ?', b))[0]).toEqual({ state: 'requested' })
@@ -109,6 +124,29 @@ describe('deciding (A4, SP-26, SP-28)', () => {
     expect((await req(decider(), 'POST', `/api/spaces/bookings/${a}/decline`, { note: 'The room is being painted.' })).status).toBe(200)
     expect((await rows('SELECT state, decision_note FROM spaces_bookings WHERE id = ?', a))[0]).toEqual({ state: 'declined', decision_note: 'The room is being painted.' })
     expect(await told('spaces.request-declined', a)).toHaveLength(1)
+  })
+
+  it('undoes a plain confirm before the booker is told, only for whoever confirmed it and only within the Undo', async () => {
+    const r = await room()
+    const p = await purpose()
+    const who = member()
+    const boss = decider()
+    const a = await request(who, r.id, p, at(34), at(35))
+    expect((await req(boss, 'GET', '/api/spaces/requests')).body.requests.find((x: any) => x.id === a)).toMatchObject({ plain: true })
+    expect((await req(boss, 'POST', `/api/spaces/bookings/${a}/confirm`, {})).status).toBe(200)
+    expect(code(await req(decider(), 'POST', `/api/spaces/bookings/${a}/undo-confirm`, {}))).toBe('spaces.booking.undo-too-late')
+    expect((await req(boss, 'POST', `/api/spaces/bookings/${a}/undo-confirm`, {})).status).toBe(200)
+    expect((await rows('SELECT state, decided_by, decided_at FROM spaces_bookings WHERE id = ?', a))[0]).toEqual({ state: 'requested', decided_by: null, decided_at: null })
+    expect((await rows('SELECT kind, detail FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', a)).map(e => e.kind)).toEqual(['requested', 'confirmed', 'requested'])
+    await afterUndo()
+    expect(await told('spaces.request-confirmed', a)).toEqual([])
+
+    expect((await req(boss, 'POST', `/api/spaces/bookings/${a}/confirm`, {})).status).toBe(200)
+    setClock(NOV_24 + 61_000)
+    expect(code(await req(boss, 'POST', `/api/spaces/bookings/${a}/undo-confirm`, {}))).toBe('spaces.booking.undo-too-late')
+    setClock(NOV_24)
+    await afterUndo()
+    expect((await told('spaces.request-confirmed', a)).map(n => n.account_id)).toEqual([who.accountId])
   })
 
   it('never lets anyone decide their own request', async () => {
@@ -132,6 +170,9 @@ describe('external rooms (E2, SP-11, SP-30)', () => {
     expect(code(await req(boss, 'POST', `/api/spaces/bookings/${a}/confirm`, {}))).toBe('spaces.booking.reference-needed')
     expect((await req(boss, 'POST', `/api/spaces/bookings/${a}/confirm`, { reference: 'SU-4417' })).status).toBe(200)
     expect((await rows('SELECT state, external_ref FROM spaces_bookings WHERE id = ?', a))[0]).toEqual({ state: 'confirmed', external_ref: 'SU-4417' })
+    // An outside room's confirm is no plain one: the booker is told at once, and there is no Undo.
+    expect(await told('spaces.request-confirmed', a)).toHaveLength(1)
+    expect(code(await req(boss, 'POST', `/api/spaces/bookings/${a}/undo-confirm`, {}))).toBe('spaces.booking.not-undoable')
     expect((await rows('SELECT kind FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', a)).map(e => e.kind)).toEqual(['requested', 'external-placed', 'confirmed'])
   })
 })
@@ -145,6 +186,7 @@ describe('messages (A5, A6, SP-27, SP-31)', () => {
     const a = await request(who, r.id, p, at(70), at(71))
     await deliver()
     expect((await told('spaces.request-new', a)).map(n => n.account_id)).toContain(approver)
+    expect(new Set(await linkOf('spaces.request-new', a))).toEqual(new Set([`/members/spaces/bookings/${a}`]))
     setClock(at(70, 30))
     await inContext(async () => {
       const unit = createUnit()

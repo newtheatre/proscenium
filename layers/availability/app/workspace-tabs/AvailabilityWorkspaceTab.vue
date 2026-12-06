@@ -32,7 +32,6 @@ const line = (pieces: Tab['days'][number]['pieces']) => pieces.map(p => [times(p
         >
           <RecordList
             :label="t('availability.production-tab.asked')"
-            flush
           >
             <RecordListItem
               v-for="r in d.requests"

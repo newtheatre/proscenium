@@ -104,7 +104,6 @@ async function keep(i: Unfulfilled) {
             :description="t('payments.screens.attention.unknown-help')"
           >
             <RecordList
-              flush
               :label="t('payments.screens.attention.unknown-title')"
             >
               <RecordListItem
@@ -182,7 +181,6 @@ async function keep(i: Unfulfilled) {
             :description="t('payments.screens.attention.unfulfilled-help')"
           >
             <RecordList
-              flush
               :label="t('payments.screens.attention.unfulfilled-title')"
             >
               <RecordListItem
@@ -210,7 +208,6 @@ async function keep(i: Unfulfilled) {
             :description="t('payments.screens.attention.awaiting-count-help')"
           >
             <RecordList
-              flush
               :label="t('payments.screens.attention.awaiting-count-title')"
             >
               <RecordListItem
@@ -245,7 +242,6 @@ async function keep(i: Unfulfilled) {
               />
             </template>
             <RecordList
-              flush
               :label="t('payments.screens.attention.waiting-refunds-title')"
             >
               <RecordListItem
@@ -263,7 +259,6 @@ async function keep(i: Unfulfilled) {
             :description="t('payments.screens.attention.failed-refunds-help')"
           >
             <RecordList
-              flush
               :label="t('payments.screens.attention.failed-refunds-title')"
             >
               <PaymentsFailedRefund

@@ -244,7 +244,6 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
         >
           <RecordList
             :label="t('budgets.screens.budget.funds')"
-            flush
           >
             <RecordListItem
               v-for="s in data.subBudgets"

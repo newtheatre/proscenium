@@ -33,3 +33,12 @@ What was built differs from, or adds to, the parts above in the ways listed here
 - **Figures link to their source.** A figure whose contribution answers with `to` is a link covering its whole tile, named "{label}: {value}" for a screen reader, with an arrow beside the label. Box office's In, Unpaid and Inside lead to the door; the bar's takings to its sales.
 - **"Mark arrived" is soft.** On People each waiting person's "Mark arrived" keeps its full live-mode size in the soft style, so a list of ten is not ten solid buttons and the "not arrived" flags stand out.
 - **A crew call's refusal sits above its tabs.** A refused Open, Close or Archive (and a refused save on Details or Questions) shows in the record's notice band, whichever tab is open; the primary button spins while the move is sent. The Details tab is its own component, `FrontOfHouseCrewCallDetails`.
+
+## Set-wise bulk routes (ui-review proposal, approved 6 December 2026)
+
+The three bulk acts that the browser used to send one request at a time each send one request now, committed in one unit: either everything is written or nothing is, and volunteers hear about a publish once.
+
+- **Publish for ticked performances** (Rota). `POST /api/front-of-house/performances/publish` with `{ performanceIds }` (at most 60, as for applying a template) publishes every draft shift of those performances, read in one statement, and answers `{ published, performances }`, counting the performances that had drafts. A performance with none is passed over.
+- **Apply a template across venues** (the grid). `POST /api/front-of-house/batches/bulk` with the template, title, call and end times, crew call and sign-up, and `venues: [{ venueId, spaceId?, days }]` (each venue once, at most 20) makes a batch per venue. The batches are one set and their shifts another. It answers `{ batches: [{ batchId, venueId, shiftIds }], made }`. A refused venue (a space in another venue, a venue named twice as `front-of-house.batch.venues`) refuses the lot.
+- **Add a shift in each cell** (the grid). `POST /api/front-of-house/shifts/bulk` with the title, places, sign-up, briefing and crew call they share, and `shifts: [{ venueId?, dutyId, callAt, endsAt }]` (at most 200), adds them as one set and answers `{ shiftIds }`. An archived duty or a shift ending before its call refuses the lot.
+- **The old routes stay.** `POST /performances/{id}/shifts/publish`, `POST /batches` and `POST /shifts` answer as before; `POST /batches` now goes through the same code as the bulk route with one venue.

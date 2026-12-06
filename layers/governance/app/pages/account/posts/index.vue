@@ -53,7 +53,7 @@ function resign(term: MyTerm) {
         :description="t('governance.mine.handovers-help')"
         class="mb-6"
       >
-        <RecordList flush>
+        <RecordList>
           <RecordListItem
             v-for="h in data.handovers"
             :key="h.id"
