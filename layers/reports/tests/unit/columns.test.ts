@@ -1,6 +1,7 @@
-// REP-33: moving a column in the builder keeps every formula pointing at the same figures.
+// REP-33: moving a column in the builder keeps every formula pointing at the same figures; REP-12:
+// switching a report's kind names what it clears before it clears it.
 import { describe, expect, it } from 'vitest'
-import { moveColumn } from '../../shared/columns'
+import { kindSwitchClears, moveColumn } from '../../shared/columns'
 
 const columns = [
   { measure: 'bar.takings' },
@@ -31,5 +32,20 @@ describe('moveColumn', () => {
     expect(moveColumn(columns, keys, 0, -1)).toBeNull()
     expect(moveColumn(columns, keys, 2, 3)).toBeNull()
     expect(moveColumn(columns, keys, 1, 1)).toBeNull()
+  })
+})
+
+describe('kindSwitchClears', () => {
+  const bare = { columns: [], rowsBy: null, acrossBy: null, filter: null, chart: null, shareRole: null }
+
+  it('has nothing to ask about without columns, whatever else is set', () => {
+    expect(kindSwitchClears(bare)).toEqual([])
+    expect(kindSwitchClears({ ...bare, chart: 'bar', shareRole: 'role_committee' })).toEqual([])
+  })
+
+  it('names the columns and only the other parts that are set, in the builder\'s order', () => {
+    expect(kindSwitchClears({ ...bare, columns })).toEqual(['columns'])
+    expect(kindSwitchClears({ ...bare, columns, shareRole: 'role_committee', acrossBy: 'month' })).toEqual(['columns', 'layout', 'sharing'])
+    expect(kindSwitchClears({ columns, rowsBy: 'production', acrossBy: null, filter: { key: 'venue', values: ['v1'] }, chart: 'line', shareRole: 'role_committee' })).toEqual(['columns', 'layout', 'filter', 'chart', 'sharing'])
   })
 })
