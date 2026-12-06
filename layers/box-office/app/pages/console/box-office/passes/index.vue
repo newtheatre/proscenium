@@ -3,8 +3,7 @@
 <script setup lang="ts">
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
-const { offer } = useUndo()
+const { act } = useUndo()
 const { money } = await useMoney()
 const { day } = useDates()
 const { data, status, error, refresh } = await useAPI<PassTypeListing>('/api/box-office/pass-types', { key: 'box-office:pass-types' })
@@ -30,25 +29,17 @@ function describe(p: PassTypeRow) {
 // A pass's prices sit at the row's end, as figures do.
 const pricesOf = (p: PassTypeRow) => p.prices.filter(price => price.active).map(price => t('box-office.passes.words.price', { name: price.name, amount: money(price.amountMinor) })).join(', ')
 
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const refusal = ref<RefusalView | null>(null)
 interface PassState { active?: boolean, onSale?: boolean }
 const post = (id: string, body: PassState) => $api(`/api/box-office/pass-types/${encodeURIComponent(id)}/state`, { method: 'POST', body })
 // Sets a pass's state, then says so with an Undo that sets it back.
-async function setState(p: PassTypeRow, change: PassState, done: string) {
-  refusal.value = null
-  const back = Object.fromEntries(Object.entries(change).map(([k, on]) => [k, !on]))
-  try {
-    await post(p.id, change)
-    await refresh()
-    offer(done, async () => {
-      await post(p.id, back)
-      await refresh()
-    })
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
+const setState = (p: PassTypeRow, change: PassState, done: string) => act({
+  run: () => post(p.id, change),
+  undo: () => post(p.id, Object.fromEntries(Object.entries(change).map(([k, on]) => [k, !on]))),
+  done,
+  refresh,
+  refused: refusal,
+})
 const setActive = (p: PassTypeRow, on: boolean) => setState(p, { active: on }, t(on ? 'box-office.passes.restored' : 'box-office.passes.retired', { name: p.name }))
 const setOnSale = (p: PassTypeRow, on: boolean) => setState(p, { onSale: on }, t(on ? 'box-office.passes.on-sale' : 'box-office.passes.off-sale', { name: p.name }))
 const holdersOf = ref<PassTypeRow | null>(null)
