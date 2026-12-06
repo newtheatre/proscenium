@@ -238,7 +238,6 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
                     <UCheckbox
                       :model-value="choices.must.includes(p.id)"
                       :label="p.name || t('availability.sent.former')"
-                      :description="t('availability.find.must')"
                       @update:model-value="f.toggleMust(p.id)"
                     />
                   </li>

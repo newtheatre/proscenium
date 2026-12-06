@@ -7,9 +7,6 @@ import type { PollSlot, PollView } from '../../../composables/usePolls'
 
 const route = useRoute()
 const { t } = useT()
-const { $api } = useNuxtApp()
-const toast = useToast()
-const { toRefusal, phrase } = useRefusal()
 const { confirm } = useConfirm()
 const words = usePollWords()
 
@@ -42,17 +39,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
   ...(data.value?.slots ?? []).map(s => ({ id: s.id, header: words.when(s) })),
 ])
 
-async function act(path: string, body: object, done: string) {
-  try {
-    await $api(`/api/availability/polls/${id.value}/${path}`, { method: 'POST', body })
-    toast.add({ title: done, color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: phrase(refusal.reason) ?? t('availability.mine.failed'), description: phrase(refusal.remedy), color: 'error' })
-  }
-}
+const act = useAvailabilityAct(() => `/api/availability/polls/${id.value}`, refresh)
 async function decide(s: PollSlot) {
   if (!await confirm({ verb: t('availability.poll.decide'), thing: words.when(s), consequence: t('availability.poll.decide-help') })) return
   await act('decide', { slotId: s.id }, t('availability.poll.decided-done'))

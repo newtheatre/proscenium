@@ -14,15 +14,15 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
 </script>
 
 <template>
-  <DataBoundary
-    :data="data"
-    :status="status"
-    :error="error"
-    @retry="refresh"
+  <PageFrame
+    :title="t('rehearsals.navigation.mine.label')"
+    width="reading"
   >
-    <PageFrame
-      :title="t('rehearsals.navigation.mine.label')"
-      width="reading"
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh"
     >
       <div class="space-y-6">
         <RefusalNotice :refusal="refusal" />
@@ -59,9 +59,14 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
               :name="mine.name(c)"
               :description="line(c)"
               :muted="c.state === 'cancelled'"
-              :class="c.state === 'cancelled' && 'line-through'"
               align="start"
             >
+              <template
+                v-if="c.state === 'cancelled'"
+                #name
+              >
+                <span class="line-through">{{ mine.name(c) }}</span>
+              </template>
               <RehearsalsMyCallStatus :call="c" />
               <template #below>
                 <p
@@ -73,6 +78,7 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
                 <RehearsalsMyCallAnswer
                   :call="c"
                   :mine="mine"
+                  quiet
                   class="px-4 pb-3"
                 />
               </template>
@@ -91,6 +97,7 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
               v-for="c in past"
               :key="c.id"
               :to="`/account/rehearsals/${encodeURIComponent(c.id)}`"
+              icon="i-lucide-clapperboard"
               :name="mine.name(c)"
               :description="line(c)"
               muted
@@ -101,6 +108,6 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
           <CalendarFeedPanel />
         </PageSection>
       </div>
-    </PageFrame>
-  </DataBoundary>
+    </DataBoundary>
+  </PageFrame>
 </template>

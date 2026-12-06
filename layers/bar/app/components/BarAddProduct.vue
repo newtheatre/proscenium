@@ -1,18 +1,12 @@
 <!-- Add a product (Bar specification, tab 10, approved 17 November): two steps in one window, as Add a
      run. First the kind of product, as large tiles of presets; opened from a category with a usual
      preset (its own or its parent's), it starts straight on the second step. Then one form: name,
-     category, a row per size with its Standard price, the
-     choices it asks, and its age check. The footer saves the product (and starts another, or closes,
-     leaving the list in view), or the rows and choices as a preset for next time. The theatre's own presets can be renamed or deleted from their tiles. -->
+     category, a row per size with its Standard price, the choices it asks, and its age check. The
+     footer saves the product (and starts another, or closes, leaving the list in view), or the rows
+     and choices as a preset for next time. -->
 <script setup lang="ts">
-import { presetInput, presetPatch, setupInput } from '../../server/input'
-
-interface PresetSize { name: string, measure: string | null }
-interface Preset { id: string, builtIn: boolean, name: string | null, sizes: PresetSize[], groupIds: string[], groupNames: string[], ageRestricted: boolean | null, mixer: boolean }
-interface Category { id: string, name: string, parentId: string | null, ageRestricted: boolean, usualPreset: string | null, active: boolean }
-interface List { id: string, name: string, standard: boolean, active: boolean }
-interface Group { id: string, name: string, active: boolean }
-type Age = 'category' | 'yes' | 'no'
+import type { AddCategory as Category, AddForm, AddGroup as Group, AddList as List, Preset } from '../composables/useBarAddProduct'
+import { setupInput } from '../../server/input'
 
 // categoryId: the category it was opened from, whose usual preset (or its parent's) it starts on.
 const props = defineProps<{ categories: Category[], lists: List[], categoryId?: string }>()
@@ -31,15 +25,12 @@ const groups = ref<Group[]>([])
 const step = ref<1 | 2>(1)
 const preset = ref<Preset | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const form = ref({ name: '', categoryId: '', age: 'category' as Age, sizes: [] as { name: string, amountMinor: number | null }[], groupIds: [] as string[], mixer: false })
+const form = ref<AddForm>({ name: '', categoryId: '', age: 'category', sizes: [], groupIds: [], mixer: false })
 const formEl = useFormRef('formEl')
 // Whether somebody chose the age check here, so a change of category no longer moves it.
 const ageTouched = ref(false)
 
-const presetName = (p: Preset) => p.builtIn ? t(`bar.presets.${p.id.slice('builtin:'.length)}.name`) : p.name!
-const presetHint = (p: Preset) => p.builtIn ? t(`bar.presets.${p.id.slice('builtin:'.length)}.description`) : p.sizes.map(s => s.name).join(', ')
-const builtIns = computed(() => presets.value.filter(p => p.builtIn))
-const own = computed(() => presets.value.filter(p => !p.builtIn))
+const { presetName } = useBarPresetWords()
 const categoryItems = computed(() => props.categories.filter(c => c.active).map(c => ({ value: c.id, label: c.name })))
 const groupItems = computed(() => groups.value.filter(g => g.active).map(g => ({ value: g.id, label: g.name })))
 const category = computed(() => props.categories.find(c => c.id === form.value.categoryId))
@@ -51,17 +42,7 @@ const ageItems = computed(() => [
   { value: 'no', label: answer(false) },
 ])
 
-/** A category's usual preset, or its parent's when it has none of its own. */
-function usualOf(c: Category | undefined): string | null {
-  if (!c) return null
-  return c.usualPreset ?? props.categories.find(p => p.id === c.parentId)?.usualPreset ?? null
-}
-/** The preset's age check where it differs from the category's; otherwise the product follows the category. */
-function ageFor(p: Preset | null): Age {
-  if (!p || p.ageRestricted === null) return 'category'
-  if (category.value && p.ageRestricted === category.value.ageRestricted) return 'category'
-  return p.ageRestricted ? 'yes' : 'no'
-}
+const ageFor = (p: Preset | null) => ageChoice(p, category.value)
 
 // usual: whether a category's usual preset opens straight on the form (not when adding another).
 async function start(categoryId?: string, usual = true) {
@@ -77,7 +58,7 @@ async function start(categoryId?: string, usual = true) {
   // From the page's own button: no category yet, and always the kinds of product first.
   form.value = { name: '', categoryId: categoryId ?? '', age: 'category', sizes: [], groupIds: [], mixer: false }
   preset.value = null
-  const opening = usual && categoryId ? presets.value.find(x => x.id === usualOf(category.value)) : undefined
+  const opening = usual && categoryId ? presets.value.find(x => x.id === usualPresetOf(props.categories, category.value)) : undefined
   if (opening) choose(opening)
   else step.value = 1
 }
@@ -99,13 +80,6 @@ watch(() => form.value.categoryId, () => {
   if (!ageTouched.value) form.value.age = ageFor(preset.value)
 })
 
-function addRow() {
-  form.value.sizes.push({ name: '', amountMinor: null })
-}
-function removeRow(i: number) {
-  form.value.sizes.splice(i, 1)
-}
-
 // A size left without a Standard price cannot be sold. Say so beside it, and add only once confirmed.
 const unpriced = computed(() => form.value.sizes.filter(s => s.amountMinor === null && s.name.trim()))
 const confirmUnpriced = ref(false)
@@ -115,7 +89,7 @@ watch(() => unpriced.value.map(s => s.name).join(), () => {
 
 const body = () => {
   const f = form.value
-  return { categoryId: f.categoryId, name: f.name, ageRestricted: f.age === 'category' ? null : f.age === 'yes', sizes: f.sizes.map(s => ({ name: s.name, amountMinor: s.amountMinor })), groupIds: f.groupIds, mixer: f.mixer }
+  return { categoryId: f.categoryId, name: f.name, ageRestricted: ageRestrictedOf(f.age), sizes: f.sizes.map(s => ({ name: s.name, amountMinor: s.amountMinor })), groupIds: f.groupIds, mixer: f.mixer }
 }
 const validate = () => bodyErrors(setupInput, body())
 
@@ -145,58 +119,12 @@ async function add() {
   }
 }
 
-// Saving the rows, choices and overrides as a preset: never the name or the prices. The same window
-// renames one of the theatre's own (id set).
+// The preset window: saving the form as a new preset, or renaming one of the theatre's own (id set).
 const saving = ref<{ id: string | null, name: string } | null>(null)
-const saveRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const saveEl = useFormRef('saveEl')
-const measureOf = (name: string) => preset.value?.sizes.find(s => s.name === name)?.measure ?? null
-const presetBody = () => {
-  const f = form.value
-  return { name: saving.value!.name, sizes: f.sizes.map(s => ({ name: s.name, measure: measureOf(s.name) })), groupIds: f.groupIds, ageRestricted: f.age === 'category' ? null : f.age === 'yes', mixer: f.mixer }
-}
-// The sizes' problems belong to the rows behind this window: one line here says what to fix there.
-function validatePreset(): FieldError[] {
-  if (saving.value?.id) return bodyErrors(presetPatch, { name: saving.value.name })
-  const errors = bodyErrors(presetInput, presetBody())
-  const rows = errors.filter(e => e.name.startsWith('sizes'))
-  return [...errors.filter(e => !e.name.startsWith('sizes')), ...(rows.length ? [{ name: 'sizes', message: t('bar.screens.add-product.preset-sizes-invalid') }] : [])]
-}
-function newPreset() {
-  saveRefusal.value = null
-  saving.value = { id: null, name: '' }
-}
-function renamePreset(p: Preset) {
-  saveRefusal.value = null
-  saving.value = { id: p.id, name: p.name ?? '' }
-}
+const newPreset = () => { saving.value = { id: null, name: '' } }
+const renamePreset = (p: Preset) => { saving.value = { id: p.id, name: p.name ?? '' } }
 async function reloadPresets() {
   presets.value = (await $api<{ presets: Preset[] }>('/api/bar/presets')).presets
-}
-async function savePreset() {
-  const s = saving.value!
-  saveRefusal.value = null
-  try {
-    if (s.id) {
-      const id = s.id
-      const before = presets.value.find(p => p.id === id)?.name ?? ''
-      await $api(`/api/bar/presets/${id}` as string, { method: 'PATCH', body: { name: s.name } })
-      offer(t('bar.screens.add-product.preset-renamed', { name: s.name }), async () => {
-        await $api(`/api/bar/presets/${id}` as string, { method: 'PATCH', body: { name: before } })
-        await reloadPresets()
-      })
-    }
-    else {
-      await $api('/api/bar/presets', { method: 'POST', body: presetBody() })
-      toast.add({ title: t('bar.screens.add-product.preset-saved'), color: 'success' })
-    }
-    saving.value = null
-    await reloadPresets()
-  }
-  catch (e) {
-    saveRefusal.value = toRefusal(e)
-    saveEl.value?.setErrors(fieldErrors(saveRefusal.value))
-  }
 }
 // Deleting one of the theatre's own presets. Undo brings it back, and makes it the usual preset again
 // of the categories that had it.
@@ -227,57 +155,13 @@ async function deletePreset(p: Preset) {
     :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>
-      <div
+      <BarAddProductPresets
         v-if="step === 1"
-        class="space-y-4"
-      >
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <UButton
-            v-for="p in builtIns"
-            :key="p.id"
-            color="neutral"
-            variant="outline"
-            class="h-auto flex-col items-start gap-0.5 p-3 text-start"
-            @click="choose(p)"
-          >
-            <span class="font-semibold">{{ presetName(p) }}</span>
-            <span class="text-sm font-normal text-muted">{{ presetHint(p) }}</span>
-          </UButton>
-        </div>
-        <div
-          v-if="own.length"
-          class="space-y-2"
-        >
-          <p class="text-sm font-medium">
-            {{ t('bar.screens.add-product.your-presets') }}
-          </p>
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div
-              v-for="p in own"
-              :key="p.id"
-              class="relative"
-            >
-              <UButton
-                color="neutral"
-                variant="outline"
-                class="h-full w-full flex-col items-start gap-0.5 p-3 pe-10 text-start"
-                @click="choose(p)"
-              >
-                <span class="font-semibold">{{ presetName(p) }}</span>
-                <span class="text-sm font-normal text-muted">{{ presetHint(p) }}</span>
-              </UButton>
-              <RowActions
-                class="absolute end-1 top-1"
-                :label="t('bar.screens.add-product.preset-actions', { name: presetName(p) })"
-                :items="[
-                  { label: t('bar.screens.add-product.rename-preset'), icon: 'i-lucide-pencil', onSelect: () => renamePreset(p) },
-                  { label: t('bar.screens.add-product.delete-preset'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => deletePreset(p) },
-                ]"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+        :presets="presets"
+        @choose="choose"
+        @rename="renamePreset"
+        @delete="deletePreset"
+      />
 
       <UForm
         v-else
@@ -325,47 +209,11 @@ async function deletePreset(p: Preset) {
           :help="t('bar.screens.add-product.sizes-help')"
           name="sizes"
         >
-          <div class="space-y-2">
-            <div
-              v-for="(s, i) in form.sizes"
-              :key="i"
-              class="grid grid-cols-[1fr_1fr_auto] items-start gap-2"
-            >
-              <UFormField :name="`sizes.${i}.name`">
-                <UInput
-                  v-model="s.name"
-                  :aria-label="t('bar.screens.add-product.size-name', { n: i + 1 })"
-                  :placeholder="t('bar.screens.product.size-name')"
-                />
-              </UFormField>
-              <UFormField :name="`sizes.${i}.amountMinor`">
-                <FieldMoney
-                  v-model="s.amountMinor"
-                  :aria-label="t('bar.screens.add-product.size-price', { n: i + 1 })"
-                />
-                <p
-                  v-if="confirmUnpriced && s.amountMinor === null && s.name.trim()"
-                  class="mt-1 text-xs text-warning"
-                >
-                  {{ t('bar.screens.add-product.unpriced', { size: s.name, list: standardName }) }}
-                </p>
-              </UFormField>
-              <IconButton
-                icon="i-lucide-x"
-                :label="t('bar.screens.add-product.remove-size', { n: i + 1 })"
-                :disabled="form.sizes.length === 1"
-                @click="removeRow(i)"
-              />
-            </div>
-            <UButton
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-plus"
-              :label="t('bar.screens.product.add-size')"
-              :disabled="form.sizes.length >= 8"
-              @click="addRow"
-            />
-          </div>
+          <BarAddProductSizes
+            v-model:sizes="form.sizes"
+            :confirm-unpriced="confirmUnpriced"
+            :standard-name="standardName"
+          />
         </UFormField>
         <UFormField
           v-if="groupItems.length"
@@ -440,45 +288,11 @@ async function deletePreset(p: Preset) {
     </template>
   </UModal>
 
-  <UModal
-    :open="!!saving"
-    :title="saving?.id ? t('bar.screens.add-product.rename-preset') : t('bar.screens.add-product.save-preset')"
-    :description="saving?.id ? undefined : t('bar.screens.add-product.save-preset-help')"
-    @update:open="v => { if (!v) saving = null }"
-  >
-    <template #body>
-      <UForm
-        v-if="saving"
-        id="bar-save-preset"
-        ref="saveEl"
-        :state="saving"
-        :validate="validatePreset"
-        class="space-y-4"
-        novalidate
-        @submit="savePreset"
-      >
-        <RefusalNotice :refusal="saveRefusal" />
-        <UFormField
-          :label="t('bar.screens.add-product.preset-name')"
-          name="name"
-          required
-        >
-          <UInput
-            v-model="saving.name"
-            maxlength="80"
-            :placeholder="t('bar.screens.add-product.preset-name-placeholder')"
-          />
-        </UFormField>
-        <UFormField name="sizes" />
-      </UForm>
-    </template>
-    <template #footer>
-      <UButton
-        type="submit"
-        form="bar-save-preset"
-        :loading="saveEl?.loading"
-        :label="t('bar.screens.save')"
-      />
-    </template>
-  </UModal>
+  <BarAddProductSavePreset
+    v-model:saving="saving"
+    :form="form"
+    :preset="preset"
+    :presets="presets"
+    :reload="reloadPresets"
+  />
 </template>

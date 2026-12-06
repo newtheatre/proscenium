@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import type { ColumnEdit } from './ReportColumnDialog.vue'
 import { PAGE_BREAKDOWNS, isPageBreakdown, type PeriodRule, type ScopeKind } from '../../shared/reports'
+import { moveColumn } from '../../shared/columns'
 
 export interface BuilderColumn { measure?: string, formula?: string, label?: string }
 export interface BuilderForm {
@@ -55,27 +56,6 @@ const shared = (pick: (f: Figure) => string[]) => {
 const rowKeys = computed(() => [{ value: 'none', label: t('reports.by.none') }, ...shared(f => f.by).map(k => ({ value: k, label: nameOf(k) }))])
 const acrossKeys = computed(() => [{ value: 'none', label: t('reports.builder.across-none') }, ...shared(f => f.by).filter(k => (PAGE_BREAKDOWNS as readonly string[]).includes(k) && k !== form.rowsBy).map(k => ({ value: k, label: nameOf(k) }))])
 const filterKeys = computed(() => [{ value: 'none', label: t('reports.builder.filter-none') }, ...shared(f => f.filters).map(k => ({ value: k, label: nameOf(k) }))])
-const rowsBy = computed({ get: () => form.rowsBy ?? 'none', set: v => form.rowsBy = v === 'none' ? null : v })
-const acrossBy = computed({ get: () => form.acrossBy ?? 'none', set: v => form.acrossBy = v === 'none' ? null : v })
-const filterKey = computed({
-  get: () => form.filter?.key ?? 'none',
-  set: v => form.filter = v === 'none' ? null : { key: v, values: [] },
-})
-const filterIsRecord = computed(() => !!form.filter && isPageBreakdown(form.filter.key) && form.filter.key !== 'day' && form.filter.key !== 'month')
-const filterRecord = computed({
-  get: () => form.filter?.values[0] ?? null,
-  set: (v) => { if (form.filter) form.filter.values = v ? [v] : [] },
-})
-const { data: filterValues } = useAPI<{ values: { value: string, label: string }[] }>(() => `/api/reports/keys/${form.filter?.key ?? 'none'}/values`, {
-  key: computed(() => `reports:key-values:${form.filter?.key ?? ''}`),
-  immediate: false,
-  watch: [() => form.filter?.key],
-  default: () => ({ values: [] }),
-})
-watch(() => form.filter?.key, (key) => { if (key && !isPageBreakdown(key)) void refreshNuxtData(`reports:key-values:${key}`) }, { immediate: true })
-
-const chartItems = computed(() => [{ value: 'none', label: t('reports.builder.chart-none') }, { value: 'bar', label: t('reports.builder.chart-bar') }, { value: 'line', label: t('reports.builder.chart-line') }])
-const chart = computed({ get: () => form.chart ?? 'none', set: v => form.chart = v === 'none' ? null : v as 'bar' | 'line' })
 const kindItems = computed(() => [{ value: 'figures', label: t('reports.builder.kind-figures') }, { value: 'people', label: t('reports.builder.kind-people') }])
 // A people report has none of the builder's extras (P3, P8), and its figures come from another list.
 watch(() => form.kind, () => {
@@ -91,16 +71,11 @@ watch(() => form.scopeKind, (kind) => {
 const columnName = (c: BuilderColumn) => c.measure ? (figures.value.get(c.measure) ? t(figures.value.get(c.measure)!.label) : t('reports.figure-gone')) : c.label ?? ''
 const columnLine = (c: BuilderColumn) => c.formula ? `= ${c.formula}` : t('reports.builder.figure-line', { module: t(`${figures.value.get(c.measure ?? '')?.module ?? 'reports'}.module.name`) })
 
-// Formulas name columns by place, so moving one renumbers every formula that names it.
 function move(from: number, to: number) {
-  if (to < 0 || to >= form.columns.length || from === to) return
-  const order = form.columns.map((_, i) => i)
-  const [moved] = order.splice(from, 1)
-  order.splice(to, 0, moved!)
-  const place = new Map(order.map((old, now) => [old, now]))
-  const renumber = (text: string) => text.replace(/[Cc](\d+)/g, (whole, n: string) => place.has(Number(n) - 1) ? `C${place.get(Number(n) - 1)! + 1}` : whole)
-  form.columns = order.map(i => ({ ...form.columns[i]!, ...(form.columns[i]!.formula ? { formula: renumber(form.columns[i]!.formula!) } : {}) }))
-  keys.value = order.map(i => keys.value[i]!)
+  const moved = moveColumn(form.columns, keys.value, from, to)
+  if (!moved) return
+  form.columns = moved.columns
+  keys.value = moved.keys
 }
 const onReorder = ({ id, from, to }: { id: string, from: number, to: number }) => { if (keys.value[from] === id) move(from, to) }
 function onHandleKey(event: KeyboardEvent, i: number) {
@@ -256,72 +231,17 @@ async function save() {
         />
       </PageSection>
 
-      <PageSection :title="t('reports.builder.layout')">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField
-            :label="t('reports.builder.rows-by')"
-            name="rowsBy"
-          >
-            <USelect
-              v-model="rowsBy"
-              :items="rowKeys"
-            />
-          </UFormField>
-          <UFormField
-            v-if="!people"
-            :label="t('reports.builder.across-by')"
-            :help="t('reports.builder.across-by-help')"
-            name="acrossBy"
-          >
-            <USelect
-              v-model="acrossBy"
-              :items="acrossKeys"
-            />
-          </UFormField>
-          <UFormField
-            v-if="!people"
-            :label="t('reports.builder.filter')"
-            name="filter"
-          >
-            <USelect
-              v-model="filterKey"
-              :items="filterKeys"
-            />
-          </UFormField>
-          <UFormField
-            v-if="!people && form.filter && filterIsRecord"
-            :label="nameOf(form.filter.key)"
-            name="filter.values"
-          >
-            <FieldRecord
-              v-model="filterRecord"
-              :record="`core.${form.filter.key}`"
-            />
-          </UFormField>
-          <UFormField
-            v-else-if="!people && form.filter"
-            :label="t('reports.builder.filter-values', { key: nameOf(form.filter.key).toLowerCase() })"
-            name="filter.values"
-          >
-            <USelectMenu
-              v-model="form.filter.values"
-              :items="filterValues?.values ?? []"
-              value-key="value"
-              multiple
-            />
-          </UFormField>
-          <UFormField
-            v-if="!people"
-            :label="t('reports.builder.chart')"
-            name="chart"
-          >
-            <USelect
-              v-model="chart"
-              :items="chartItems"
-            />
-          </UFormField>
-        </div>
-      </PageSection>
+      <ReportLayoutFields
+        v-model:rows-by="form.rowsBy"
+        v-model:across-by="form.acrossBy"
+        v-model:filter="form.filter"
+        v-model:chart="form.chart"
+        :people="people"
+        :row-keys="rowKeys"
+        :across-keys="acrossKeys"
+        :filter-keys="filterKeys"
+        :name-of="nameOf"
+      />
 
       <ReportQuestionFields
         v-model:scope-kind="form.scopeKind"
@@ -332,17 +252,18 @@ async function save() {
         :roles="roles?.roles ?? []"
       />
 
-      <div class="flex gap-2">
-        <UButton
-          type="submit"
-          :loading="saving"
-          :label="t(id ? 'reports.builder.save-changes' : 'reports.builder.save')"
-        />
+      <!-- A long form: its buttons stay in view at the foot as it scrolls. -->
+      <div class="sticky-bar flex justify-end gap-2">
         <UButton
           color="neutral"
           variant="ghost"
           :to="id ? `/console/reports/${id}` : '/console/reports'"
           :label="t('reports.builder.cancel')"
+        />
+        <UButton
+          type="submit"
+          :loading="saving"
+          :label="t(id ? 'reports.builder.save-changes' : 'reports.builder.save')"
         />
       </div>
     </UForm>

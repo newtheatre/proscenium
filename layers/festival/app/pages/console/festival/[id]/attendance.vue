@@ -6,12 +6,12 @@ import { BREAKDOWNS, type AttendanceView } from '../../../../../shared/attendanc
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
-const { dayNamed } = useDates()
+const { dayNamed, language } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<AttendanceView>(() => `/api/festival/attendance/${encodeURIComponent(id.value)}`, { key: `festival:attendance:${id.value}` })
 const actions = computed(() => [{ label: t('festival.attendance.download'), icon: 'i-lucide-download', to: `/api/festival/attendance/${encodeURIComponent(id.value)}/download`, external: true }])
-const figure = (n: number | null) => n === null ? '–' : n.toLocaleString('en-GB')
+const figure = (n: number | null) => n === null ? '–' : n.toLocaleString(language.value)
 const facts = computed(() => data.value
   ? [
       { label: t('festival.attendance.admitted'), value: figure(data.value.total.admitted) },

@@ -67,6 +67,7 @@ async function end() {
           icon="i-lucide-circle-stop"
           color="neutral"
           variant="outline"
+          loading-auto
           @click="end"
         />
         <UButton

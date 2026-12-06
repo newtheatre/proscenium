@@ -10,21 +10,25 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const { toRefusal } = useRefusal()
+const { confirm } = useConfirm()
 const { upload } = useDescribedUpload()
 const form = reactive<{ file: File | null, altText: string }>({ file: null, altText: '' })
 const busy = ref(false)
+const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const base = computed(() => `/api/festival/festivals/${props.festival.id}/map`)
 
 async function run(fn: () => Promise<unknown>, done: string) {
   busy.value = true
+  refusal.value = null
   try {
     await fn()
-    toast.add({ title: done })
+    toast.add({ title: done, color: 'success' })
     Object.assign(form, { file: null, altText: '' })
     emit('saved')
   }
   catch (e) {
-    toast.add({ title: e instanceof Error && !('data' in e) ? e.message : toRefusal(e).reason, color: 'error' })
+    // An upload that fails before reaching the server throws a plain Error whose message says why.
+    refusal.value = e instanceof Error && !('data' in e) ? { ...toRefusal(e), reason: e.message } : toRefusal(e)
   }
   finally {
     busy.value = false
@@ -34,11 +38,15 @@ const use = () => run(async () => {
   const id = await upload('festival.map', props.festival.id, form.file!, form.altText.trim())
   await $api(base.value, { method: 'PUT', body: { fileId: id } })
 }, t('festival.map.used'))
-const remove = () => run(() => $api(base.value, { method: 'DELETE' }), t('festival.map.removed'))
+async function remove() {
+  if (!await confirm({ verb: t('festival.map.remove-verb'), thing: t('festival.map.the-map', { name: props.festival.season.name }), consequence: t('festival.map.remove-consequence'), button: t('festival.map.remove') })) return
+  await run(() => $api(base.value, { method: 'DELETE' }), t('festival.map.removed'))
+}
 </script>
 
 <template>
   <div class="space-y-4">
+    <RefusalNotice :refusal="refusal" />
     <FestivalMapImage
       v-if="festival.map"
       :map="festival.map"
