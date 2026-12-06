@@ -68,7 +68,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.mine.competencies')"
-              flush
             >
               <RecordListItem
                 v-for="c in held.competencies"
@@ -111,7 +110,6 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           >
             <RecordList
               :label="t('training.mine.evidence')"
-              flush
             >
               <RecordListItem
                 v-for="e in sent.evidence"

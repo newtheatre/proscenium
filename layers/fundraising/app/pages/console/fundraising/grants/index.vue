@@ -48,7 +48,6 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
         >
           <RecordList
             :label="t('fundraising.grants.reports-due')"
-            flush
           >
             <RecordListItem
               v-for="r in data.reportsDue"
@@ -72,7 +71,6 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
         >
           <RecordList
             :label="t('fundraising.grants.deadlines')"
-            flush
           >
             <RecordListItem
               v-for="g in deadlines"
@@ -90,7 +88,6 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
         >
           <RecordList
             :label="t('fundraising.grants.applications')"
-            flush
           >
             <RecordListItem
               v-for="g in current"

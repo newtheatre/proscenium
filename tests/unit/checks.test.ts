@@ -265,7 +265,7 @@ describe('the interface check, read as a tree of tags', () => {
     expect(templateProblems('page.vue', source).map(p => p.line)).toEqual([7, 9])
   })
 
-  it('wants a list that fills a section flush, and a skeleton hidden from screen readers', async () => {
+  it('refuses flush on a list that is all of a section, which is flush already, and a skeleton screen readers read', async () => {
     const { templateProblems } = await import('../../scripts/checks/template')
     const source = [
       '<template>',
@@ -273,16 +273,16 @@ describe('the interface check, read as a tree of tags', () => {
       '    <template #actions>',
       '      <UButton label="Add" />',
       '    </template>',
-      '    <RecordList>',
+      '    <RecordList flush>',
       '      <RecordListItem name="One" />',
       '    </RecordList>',
       '  </PageSection>',
       '  <PageSection title="Flush">',
-      '    <SortableList flush />',
+      '    <SortableList :flush="wide" />',
       '  </PageSection>',
       '  <PageSection title="Two things">',
       '    <p>Intro</p>',
-      '    <RecordList />',
+      '    <RecordList flush />',
       '  </PageSection>',
       '  <USkeleton class="h-4" />',
       '  <div aria-hidden="true">',

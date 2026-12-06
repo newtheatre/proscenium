@@ -35,7 +35,6 @@ const { groups } = useFaultList(data)
           :description="t('inventory.faults.count', { count: g.faults.length })"
         >
           <RecordList
-            flush
             :label="g.name"
           >
             <RecordListItem

@@ -38,7 +38,6 @@ const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firs
           <PageSection :title="t('productions.mine.productions')">
             <RecordList
               :label="t('productions.navigation.mine.label')"
-              flush
             >
               <RecordListItem
                 v-for="p in d.productions"

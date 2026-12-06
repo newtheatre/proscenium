@@ -168,10 +168,11 @@ button in its `trailing` slot, which is drawn beside the link and never inside i
 link a fuller accessible name than its visible words; `align="start"` keeps what the row ends with level
 with the name when the description runs to several lines. A row with `@select` and no `to` is a
 button, for a list of choices on one screen (who holds a pass, which of several matches): it takes
-nothing interactive in its default slot, as a link does not. A RecordList that fills a PageSection is
-`flush`: no border of its own inside the card's. A flush list reaches the card's sides, and its top
-or bottom only where it is the first or last thing in the card, so a line or an alert above it keeps
-its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
+nothing interactive in its default slot, as a link does not. A RecordList (or SortableList) that is
+all of a PageSection is flush without saying so: the card is its frame, and it meets the card's edges.
+A list with words, an alert or a divider beside it in the card takes `flush` itself: it reaches the
+card's sides, and its top or bottom only where it is the first or last thing in the card, so a line or
+an alert above it keeps its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
 sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
 holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
@@ -194,7 +195,7 @@ which turns a dropped connection into a full-page "not found".
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
-`reorder({ id, from, to })` and the page reorders its own array. `flush` drops its frame when it fills a PageSection, as RecordList's does. Every slot of the item passes through, so a row
+`reorder({ id, from, to })` and the page reorders its own array. It is flush when it is all of a PageSection, and takes `flush` beside other content, as RecordList does. Every slot of the item passes through, so a row
 can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
 the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
 
@@ -220,7 +221,7 @@ hand-built bordered list, no native date or time input, no date formatted by han
 - a control (`UButton`, `RowActions`, `UCheckbox`, a link and the like) inside a `RecordListItem` or
   `SortableRow` that is itself a link or a button (`to` or `@select`), in its default, `leading`, `name`
   or `description` slot: put it in `#trailing`, which sits beside the row's link, or make the row plain;
-- a `RecordList` or `SortableList` that is a `PageSection`'s only content without `flush`;
+- `flush` on a `RecordList` or `SortableList` that is a `PageSection`'s only content (it is flush already);
 - a `USkeleton` with no `aria-hidden` on it or on what holds it: a screen reader would read out shapes.
 
 The last three read the template as a tree of tags (`scripts/checks/template.ts`).

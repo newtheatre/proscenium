@@ -41,7 +41,6 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
         >
           <RecordList
             :label="t('forms.screens.mine.reviews')"
-            flush
           >
             <RecordListItem
               v-for="r in data.reviews"
@@ -63,7 +62,6 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
         >
           <RecordList
             :label="t('forms.screens.mine.drafts')"
-            flush
           >
             <RecordListItem
               v-for="d in data.drafts"
@@ -85,7 +83,6 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
         >
           <RecordList
             :label="t('forms.screens.mine.sent')"
-            flush
           >
             <RecordListItem
               v-for="s in data.sent"

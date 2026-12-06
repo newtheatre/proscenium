@@ -180,7 +180,6 @@ const trail = computed(() => [{ label: t('box-office.navigation.orders.label'), 
             >
               <RecordList
                 :label="t('box-office.order.passes.title')"
-                flush
               >
                 <RecordListItem
                   v-for="p in d.passes"
@@ -212,7 +211,6 @@ const trail = computed(() => [{ label: t('box-office.navigation.orders.label'), 
             >
               <RecordList
                 :label="t('box-office.order.cancellations')"
-                flush
               >
                 <RecordListItem
                   v-for="c in d.cancellations"
