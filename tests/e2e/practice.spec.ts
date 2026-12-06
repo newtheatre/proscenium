@@ -61,6 +61,8 @@ test.describe('an administrator checking a practice', () => {
     // The list keeps its own banner, but nothing is running: no panel and no way out to offer.
     await expect(page.getByRole('status').getByRole('button', { name: 'Leave practice' })).toHaveCount(0)
     await expect(page.getByRole('status').getByRole('button', { name: 'Practice panel' })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Carry on' })).toHaveCount(0)
   })
 
   test('says why a practice ended, and starts it again', async ({ page }) => {

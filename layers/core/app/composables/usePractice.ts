@@ -128,6 +128,8 @@ export function usePracticeActions() {
       }
       forgetPracticeCopies()
       leaving.value = true
+      // The list is kept between visits, and it still says this practice is running.
+      clearNuxtData(LIST)
       await navigateTo(returnTo(), { replace: true })
       clearNuxtData(PANEL)
     },
