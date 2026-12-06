@@ -23,6 +23,8 @@ export interface Course {
   selfSignUp: boolean
   status: CourseState
   liveVersionId: string | null
+  /** The live version's length in minutes, if it gives one. */
+  durationMinutes: number | null
   createdAt: number
   updatedAt: number
 }
@@ -36,6 +38,7 @@ export interface Version {
   changeNote: string | null
   cutTo: number | null
   publishedAt: number | null
+  durationMinutes: number | null
 }
 
 export interface Step {
@@ -64,9 +67,10 @@ export interface Step {
 }
 
 const COURSE = `SELECT id, title, slug, summary, category_term_id AS categoryTermId, expires, valid_for AS validFor, self_sign_up AS selfSignUp,
-  status, live_version_id AS liveVersionId, created_at AS createdAt, updated_at AS updatedAt FROM training_courses`
+  status, live_version_id AS liveVersionId, (SELECT v.duration_minutes FROM training_course_versions v WHERE v.id = training_courses.live_version_id) AS durationMinutes,
+  created_at AS createdAt, updated_at AS updatedAt FROM training_courses`
 const VERSION = `SELECT id, course_id AS courseId, number, status, change_kind AS changeKind, change_note AS changeNote, cut_to AS cutTo,
-  published_at AS publishedAt FROM training_course_versions`
+  published_at AS publishedAt, duration_minutes AS durationMinutes FROM training_course_versions`
 const STEP = `SELECT id, version_id AS versionId, position, title, kind, needed_for AS neededFor, times_required AS timesRequired, guidance,
   material_url AS materialUrl, material_file_id AS materialFileId, evidence_expiry AS evidenceExpiry, evidence_file AS evidenceFile,
   form_id AS formId, form_version_id AS formVersionId, max_attempts AS maxAttempts, retry_after AS retryAfter, show_answers AS showAnswers,
@@ -199,7 +203,7 @@ export async function saveTrainerNotes(unit: UnitView, id: string, notes: string
  * there keeps what it carries from unless its kind or times required changed or the author says it
  * changed; a new step carries from nothing.
  */
-export async function saveSteps(unit: UnitView, courseId: string, input: StepInput[]): Promise<string[]> {
+export async function saveSteps(unit: UnitView, courseId: string, input: StepInput[], durationMinutes?: number | null): Promise<string[]> {
   const version = await preparing(courseId)
   if (!version) refuse('training.version-published', 'This version is published, so it cannot be changed.', { status: 409, remedy: 'Start a new version to change the steps.' })
   const before = new Map((await stepsOf(version.id)).map(s => [s.id, s]))
@@ -228,6 +232,7 @@ export async function saveSteps(unit: UnitView, courseId: string, input: StepInp
     params: [version.id, JSON.stringify(rows)],
   }).expect(rows.length)
   if (sections.length) unit.add({ sql: `INSERT INTO training_lesson_sections (${SECTION_COLUMNS.join(', ')}) SELECT ${SECTION_COLUMNS.map(c => `j.value ->> '${c}'`).join(', ')} FROM json_each(?) j`, params: [JSON.stringify(sections)] }).expect(sections.length)
+  if (durationMinutes !== undefined) unit.add({ sql: 'UPDATE training_course_versions SET duration_minutes = ? WHERE id = ?', params: [durationMinutes, version.id] })
   unit.audit({ action: 'update', record: ['training.course', courseId], detail: { version: version.number, steps: rows.length } })
   return ids
 }
@@ -268,7 +273,7 @@ export async function startVersion(unit: UnitView, courseId: string): Promise<st
   if (!course.liveVersionId) refuse('training.version.preparing', 'This course has not been published yet.', { status: 409 })
   const latest = (await versionsOf(courseId))[0]!
   const versionId = newId('tver')
-  unit.add({ sql: 'INSERT INTO training_course_versions (id, course_id, number, status, created_at) VALUES (?, ?, ?, \'in-preparation\', ?)', params: [versionId, courseId, latest.number + 1, nowMs()] })
+  unit.add({ sql: 'INSERT INTO training_course_versions (id, course_id, number, status, duration_minutes, created_at) VALUES (?, ?, ?, \'in-preparation\', ?, ?)', params: [versionId, courseId, latest.number + 1, latest.durationMinutes, nowMs()] })
   const steps = (await stepsOf(course.liveVersionId)).map(s => ({ ...s, newId: newId('tstp') }))
   unit.add({
     sql: `INSERT INTO training_course_steps (id, version_id, position, title, kind, needed_for, times_required, guidance, material_url, material_file_id, evidence_expiry, evidence_file,
