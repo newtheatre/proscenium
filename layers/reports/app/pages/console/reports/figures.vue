@@ -8,17 +8,24 @@ interface Figure { id: string, module: string, label: string, unit: string, comb
 const { t } = useT()
 const { keyName } = useReportWords()
 const { nameOf } = useModuleWords()
+const { language } = useDates()
 const { data, status, error, refresh } = await useAPI<{ figures: Figure[], people: Figure[], keys: Record<string, string> }>('/api/reports/catalogue', { key: 'reports:catalogue' })
 // Someone who may make reports goes from a figure straight to a report of it, with its figures read live.
 const { data: reports } = await useAPI<{ mayCreate: boolean }>('/api/reports/definitions', { key: 'reports:definitions' })
 
-const search = ref('')
-const searching = ref(false)
+const route = useRoute()
+const router = useRouter()
+// The words searched for live in the address, so back, refresh and a shared link keep them.
+const search = computed({
+  get: () => typeof route.query.q === 'string' ? route.query.q : '',
+  set: (q: string) => void router.replace({ query: { ...route.query, q: q || undefined } }),
+})
+const searching = ref(!!search.value)
 const all = computed(() => [
   ...(data.value?.figures ?? []).map(f => ({ ...f, perPerson: false })),
   ...(data.value?.people ?? []).map(f => ({ ...f, perPerson: true })),
 ])
-const keys = (list: string[]) => list.map(k => keyName(k, data.value?.keys).toLocaleLowerCase('en-GB')).join(', ')
+const keys = (list: string[]) => list.map(k => keyName(k, data.value?.keys).toLocaleLowerCase(language.value)).join(', ')
 const facts = (f: Figure & { perPerson: boolean }) => [
   t(`reports.figures.units.${f.unit}`),
   t(f.ratio ? 'reports.figures.combine.ratio' : `reports.figures.combine.${f.combine}`),
@@ -73,12 +80,12 @@ const modules = computed(() => {
         tabindex="0"
         class="space-y-6 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        <p
+        <EmptyState
           v-if="!matching.length"
-          class="text-sm text-muted"
-        >
-          {{ t('reports.figures.no-match', { search: search.trim() }) }}
-        </p>
+          :title="t('reports.figures.no-match', { search: search.trim() })"
+          icon="i-lucide-search-x"
+          :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+        />
         <PageSection
           v-for="m in modules"
           :key="m.id"

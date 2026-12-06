@@ -14,8 +14,14 @@ const { badge } = useRunState()
 const { data, status, error, refresh } = await useAPI<{ runs: RunListed[] }>('/api/reports/runs', { key: 'reports:runs' })
 
 // A copy is found by the report's name or its question ("Autumn 2026", "by performance").
-const search = ref('')
-const searching = ref(false)
+const route = useRoute()
+const router = useRouter()
+// The words searched for live in the address, so back, refresh and a shared link keep them.
+const search = computed({
+  get: () => typeof route.query.q === 'string' ? route.query.q : '',
+  set: (q: string) => void router.replace({ query: { ...route.query, q: q || undefined } }),
+})
+const searching = ref(!!search.value)
 const runs = computed(() => {
   const asked = search.value.trim().toLowerCase()
   const all = data.value?.runs ?? []
@@ -51,12 +57,12 @@ const runs = computed(() => {
         :description="t('reports.runs.empty-description')"
         icon="i-lucide-files"
       />
-      <p
+      <EmptyState
         v-else-if="!runs.length"
-        class="text-sm text-muted"
-      >
-        {{ t('reports.runs.no-match', { search: search.trim() }) }}
-      </p>
+        :title="t('reports.runs.no-match', { search: search.trim() })"
+        icon="i-lucide-search-x"
+        :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+      />
       <RecordList
         v-else
         :label="t('reports.runs.title')"
