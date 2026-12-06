@@ -6,9 +6,7 @@ import type { BarOutlet, BarOutlets } from '../../../../../composables/useBarOut
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
-const toast = useToast()
-const { offer } = useUndo()
+const { act } = useUndo()
 // The tab is for whoever sets up outlets or prices: each sees the part they may change.
 const { data: may } = await useAPI<{ setup: { outlets: boolean, prices: boolean } }>('/api/bar/may', { key: 'bar:may' })
 const { data, status, error, refresh } = await useAPI<BarOutlets>('/api/bar/outlets', { key: 'bar:outlets', immediate: !!may.value?.setup.outlets })
@@ -29,19 +27,12 @@ const shown = computed(() => (data.value?.outlets ?? []).filter(o => o.name.toLo
 const current = computed(() => shown.value.filter(o => o.active))
 const retired = computed(() => shown.value.filter(o => !o.active))
 
-async function setActive(o: BarOutlet, active: boolean) {
-  try {
-    await $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active } })
-    await refresh()
-    offer(active ? t('bar.screens.outlets.restored', { name: o.name }) : t('bar.screens.outlets.retired', { name: o.name }), async () => {
-      await $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active: !active } })
-      await refresh()
-    })
-  }
-  catch (e) {
-    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
-  }
-}
+const setActive = (o: BarOutlet, active: boolean) => act({
+  run: () => $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active } }),
+  done: active ? t('bar.screens.outlets.restored', { name: o.name }) : t('bar.screens.outlets.retired', { name: o.name }),
+  undo: () => $api(`/api/bar/outlets/${o.id}` as string, { method: 'PATCH', body: { active: !active } }),
+  refresh,
+})
 </script>
 
 <template>
