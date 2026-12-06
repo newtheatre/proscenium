@@ -1,0 +1,18 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 7e1622034afadc3c2b3d3c9635b64ee29c9e07f4..1b9ffcfca4ddeebfc3e02dc7098d974bdaaeabbc 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1719,6 +1719,13 @@ function vuePlugin(rawOptions = {}) {
+ 		configureServer(server) {
+ 			options.value.devServer = server;
+ 		},
++		buildEnd() {
++			if (options.value.devServer) return;
++			cache.clear();
++			prevCache.clear();
++			clearScriptCache();
++			options.value.compiler?.parseCache?.clear?.();
++		},
+ 		buildStart() {
+ 			const compiler = options.value.compiler = options.value.compiler || resolveCompiler(options.value.root);
+ 			if (compiler.invalidateTypeCache) options.value.devServer?.watcher.on("unlink", (file) => {

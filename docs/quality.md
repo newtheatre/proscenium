@@ -49,6 +49,12 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   and peaked at 6.9 GB in all under an 8 GB cap, down from 7.7 GB with Terser. If a change makes
   the build run out of heap, make the bundle smaller rather than raising the limit: there is little
   room left above it.
+  The Vue plugin keeps every component it compiled (its templates' syntax trees) until the process
+  ends, which by 6 December held 1.5 GB through Nitro's bundle and took the build past 5 GB. A
+  patch (`patches/`, applied by `bun install`) makes it forget them when each Vite bundle ends; with
+  it the live heap peaked at 3.6 GB. `tests/unit/build-memory.test.ts` fails if an upgrade leaves the
+  patch behind: carry it to the new version, or drop it if the plugin now does the same. CI's Build
+  job uses the same 5 GB heap, so a build that will not deploy fails on its pull request.
 
 ## Splitting code that breaks a limit
 
