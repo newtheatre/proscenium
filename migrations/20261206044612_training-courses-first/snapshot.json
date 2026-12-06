@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "985af965-6530-4314-9b38-d4fccdafe8ab",
+  "id": "ac165d0e-bc3d-4949-9cf7-df97e2a2703a",
   "prevIds": [
-    "5698d73a-432e-4b7e-86fd-af99c2f0ad8e"
+    "5432ab2e-6a47-437d-988c-d95a39069ab9"
   ],
   "ddl": [
     {
@@ -1284,6 +1284,10 @@
     },
     {
       "name": "payments_readers",
+      "entityType": "tables"
+    },
+    {
+      "name": "payments_refund_vat",
       "entityType": "tables"
     },
     {
@@ -36828,6 +36832,16 @@
     },
     {
       "table": "payments_intent_parts",
+      "name": "sold_vat",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_intent_parts",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -37199,6 +37213,56 @@
     {
       "table": "payments_readers",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "refund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "part_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "shares",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -54671,6 +54735,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_refund",
+      "columns": [
+        {
+          "value": "refund_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_part",
+      "columns": [
+        {
+          "value": "part_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "payments_refunds",
       "name": "payments_refunds_idempotency_key",
       "columns": [
@@ -63032,6 +63124,36 @@
       "entityType": "fks"
     },
     {
+      "table": "payments_refund_vat",
+      "name": "fk_payments_refund_vat_refund_id_payments_refunds_id_fk",
+      "columns": [
+        "refund_id"
+      ],
+      "tableTo": "payments_refunds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "fk_payments_refund_vat_part_id_payments_intent_parts_id_fk",
+      "columns": [
+        "part_id"
+      ],
+      "tableTo": "payments_intent_parts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "payments_refunds",
       "name": "fk_payments_refunds_attempt_id_payments_attempts_id_fk",
       "columns": [
@@ -68100,6 +68222,15 @@
     {
       "table": "payments_readers",
       "name": "payments_readers_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_pk",
       "columns": [
         "id"
       ],
