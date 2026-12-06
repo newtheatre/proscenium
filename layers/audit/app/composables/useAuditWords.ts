@@ -27,9 +27,17 @@ export function useAuditWords() {
     }
     return list(fields.map(c => ('to' in c ? t('audit.change.from-to', { field: name(c.field), from: value(c.from), to: value(c.to) }) : name(c.field))))
   }
-  /** "Changed: Production Hamlet", or the record's type and id when its module names no title; then the fields it changed. */
+  // A kind with a capital past its first word (Gift Aid claim) is a name, kept as written.
+  const typeInSentence = (type: string) => {
+    const said = recordType(type)
+    return /\s\p{Lu}/u.test(said) ? said : inSentence(said)
+  }
+  /** "Changed production: Hamlet", or the record's id when its module names no title; then the fields it changed. */
   const entry = (e: ActivityEntry) => {
-    const said = e.recordType ? t('audit.entry', { action: action(e.action), type: recordType(e.recordType), record: e.title ?? e.recordId ?? '' }) : action(e.action)
+    const record = e.title ?? e.recordId
+    const said = !e.recordType
+      ? action(e.action)
+      : t(record ? 'audit.entry' : 'audit.entry-untitled', { action: action(e.action), type: typeInSentence(e.recordType), record: record ?? '' })
     return e.changes?.length ? t('audit.entry-changes', { entry: said, changes: changes(e.recordType, e.changes) }) : said
   }
   /** One line for a change: its first entry, else the ability used, else what ran it. */

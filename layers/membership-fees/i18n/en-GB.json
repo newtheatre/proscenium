@@ -38,5 +38,7 @@
   "membership-fees.promotions.kind.join": "Joining",
   "membership-fees.promotions.kind.renew": "Renewing",
   "membership-fees.setup-steps.prices": "Set membership prices",
-  "membership-fees.desk.chosen": "The fee being paid"
+  "membership-fees.desk.chosen": "The fee being paid",
+  "membership-fees.records.price": "Membership price",
+  "membership-fees.records.charge": "Membership charge"
 }
