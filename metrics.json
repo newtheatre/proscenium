@@ -1,8 +1,8 @@
 {
   "importCycles": 2,
-  "duplicatedLines": 857,
-  "typeCoverageServer": 98.95,
-  "typeCoverageApp": 98.87,
+  "duplicatedLines": 828,
+  "typeCoverageServer": 98.96,
+  "typeCoverageApp": 98.88,
   "ignoreComments": 4,
   "auditGaps": 0,
   "workerGzipKB": 6902,

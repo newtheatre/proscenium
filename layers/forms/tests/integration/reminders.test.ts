@@ -3,6 +3,7 @@
 // the thing it is about is done.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { resetRateLimits } from '#kit/ratelimit'
 import { inContext, person, rows } from '../../../../tests/integration/helpers'
 import { sendReminders } from '../../server/reminders'
 import { NOV_17, account, definition, offered, question, ready, req, send } from './stage'
@@ -149,5 +150,42 @@ describe('reviews still owed', () => {
     expect(await toldOf('forms.review-reminder', decider)).toEqual([])
     await run(NOV_17 + 20 * DAY)
     expect(await toldOf('forms.review-reminder', reviewer)).toHaveLength(1)
+  })
+})
+
+describe('a festival\'s worth at once', () => {
+  it('sends thirty of each kind in one run, signed out ones included, each once', async () => {
+    setClock(NOV_17)
+    const kept = await offered(definition(question('name')), {}, { title: 'Festival volunteers' })
+    const proposals = await offered(staged(), {}, { title: 'Festival proposals' })
+    const keepers = Array.from({ length: 30 }, (_, i) => person([], { name: `Keeper ${i}` }))
+    const members = Array.from({ length: 30 }, (_, i) => person([], { name: `Member ${i}` }))
+    const guests: string[] = []
+    for (const [i, who] of [...keepers, ...members].entries()) {
+      resetRateLimits()
+      await account(who)
+      if (i < 30) {
+        expect((await keep(kept.slug, who)).status).toBe(200)
+        continue
+      }
+      const { responseId } = (await send(proposals.slug, { name: `Member ${i}` }, who)).body
+      await move(proposals.formId, responseId, 'start_review')
+      expect((await move(proposals.formId, responseId, 'return')).status).toBe(200)
+    }
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      const { responseId } = (await send(proposals.slug, { name: `Guest ${i}`, respondent: `festival.guest.${i}@example.org` }, null)).body
+      await move(proposals.formId, responseId, 'start_review')
+      expect((await move(proposals.formId, responseId, 'return')).status).toBe(200)
+      guests.push(responseId)
+    }
+
+    const count = (type: string, column: string, ids: string[]) => rows<{ n: number }>(`SELECT count(*) AS n FROM core_notifications WHERE type_key = ? AND ${column} IN (SELECT value FROM json_each(?))`, type, JSON.stringify(ids)).then(r => r[0]!.n)
+    for (let i = 0; i < 2; i++) {
+      await run(NOV_17 + 8 * DAY)
+      expect(await count('forms.unfinished-reminder', 'account_id', keepers.map(k => k.accountId!))).toBe(30)
+      expect(await count('forms.returned-reminder', 'account_id', members.map(m => m.accountId!))).toBe(30)
+      expect(await count('forms.returned-reminder-guest', 'subject_id', guests)).toBe(30)
+    }
   })
 })
