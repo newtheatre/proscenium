@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "965cdc01-77d5-4bf7-8318-5cf9caa47123",
+  "id": "7520060b-de1d-4363-a81c-723fe90d729e",
   "prevIds": [
-    "8baecb88-75b4-434b-8f08-6ccd97469ca7"
+    "ac165d0e-bc3d-4949-9cf7-df97e2a2703a"
   ],
   "ddl": [
     {
@@ -396,6 +396,10 @@
     },
     {
       "name": "companies_calls",
+      "entityType": "tables"
+    },
+    {
+      "name": "companies_comp_arrangements",
       "entityType": "tables"
     },
     {
@@ -1283,6 +1287,10 @@
       "entityType": "tables"
     },
     {
+      "name": "payments_refund_vat",
+      "entityType": "tables"
+    },
+    {
       "name": "payments_refunds",
       "entityType": "tables"
     },
@@ -1516,6 +1524,10 @@
     },
     {
       "name": "training_competency_routes",
+      "entityType": "tables"
+    },
+    {
+      "name": "training_course_first",
       "entityType": "tables"
     },
     {
@@ -6872,6 +6884,36 @@
       "table": "box_office_comp_requests",
       "name": "order_id",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
+      "name": "company_ref",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
+      "name": "company_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_comp_requests",
+      "name": "company_allowance",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -12700,6 +12742,116 @@
     },
     {
       "table": "companies_calls",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "company_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "reason_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "places_per_production",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "needs_approval",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "ends_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "ended_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_comp_arrangements",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -36680,6 +36832,16 @@
     },
     {
       "table": "payments_intent_parts",
+      "name": "sold_vat",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_intent_parts",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -37051,6 +37213,56 @@
     {
       "table": "payments_readers",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "refund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "part_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "shares",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -43699,6 +43911,36 @@
       "entityType": "columns"
     },
     {
+      "table": "training_course_first",
+      "name": "course_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "training_course_first",
+      "name": "first_course_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "training_course_first",
+      "name": "position",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "training_course_steps",
       "name": "id",
       "type": "text",
@@ -44135,6 +44377,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "training_courses",
+      "name": "trainer_notes",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -47085,6 +47337,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "box_office_comp_requests",
+      "name": "box_office_comp_requests_company",
+      "columns": [
+        {
+          "value": "company_ref",
+          "isExpression": false
+        },
+        {
+          "value": "performance_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "box_office_exchanges",
       "name": "box_office_exchanges_order",
       "columns": [
@@ -48718,6 +48988,20 @@
         }
       ],
       "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_company",
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -54451,6 +54735,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_refund",
+      "columns": [
+        {
+          "value": "refund_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_part",
+      "columns": [
+        {
+          "value": "part_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "payments_refunds",
       "name": "payments_refunds_idempotency_key",
       "columns": [
@@ -56080,6 +56392,20 @@
         }
       ],
       "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_course_first",
+      "name": "training_course_first_first",
+      "columns": [
+        {
+          "value": "first_course_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -58868,6 +59194,21 @@
         "engagement_id"
       ],
       "tableTo": "companies_engagements",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "fk_companies_comp_arrangements_company_id_companies_companies_id_fk",
+      "columns": [
+        "company_id"
+      ],
+      "tableTo": "companies_companies",
       "columnsTo": [
         "id"
       ],
@@ -62783,6 +63124,36 @@
       "entityType": "fks"
     },
     {
+      "table": "payments_refund_vat",
+      "name": "fk_payments_refund_vat_refund_id_payments_refunds_id_fk",
+      "columns": [
+        "refund_id"
+      ],
+      "tableTo": "payments_refunds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "fk_payments_refund_vat_part_id_payments_intent_parts_id_fk",
+      "columns": [
+        "part_id"
+      ],
+      "tableTo": "payments_intent_parts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "payments_refunds",
       "name": "fk_payments_refunds_attempt_id_payments_attempts_id_fk",
       "columns": [
@@ -64208,6 +64579,36 @@
       "entityType": "fks"
     },
     {
+      "table": "training_course_first",
+      "name": "fk_training_course_first_course_id_training_courses_id_fk",
+      "columns": [
+        "course_id"
+      ],
+      "tableTo": "training_courses",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "training_course_first",
+      "name": "fk_training_course_first_first_course_id_training_courses_id_fk",
+      "columns": [
+        "first_course_id"
+      ],
+      "tableTo": "training_courses",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "training_course_steps",
       "name": "fk_training_course_steps_version_id_training_course_versions_id_fk",
       "columns": [
@@ -65341,6 +65742,16 @@
       "entityType": "pks"
     },
     {
+      "table": "training_course_first",
+      "name": "training_course_first_pk",
+      "columns": [
+        "course_id",
+        "first_course_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "training_course_trainers",
       "name": "training_course_trainers_pk",
       "columns": [
@@ -66173,6 +66584,15 @@
     {
       "table": "companies_calls",
       "name": "companies_calls_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_pk",
       "columns": [
         "id"
       ],
@@ -67802,6 +68222,15 @@
     {
       "table": "payments_readers",
       "name": "payments_readers_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "payments_refund_vat",
+      "name": "payments_refund_vat_pk",
       "columns": [
         "id"
       ],
@@ -69939,6 +70368,24 @@
       "table": "companies_calls",
       "name": "companies_calls_notes",
       "value": "\"notes\" IS NULL OR length(\"notes\") <= 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_places",
+      "value": "\"places_per_production\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_ends_on",
+      "value": "\"ends_on\" IS NULL OR \"ends_on\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "companies_comp_arrangements",
+      "name": "companies_comp_arrangements_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 600",
       "entityType": "checks"
     },
     {
@@ -74721,6 +75168,18 @@
       "table": "training_competency_routes",
       "name": "training_competency_routes_label",
       "value": "length(\"label\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "training_course_first",
+      "name": "training_course_first_not_itself",
+      "value": "\"course_id\" != \"first_course_id\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "training_course_first",
+      "name": "training_course_first_position",
+      "value": "\"position\" BETWEEN 1 AND 10",
       "entityType": "checks"
     },
     {
