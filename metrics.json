@@ -4,5 +4,10 @@
   "typeCoverageServer": 98.95,
   "typeCoverageApp": 98.87,
   "ignoreComments": 4,
-  "auditGaps": 0
+  "auditGaps": 0,
+  "workerGzipKB": 6902,
+  "nitroGzipKB": 1945,
+  "browserGzipKB": 3875,
+  "entryGzipKB": 276,
+  "pageGzipKB": 248
 }

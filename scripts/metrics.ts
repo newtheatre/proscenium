@@ -128,7 +128,7 @@ for (const [key, m] of Object.entries(now)) {
   const isBetter = was !== undefined && (m.better === 'lower' ? m.value < was : m.value > was)
   improved ||= isBetter
   if (isWorse) worse.push(`${m.label}: ${was}${m.unit ?? ''} -> ${m.value}${m.unit ?? ''}`)
-  rows.push(`| ${m.label} | ${was ?? 'none'}${m.unit ?? ''} | ${m.value}${m.unit ?? ''} | ${isWorse ? 'worse' : isBetter ? 'better' : ''} |`)
+  rows.push(`| ${m.label} | ${was === undefined ? 'none' : `${was}${m.unit ?? ''}`} | ${m.value}${m.unit ?? ''} | ${isWorse ? 'worse' : isBetter ? 'better' : ''} |`)
 }
 console.log(rows.join('\n'))
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Quality metrics (${mode})\n\n${rows.join('\n')}\n\n`)
