@@ -78,8 +78,11 @@ const actions = (f: Fund): DropdownMenuItem[] => [
               v-if="f.conditions.length"
               #below
             >
+              <p class="text-xs font-medium text-muted">
+                {{ t('fundraising.funds.conditions-heading') }}
+              </p>
               <ul
-                class="space-y-1 text-sm text-muted"
+                class="mt-1 space-y-1 text-sm text-muted"
                 :aria-label="t('fundraising.funds.conditions', { name: f.name })"
               >
                 <li

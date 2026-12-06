@@ -72,7 +72,10 @@ const facts = computed(() => g.value
       ...(g.value.decidedOn ? [{ label: t('fundraising.grant.decided-on'), value: day(g.value.decidedOn) }] : []),
     ]
   : [])
-const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'files', label: t('fundraising.grant-files.label') }, { id: 'details', label: t('fundraising.grant.details') }])
+// Reports and payments only begin with an award; before it, the application's details and files come first.
+const tabs = computed(() => ['awarded', 'closed'].includes(g.value?.state ?? '')
+  ? [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'files', label: t('fundraising.grant-files.label') }, { id: 'details', label: t('fundraising.grant.details') }]
+  : [{ id: 'details', label: t('fundraising.grant.details') }, { id: 'files', label: t('fundraising.grant-files.label') }])
 </script>
 
 <template>

@@ -1,8 +1,9 @@
-<!-- Gifts as rows: who gave and how much, opening each gift's page; a gift not received says so. -->
+<!-- Gifts as rows: who gave and how much, opening each gift's page; a gift not received says so. On one
+     donor's own page the rows go by reference alone, since every gift is theirs. -->
 <script setup lang="ts">
 import type { DonationLine } from '../composables/useDonationText'
 
-defineProps<{ donations: DonationLine[], label: string }>()
+withDefaults(defineProps<{ donations: DonationLine[], label: string, byReference?: boolean }>(), { byReference: false })
 const text = useDonationText()
 </script>
 
@@ -13,7 +14,7 @@ const text = useDonationText()
       :key="d.id"
       :to="`/console/fundraising/donations/${d.id}`"
       icon="i-lucide-hand-heart"
-      :name="text.name(d)"
+      :name="byReference ? (d.reference ?? text.name(d)) : text.name(d)"
       :description="text.line(d)"
     >
       <StatusBadge

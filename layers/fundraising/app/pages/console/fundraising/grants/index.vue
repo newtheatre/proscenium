@@ -34,7 +34,7 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
     >
       <EmptyState
         v-if="!data?.grants.length"
-        icon="i-lucide-landmark"
+        icon="i-lucide-scroll-text"
         :title="t('fundraising.grants.empty')"
         :description="t('fundraising.grants.empty-help')"
       />
@@ -84,21 +84,29 @@ const opened = (id: string) => navigateTo(`/console/fundraising/grants/${id}`)
             />
           </RecordList>
         </section>
-        <RecordList :label="t('fundraising.navigation.grants.label')">
-          <RecordListItem
-            v-for="g in current"
-            :key="g.id"
-            :to="`/console/fundraising/grants/${g.id}`"
-            icon="i-lucide-landmark"
-            :name="g.title"
-            :description="text.describe(g)"
+        <section class="space-y-2">
+          <h2
+            v-if="data.reportsDue.length || deadlines.length"
+            class="text-sm font-semibold"
           >
-            <StatusBadge
-              :tone="text.state(g).tone"
-              :label="text.state(g).label"
-            />
-          </RecordListItem>
-        </RecordList>
+            {{ t('fundraising.grants.applications') }}
+          </h2>
+          <RecordList :label="t('fundraising.navigation.grants.label')">
+            <RecordListItem
+              v-for="g in current"
+              :key="g.id"
+              :to="`/console/fundraising/grants/${g.id}`"
+              icon="i-lucide-scroll-text"
+              :name="g.title"
+              :description="text.describe(g)"
+            >
+              <StatusBadge
+                :tone="text.state(g).tone"
+                :label="text.state(g).label"
+              />
+            </RecordListItem>
+          </RecordList>
+        </section>
         <CollapsibleDivider
           :label="t('fundraising.grants.past')"
           :count="past.length"
