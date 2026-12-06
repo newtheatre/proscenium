@@ -5,11 +5,13 @@
 interface Mine {
   drafts: { responseId: string, title: string, slug: string, open: boolean, updatedAt: number }[]
   reviews: { assignmentId: string, title: string, reference: string, about: string | null, first: string | null, stage: string, mode: 'scores' | 'vote', status: 'assigned' | 'submitted', released: boolean }[]
-  sent: { responseId: string, reference: string, title: string, slug: string, submittedAt: number, progress: { status: string, kind: string, canChange: boolean } | null }[]
+  sent: { responseId: string, reference: string, title: string, slug: string, submittedAt: number, progress: { status: string, kind: string, canChange: boolean } | null, elsewhere: boolean }[]
 }
 const { t } = useT()
 const { dateTime } = useDates()
 const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', { key: 'forms:mine' })
+// A response its host now lists on its own page (a proposal under My entries) is found there instead.
+const sent = computed(() => (data.value?.sent ?? []).filter(s => !s.elsewhere))
 </script>
 
 <template>
@@ -26,7 +28,7 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
       @retry="refresh()"
     >
       <EmptyState
-        v-if="!data?.drafts.length && !data?.sent.length && !data?.reviews.length"
+        v-if="!data || (!data.drafts.length && !sent.length && !data.reviews.length)"
         icon="i-lucide-file-text"
         :title="t('forms.screens.mine.none')"
         :description="t('forms.screens.mine.none-help')"
@@ -80,7 +82,7 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
           </RecordList>
         </PageSection>
         <PageSection
-          v-if="data.sent.length"
+          v-if="sent.length"
           :title="t('forms.screens.mine.sent')"
         >
           <RecordList
@@ -88,7 +90,7 @@ const { data, status, error, refresh } = await useAPI<Mine>('/api/forms/mine', {
             flush
           >
             <RecordListItem
-              v-for="s in data.sent"
+              v-for="s in sent"
               :key="s.responseId"
               :to="`/account/forms/${s.responseId}`"
               :name="s.title"

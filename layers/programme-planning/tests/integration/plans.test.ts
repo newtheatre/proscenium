@@ -166,7 +166,7 @@ describe('the tray (PP-02, E2, W9)', () => {
     ])
     const list = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/entries`)
     expect(list.body.entries[0]).toMatchObject({ placed: 1, inTray: false })
-    expect((await req(programmer, 'GET', `/api/programme-planning/seasons/${spring.id}`)).body.overview).toEqual({ counts: { candidate: 0, accepted: 1, declined: 0, withdrawn: 0 }, placed: 1, wanted: 1 })
+    expect((await req(programmer, 'GET', `/api/programme-planning/seasons/${spring.id}`)).body.overview).toEqual({ counts: { candidate: 0, accepted: 1, declined: 0, withdrawn: 0 }, placed: 1, wanted: 1, proposals: 0, toDecide: 0 })
   })
 
   it('refuses entries to someone who may only look', async () => {

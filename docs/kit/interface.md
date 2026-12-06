@@ -393,7 +393,8 @@ the server for actions and sources when it is first opened, not on every page.
 
 ## Record pages and home pages
 
-- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), one `primary` action (with
+- **`PageRecord`** (UI-12): `title`, `status` (always a word, with a tone), an optional `secondary` badge
+  beside it for a lesser state (where a proposal is in its form's stages), one `primary` action (with
   `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts, the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
