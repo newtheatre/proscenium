@@ -1,8 +1,10 @@
 <!-- The kit desk (S6, wireframe 3; INV-22, INV-23): scan a loan, a label or a tag; tick what goes out
      or comes back. Going out asks who is collecting and checks what the kit needs of them; only a
-     holder of the override can let it go to someone who does not meet it, choosing why (K4). -->
+     holder of the override can let it go to someone who does not meet it, choosing why (K4). The send
+     button is never disabled: pressed too soon, it says what is missing beside it. -->
 <script setup lang="ts">
 import { OVERRIDE_REASONS } from '../../../../shared/states'
+import { deskHoldUp } from '../../../utils/desk'
 
 definePageMeta({ layout: 'live' })
 
@@ -24,8 +26,15 @@ async function scanned(read: string) {
 }
 const modes = computed(() => [{ value: 'out', label: t('inventory.desk.mode.out') }, { value: 'back', label: t('inventory.desk.mode.back') }])
 const reasonItems = computed(() => OVERRIDE_REASONS.map(r => ({ value: r, label: t(`inventory.desk.override-reasons.${r}`) })))
-const blocked = computed(() => unmet.value.length > 0 && !overrideReason.value)
 const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out' : 'inventory.desk.take-back', { count: ticked.value.length }))
+// What stops the send is said beside the button, until anything it names changes.
+const why = ref<string | null>(null)
+watch([ticked, overrideReason, mode], () => { why.value = null })
+function press() {
+  const hold = deskHoldUp({ mode: mode.value, ticked: ticked.value.length, unmet: unmet.value.length, canOverride: !!loan.value?.canOverride, reason: !!overrideReason.value })
+  if (hold) why.value = t(`inventory.desk.hold.${hold}`)
+  else void send()
+}
 </script>
 
 <template>
@@ -139,14 +148,19 @@ const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out
         </UFormField>
         <div
           v-if="waiting.length"
-          class="flex justify-end"
+          class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2"
         >
+          <p
+            class="text-sm text-error"
+            role="status"
+          >
+            {{ why }}
+          </p>
           <UButton
             :label="action"
             :loading="busy"
-            :disabled="!ticked.length || blocked"
             size="lg"
-            @click="send"
+            @click="press"
           />
         </div>
       </template>

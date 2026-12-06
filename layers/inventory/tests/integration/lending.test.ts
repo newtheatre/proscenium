@@ -112,6 +112,19 @@ describe('deciding a request (INV-19, L7, L17)', () => {
 })
 
 describe('who sees loans (S4, S5)', () => {
+  it('says which loans are overdue, so no screen works it out from its own clock', async () => {
+    const s = await shelf()
+    const { loanId: late } = ok(await req('POST', '/api/inventory/loans', lendTo(s, [await item(s)])))
+    const { loanId: due } = ok(await req('POST', '/api/inventory/loans', lendTo(s, [await item(s)])))
+    await rows('UPDATE inventory_loans SET state = \'out\', due_back_at = ? WHERE id = ?', Date.now() - 86_400_000, late)
+    await rows('UPDATE inventory_loans SET state = \'out\' WHERE id = ?', due)
+    const list = ok(await req('GET', '/api/inventory/loans')).loans as { id: string, overdue: boolean }[]
+    expect(list.find(l => l.id === late)?.overdue).toBe(true)
+    expect(list.find(l => l.id === due)?.overdue).toBe(false)
+    expect(ok(await req('GET', `/api/inventory/loans/${late}`)).loan.overdue).toBe(true)
+    expect(ok(await req('GET', `/api/inventory/loans/${due}`)).loan.overdue).toBe(false)
+  })
+
   it('lists only the departments a person holds loan.view on, and shows the borrower', async () => {
     const mine = await shelf()
     const theirs = await shelf()

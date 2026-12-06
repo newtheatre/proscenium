@@ -32,7 +32,7 @@ const actions = computed((): DropdownMenuItem[][] => {
     l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancelIt() } }] : [],
   ].filter(g => g.length)
 })
-const overdue = computed(() => loan.value?.state === 'out' && loan.value.dueBackAt < Date.now())
+const overdue = computed(() => !!loan.value?.overdue)
 // Approval promises every line or none (L7), so the lines in the way are named together, with one press to take them off.
 const inTheWay = computed(() => (loan.value?.lineList ?? []).filter(l => l.free && !l.free.free))
 async function takeOffInTheWay() {
