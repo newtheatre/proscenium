@@ -64,6 +64,14 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a notice that says nothing leaves no band, and a primary action that is working says so', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await expect(page.locator('[data-slot="record-notice"]')).toBeHidden()
+    await visit(page, '/console/gallery/productions/prod-busy')
+    await expect(page.locator('[data-slot="record-notice"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled()
+  })
+
   test('the history panel says when the person may not see it', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await page.getByRole('button', { name: 'History', exact: true }).click()

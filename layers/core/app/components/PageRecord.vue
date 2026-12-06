@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
   /** Always a word, never colour alone. */
   status?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
   /** The most likely next step in this state; `hint` says why it is not ready yet, and it then shows quieter. */
-  primary?: { label: string, to?: string, icon?: string, hint?: string }
+  primary?: { label: string, to?: string, icon?: string, hint?: string, /** The press is being worked on: the button spins and waits. */ loading?: boolean }
   /** Everything else, destructive actions last. */
   actions?: DropdownMenuItem[][]
   /** Four to six facts. */
@@ -138,6 +138,7 @@ const { te } = useT()
           :icon="primary.icon"
           :to="primary.to"
           :variant="primary.hint ? 'outline' : 'solid'"
+          :loading="primary.loading"
           :aria-description="primary.hint"
           @click="!primary.to && emit('primary')"
         />
@@ -173,9 +174,11 @@ const { te } = useT()
       />
     </FactStrip>
 
+    <!-- A notice whose content renders nothing (a refusal behind a v-if) is :empty, so it leaves no band. -->
     <div
       v-if="slots.notice"
-      class="mb-6 space-y-3"
+      data-slot="record-notice"
+      class="mb-6 space-y-3 empty:hidden"
     >
       <slot name="notice" />
     </div>
