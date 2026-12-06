@@ -57,6 +57,7 @@ async function save() {
     <RecordList
       v-else
       :label="t('companies.hire-bookings.title')"
+      flush
     >
       <RecordListItem
         v-for="b in data.bookings"

@@ -142,7 +142,10 @@ function recorded(paid: boolean) {
         v-if="earlier.length"
         :title="t('companies.settlements.earlier')"
       >
-        <RecordList :label="t('companies.settlements.earlier')">
+        <RecordList
+          :label="t('companies.settlements.earlier')"
+          flush
+        >
           <RecordListItem
             v-for="v in earlier"
             :key="v.id"

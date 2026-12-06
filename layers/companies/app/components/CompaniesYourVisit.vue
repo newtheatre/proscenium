@@ -34,7 +34,10 @@ function addToCalendar() {
     class="space-y-6"
   >
     <PageSection :title="t('companies.mine.to-do')">
-      <RecordList v-if="data.toDo.length">
+      <RecordList
+        v-if="data.toDo.length"
+        flush
+      >
         <RecordListItem
           v-for="item in data.toDo"
           :key="item.kind"
@@ -67,7 +70,10 @@ function addToCalendar() {
           @click="addToCalendar"
         />
       </template>
-      <RecordList v-if="data.dates.length">
+      <RecordList
+        v-if="data.dates.length"
+        flush
+      >
         <RecordListItem
           v-for="(d, i) in data.dates"
           :key="i"
