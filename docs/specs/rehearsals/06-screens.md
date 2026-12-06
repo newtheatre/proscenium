@@ -16,7 +16,7 @@ Rehearsals has thirteen screens: four for anyone called (My conflicts went to Av
 | M1 | My rehearsals | `/members/account/rehearsals` | Anyone with a published call | Their calls by day: own call time, place, running order. Seen, Can't make it, Add to calendar, a link to core's calendar feed |
 | M2 | A call | side panel from M1, or `/members/rehearsals/calls/<id>` | The person called | Full call: notes, map link for the venue, running order, who else is called (when the team sees full) |
 | M4 | Your rehearsals this week | home card | Anyone called this week | Next three calls, with "See all" |
-| M5 | Calendar feed | panel in M1 | Signed in | A link to core's one personal calendar feed, which includes these calls |
+| M5 | Calendar feed | panel in M1 | Signed in | A link to core's one personal calendar feed, which includes these calls. Once the person has their address, the panel folds to one line with a link to Your calendar |
 | P1 | Planner | `…/rehearsals` | `rehearsals.schedule.view` | Week grid of calls, a strip of who is unavailable each day, the room's other uses. Make, move and copy calls |
 | P2 | Call editor | side panel over P1 | `rehearsals.schedule.manage` | Kind, time, room or place with live room state, running order, people with warnings, own times, notes. Publish this call |
 | P3 | Breakdown | `…/rehearsals/breakdown` | view; manage to edit | Units down, team across, a tick where a person is in a unit. Import units by pasting lines |
@@ -25,7 +25,7 @@ Rehearsals has thirteen screens: four for anyone called (My conflicts went to Av
 | P6 | Call sheet, printable | `/members/productions/rehearsal-sheets/<production>/<n>` | view | A day-by-day sheet for the rehearsal room wall, A4, light theme |
 | P7 | Attendance and report | `…/rehearsals/calls/<id>/after` | manage; team reads sent reports | Tick who came; write notes by department, flag actions, send |
 | C1 | Rehearsal settings | Admin > Modules > Rehearsals | `rehearsals.settings.manage` | The settings in part 6, and the call kinds with the room purpose each uses |
-| C2 | Rehearsals this week | `/console/rehearsals` | `rehearsals.schedule.view` site-wide | Every production's calls this week; filters for no room confirmed and room lost. Read-only; links to each planner |
+| C2 | Rehearsals this week | `/console/rehearsals` | `rehearsals.schedule.view` site-wide | Every production's calls this week; filters for no room confirmed and room lost, opening on no room confirmed on a Monday (the theatre's day) and on every call otherwise. Read-only; links to each planner |
 
 ## P1, the planner
 
