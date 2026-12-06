@@ -154,6 +154,7 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
           <RecordList
             v-else
             :label="t('programme-planning.entry-page.tab-placed')"
+            flush
           >
             <RecordListItem
               v-for="p in data.placed"
