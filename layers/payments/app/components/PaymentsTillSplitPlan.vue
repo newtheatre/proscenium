@@ -56,7 +56,7 @@ function removePerson() {
             :aria-checked="owners[i] === n"
             :aria-label="t('payments.screens.till.person', { n })"
             :color="owners[i] === n ? 'primary' : 'neutral'"
-            :variant="owners[i] === n ? 'solid' : 'outline'"
+            :variant="owners[i] === n ? 'soft' : 'outline'"
             :label="String(n)"
             :disabled="busy"
             @click="give(i, n)"

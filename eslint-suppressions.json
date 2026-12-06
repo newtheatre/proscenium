@@ -1689,11 +1689,6 @@
       "count": 2
     }
   },
-  "layers/payments/app/pages/admin/modules/payments/providers.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/payments/server/answers.ts": {
     "complexity": {
       "count": 1

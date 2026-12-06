@@ -193,6 +193,10 @@ test('Split is off for a single item, gives every item to someone, and a reload 
   await page.getByLabel('Programmes sold').fill('2')
   await page.getByLabel('Programmes sold').blur()
   await page.getByRole('button', { name: 'Split' }).click()
+  // The person chosen for an item is a soft fill, so a long split is not a column of solid buttons.
+  const chosen = page.getByRole('radiogroup', { name: 'Who pays for Programme' }).first().getByRole('radio', { name: 'Person 1', checked: true })
+  await expect(chosen).toHaveClass(/bg-primary\/10/)
+  await expect(chosen).not.toHaveClass(/(^|\s)bg-primary(\s|$)/)
   // Both programmes to person 1 leaves person 2 nothing to pay for.
   await page.getByRole('radiogroup', { name: 'Who pays for Programme' }).nth(1).getByRole('radio', { name: 'Person 1' }).click()
   await expect(page.getByText('Nothing given to this person yet.')).toBeVisible()
@@ -291,8 +295,11 @@ test('Providers takes a Stripe account\'s keys, shows only their last four chara
   expect((await api.post('/api/payments/providers', { data: { provider: 'stripe', label, channels: ['online'], mode: 'test' }, headers: { 'idempotency-key': crypto.randomUUID() } })).ok()).toBe(true)
   await api.dispose()
   await visit(page, '/admin/modules/payments/providers')
-  // Every account is a small card of one size; its keys open in a slide-over from Manage.
-  await page.getByRole('button', { name: `Manage ${label}` }).click()
+  // Every account is a row of the Accounts list, not a card in a card; its keys open in a slide-over from Manage.
+  const row = page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: label })
+  await expect(row.getByText('Not ready')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: label })).toHaveCount(0)
+  await row.getByRole('button', { name: `Manage ${label}` }).click()
   const card = page.getByRole('dialog', { name: label })
   await expect(card.getByText('Missing Secret key, Webhook signing secret, Publishable key')).toBeVisible()
   // Keys are managed in the app, on the same Keys card as every other page: nothing sends people to Worker secrets.
