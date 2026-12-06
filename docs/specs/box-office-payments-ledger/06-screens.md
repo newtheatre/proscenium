@@ -45,7 +45,7 @@ What the three screens must get right:
 
 | Screen | Route | What it does | Release |
 | --- | --- | --- | --- |
-| My tickets | `/account/tickets` | Upcoming and past orders for a signed-in person, each opening Manage booking | First |
+| My tickets | `/account/tickets` | Upcoming and past orders for a signed-in person, each opening Manage booking. As built: one card for each night, each paid ticket with its code and Show full screen for the door, as the booking's own page has, and Used once it has been scanned in (ui-review proposals, Matt, 6 December 2026) | First |
 | My passes | `/account/passes` | Passes held and uses left | Later |
 
 ## Console shell: box office
@@ -64,7 +64,7 @@ What the three screens must get right:
 | Money still held | within Performance set-up, for a cancelled performance holding ticket money | `box-office.performance.manage`; Keep also needs `finance.period.close` | How much is held and how many bookings still hold tickets; Refund everyone, and Keep as ticket income for someone who may close a finance period, each confirmed first. The period close links here (ruling of 2 December 2026) | First |
 | Ticket types and prices | `/console/box-office/pricing` | `box-office.pricing.manage` | Ticket types site-wide; a price grid per production | First |
 | Promo codes | `/console/box-office/codes` | `box-office.promo.manage` | Create, limit, retire; uses so far | First |
-| Complimentary tickets | `/console/box-office/comps` | `box-office.comp.request`, `.approve` | Request, approve, issue. As built: Waiting for a decision (each with how many the performance has given against `box-office.comps.per-performance`), Your requests still waiting, and Given: every comp issued that the person may see (their own, any they may approve, and any on a production whose sales reports they see), including tickets made free on a booking at the desk, which say so and name the booking. Given shows performances coming up, earlier ones, or one performance with its limit and what is left; the choice is `?performance=` in the address. Withdrawn and declined requests fold away below | First |
+| Complimentary tickets | `/console/box-office/comps` | `box-office.comp.request`, `.approve` | Request, approve, issue. As built: Waiting for a decision (each with how many the performance has given against `box-office.comps.per-performance`), Your requests still waiting, and Given: every comp issued that the person may see (their own, any they may approve, and any on a production whose sales reports they see), including tickets made free on a booking at the desk, which say so and name the booking. Given shows performances coming up, earlier ones, or one performance with its limit and what is left; the choice is `?performance=` in the address. Withdrawn and declined requests fold away below. Approve and Decline on each request waiting are both outline buttons, since a page of several requests would otherwise be a column of solid buttons, none of them the page's one main act (ui-review proposals, Matt, 6 December 2026) | First |
 | Passes | `/console/box-office/passes` | `box-office.pass.manage` | Pass types and passes issued | Later |
 | Seating plans | `/console/box-office/plans` | `box-office.plan.manage` | Draw and publish a plan | Allocated-seating phase |
 | Sales report | `/console/box-office/reports/sales` | `box-office.report.view`; export needs `box-office.report.export` | By performance, ticket type and channel | First |
