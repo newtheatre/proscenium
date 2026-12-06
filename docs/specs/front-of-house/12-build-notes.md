@@ -26,3 +26,9 @@ What was built differs from, or adds to, the parts above in the ways listed here
 ## The volunteer hours export (FH-34, 1 December 2026)
 
 - **Written by the kit.** `hoursCsv` writes through the kit's `csvFile`: CRLF line ends, and a name a spreadsheet would run as a formula is written as text.
+
+## Checklists on a page of their own (ui-review proposal, approved 6 December 2026)
+
+- **Where.** Admin › Checklists (`/admin/modules/front-of-house/checklists`) lists the checklists; each row opens its own page (`…/checklists/<id>`), and "Add checklist" opens `…/checklists/new`. The form used to sit in a window over the list; it has a name, three pickers and any number of items, so it is a page (interface.md: a panel holds up to six fields).
+- **What did not change.** The routes, the fields and their words, archiving from the row's menu with Undo, and Restore on the archived list. The page reads the same list the list page reads, so no new route. An archived checklist has no page: it is restored first.
+- **Leaving.** Leaving with changes asks once (`useLeaveGuard`); `checklistChanged` compares what would be sent, so an untouched new checklist leaves without asking.
