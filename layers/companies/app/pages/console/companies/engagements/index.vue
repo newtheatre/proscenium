@@ -8,8 +8,7 @@ const dates = useDates()
 const { stateBadge } = useCompanyWords()
 const { data, status, error, refresh } = await useAPI<{ engagements: EngagementListRow[], canManage: boolean }>('/api/companies/engagements', { key: 'companies:engagements' })
 
-const search = ref('')
-const searching = ref(false)
+const { search, searching, clearSearch } = useSearchInAddress()
 const matching = computed(() => {
   const words = search.value.trim().toLowerCase()
   return (data.value?.engagements ?? []).filter(e => !words || `${e.title} ${e.company}`.toLowerCase().includes(words))
@@ -18,7 +17,7 @@ const FINISHED = ['settled', 'cancelled']
 const live = computed(() => matching.value.filter(e => !FINISHED.includes(e.state)))
 const finished = computed(() => matching.value.filter(e => FINISHED.includes(e.state)))
 const showFinished = ref(false)
-watch(search, (words) => { if (words.trim() && finished.value.length) showFinished.value = true })
+watch(search, (words) => { if (words.trim() && finished.value.length) showFinished.value = true }, { immediate: true })
 const describe = (e: EngagementListRow) => [
   e.company,
   t(`companies.kinds.${e.kind}`),
@@ -57,12 +56,12 @@ const waitingBadge = (w: Waiting) => ({ label: t(`companies.waiting.${w}`), tone
           :action="{ label: t('companies.navigation.companies.label'), to: '/console/companies' }"
         />
         <template v-else>
-          <p
+          <EmptyState
             v-if="!matching.length"
-            class="text-sm text-muted"
-          >
-            {{ t('companies.no-match', { search: search.trim() }) }}
-          </p>
+            icon="i-lucide-search-x"
+            :title="t('companies.engagements.no-match', { search: search.trim() })"
+            :action="{ label: t('companies.clear-search'), icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: clearSearch }"
+          />
           <RecordList
             v-if="live.length"
             :label="t('companies.navigation.engagements.label')"

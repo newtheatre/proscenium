@@ -102,6 +102,7 @@ useSeoMeta({ title: () => t('programme-planning.call-page.title') })
           </template>
           <RecordList
             v-if="offered.slots.length"
+            :label="t('programme-planning.call-page.slots')"
             flush
           >
             <RecordListItem

@@ -20,6 +20,7 @@ const { data, status, error, refresh } = await useAPI<BuilderForm>(() => from.va
 <template>
   <PageFrame
     :title="t('reports.builder.new-title')"
+    width="reading"
     :trail="[{ label: t('reports.title'), to: '/console/reports' }]"
   >
     <DataBoundary

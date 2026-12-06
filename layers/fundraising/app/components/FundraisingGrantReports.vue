@@ -11,7 +11,7 @@ const { day } = useDates()
 const text = useGrantText()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
-const toast = useToast()
+const { offer } = useUndo()
 const adding = ref(false)
 const settling = ref<{ report: GrantReport, step: 'send' | 'waive' } | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -21,7 +21,11 @@ async function remove(r: GrantReport) {
   refusal.value = null
   try {
     await $api(`/api/fundraising/grants/${props.grant.id}/reports/${r.id}` as string, { method: 'DELETE', body: {} })
-    toast.add({ title: t('fundraising.grant.report-removed'), color: 'success' })
+    // A removed report was still due, so adding it back with its kind and day undoes the removal.
+    offer(t('fundraising.grant.report-removed'), async () => {
+      await $api(`/api/fundraising/grants/${props.grant.id}/reports` as string, { method: 'POST', body: { kind: r.kind, dueOn: r.dueOn }, headers: { 'idempotency-key': crypto.randomUUID() } })
+      emit('changed')
+    })
     emit('changed')
   }
   catch (e) {

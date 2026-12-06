@@ -33,7 +33,7 @@ useSeoMeta({ title: () => `${t('festival.plan.title')} · ${home.value.name}` })
   >
     <template
       v-if="plan.signedIn.value && hasFeed"
-      #actions
+      #primary
     >
       <UButton
         to="/account/calendar"

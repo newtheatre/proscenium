@@ -1,5 +1,5 @@
-<!-- A production's rights (S4, S19; PD-21, PD-22): every licence it needs, whether they are all secured, and
-     for those who manage them, adding and moving each through its life cycle. -->
+<!-- A production's rights (S4, S19; PD-21, PD-22): whether they are all secured, then each licence it needs as a
+     section of its own, and for those who manage them, adding and moving each through its life cycle. -->
 <script setup lang="ts">
 import type { LicenceMove, LicenceRow, RightsPage } from '../../shared/rights'
 
@@ -35,46 +35,45 @@ async function saved(message: string) {
     @retry="refresh()"
   >
     <template #default="{ data: d }">
-      <PageSection
-        :title="t('productions.licences.title')"
-        :description="t('productions.licences.help')"
-      >
-        <template #actions>
-          <StatusBadge
-            v-if="d.licences.length"
-            :tone="d.secured ? 'success' : 'warning'"
-            :label="d.secured ? t('productions.licences.secured') : t('productions.licences.not-secured')"
-          />
-          <UButton
-            v-if="d.canManage"
-            icon="i-lucide-plus"
-            :label="t('productions.licences.new')"
-            @click="edit(null)"
-          />
-        </template>
-        <EmptyState
-          v-if="!d.licences.length"
-          icon="i-lucide-scroll-text"
-          :title="t('productions.licences.empty')"
-          :description="t('productions.licences.empty-help')"
-        />
-        <div
-          v-else
-          class="space-y-4"
+      <div class="space-y-6">
+        <PageSection
+          :title="t('productions.licences.title')"
+          :description="t('productions.licences.help')"
         >
-          <ProductionsLicenceCard
-            v-for="l in d.licences"
-            :key="l.id"
-            :production-id="productionId"
-            :licence="l"
-            :can-manage="d.canManage"
-            :today="d.today"
-            @edit="edit(l)"
-            @changed="refresh()"
-            @move="to => step(l, to)"
+          <template #actions>
+            <StatusBadge
+              v-if="d.licences.length"
+              :tone="d.secured ? 'success' : 'warning'"
+              :label="d.secured ? t('productions.licences.secured') : t('productions.licences.not-secured')"
+            />
+            <UButton
+              v-if="d.canManage"
+              icon="i-lucide-plus"
+              :label="t('productions.licences.new')"
+              color="neutral"
+              variant="outline"
+              @click="edit(null)"
+            />
+          </template>
+          <EmptyState
+            v-if="!d.licences.length"
+            icon="i-lucide-scroll-text"
+            :title="t('productions.licences.empty')"
+            :description="t('productions.licences.empty-help')"
           />
-        </div>
-      </PageSection>
+        </PageSection>
+        <ProductionsLicenceCard
+          v-for="l in d.licences"
+          :key="l.id"
+          :production-id="productionId"
+          :licence="l"
+          :can-manage="d.canManage"
+          :today="d.today"
+          @edit="edit(l)"
+          @changed="refresh()"
+          @move="to => step(l, to)"
+        />
+      </div>
       <ProductionsLicenceDialog
         v-model:open="dialog"
         :production-id="productionId"

@@ -20,7 +20,7 @@ const describe = (g: GrantLine) => [text.describe(g), g.awardedMinor !== null ? 
   >
     <EmptyState
       v-if="!data?.grants.length"
-      icon="i-lucide-landmark"
+      icon="i-lucide-scroll-text"
       :title="empty.title"
       :description="empty.description"
     />
@@ -33,7 +33,7 @@ const describe = (g: GrantLine) => [text.describe(g), g.awardedMinor !== null ? 
         v-for="g in data.grants"
         :key="g.id"
         :to="`/console/fundraising/grants/${g.id}`"
-        icon="i-lucide-landmark"
+        icon="i-lucide-scroll-text"
         :name="g.title"
         :description="describe(g)"
       >

@@ -58,7 +58,10 @@ const kindMenu = computed(() => kindItems.value.map(k => ({ label: k.label, to: 
                 :to="sessionFor(g.id)"
               />
             </template>
-            <RecordList :label="g.name">
+            <RecordList
+              flush
+              :label="g.name"
+            >
               <RecordListItem
                 v-for="row in g.dues"
                 :key="row.itemId"

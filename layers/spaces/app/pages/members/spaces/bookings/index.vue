@@ -18,7 +18,7 @@ const tab = computed<Tab>(() => (TABS as readonly string[]).includes(String(rout
 const tabs = computed(() => TABS.map(value => ({ value, label: t(`spaces.mine.tabs.${value}`), badge: value === 'requests' && data.value?.requests.length ? data.value.requests.length : undefined })))
 const rows = computed(() => data.value?.[tab.value] ?? [])
 const describe = (b: Summary) => [dates.range(b.startsAt, b.endsAt, 'dateTime'), b.bookableName].join(' · ')
-const STATE_COLOUR: Partial<Record<BookingState, 'success' | 'warning' | 'neutral' | 'error'>> = { confirmed: 'success', requested: 'warning', declined: 'error', bumped: 'error', cancelled: 'neutral' }
+const TONE: Partial<Record<BookingState, 'success' | 'warning' | 'danger' | 'info'>> = { confirmed: 'success', requested: 'warning', declined: 'danger', bumped: 'danger', completed: 'info' }
 </script>
 
 <template>
@@ -37,6 +37,7 @@ const STATE_COLOUR: Partial<Record<BookingState, 'success' | 'warning' | 'neutra
       :model-value="tab"
       :items="tabs"
       :content="false"
+      variant="link"
       class="mb-4"
       @update:model-value="router.replace({ query: { ...route.query, tab: String($event) } })"
     />
@@ -62,9 +63,8 @@ const STATE_COLOUR: Partial<Record<BookingState, 'success' | 'warning' | 'neutra
           :name="b.title"
           :description="describe(b)"
         >
-          <UBadge
-            :color="STATE_COLOUR[b.state] ?? 'neutral'"
-            variant="subtle"
+          <StatusBadge
+            :tone="TONE[b.state] ?? 'neutral'"
             :label="t(`spaces.states.${b.state}`)"
           />
         </RecordListItem>

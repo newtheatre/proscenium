@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { MyCall } from '../../shared/mine'
 
-const props = defineProps<{ call: MyCall, mine: ReturnType<typeof useMyRehearsals> }>()
+const props = defineProps<{ call: MyCall, mine: ReturnType<typeof useMyRehearsals>, /** Seen as an outline button, for a list where every row offers it. */ quiet?: boolean }>()
 const { t } = useT()
 const asking = ref(false)
 const open = computed(() => props.call.state === 'published')
@@ -18,6 +18,8 @@ const open = computed(() => props.call.state === 'published')
       v-if="props.call.response !== 'seen'"
       icon="i-lucide-check"
       :label="t('rehearsals.mine.seen')"
+      :color="quiet ? 'neutral' : 'primary'"
+      :variant="quiet ? 'outline' : 'solid'"
       class="min-h-11"
       @click="props.mine.seen(props.call)"
     />

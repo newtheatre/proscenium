@@ -15,8 +15,7 @@ const { archive } = useReportArchive()
 const { $api } = useNuxtApp()
 const { offer } = useUndo()
 
-const search = ref('')
-const searching = ref(false)
+const { search, searching } = useReportSearch()
 const showArchived = ref(false)
 const matches = (...texts: (string | null)[]) => {
   const words = search.value.trim().toLowerCase()
@@ -83,12 +82,12 @@ const rowActions = (s: Saved) => [
         :description="t('reports.empty-description')"
         icon="i-lucide-chart-column"
       />
-      <p
+      <EmptyState
         v-else-if="!groups.length && !saved.length"
-        class="text-sm text-muted"
-      >
-        {{ t('reports.no-match', { search: search.trim() }) }}
-      </p>
+        :title="t('reports.no-match', { search: search.trim() })"
+        icon="i-lucide-search-x"
+        :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+      />
       <div
         v-else
         class="space-y-8"
@@ -97,57 +96,70 @@ const rowActions = (s: Saved) => [
           v-if="saved.length"
           :title="t('reports.saved.title')"
         >
-          <div class="space-y-4">
+          <RecordList
+            v-if="current.length"
+            :label="t('reports.saved.title')"
+            flush
+          >
+            <RecordListItem
+              v-for="s in current"
+              :key="s.id"
+              :to="`/console/reports/${s.id}`"
+              :icon="s.kind === 'people' ? 'i-lucide-users' : 'i-lucide-table-properties'"
+              :name="s.name"
+              :description="describe(s) || undefined"
+            >
+              <template
+                v-if="s.editable"
+                #trailing
+              >
+                <RowActions
+                  :label="t('reports.saved.actions', { name: s.name })"
+                  :items="rowActions(s)"
+                />
+              </template>
+            </RecordListItem>
+          </RecordList>
+          <CollapsibleDivider
+            v-model:open="showArchived"
+            :label="t('reports.saved.archived')"
+            :count="archived.length"
+          >
             <RecordList
-              v-if="current.length"
-              :label="t('reports.saved.title')"
+              :label="t('reports.saved.archived')"
+              flush
             >
               <RecordListItem
-                v-for="s in current"
+                v-for="s in archived"
                 :key="s.id"
                 :to="`/console/reports/${s.id}`"
                 :icon="s.kind === 'people' ? 'i-lucide-users' : 'i-lucide-table-properties'"
                 :name="s.name"
                 :description="describe(s) || undefined"
+                muted
               >
-                <RowActions
+                <template
                   v-if="s.editable"
-                  :label="t('reports.saved.actions', { name: s.name })"
-                  :items="rowActions(s)"
-                />
-              </RecordListItem>
-            </RecordList>
-            <CollapsibleDivider
-              v-model:open="showArchived"
-              :label="t('reports.saved.archived')"
-              :count="archived.length"
-            >
-              <RecordList :label="t('reports.saved.archived')">
-                <RecordListItem
-                  v-for="s in archived"
-                  :key="s.id"
-                  :to="`/console/reports/${s.id}`"
-                  :icon="s.kind === 'people' ? 'i-lucide-users' : 'i-lucide-table-properties'"
-                  :name="s.name"
-                  :description="describe(s) || undefined"
-                  muted
+                  #trailing
                 >
                   <RowActions
-                    v-if="s.editable"
                     :label="t('reports.saved.actions', { name: s.name })"
                     :items="rowActions(s)"
                   />
-                </RecordListItem>
-              </RecordList>
-            </CollapsibleDivider>
-          </div>
+                </template>
+              </RecordListItem>
+            </RecordList>
+          </CollapsibleDivider>
         </PageSection>
         <PageSection
           v-for="group in groups"
           :key="group.area"
           :title="t(`reports.areas.${group.area}`)"
         >
-          <RecordList :label="t(`reports.areas.${group.area}`)">
+          <RecordList
+            :label="t(`reports.areas.${group.area}`)"
+            flush
+          >
             <RecordListItem
               v-for="report in group.reports"
               :key="report.id"

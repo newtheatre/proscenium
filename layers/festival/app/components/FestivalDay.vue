@@ -1,7 +1,7 @@
 <!-- A festival day's timetable (P2, FE-02; on a festival site P9 at /events): a list on a phone and a grid on a wide screen, or either
      by choice; the choice and the day live in the address, so a view can be shared. -->
 <script setup lang="ts">
-import { filtersFromQuery, filtersToQuery, matches } from '../../shared/filters'
+import { filtersFromQuery, filtersToQuery, matches, NO_FILTERS } from '../../shared/filters'
 import type { TimetableFilters } from '../../shared/filters'
 import type { TimetableEntry } from '../../shared/timetable'
 
@@ -28,8 +28,8 @@ const filters = computed<TimetableFilters>({
 })
 const shown = computed(() => (data.value?.entries ?? []).filter(e => matches(e, filters.value)))
 const views = computed(() => [
-  { label: t('festival.public.view.list'), value: 'list', to: { query: { ...route.query, view: 'list' } } },
-  { label: t('festival.public.view.grid'), value: 'grid', to: { query: { ...route.query, view: 'grid' } } },
+  { label: t('festival.public.view.list'), value: 'list', icon: 'i-lucide-list' },
+  { label: t('festival.public.view.grid'), value: 'grid', icon: 'i-lucide-calendar-range' },
 ])
 
 useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home.value.name}` })
@@ -59,15 +59,17 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
       {{ day.note }}
     </p>
     <div class="mb-4 flex gap-2">
-      <UButton
-        v-for="v in views"
-        :key="v.value"
-        :to="v.to"
-        :label="v.label"
-        :aria-current="view === v.value ? 'true' : undefined"
-        :variant="view === v.value ? 'solid' : 'outline'"
+      <UToggleGroup
+        :model-value="view ?? undefined"
+        :items="views"
+        :aria-label="t('festival.public.view.label')"
+        attached
         color="neutral"
+        variant="outline"
+        active-color="neutral"
+        active-variant="solid"
         size="sm"
+        @update:model-value="v => router.replace({ query: { ...route.query, view: typeof v === 'string' ? v : undefined } })"
       />
       <UButton
         :to="`/festival/${home.slug}/plan`"
@@ -95,6 +97,7 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
       :star-of="plan.starOf"
       :filtered="shown.length < data.entries.length"
       @star="plan.toggle"
+      @clear="filters = { ...NO_FILTERS }"
     />
     <FestivalTimetableGrid
       v-if="data && shown.length"

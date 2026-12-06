@@ -71,6 +71,8 @@
   "audit.change.no-records": "This change named no record. The tables below show what it wrote.",
   "audit.change.tables": "Tables written",
   "audit.change.tables-help": "Every table the change wrote, recorded by the system as it saved.",
+  "audit.change.no-writes": "Nothing was written.",
+  "audit.change.refused": "Refused",
   "audit.change.source": "Ran as {source}",
   "audit.change.causes": "What led to it",
   "audit.change.causes-help": "The changes that queued this one, nearest first.",

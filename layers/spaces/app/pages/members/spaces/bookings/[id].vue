@@ -53,26 +53,12 @@ const TONE: Partial<Record<BookingState, 'success' | 'warning' | 'danger' | 'inf
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 const editing = ref(false)
-const details = reactive({ title: '', attendees: null as number | null, notes: '' })
 function startEdit() {
-  if (!b.value) return
-  Object.assign(details, { title: b.value.title, attendees: b.value.attendees, notes: b.value.notes ?? '' })
   refusal.value = null
   editing.value = true
 }
-async function saveDetails() {
-  refusal.value = null
-  try {
-    await $api(`/api/spaces/bookings/${id.value}`, { method: 'PATCH', body: { title: details.title.trim(), attendees: details.attendees, notes: details.notes.trim() || null } })
-    editing.value = false
-    toast.add({ title: t('spaces.booking-page.saved'), color: 'success' })
-    await refresh()
-  }
-  catch (e) { refusal.value = toRefusal(e) }
-}
 
 const cancelling = ref(false)
-const detailsEl = useFormRef('detailsEl')
 const byStaff = computed(() => !data.value?.own)
 // A booking held for something already agreed, such as a confirmed hire, says so before it goes.
 const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l => t('spaces.booking-page.linked-agreed-own', { what: l.what })))
@@ -224,6 +210,14 @@ const summary = computed(() => {
 })
 const tabs = computed(() => [{ id: 'details', label: t('spaces.booking-page.tabs.details') }, { id: 'history', label: t('spaces.booking-page.tabs.history') }])
 const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expired', 'changed', 'cancelled', 'bumped', 'completed', 'no-show-set', 'no-show-cleared', 'external-placed', 'reminder-sent']
+const story = computed(() => (b.value?.history ?? []).map(h => ({
+  date: dates.dateTime(h.at),
+  title: HISTORY_KINDS.includes(h.kind) ? t(`spaces.history.${h.kind}`) : h.kind,
+  description: h.note ?? undefined,
+  icon: 'i-lucide-dot',
+})))
+// What the whole booking must hear, above the tabs whichever is open.
+const hasNotice = computed(() => !!b.value && !!(refusal.value || elsewhere.value || data.value?.bookerFlag || b.value.links.length || b.value.change || (b.value.replaces && b.value.state === 'requested') || b.value.decisionNote))
 </script>
 
 <template>
@@ -247,52 +241,57 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
         :trail="[{ label: t('spaces.mine.title'), to: '/members/spaces/bookings' }]"
         @primary="onPrimary"
       >
+        <template
+          v-if="hasNotice"
+          #notice
+        >
+          <RefusalNotice :refusal="refusal" />
+          <UAlert
+            v-if="elsewhere"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-link"
+            :title="t('spaces.booking-page.elsewhere')"
+          />
+          <UAlert
+            v-if="data?.bookerFlag"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-user-x"
+            :title="t(`spaces.booking-page.booker-${data.bookerFlag}`)"
+            :description="t('spaces.booking-page.booker-decide')"
+          />
+          <SpacesBookingLinks
+            :links="b.links"
+            :own="data?.own"
+          />
+          <UAlert
+            v-if="b.change"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-hourglass"
+            :title="t('spaces.move.change-waiting', { when: dates.range(b.change.startsAt, b.change.endsAt, 'dateTime'), room: b.change.bookableName })"
+            :actions="[{ label: t('spaces.move.see-change'), to: `/members/spaces/bookings/${b.change.id}`, color: 'neutral', variant: 'outline' }]"
+          />
+          <UAlert
+            v-if="b.replaces && b.state === 'requested'"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-calendar-clock"
+            :title="t('spaces.move.replaces', { when: dates.range(b.replaces.startsAt, b.replaces.endsAt, 'dateTime'), room: b.replaces.bookableName })"
+            :actions="[{ label: t('spaces.move.see-booking'), to: `/members/spaces/bookings/${b.replaces.id}`, color: 'neutral', variant: 'outline' }]"
+          />
+          <UAlert
+            v-if="b.decisionNote"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-message-square"
+            :title="t('spaces.booking-page.decision-note')"
+            :description="b.decisionNote"
+          />
+        </template>
         <template #tab-details>
           <div class="space-y-4">
-            <RefusalNotice :refusal="refusal" />
-            <UAlert
-              v-if="elsewhere"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-link"
-              :title="t('spaces.booking-page.elsewhere')"
-            />
-            <UAlert
-              v-if="data?.bookerFlag"
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-user-x"
-              :title="t(`spaces.booking-page.booker-${data.bookerFlag}`)"
-              :description="t('spaces.booking-page.booker-decide')"
-            />
-            <SpacesBookingLinks
-              :links="b.links"
-              :own="data?.own"
-            />
-            <UAlert
-              v-if="b.change"
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-hourglass"
-              :title="t('spaces.move.change-waiting', { when: dates.range(b.change.startsAt, b.change.endsAt, 'dateTime'), room: b.change.bookableName })"
-              :actions="[{ label: t('spaces.move.see-change'), to: `/members/spaces/bookings/${b.change.id}`, color: 'neutral', variant: 'outline' }]"
-            />
-            <UAlert
-              v-if="b.replaces && b.state === 'requested'"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-calendar-clock"
-              :title="t('spaces.move.replaces', { when: dates.range(b.replaces.startsAt, b.replaces.endsAt, 'dateTime'), room: b.replaces.bookableName })"
-              :actions="[{ label: t('spaces.move.see-booking'), to: `/members/spaces/bookings/${b.replaces.id}`, color: 'neutral', variant: 'outline' }]"
-            />
-            <UAlert
-              v-if="b.decisionNote"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-message-square"
-              :title="t('spaces.booking-page.decision-note')"
-              :description="b.decisionNote"
-            />
             <UAlert
               v-if="b.overrideReason"
               color="warning"
@@ -318,14 +317,11 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
           </div>
         </template>
         <template #tab-history>
-          <RecordList :label="t('spaces.booking-page.tabs.history')">
-            <RecordListItem
-              v-for="(h, i) in b.history"
-              :key="i"
-              :name="HISTORY_KINDS.includes(h.kind) ? t(`spaces.history.${h.kind}`) : h.kind"
-              :description="[dates.dateTime(h.at), h.note].filter(Boolean).join(' · ')"
-            />
-          </RecordList>
+          <UTimeline
+            :items="story"
+            size="xs"
+            :ui="{ date: 'text-muted' }"
+          />
         </template>
       </PageRecord>
     </DataBoundary>
@@ -346,62 +342,12 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       @changed="seriesMoved"
     />
 
-    <UModal
+    <SpacesBookingDetailsDialog
+      v-if="b"
       v-model:open="editing"
-      :title="t('spaces.booking-page.edit')"
-    >
-      <template #body>
-        <UForm
-          id="spaces-booking-details"
-          ref="detailsEl"
-          :state="details"
-          :validate="() => needs({ title: details.title })"
-          class="space-y-4"
-          novalidate
-          @submit="saveDetails"
-        >
-          <UFormField
-            :label="t('spaces.book.what')"
-            name="title"
-            required
-          >
-            <UInput
-              v-model="details.title"
-              :maxlength="120"
-            />
-          </UFormField>
-          <UFormField :label="t('spaces.book.attendees')">
-            <FieldNumber
-              v-model="details.attendees"
-              :min="1"
-              :max="10000"
-            />
-          </UFormField>
-          <UFormField :label="t('spaces.book.notes')">
-            <UTextarea
-              v-model="details.notes"
-              :rows="3"
-              :maxlength="1000"
-            />
-          </UFormField>
-          <RefusalNotice :refusal="refusal" />
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="spaces-booking-details"
-          :loading="detailsEl?.loading"
-          :label="t('spaces.booking-page.save')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('spaces.book.cancel')"
-          @click="editing = false"
-        />
-      </template>
-    </UModal>
+      :booking="b"
+      @saved="refresh()"
+    />
 
     <SpacesDecideDialog
       v-model:open="decideOpen"

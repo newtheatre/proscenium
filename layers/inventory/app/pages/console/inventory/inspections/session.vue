@@ -93,73 +93,70 @@ const outcome = (d: (typeof done.value)[number]) => d.answer.restored
         :title="t('inventory.inspections.empty')"
         :description="t('inventory.inspections.empty-help')"
       />
-      <section
+      <PageSection
         v-else
-        class="space-y-4 rounded-md border border-default p-4"
-        :aria-label="`${current.tag} · ${current.name}`"
+        :title="`${current.tag} · ${current.name}`"
+        :description="[current.nextDueOn ? t('inventory.item.due-on', { date: day(current.nextDueOn) }) : t('inventory.inspection.retest'), current.lastResult ? t('inventory.inspections.last', { result: t(`inventory.inspection.result.${current.lastResult}`) }) : null].filter(Boolean).join(' · ')"
       >
-        <div>
-          <p class="font-medium">
-            {{ current.tag }} · {{ current.name }}
-          </p>
-          <p class="text-sm text-muted">
-            {{ [current.nextDueOn ? t('inventory.item.due-on', { date: day(current.nextDueOn) }) : t('inventory.inspection.retest'), current.lastResult ? t('inventory.inspections.last', { result: t(`inventory.inspection.result.${current.lastResult}`) }) : null].filter(Boolean).join(' · ') }}
-          </p>
+        <div class="space-y-4">
+          <UFormField :label="t('inventory.inspection.readings')">
+            <UInput
+              v-model="readings"
+              maxlength="500"
+            />
+          </UFormField>
+          <UFormField
+            :label="t('inventory.inspection.fault')"
+            :help="t('inventory.inspections.fault-help')"
+          >
+            <UTextarea
+              v-model="fault"
+              maxlength="2000"
+              :rows="2"
+            />
+          </UFormField>
+          <UAlert
+            v-if="unmet.length"
+            color="warning"
+            variant="subtle"
+            :title="t('inventory.inspections.unmet', { needs: unmet.map(n => n.label).join(', ') })"
+            :description="current.canOverride ? t('inventory.inspections.override-help') : t('inventory.inspections.no-override')"
+          />
+          <UCheckbox
+            v-if="unmet.length && current.canOverride"
+            v-model="override"
+            :label="t('inventory.inspection.override')"
+          />
+          <div class="flex justify-end gap-2">
+            <UButton
+              color="error"
+              variant="outline"
+              size="lg"
+              icon="i-lucide-circle-x"
+              :label="t('inventory.inspection.result.fail')"
+              :loading="busy"
+              :disabled="blocked"
+              @click="record('fail')"
+            />
+            <UButton
+              size="lg"
+              icon="i-lucide-circle-check"
+              :label="t('inventory.inspection.result.pass')"
+              :loading="busy"
+              :disabled="blocked"
+              @click="record('pass')"
+            />
+          </div>
         </div>
-        <UFormField :label="t('inventory.inspection.readings')">
-          <UInput
-            v-model="readings"
-            maxlength="500"
-          />
-        </UFormField>
-        <UFormField
-          :label="t('inventory.inspection.fault')"
-          :help="t('inventory.inspections.fault-help')"
-        >
-          <UTextarea
-            v-model="fault"
-            maxlength="2000"
-            :rows="2"
-          />
-        </UFormField>
-        <UAlert
-          v-if="unmet.length"
-          color="warning"
-          variant="subtle"
-          :title="t('inventory.inspections.unmet', { needs: unmet.map(n => n.label).join(', ') })"
-          :description="current.canOverride ? t('inventory.inspections.override-help') : t('inventory.inspections.no-override')"
-        />
-        <UCheckbox
-          v-if="unmet.length && current.canOverride"
-          v-model="override"
-          :label="t('inventory.inspection.override')"
-        />
-        <div class="flex justify-end gap-2">
-          <UButton
-            color="error"
-            variant="outline"
-            size="lg"
-            icon="i-lucide-circle-x"
-            :label="t('inventory.inspection.result.fail')"
-            :loading="busy"
-            :disabled="blocked"
-            @click="record('fail')"
-          />
-          <UButton
-            size="lg"
-            icon="i-lucide-circle-check"
-            :label="t('inventory.inspection.result.pass')"
-            :loading="busy"
-            :disabled="blocked"
-            @click="record('pass')"
-          />
-        </div>
-      </section>
+      </PageSection>
       <PageSection
         v-if="done.length"
         :title="t('inventory.inspections.done', { count: done.length })"
       >
-        <RecordList :label="t('inventory.inspections.done', { count: done.length })">
+        <RecordList
+          flush
+          :label="t('inventory.inspections.done', { count: done.length })"
+        >
           <RecordListItem
             v-for="d in done"
             :key="d.answer.inspectionId"

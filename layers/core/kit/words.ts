@@ -1,6 +1,6 @@
 // Words a server builds into a message (a line of an email's details, a calendar file's name) from
-// a module's catalogue, so they sit with its other strings rather than in the code. Each module
-// imports its own i18n/en-GB.json, which the server bundles; nothing is read from disk at run time.
+// a module's catalogue, so they sit with its other strings rather than in the code. The registry
+// bundles each module's i18n/en-GB.json and its parts in i18n/en-GB/; nothing is read at run time.
 // The lookup is the app's: `{name}` placeholders, and `.one` / `.other` when a count is given.
 
 import { useRegistry } from './registry'

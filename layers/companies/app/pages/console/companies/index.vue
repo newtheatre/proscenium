@@ -8,8 +8,7 @@ const { data, status, error, refresh } = await useAPI<{ companies: CompanyRow[],
 const { describe } = useCompanyWords()
 const { refusal, archive, restore } = useCompanyArchive(refresh)
 
-const search = ref('')
-const searching = ref(false)
+const { search, searching, clearSearch } = useSearchInAddress()
 const matching = computed(() => {
   const words = search.value.trim().toLowerCase()
   return (data.value?.companies ?? []).filter(c => !words || c.name.toLowerCase().includes(words))
@@ -17,7 +16,7 @@ const matching = computed(() => {
 const current = computed(() => matching.value.filter(c => !c.archived))
 const archived = computed(() => matching.value.filter(c => c.archived))
 const showArchived = ref(false)
-watch(search, (words) => { if (words.trim() && archived.value.length) showArchived.value = true })
+watch(search, (words) => { if (words.trim() && archived.value.length) showArchived.value = true }, { immediate: true })
 const adding = ref(false)
 
 const actions = (c: CompanyRow) => [
@@ -66,12 +65,12 @@ const actions = (c: CompanyRow) => [
           icon="i-lucide-building-2"
         />
         <template v-else>
-          <p
+          <EmptyState
             v-if="!matching.length"
-            class="text-sm text-muted"
-          >
-            {{ t('companies.no-match', { search: search.trim() }) }}
-          </p>
+            icon="i-lucide-search-x"
+            :title="t('companies.no-match', { search: search.trim() })"
+            :action="{ label: t('companies.clear-search'), icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: clearSearch }"
+          />
           <RecordList
             v-if="current.length"
             :label="t('companies.navigation.companies.label')"
@@ -83,10 +82,12 @@ const actions = (c: CompanyRow) => [
               :name="c.name"
               :description="describe(c)"
             >
-              <RowActions
-                :items="actions(c)"
-                :label="t('companies.actions', { name: c.name })"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="actions(c)"
+                  :label="t('companies.actions', { name: c.name })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
           <CollapsibleDivider
@@ -103,10 +104,12 @@ const actions = (c: CompanyRow) => [
                 :description="describe(c)"
                 muted
               >
-                <RowActions
-                  :items="actions(c)"
-                  :label="t('companies.actions', { name: c.name })"
-                />
+                <template #trailing>
+                  <RowActions
+                    :items="actions(c)"
+                    :label="t('companies.actions', { name: c.name })"
+                  />
+                </template>
               </RecordListItem>
             </RecordList>
           </CollapsibleDivider>
