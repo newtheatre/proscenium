@@ -6,6 +6,7 @@ import { parseTime } from '@internationalized/date'
 import type { SeenCall } from '../../server/schedule-view'
 import type { Schedule } from '../../server/schedules'
 import type { Unit } from '../../server/units'
+import type { StripPerson } from '../../shared/strip'
 
 const props = defineProps<{
   productionId: string
@@ -15,6 +16,9 @@ const props = defineProps<{
   kinds: { id: string, label: string }[]
   people: { accountId: string, name: string }[]
   units: Unit[]
+  /** Who is in a unit, and who is not free on a day of the week shown (F2), to say who called is away. */
+  membersOf?: (unitId: string) => string[]
+  away?: (day: string) => StripPerson[]
   /** A3: attendance is taken here. */
   attendance?: boolean
 }>()
@@ -43,7 +47,9 @@ watch(() => props.call?.id, (_now, before) => {
 })
 
 const unitItems = computed(() => props.units.filter(u => u.state === 'active' || form.units.includes(u.id)).map(u => ({ value: u.id, label: [u.label, u.name].filter(Boolean).join(' ') })))
-const peopleItems = computed(() => props.people.map(p => ({ value: p.accountId, label: p.name })))
+const awayOn = computed(() => props.away?.(form.day) ?? [])
+const peopleItems = computed(() => props.people.map(p => ({ value: p.accountId, label: p.name, description: awayOn.value.some(a => a.accountId === p.accountId) ? t('rehearsals.planner.not-free') : undefined })))
+const called = computed(() => [...new Set([...form.people, ...form.units.flatMap(u => props.membersOf?.(u) ?? [])])])
 const nameOf = (accountId: string) => props.people.find(p => p.accountId === accountId)?.name ?? t('rehearsals.planner.someone')
 const timeOf = (value: string) => {
   try { return value ? parseTime(value) : undefined }
@@ -200,6 +206,11 @@ async function cancel() {
             multiple
           />
         </UFormField>
+        <RehearsalsCalledAway
+          :day="form.day"
+          :away="awayOn"
+          :called="called"
+        />
         <RehearsalsCallTimes
           v-model="form"
           :call="call"

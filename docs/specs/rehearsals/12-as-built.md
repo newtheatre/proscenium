@@ -233,3 +233,10 @@ These first-release stories were built, but no code, commit or note named them o
 - **The Rehearsals tab** keeps Issue call sheet as its one solid button; Paste units and Ask the team are outline.
 - **Rehearsals this week** has its week and filter in the page's toolbar; a filter that matches nothing says so, with Show every call.
 - **Call kinds** says so when no kind is in use, and where to add one.
+
+## Matt's rulings on UI/UX pass 3, 6 December 2026
+
+- **A key to the colours.** Rehearsals this week (`/console/rehearsals`) and the planner draw a one-line key above the calendar (`CalendarBoard`'s `legend`): calendar colour 1 "Room confirmed, or none needed", 5 (red) "Room not yet confirmed, or lost" and 8 "Call cancelled".
+- **Who is not free, in the call editor.** Under the people called, the editor lists those of them (named directly or in a chosen unit) whom the planner's unavailable strip has as not free on the call's day, by name with the strip's word against the usual call time ("late 19:30"), never the reason; each such person is also marked "Not free that day" in the Also called list. It reads the strip already loaded for the week shown, so a day outside that week shows nothing. Saving still warns against the call's own times (W2) as before.
+
+Tests: unit `legend.test.ts`.

@@ -574,7 +574,11 @@ item is dropped on another day of the week; the page does the moving and must of
 is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
 line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
 who is away. Its `column-note` slot (given `{ column, day }`) puts something under each column's
-heading in the day view, such as Room bookings' link to book that room on that day.
+heading in the day view, such as Room bookings' link to book that room on that day. `legend` (a
+list of `{ colour, label }`) draws a one-line key to the colours above the calendar wherever a colour
+means something on its own, such as Rehearsals' red for a room still to settle. Its own words ("Free"
+in an empty column, "All day", "3 more", the day view's column menu, and "Nothing in this period."
+when no `empty` is given) come from `core.calendar.*`.
 
 Four rules:
 
