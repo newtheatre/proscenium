@@ -13,6 +13,7 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const text = useInvoiceText()
+const paymentLink = useInvoicePaymentLink(id)
 const { data, status, error, refresh } = await useAPI<InvoiceView>(() => `/api/invoicing/invoices/${id.value}`, { key: `invoicing:invoice:${id.value}` })
 const invoice = computed(() => data.value?.invoice)
 const { currency: theatreCurrency } = await useMoney()
@@ -111,6 +112,7 @@ const menu = computed(() => [
   ...(data.value?.canWriteOff ? [{ label: t('invoicing.screens.write-off.title'), icon: 'i-lucide-circle-slash', onSelect: () => { writingOff.value = true } }] : []),
   ...(data.value?.pdfUrl ? [{ label: t('invoicing.screens.invoices.pdf'), icon: 'i-lucide-file-down', to: data.value.pdfUrl, external: true, target: '_blank' }] : []),
   ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
+  ...(data.value?.canCopyLink ? [{ label: t('invoicing.screens.link.copy'), icon: 'i-lucide-link', onSelect: paymentLink.copy }] : []),
 ])
 </script>
 

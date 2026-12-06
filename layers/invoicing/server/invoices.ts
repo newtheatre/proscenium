@@ -318,5 +318,6 @@ export async function powersOn(actor: Actor, invoice: Invoice) {
     canIssue: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
     canRecordPayment: invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,
     canSend: invoice.direction === 'out' && invoice.kind === 'invoice' && (invoice.state === 'open' || invoice.state === 'closed') && !!invoice.billToEmail && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
+    canCopyLink: invoice.direction === 'out' && invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
   }
 }
