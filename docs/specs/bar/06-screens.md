@@ -18,7 +18,7 @@ The bar has one live-mode screen (the till), one panel on the box office desk, f
 | S10 | Stocktakes, Count, and Review | `/console/bar/stock/stocktakes`, the Counts tab of Stock | List, Steps, Record | `bar.stock.count`, `bar.stocktake.approve` |
 | S11 | Products | `/console/bar/products` | List, Record, Form | `bar.product.manage` |
 | S12 | Price lists | a section of Outlets; a list is `/admin/modules/bar/outlets/price-lists/<id>` | List, Record | `bar.price.manage` |
-| S13 | Outlets | `/console/bar/outlets` | List, Form | `bar.outlet.manage` |
+| S13 | Outlets | `/console/bar/outlets`; as built `/admin/modules/bar/outlets`, an outlet `/admin/modules/bar/outlets/<id>` | List, Form | `bar.outlet.manage` |
 | S14 | Reports | `/console/bar/reports` | List of reports, each a List | `bar.report.view` |
 | S15 | Refusals register | `/console/bar/age-checks` | List | `bar.age-check.view` |
 | S16 | Settings | `/console/bar/settings` | Settings (generated) | `bar.settings.manage` |
@@ -131,6 +131,8 @@ A Form page: location, supplier (from the list), delivery note number, then line
 - **Products.** List by category with drag to reorder (and Move up, Move down for a keyboard). The product Record has tabs Variants and prices (a grid of variants against price lists; a cell edit writes a new price row, and a price can be dated to start later), Stock (the recipe per variant: stock item and quantity, with a unit hint such as "175 ml is a medium glass"), Outlets (where it is sold), History.
 - **Price lists.** A list Record shows every variant with its price on this list and on Standard, and what falls back. A list is either priced by hand or "a percentage off Standard": with a percentage set, the grid is read-only and shows each worked price. Bulk action on a hand-priced list: raise selected prices by a percentage or an amount, with a preview of old and new before saving.
 - **Outlets.** A short form in a panel: name, kind, space, price list, stock location, which categories it sells, "Staff tab holders may serve themselves here", and "Sellers must meet", a requirement chosen from the kit's picker or none. Beside a requirement whose source is switched off the form says it is not being enforced.
+
+  **As built (6 December 2026).** With the till layout and favourites the outlet has nine fields, past a panel's six, so an outlet is a page of its own at `/admin/modules/bar/outlets/<id>`, and New outlet opens it at `/admin/modules/bar/outlets/new`, whose button reads "Create outlet". The page is three sections, About the outlet (name, kind, where it is), Selling (price list, stock location, sell requirement, self-service) and The till (layout, favourites), with Save at its foot; leaving with changes asks first. A row on Outlets opens the page, and its menu keeps Retire and Bring back. For someone who may read bar sales (`bar.sale.view`) the page lists the outlet's ten latest openings, the one trading first, each opening its record, with a link to all its sales (`GET /api/bar/outlets/<id>/openings`). An outlet named in a history opens its page.
 
 ## S14. Reports
 
