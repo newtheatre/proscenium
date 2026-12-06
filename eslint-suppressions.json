@@ -14,11 +14,6 @@
       "count": 2
     }
   },
-  "layers/availability/server/levels.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "layers/availability/server/meetings.ts": {
     "max-params": {
       "count": 1
@@ -34,14 +29,6 @@
   },
   "layers/availability/shared/find.ts": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "layers/awards/app/pages/console/awards/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },
@@ -170,11 +157,6 @@
       "count": 1
     }
   },
-  "layers/box-office/app/pages/console/box-office/comps.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/box-office/app/pages/console/box-office/orders/[id]/index.vue": {
     "complexity": {
       "count": 1
@@ -245,11 +227,6 @@
       "count": 1
     }
   },
-  "layers/box-office/server/api/box-office/performances/[id]/door.get.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "layers/box-office/server/api/box-office/performances/[id]/layout.get.ts": {
     "complexity": {
       "count": 1
@@ -257,7 +234,7 @@
   },
   "layers/box-office/server/baskets.ts": {
     "max-params": {
-      "count": 4
+      "count": 3
     }
   },
   "layers/box-office/server/book.ts": {
@@ -481,14 +458,8 @@
     }
   },
   "layers/box-office/server/reservations.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-params": {
       "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "layers/box-office/server/run-setup.ts": {
@@ -561,13 +532,7 @@
     }
   },
   "layers/core/app/components/ProductionPerformances.vue": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     },
     "vue/max-lines-per-block": {
@@ -644,22 +609,6 @@
     }
   },
   "layers/core/app/pages/admin/webhooks/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/core/app/pages/console/people/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
-    }
-  },
-  "layers/core/app/pages/console/programme/productions/[id].vue": {
     "max-lines": {
       "count": 1
     },
@@ -971,11 +920,6 @@
       "count": 2
     }
   },
-  "layers/core/server/files/service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "layers/core/server/identity/access-scheme.ts": {
     "complexity": {
       "count": 3
@@ -1156,22 +1100,6 @@
       "count": 1
     }
   },
-  "layers/core/server/notifications/render.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "layers/core/server/notifications/send.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "layers/core/server/policies/readiness.ts": {
     "complexity": {
       "count": 1
@@ -1182,7 +1110,7 @@
   },
   "layers/core/server/programme/credits.ts": {
     "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "layers/core/server/programme/performances.ts": {
@@ -1234,11 +1162,6 @@
     }
   },
   "layers/core/server/settings/history.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "layers/core/server/vocabularies/service.ts": {
     "complexity": {
       "count": 1
     }
@@ -1442,11 +1365,6 @@
       "count": 1
     }
   },
-  "layers/forms/server/hosting.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "layers/forms/server/response-rows.ts": {
     "complexity": {
       "count": 1
@@ -1520,9 +1438,6 @@
     "complexity": {
       "count": 6
     },
-    "max-depth": {
-      "count": 3
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -1543,7 +1458,7 @@
   },
   "layers/forms/shared/engine/evaluate.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "layers/forms/shared/engine/marking.ts": {
@@ -1580,36 +1495,7 @@
       "count": 1
     }
   },
-  "layers/front-of-house/app/pages/console/front-of-house/incidents/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/console/front-of-house/rota/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/front-of-house/app/pages/live/front-of-house/[performance]/checklists/[id].vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/live/front-of-house/[performance]/index.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/live/front-of-house/incident.vue": {
     "vue/max-lines-per-block": {
       "count": 1
     }
@@ -1666,21 +1552,7 @@
     }
   },
   "layers/invoicing/app/pages/admin/modules/invoicing/exports/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/invoicing/server/build.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1701,35 +1573,6 @@
   },
   "layers/membership/app/home-cards/MembershipCardHomeCard.vue": {
     "vue/no-unused-properties": {
-      "count": 1
-    }
-  },
-  "layers/membership/app/pages/account/membership/index.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/membership/app/pages/admin/modules/membership/lists/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/membership/app/pages/admin/modules/membership/schemes/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/membership/app/pages/console/membership/memberships/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },
@@ -1847,9 +1690,6 @@
     }
   },
   "layers/payments/app/pages/admin/modules/payments/providers.vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
       "count": 1
     }
@@ -1927,20 +1767,6 @@
       "count": 1
     }
   },
-  "layers/promotions/app/pages/console/promotions/[id].vue": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/promotions/server/engine.ts": {
     "complexity": {
       "count": 1
@@ -1962,11 +1788,6 @@
       "count": 1
     }
   },
-  "layers/public-site/app/pages/whats-on/index.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/public-site/server/readiness/content.ts": {
     "complexity": {
       "count": 1
@@ -1977,22 +1798,6 @@
   },
   "layers/public-site/server/routes/sitemap.xml.get.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "layers/spaces/app/pages/admin/modules/spaces/bookables/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/spaces/app/pages/admin/modules/spaces/purposes.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },
