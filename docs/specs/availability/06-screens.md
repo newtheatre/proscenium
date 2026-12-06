@@ -6,7 +6,7 @@ Fourteen screens, all in the members' area except settings; S14, added for calen
 
 | # | Screen | Address | Who sees it | What it does |
 | --- | --- | --- | --- | --- |
-| S1 | My availability | /members/availability | Anyone signed in | Week grid to paint free, maybe, busy; whole day by its heading; drag on a computer, tap then tap on a phone; commitments shown as outlined blocks with their label; calendar imports hatched, "From your calendar", with "Connect a calendar" (S14); "Updated 3 days ago"; links to patterns and exceptions (W1) |
+| S1 | My availability | /members/availability | Anyone signed in | Rolling week grid from today (seven days on a computer, three on a phone) to paint free, maybe, busy; whole day by its heading; drag on a computer, tap then tap on a phone; commitments shown as outlined blocks with their label; calendar imports hatched, "From your calendar", with "Connect a calendar" (S14); "Updated 3 days ago"; links to patterns and exceptions (W1) |
 | S2 | Weekly patterns | /members/availability/patterns | The person | List of patterns with dates; editing one is S1's grid for a single week; "Copy from last term" |
 | S3 | Add or change an exception | Slideover on S1 | The person; a planner for A8 | Dates, weekdays, whole day or times, level, reason, "Share the reason with people who plan for me" |
 | S4 | Asked of me | /members/availability/requests | The person | Open requests and polls asking them, with due dates |
