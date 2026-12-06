@@ -16,12 +16,14 @@ useLeaveGuard(dirty)
 // Content problems follow the typing; the rest (reason, source) are the server's for what is saved.
 const FIELD_OF: Record<string, keyof NoticeWords | null> = { 'subject': 'subject', 'body': 'body', 'unknown-field': 'body', 'fallback': 'body', 'unknown-block': 'body', 'image': 'body', 'reason': null, 'source-unavailable': null, 'source-not-for-notices': null }
 const problems = computed(() => [...new Set([...(preview.value?.problems ?? []), ...props.campaign.problems.filter(p => !FIELD_OF[p])])])
-const ready = computed(() => preview.value !== null && problems.value.length === 0)
 const focus = (problem: string) => {
   const field = FIELD_OF[problem]
   if (field) document.getElementById(`notice-${field}`)?.focus()
 }
+// Continue can be pressed with problems left: it goes to the first, or to the strip that names it.
 async function next() {
+  const first = problems.value[0]
+  if (first) return FIELD_OF[first] ? focus(first) : document.querySelector<HTMLElement>('#notice-checks button')?.focus()
   if (dirty.value && !await save()) return
   emit('send')
 }
@@ -115,7 +117,7 @@ async function next() {
           <UButton
             :label="t('communications.editor.continue')"
             trailing-icon="i-lucide-arrow-right"
-            :disabled="!ready"
+            :disabled="preview === null"
             @click="next"
           />
         </div>

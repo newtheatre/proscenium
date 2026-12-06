@@ -2,7 +2,8 @@
 // withdraws, leaving the paper before voting opens and shown as withdrawn, and excluded, after.
 import { describe, expect, it } from 'vitest'
 import { newId } from '#kit'
-import { env, person, rows } from '../../../../tests/integration/helpers'
+import { env, inContext, person, rows } from '../../../../tests/integration/helpers'
+import answersWaiting from '../../server/contributions/core.count/answers-waiting'
 import { at, cast, DAY, member, NOW, req, run, someone, useStage, voting } from './stage'
 import type { Actor } from './stage'
 
@@ -29,6 +30,7 @@ const answer = (id: string, body: object, actor: Actor) => req('POST', `/api/ele
 const withdraw = (id: string, actor: Actor) => req('POST', `/api/elections/nominations/${id}/withdraw`, {}, actor)
 const stateOf = async (id: string) => (await rows<{ state: string, nominated_by: string | null, submitted_at: number | null, withdrawn_at: number | null }>(
   'SELECT state, nominated_by, submitted_at, withdrawn_at FROM elections_nominations WHERE id = ?', id))[0]!
+const waiting = (actor: Actor) => inContext(() => answersWaiting.value(actor))
 const nomineeOf = async (id: string) => person([], { accountId: (await rows<{ account_id: string }>('SELECT account_id FROM elections_nominations WHERE id = ?', id))[0]!.account_id })
 
 describe('nominating someone else (EL-12)', () => {
@@ -41,8 +43,11 @@ describe('nominating someone else (EL-12)', () => {
     expect(await stateOf(made.body.id)).toMatchObject({ state: 'awaiting-acceptance', nominated_by: proposer.accountId, submitted_at: null })
     const told = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE account_id = ? AND type_key = \'elections.nomination-request\'', nominee.accountId)
     expect(JSON.parse(told[0]!.payload)).toMatchObject({ id, title: 'Committee', contest: 'Chair', nominator: 'Proposer' })
+    expect(await waiting(nominee)).toBe(1)
+    expect(await waiting(proposer)).toBe(0)
     expect((await answer(made.body.id, { answer: 'accept' }, proposer)).status).toBe(404)
     expect((await answer(made.body.id, { answer: 'accept' }, nominee)).body).toEqual({ state: 'submitted' })
+    expect(await waiting(nominee)).toBe(0)
     expect(await stateOf(made.body.id)).toMatchObject({ state: 'submitted', submitted_at: expect.any(Number) })
     expect((await answer(made.body.id, { answer: 'decline' }, nominee)).body.code).toBe('elections.nomination.not-awaiting')
   })
