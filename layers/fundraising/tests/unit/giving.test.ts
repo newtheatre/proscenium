@@ -1,7 +1,7 @@
 // The donor's declaration in force, the total a person has given, when a public name and amount are asked for,
-// and the amount a link to Give starts on.
+// the amount a link to Give starts on, and where Try again goes.
 import { describe, expect, it } from 'vitest'
-import { declarationInForce, givenInAll, publicThanks, startingAmount } from '../../shared/giving'
+import { declarationInForce, giveAgainPath, givenInAll, publicThanks, startingAmount } from '../../shared/giving'
 
 describe('declarationInForce', () => {
   it('finds an enduring declaration with no end, or one that ends after today', () => {
@@ -54,5 +54,12 @@ describe('startingAmount', () => {
   it('chooses nothing for a link with no amount, or one that is not a whole number of pence above nought', () => {
     for (const raw of [undefined, '', '0', '-500', '10.50', '1e3', 'ten', '99999999999999999999'])
       expect(startingAmount(raw, [500, 1000])).toEqual({ amountMinor: null, other: false })
+  })
+})
+
+describe('giveAgainPath', () => {
+  it('goes back to the same appeal, or else the same fund', () => {
+    expect(giveAgainPath({ fundId: 'fnd_1', campaignSlug: 'roof-appeal' })).toBe('/support/give?campaign=roof-appeal')
+    expect(giveAgainPath({ fundId: 'fnd_1', campaignSlug: null })).toBe('/support/give?fund=fnd_1')
   })
 })
