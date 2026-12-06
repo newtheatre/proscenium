@@ -208,8 +208,10 @@ which turns a dropped connection into a full-page "not found".
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
 `reorder({ id, from, to })` and the page reorders its own array. It is flush when it is all of a PageSection, and takes `flush` beside other content, as RecordList does. Every slot of the item passes through, so a row
-can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), but give
-the row arrow keys on the handle and Move up and Move down in its menu too (see Ticket types).
+can hold an inline rename in `name` or a short form in `below`: only the handle drags. Dragging has its own keyboard (Space, arrows, Space), and
+Up and Down on a handle step its row one place through the same `reorder` (awaited, so a move that saves
+keeps the handle focused until it is saved); a page writes no key handler of its own for this. A handler a
+page already has, which calls `preventDefault`, is left to do it. Give Move up and Move down in the row's menu too.
 
 `bun run check:conformance` holds screens to this ("Screens are built from the kit"): no raw `<form>`
 (use `UForm` or `PageForm`), no `w-full` on a form control (controls already fill their field), no
