@@ -68,3 +68,13 @@ export async function tally<T>(fn: () => Promise<T>): Promise<{ result: T, tally
     delete db.batch
   }
 }
+
+/** SQLite's plan for each read a tally counted, one line per step, for a test that an index is used. */
+export async function plansOf(counted: Tally): Promise<string[]> {
+  const steps: string[] = []
+  for (const e of counted.each.filter(e => READ.test(e.sql))) {
+    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${e.sql}`).bind(...e.params).all<{ detail: string }>()
+    steps.push(...plan.results.map(p => p.detail))
+  }
+  return steps
+}
