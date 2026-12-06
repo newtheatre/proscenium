@@ -7,6 +7,7 @@ import { canonicalAccount } from '#modules/core'
 import { ELECTION_COLUMNS, electionRow } from './elections'
 import type { ElectionRow } from './elections'
 import { meetsElectorate } from './electorate'
+import { openRequestsFor } from './supporters'
 
 export interface OpenElection { id: string, title: string, state: 'nominations' | 'voting', closesAt: number, voted: boolean }
 export interface VotedIn { id: string, title: string, state: string, votingClosesAt: number, channel: 'online' | 'in-person' | null }
@@ -40,6 +41,18 @@ export async function votedIn(accountId: string): Promise<VotedIn[]> {
 export async function waitingVotes(actor: Actor): Promise<number> {
   if (actor.kind !== 'person' || !actor.accountId) return 0
   return (await openElectionsFor(actor.accountId)).filter(e => e.state === 'voting' && !e.voted).length
+}
+
+/** Nominations waiting for the person to accept, and requests to support someone, while nominations are open. */
+export async function answersWaiting(actor: Actor): Promise<number> {
+  if (actor.kind !== 'person' || !actor.accountId) return 0
+  const [row, requests] = await Promise.all([
+    first<{ n: number }>(`SELECT count(*) AS n FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id
+      JOIN elections_elections e ON e.id = c.election_id WHERE n.state = 'awaiting-acceptance' AND e.state = 'nominations'
+      AND n.account_id IN (${accountScopeSql('?1')})`, actor.accountId),
+    openRequestsFor(actor.accountId),
+  ])
+  return (row?.n ?? 0) + requests.length
 }
 
 async function officerCount(actor: Actor, sql: string): Promise<number> {

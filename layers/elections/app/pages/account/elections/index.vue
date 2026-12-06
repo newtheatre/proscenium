@@ -1,5 +1,6 @@
-<!-- Your elections (screen 11, EL-34): what is open to the person now, where they have voted (never how),
-     requests to support someone, and their nominations with their states and the nominee's own acts. -->
+<!-- Your elections (screen 11, EL-34): what waits on the person first (requests to support someone, their
+     nominations with the nominee's own acts), then what is open to them now, then where they have voted
+     (never how). Each part has a heading, so a phone reader can tell them apart. -->
 <script setup lang="ts">
 import type { MyElections, MyNomination, SupportRequest } from '../../../../shared/views'
 
@@ -43,71 +44,84 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
         v-else-if="data"
         class="space-y-6"
       >
-        <RecordList
-          v-if="data.open.length"
-          :label="t('elections.mine.open')"
-        >
-          <RecordListItem
-            v-for="e in data.open"
-            :key="e.id"
-            :to="href(e.id)"
-            :name="e.title"
-            :description="openLine(e)"
-          >
-            <UButton
-              v-if="e.state === 'voting' && !e.voted"
-              :to="href(e.id, '/vote')"
-              :label="t('elections.mine.vote')"
-              color="neutral"
-              variant="outline"
-              size="sm"
-            />
-            <UButton
-              v-else-if="e.state === 'nominations'"
-              :to="href(e.id, '/stand')"
-              :label="t('elections.mine.stand')"
-              color="neutral"
-              variant="outline"
-              size="sm"
-            />
-          </RecordListItem>
-        </RecordList>
-        <RecordList
-          v-if="data.voted.length"
-          :label="t('elections.mine.voted')"
-        >
-          <RecordListItem
-            v-for="e in data.voted"
-            :key="e.id"
-            :to="href(e.id)"
-            :name="e.title"
-            :description="t(e.channel === 'in-person' ? 'elections.mine.voted-in-person' : 'elections.mine.voted-online')"
-          />
-        </RecordList>
-        <RecordList
+        <PageSection
           v-if="data.requests.length"
-          :label="t('elections.mine.requests')"
+          :title="t('elections.mine.requests')"
+          :description="t('elections.mine.requests-help')"
         >
-          <RecordListItem
-            v-for="r in data.requests"
-            :key="r.id"
-            :to="`/elections/requests/${encodeURIComponent(r.id)}`"
-            :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
+          <RecordList
+            :label="t('elections.mine.requests')"
+            flush
           >
-            <UButton
+            <RecordListItem
+              v-for="r in data.requests"
+              :key="r.id"
               :to="`/elections/requests/${encodeURIComponent(r.id)}`"
-              :label="t('elections.support.answer')"
-              color="neutral"
-              variant="outline"
-              size="sm"
-            />
-          </RecordListItem>
-        </RecordList>
+              :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
+            >
+              <UButton
+                :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+                :label="t('elections.support.answer')"
+                size="sm"
+              />
+            </RecordListItem>
+          </RecordList>
+        </PageSection>
         <ElectionsMyNominations
           v-if="data.nominations.length"
           :nominations="data.nominations"
           @changed="refresh()"
         />
+        <PageSection
+          v-if="data.open.length"
+          :title="t('elections.mine.open')"
+        >
+          <RecordList
+            :label="t('elections.mine.open')"
+            flush
+          >
+            <RecordListItem
+              v-for="e in data.open"
+              :key="e.id"
+              :to="href(e.id)"
+              :name="e.title"
+              :description="openLine(e)"
+            >
+              <UButton
+                v-if="e.state === 'voting' && !e.voted"
+                :to="href(e.id, '/vote')"
+                :label="t('elections.mine.vote')"
+                size="sm"
+              />
+              <UButton
+                v-else-if="e.state === 'nominations'"
+                :to="href(e.id, '/stand')"
+                :label="t('elections.mine.stand')"
+                color="neutral"
+                variant="outline"
+                size="sm"
+              />
+            </RecordListItem>
+          </RecordList>
+        </PageSection>
+        <PageSection
+          v-if="data.voted.length"
+          :title="t('elections.mine.voted')"
+          :description="t('elections.mine.voted-help')"
+        >
+          <RecordList
+            :label="t('elections.mine.voted')"
+            flush
+          >
+            <RecordListItem
+              v-for="e in data.voted"
+              :key="e.id"
+              :to="href(e.id)"
+              :name="e.title"
+              :description="t(e.channel === 'in-person' ? 'elections.mine.voted-in-person' : 'elections.mine.voted-online')"
+            />
+          </RecordList>
+        </PageSection>
       </div>
     </DataBoundary>
   </PageFrame>

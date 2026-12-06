@@ -4,6 +4,7 @@
 import type { ElectionPage } from '../../../../shared/views'
 
 const { t } = useT()
+const { viewer } = useViewer()
 const route = useRoute()
 const { electionStatus } = useElectionWords()
 const id = computed(() => String(route.params.id))
@@ -40,7 +41,12 @@ const shown = computed(() => !!e.value && !['draft', 'scheduled', 'nominations',
     >
       <PageActions :actions="actions" />
     </template>
+    <ElectionsSignInFirst
+      v-if="!viewer.signedIn && error"
+      :why="t('elections.page.sign-in')"
+    />
     <DataBoundary
+      v-else
       :data="data"
       :status="status"
       :error="error"
@@ -80,6 +86,29 @@ const shown = computed(() => !!e.value && !['draft', 'scheduled', 'nominations',
             >
               {{ t('elections.page.candidates-later') }}
             </p>
+            <div
+              v-if="d.election.state === 'nominations' && c.kind === 'seats'"
+              class="mt-3 flex flex-wrap gap-2"
+            >
+              <UButton
+                :to="`${base}/stand?contest=${encodeURIComponent(c.id)}`"
+                icon="i-lucide-hand"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('elections.page.stand-for')"
+                :aria-label="t('elections.page.stand-for-named', { contest: c.title })"
+              />
+              <UButton
+                :to="`${base}/nominate?contest=${encodeURIComponent(c.id)}`"
+                icon="i-lucide-user-plus"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :label="t('elections.page.nominate-for')"
+                :aria-label="t('elections.page.nominate-for-named', { contest: c.title })"
+              />
+            </div>
           </PageSection>
         </div>
       </template>

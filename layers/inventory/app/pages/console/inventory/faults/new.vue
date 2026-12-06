@@ -33,13 +33,20 @@ const { state, found, refusal, productionId, find, validate, submit } = useFault
             <UInput
               v-model="state.code"
               autocomplete="off"
+              class="min-w-0 flex-1"
               @keydown.enter.prevent="find()"
+              @change="find()"
             />
             <UButton
               color="neutral"
               variant="outline"
               :label="t('inventory.fault.find')"
               @click="find()"
+            />
+            <CodeScanButton
+              icon-only
+              :label="t('inventory.items.scan')"
+              @scanned="find"
             />
           </UFieldGroup>
         </UFormField>
