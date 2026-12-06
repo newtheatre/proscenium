@@ -113,7 +113,7 @@ What the door must get right:
 | Refunds | `/console/payments/refunds` | `payments.refund.approve` | Requests waiting, with who asked and why; a refund the system asked for can be withdrawn by keeping the payment, shown as Kept | First |
 | Providers and readers | `/console/payments/providers` | `payments.provider.manage` | Add a provider, pair a reader, test mode, health | First |
 | Ledger | `/console/finance/ledger` | `finance.ledger.view` | Postings with their entries; filter by account, production, performance (from the production chosen), period; every row links to its source | First |
-| Accounts | `/console/finance/accounts` | `finance.account.manage` | Chart of accounts; rename and recode | First |
+| Accounts | `/console/finance/accounts` | `finance.account.manage` | Chart of accounts; rename and recode. Each kind lists the accounts in use, with retired ones folded below a "Retired (n)" divider (as built: Admin, Modules, Finance, Ledger accounts) | First |
 | Periods | `/console/finance/periods` | `finance.period.close` | The close checklist, close, reopen with a reason. A period is named on screen in the theatre's language ("October 2026", "Nov 2026 to Jan 2027"); the stored English label is for files | First |
 | Production statement | `/console/finance/productions/<id>` | `finance.ledger.view` on that production | Income, fees and refunds for one production, for a visiting company's settlement | First |
 | Reconciliation | `/console/finance/reconcile` | `finance.ledger.view` | Clearing account balance against provider payouts, the latest payouts entered, and Record a payout for someone with `payments.provider.manage` | First: totals. Later: line matching |
