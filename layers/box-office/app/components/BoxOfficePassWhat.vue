@@ -1,9 +1,10 @@
 <!-- A pass's name and description and what it covers: chosen shows, a season, or everything between
-     two dates. Part of the pass's form, whose fields are named for the body it sends. -->
+     two dates, with an optional window of dates for the first two. Fields are named for the body. -->
 <script setup lang="ts">
 const form = defineModel<PassTypeForm>({ required: true })
 defineProps<{ productions: { value: string, label: string }[], seasons: { value: string, label: string }[] }>()
 const { t } = useT()
+const dates = computed(() => form.value.covers === 'dates')
 const coversItems = computed(() => (['productions', 'season', 'dates'] as const).map(value => ({ value, label: t(`box-office.passes.covers.${value}`) })))
 </script>
 
@@ -70,21 +71,20 @@ const coversItems = computed(() => (['productions', 'season', 'dates'] as const)
       class="w-72"
     />
   </UFormField>
-  <div
-    v-else
-    class="flex flex-wrap gap-4"
-  >
+  <!-- Between two dates is the cover itself; for shows or a season it is an optional window. -->
+  <div class="flex flex-wrap gap-4">
     <UFormField
       :label="t('box-office.passes.field.covers-from')"
+      :help="dates ? undefined : t('box-office.passes.field.covers-window-help')"
       name="coversFrom"
-      required
+      :required="dates"
     >
       <FieldDateTime v-model="form.coversFrom" />
     </UFormField>
     <UFormField
       :label="t('box-office.passes.field.covers-until')"
       name="coversUntil"
-      required
+      :required="dates"
     >
       <FieldDateTime v-model="form.coversUntil" />
     </UFormField>

@@ -33,9 +33,6 @@ export const passTypeBody = (f: PassTypeForm) => ({
   prices: f.prices.map(p => ({ ...(p.id ? { id: p.id } : {}), name: p.name.trim(), amountMinor: p.amountMinor ?? 0, requirementRefs: p.requirementRefs, proofNote: p.proofNote, insteadOf: p.insteadOf, active: p.active })),
 })
 
-/** Whether a pass has one of its rarely changed choices away from the usual. */
-export const passTypeUnusual = (f: PassTypeForm) => f.holder !== 'auto' || !f.reserveUnpaid || !f.bookAhead || f.recheck || f.channel !== 'all' || f.uses !== null || f.saleFrom !== null || f.saleUntil !== null || (f.covers !== 'dates' && (f.coversFrom !== null || f.coversUntil !== null))
-
 export function passTypeErrors(f: PassTypeForm) {
   const errors = needs({ name: f.name.trim() })
   if (f.covers === 'productions' && !f.productionIds.length) errors.push({ name: 'productionIds', message: translate('box-office.passes.field.productions-placeholder') })

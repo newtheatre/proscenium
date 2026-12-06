@@ -1,7 +1,7 @@
 // A pass's form: its blank state, the way to and from the server's shape, and what it checks first.
 import { describe, expect, it, vi } from 'vitest'
 import { needs } from '../../../core/app/utils/needs'
-import { blankPassPrice, blankPassType, passTypeAsForm, passTypeBody, passTypeErrors, passTypeUnusual, type PassTypeRow } from '../../app/utils/passTypeForm'
+import { blankPassPrice, blankPassType, passTypeAsForm, passTypeBody, passTypeErrors, type PassTypeRow } from '../../app/utils/passTypeForm'
 
 vi.stubGlobal('translate', (key: string) => key)
 vi.stubGlobal('needs', needs)
@@ -17,10 +17,8 @@ const row: PassTypeRow = {
 }
 
 describe('the pass form', () => {
-  it('starts with one empty price and the usual choices', () => {
-    const f = blankPassType()
-    expect(f.prices).toEqual([blankPassPrice()])
-    expect(passTypeUnusual(f)).toBe(false)
+  it('starts with one empty price', () => {
+    expect(blankPassType().prices).toEqual([blankPassPrice()])
   })
 
   it('reads a pass with its retired prices left out, and sends it back as it was', () => {
@@ -38,12 +36,6 @@ describe('the pass form', () => {
     const body = passTypeBody(f)
     expect(body).toMatchObject({ name: 'Festival', productionIds: [], seasonId: 's1' })
     expect(body.prices[0]).not.toHaveProperty('id')
-  })
-
-  it('counts a choice away from the usual, and a cover window on shows or a season', () => {
-    expect(passTypeUnusual({ ...blankPassType(), channel: 'desk' })).toBe(true)
-    expect(passTypeUnusual({ ...blankPassType(), coversFrom: 1 })).toBe(true)
-    expect(passTypeUnusual({ ...blankPassType(), covers: 'dates', coversFrom: 1, coversUntil: 2 })).toBe(false)
   })
 
   it('names each missing field by the body key it sends', () => {
