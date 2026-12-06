@@ -328,6 +328,24 @@ const steps: Record<string, () => Promise<void>> = {
     console.log('door shifts published', shiftIds.length)
   },
 
+  // Seats every ticketed show's run and puts it on sale (the Tickets tab's two steps): a band and a
+  // price alone leave a performance with no sales, so the booking page says sold out.
+  async sales() {
+    const houses: Record<string, number> = { 'Spears Theatre': 65, 'Atlas Theatre': 46, 'FAB Terrace': 50 }
+    const perfs = [...JSON.parse(readFileSync('sim/out/performances.json', 'utf8')), ...JSON.parse(readFileSync('sim/out/performances-dryrun.json', 'utf8'))] as { productionId: string, space: string, ticketed: boolean, title: string }[]
+    state.onSale ??= {}
+    for (const p of perfs.filter(p => p.ticketed)) {
+      if (state.onSale[p.productionId]) continue
+      const { bands } = await api<{ bands: { id: string }[] }>(client, 'GET', `/api/box-office/productions/${p.productionId}/bands`)
+      const capacity = p.title.startsWith('Dry run') ? 40 : houses[p.space] ?? 50
+      await api(client, 'PUT', `/api/box-office/productions/${p.productionId}/sales/seats`, { pools: [{ bandId: bands[0]!.id, capacity }], confirmOverVenue: true })
+      const opened = await api(client, 'POST', `/api/box-office/productions/${p.productionId}/sales/open`, {})
+      state.onSale[p.productionId] = true
+      save()
+      console.log(p.title.slice(0, 40), JSON.stringify(opened).slice(0, 160))
+    }
+  },
+
   // Publishes the crew shifts and opens the crew call. SIZE tries a bigger batch (the route takes 200).
   async 'open-crew'() {
     const ids = Object.values(state.shifts as Record<string, string>)
