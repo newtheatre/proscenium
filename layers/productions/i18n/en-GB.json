@@ -195,6 +195,7 @@
   "productions.tasks.not-needed-because": "Not needed: {reason}",
   "productions.tasks.not-needed": "Not needed",
   "productions.tasks.not-needed-title": "{title} is not needed",
+  "productions.tasks.not-needed-toast": "{title} marked not needed",
   "productions.tasks.reason": "Why",
   "productions.tasks.reopen": "Reopen",
   "productions.tasks.reopened": "{title} reopened",

@@ -140,6 +140,7 @@ const actions = (item: TemplateItemRow, i: number): DropdownMenuItem[][] => [
               </p>
               <SortableList
                 :label="t('productions.templates.items-title')"
+                flush
                 @reorder="onReorder"
               >
                 <SortableRow
