@@ -66,7 +66,14 @@ const more = (c: Activity) => Math.max(0, c.entries.filter(e => e.recordType).le
       {{ dateTime(row.at) }}
     </template>
     <template #cell-allowed="{ row }">
-      {{ words.allowedBy(row.allowedBy) }}
+      <StatusBadge
+        v-if="row.allowedBy === 'refused'"
+        tone="danger"
+        :label="t('audit.change.refused')"
+      />
+      <template v-else>
+        {{ words.allowedBy(row.allowedBy) }}
+      </template>
     </template>
   </PageList>
 </template>
