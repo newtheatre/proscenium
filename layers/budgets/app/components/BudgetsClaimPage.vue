@@ -105,6 +105,7 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
           <RecordList
             v-else
             :label="t('budgets.screens.claims.items')"
+            flush
           >
             <RecordListItem
               v-for="i in data.items"
@@ -137,7 +138,7 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
               <RowActions
                 v-if="editable"
                 :items="[{ label: t('budgets.screens.claims.item-edit'), icon: 'i-lucide-pencil', onSelect: () => openItem(i) }, { label: t('budgets.screens.claims.item-remove'), icon: 'i-lucide-trash-2', onSelect: () => removeItem(i) }]"
-                :label="t('budgets.screens.claims.item-actions')"
+                :label="t('budgets.screens.claims.item-actions', { item: i.description })"
               />
             </RecordListItem>
           </RecordList>

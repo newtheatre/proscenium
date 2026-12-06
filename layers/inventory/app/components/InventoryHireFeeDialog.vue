@@ -50,6 +50,7 @@ async function save() {
       <UButton
         type="submit"
         form="inventory-hire-fee"
+        :loading="formEl?.loading"
         :label="t('inventory.loan.hire-fee-save')"
       />
     </template>

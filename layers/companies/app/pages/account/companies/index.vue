@@ -1,9 +1,16 @@
 <!-- Your companies (part 5, CO-08): each engagement of each company the person acts for, as a card with
-     its dates and what they owe, oldest deadline first. Settled ones follow. -->
+     its dates and what they owe, oldest deadline first. Settled ones follow. Complimentary tickets (CO-49) lead. -->
 <script setup lang="ts">
+import type { MyCompTickets } from '../../../../shared/views'
+
 const { t } = useT()
 const { data, status, error, refresh, toDoWords, datesOf } = await useMyCompanies()
 const { stateBadge } = useCompanyWords()
+const dates = useDates()
+const ticketsLine = (c: MyCompTickets) => [
+  t('companies.comps.fact.allowance-value', { count: c.places }),
+  c.endsOn ? t('companies.tickets.until', { date: dates.day(c.endsOn) }) : null,
+].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -20,7 +27,7 @@ const { stateBadge } = useCompanyWords()
       @retry="refresh()"
     >
       <EmptyState
-        v-if="!data?.engagements.length"
+        v-if="!data?.engagements.length && !data?.tickets.length"
         icon="i-lucide-building-2"
         :title="t('companies.mine.nothing-yet')"
         :description="t('companies.mine.nothing-yet-description')"
@@ -29,6 +36,25 @@ const { stateBadge } = useCompanyWords()
         v-else
         class="space-y-6"
       >
+        <PageSection
+          v-if="data.tickets.length"
+          :title="t('companies.tickets.title')"
+          :description="t('companies.tickets.mine-help')"
+        >
+          <RecordList
+            :label="t('companies.tickets.title')"
+            flush
+          >
+            <RecordListItem
+              v-for="c in data.tickets"
+              :key="c.companyId"
+              :to="`/account/companies/tickets/${c.companyId}`"
+              icon="i-lucide-ticket"
+              :name="c.company"
+              :description="ticketsLine(c)"
+            />
+          </RecordList>
+        </PageSection>
         <PageSection
           v-for="e in data.engagements"
           :key="e.id"

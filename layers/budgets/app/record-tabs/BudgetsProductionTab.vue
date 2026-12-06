@@ -15,7 +15,9 @@ const facts = computed(() => {
     { label: t('budgets.screens.figures.budgeted'), value: money(totals.budgetedMinor), strong: true },
     { label: t('budgets.screens.figures.committed'), value: money(totals.committedMinor) },
     { label: t('budgets.screens.figures.spent'), value: money(totals.actualMinor) },
-    { label: t('budgets.screens.figures.remaining'), value: totals.remainingMinor < 0 ? t('budgets.screens.over-by', { amount: money(-totals.remainingMinor) }) : money(totals.remainingMinor) },
+    totals.remainingMinor < 0
+      ? { label: t('budgets.screens.figures.remaining'), value: t('budgets.screens.over-by', { amount: money(-totals.remainingMinor) }), tone: 'warning' as const }
+      : { label: t('budgets.screens.figures.remaining'), value: money(totals.remainingMinor) },
     ...(totals.pendingMinor ? [{ label: t('budgets.screens.figures.pending'), value: money(totals.pendingMinor) }] : []),
     ...(data.value?.lines?.some(l => l.kind === 'income') ? [{ label: t('budgets.screens.figures.income'), value: t('budgets.screens.figures.income-of', { received: money(totals.incomeActualMinor), planned: money(totals.incomeBudgetedMinor) }) }] : []),
   ]
@@ -37,14 +39,8 @@ const describe = (l: NonNullable<NonNullable<typeof data.value>['lines']>[number
       icon="i-lucide-piggy-bank"
       :title="t('budgets.screens.production.none')"
       :description="t('budgets.screens.production.none-help')"
-    >
-      <UButton
-        v-if="data.canManage"
-        icon="i-lucide-plus"
-        :label="t('budgets.screens.production.make')"
-        :to="{ path: '/console/budgets', query: { new: 'production', productionId: recordId } }"
-      />
-    </EmptyState>
+      :action="data.canManage ? { label: t('budgets.screens.production.make'), icon: 'i-lucide-plus', to: `/console/budgets?new=production&productionId=${encodeURIComponent(recordId)}` } : undefined"
+    />
     <div
       v-else-if="data?.budget"
       class="space-y-4"

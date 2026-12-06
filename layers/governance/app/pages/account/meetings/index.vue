@@ -7,7 +7,7 @@ import type { MyMeeting } from '../../../../shared/governance'
 const { t } = useT()
 const { dateTime } = useDates()
 const { offer } = useUndo()
-const { act, refusal, busy } = useGovernanceAct()
+const { act, refusal } = useGovernanceAct()
 const { data, status, error, refresh } = await useAPI<{ meetings: MyMeeting[] }>('/api/governance/meetings/mine', { key: 'governance:my-meetings' })
 const showPast = ref(false)
 const isPast = (m: MyMeeting) => m.past || m.state === 'cancelled'
@@ -74,7 +74,7 @@ async function apologies(m: MyMeeting) {
                   color="neutral"
                   variant="outline"
                   size="sm"
-                  :loading="busy"
+                  loading-auto
                   :label="t(m.mine === 'expected' ? 'governance.meeting-record.send-apologies' : 'governance.meeting-record.withdraw-apologies')"
                   :aria-label="t(m.mine === 'expected' ? 'governance.my-meetings.send-apologies-for' : 'governance.my-meetings.withdraw-apologies-for', { title: m.title })"
                   @click="apologies(m)"

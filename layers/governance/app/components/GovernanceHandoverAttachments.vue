@@ -24,53 +24,53 @@ const icon = (f: PackAttachment) => f.mediaType.startsWith('image/') ? 'i-lucide
     :title="t('governance.handover-record.files')"
     :description="t('governance.handover-record.files-help', { count: HANDOVER_LIMITS.attachments })"
   >
-    <div class="space-y-4">
-      <RecordList
-        v-if="files.length"
-        :label="t('governance.handover-record.files')"
+    <RecordList
+      v-if="files.length"
+      :label="t('governance.handover-record.files')"
+      flush
+    >
+      <RecordListItem
+        v-for="f in files"
+        :key="f.id"
+        :icon="icon(f)"
+        :name="f.name ?? t('governance.handover-record.unnamed-file')"
+        :description="size(f.byteSize)"
       >
-        <RecordListItem
-          v-for="f in files"
-          :key="f.id"
-          :icon="icon(f)"
-          :name="f.name ?? t('governance.handover-record.unnamed-file')"
-          :description="size(f.byteSize)"
-        >
-          <template #trailing>
-            <UButton
-              :to="f.url"
-              external
-              target="_blank"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-external-link"
-              :label="t('governance.handover-record.open-file')"
-            />
-            <IconButton
-              v-if="canWrite"
-              icon="i-lucide-trash-2"
-              :label="t('governance.handover-record.remove-file-named', { name: f.name ?? t('governance.handover-record.unnamed-file') })"
-              @click="emit('remove', f)"
-            />
-          </template>
-        </RecordListItem>
-      </RecordList>
-      <p
-        v-else
-        class="text-muted"
-      >
-        {{ t('governance.handover-record.no-files') }}
-      </p>
-      <UFileUpload
-        v-if="canWrite && room"
-        v-model="picked"
-        multiple
-        :disabled="busy"
-        accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
-        :label="t('governance.handover-record.files-drop')"
-        :description="t('governance.handover-record.files-types')"
-        layout="list"
-      />
-    </div>
+        <template #trailing>
+          <UButton
+            :to="f.url"
+            external
+            target="_blank"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-external-link"
+            :label="t('governance.handover-record.open-file')"
+            :aria-label="t('governance.handover-record.open-file-named', { name: f.name ?? t('governance.handover-record.unnamed-file') })"
+          />
+          <IconButton
+            v-if="canWrite"
+            icon="i-lucide-trash-2"
+            :label="t('governance.handover-record.remove-file-named', { name: f.name ?? t('governance.handover-record.unnamed-file') })"
+            @click="emit('remove', f)"
+          />
+        </template>
+      </RecordListItem>
+    </RecordList>
+    <p
+      v-else
+      class="text-muted"
+    >
+      {{ t('governance.handover-record.no-files') }}
+    </p>
+    <UFileUpload
+      v-if="canWrite && room"
+      v-model="picked"
+      multiple
+      :disabled="busy"
+      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+      :label="t('governance.handover-record.files-drop')"
+      :description="t('governance.handover-record.files-types')"
+      layout="list"
+    />
   </PageSection>
 </template>

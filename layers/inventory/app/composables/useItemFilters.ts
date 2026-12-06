@@ -7,7 +7,22 @@ const ALL = 'all'
 
 export function useItemFilters(list: Ref<ItemsList | null | undefined>) {
   const { t } = useT()
-  const filters = reactive({ departmentId: ALL, categoryId: ALL, locationId: ALL, state: ALL, due: false })
+  const route = useRoute()
+  const router = useRouter()
+  // The filters live in the address, so a filtered list can be shared and survives going back.
+  const write = (patch: Record<string, string | undefined>) => void router.replace({ query: { ...route.query, ...patch } })
+  const read = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : ALL
+  const chosen = (key: string, also: Record<string, undefined> = {}) => computed({
+    get: () => read(key),
+    set: (v: string) => write({ ...also, [key]: v === ALL ? undefined : v }),
+  })
+  const filters = reactive({
+    departmentId: chosen('department', { category: undefined }),
+    categoryId: chosen('category'),
+    locationId: chosen('location'),
+    state: chosen('state'),
+    due: computed({ get: () => route.query.due === '1', set: (v: boolean) => write({ due: v ? '1' : undefined }) }),
+  })
   const q = ref('')
 
   const departmentItems = computed(() => [{ value: ALL, label: t('inventory.items.all-departments') }, ...(list.value?.departments ?? []).map(d => ({ value: d.id, label: d.name }))])
@@ -15,7 +30,6 @@ export function useItemFilters(list: Ref<ItemsList | null | undefined>) {
     .filter(c => filters.departmentId === ALL || c.departmentId === filters.departmentId).map(c => ({ value: c.id, label: c.name }))])
   const locationItems = computed(() => [{ value: ALL, label: t('inventory.items.all-locations') }, ...locationTree(list.value?.locations ?? []).map(r => ({ value: r.location.id, label: r.path }))])
   const stateItems = computed(() => [{ value: ALL, label: t('inventory.items.all-states') }, ...ITEM_STATES.map(s => ({ value: s, label: t(`inventory.item-states.${s}`) }))])
-  watch(() => filters.departmentId, () => { filters.categoryId = ALL })
   // A filter's name holds what it shows, so the words a person reads are the words a screen reader says.
   const named = (key: string, items: { value: string, label: string }[], value: string) => `${t(key)}: ${items.find(i => i.value === value)?.label ?? ''}`
   const labels = computed(() => ({

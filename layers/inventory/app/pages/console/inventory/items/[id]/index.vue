@@ -82,7 +82,10 @@ const tabs = computed(() => [
                 />
               </template>
             </UAlert>
-            <RefusalNotice :refusal="disposalRefusal" />
+            <RefusalNotice
+              v-if="!disposing"
+              :refusal="disposalRefusal"
+            />
             <MarkdownText
               v-if="d.item.description"
               :text="d.item.description"
@@ -111,7 +114,10 @@ const tabs = computed(() => [
               v-if="d.item.contents.length"
               :title="t('inventory.item.contents')"
             >
-              <RecordList :label="t('inventory.item.contents')">
+              <RecordList
+                flush
+                :label="t('inventory.item.contents')"
+              >
                 <RecordListItem
                   v-for="c in d.item.contents"
                   :key="c.id"
@@ -153,6 +159,7 @@ const tabs = computed(() => [
         :item="d.item"
         :methods="methodItems(d.item)"
         :busy="disposalBusy"
+        :refusal="disposalRefusal"
         @save="proposeIt"
       />
     </template>

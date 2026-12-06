@@ -128,7 +128,9 @@ export default defineModule({
       { id: 'festival.plans-mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FestivalMyPlans', order: 44, to: '/account/plan', icon: 'i-lucide-star', count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }, { id: 'festival.plans-mine', file: 'plans-mine' }],
+    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }, { id: 'festival.plans-mine', file: 'plans-mine' }, { id: 'festival.running-today', file: 'running-today' }],
+    // While a festival is on, the console's home leads to its control screen and the day's sheets.
+    'core.home-card': [{ id: 'festival.today', home: 'console', ability: 'festival.control.view', component: 'FestivalTodayHomeCard', urgency: 'today', count: 'festival.running-today' }],
     'core.erasure-handler': [{ id: 'festival.works', file: 'works' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
     'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],

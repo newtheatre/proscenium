@@ -9,6 +9,7 @@ import type { ClaimItem } from '../../../../composables/useClaim'
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
 interface Category { id: string, name: string, description: string }
 type NoteKind = 'return' | 'decline' | 'void'
+type RefusalShown = ReturnType<typeof toRefusal>
 
 const { t } = useT()
 const { day } = useDates()
@@ -56,13 +57,22 @@ const approveLabel = computed(() => second.value ? t('budgets.screens.claims.app
 // Sending back, declining and voiding, each with a note.
 const noting = ref<NoteKind | null>(null)
 const note = ref('')
+const noteEl = useFormRef('noteEl')
+const { fieldErrors } = useRefusal()
+const noteRefusal = ref<RefusalShown | null>(null)
 function openNote(kind: NoteKind) {
   note.value = ''
+  noteRefusal.value = null
   noting.value = kind
 }
 async function sendNote() {
   const kind = noting.value!
-  if (!await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`)) return
+  noteRefusal.value = null
+  const refused = (r: RefusalShown) => {
+    noteRefusal.value = r
+    noteEl.value?.setErrors(fieldErrors(r))
+  }
+  if (!await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`, refused)) return
   noting.value = null
   if (kind !== 'void') await backToQueue()
 }
@@ -127,7 +137,10 @@ const menu = computed(() => [
           :title="t('budgets.screens.claims.not-asked-first')"
         />
         <PageSection :title="t('budgets.screens.claims.items')">
-          <RecordList :label="t('budgets.screens.claims.items')">
+          <RecordList
+            :label="t('budgets.screens.claims.items')"
+            flush
+          >
             <RecordListItem
               v-for="i in data.items"
               :key="i.id"
@@ -186,12 +199,14 @@ const menu = computed(() => [
       <template #body>
         <UForm
           id="budgets-claim-note"
+          ref="noteEl"
           :state="{ note }"
           :validate="() => needs({ note })"
           class="space-y-4"
           novalidate
           @submit="sendNote"
         >
+          <RefusalNotice :refusal="noteRefusal" />
           <UFormField
             name="note"
             :label="t('budgets.screens.approvals.note')"
@@ -210,6 +225,7 @@ const menu = computed(() => [
         <UButton
           type="submit"
           form="budgets-claim-note"
+          :loading="noteEl?.loading"
           :label="noting ? t(`budgets.screens.claims.${noting}`) : ''"
         />
       </template>

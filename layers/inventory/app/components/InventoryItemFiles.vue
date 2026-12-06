@@ -13,7 +13,42 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
 
 <template>
   <div class="space-y-6">
+    <input
+      v-if="editable"
+      ref="photoInput"
+      type="file"
+      class="sr-only"
+      :accept="ITEM_PHOTO_TYPES"
+      multiple
+      :aria-label="t('inventory.item-files.add-photos')"
+      tabindex="-1"
+      @change="files.add('photo', $event)"
+    >
+    <input
+      v-if="editable"
+      ref="documentInput"
+      type="file"
+      class="sr-only"
+      accept="application/pdf"
+      multiple
+      :aria-label="t('inventory.item-files.add-documents')"
+      tabindex="-1"
+      @change="files.add('document', $event)"
+    >
     <PageSection :title="t('inventory.item-files.photos')">
+      <template
+        v-if="editable"
+        #actions
+      >
+        <UButton
+          icon="i-lucide-image-plus"
+          color="neutral"
+          variant="outline"
+          :loading="files.photos.busy.value"
+          :label="t('inventory.item-files.add-photos')"
+          @click="photoInput?.click()"
+        />
+      </template>
       <p
         v-if="!props.files.photos.length"
         class="text-sm text-muted"
@@ -21,7 +56,7 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
         {{ t('inventory.item-files.no-photos') }}
       </p>
       <ul
-        v-if="props.files.photos.length"
+        v-else
         class="grid grid-cols-2 gap-3 sm:grid-cols-4"
         :aria-label="t('inventory.item-files.photos')"
       >
@@ -34,6 +69,7 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
             v-if="p.state === 'ready'"
             :href="p.url"
             target="_blank"
+            rel="noopener"
             class="block overflow-hidden rounded-md border border-default"
           >
             <img
@@ -60,6 +96,19 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
       </ul>
     </PageSection>
     <PageSection :title="t('inventory.item-files.documents')">
+      <template
+        v-if="editable"
+        #actions
+      >
+        <UButton
+          icon="i-lucide-paperclip"
+          color="neutral"
+          variant="outline"
+          :loading="files.documents.busy.value"
+          :label="t('inventory.item-files.add-documents')"
+          @click="documentInput?.click()"
+        />
+      </template>
       <p
         v-if="!props.files.documents.length"
         class="text-sm text-muted"
@@ -68,6 +117,7 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
       </p>
       <RecordList
         v-else
+        flush
         :label="t('inventory.item-files.documents')"
       >
         <RecordListItem
@@ -91,47 +141,6 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
         </RecordListItem>
       </RecordList>
     </PageSection>
-    <div
-      v-if="editable"
-      class="flex flex-wrap gap-2"
-    >
-      <input
-        ref="photoInput"
-        type="file"
-        class="sr-only"
-        :accept="ITEM_PHOTO_TYPES"
-        multiple
-        :aria-label="t('inventory.item-files.add-photos')"
-        tabindex="-1"
-        @change="files.add('photo', $event)"
-      >
-      <input
-        ref="documentInput"
-        type="file"
-        class="sr-only"
-        accept="application/pdf"
-        multiple
-        :aria-label="t('inventory.item-files.add-documents')"
-        tabindex="-1"
-        @change="files.add('document', $event)"
-      >
-      <UButton
-        icon="i-lucide-image-plus"
-        color="neutral"
-        variant="outline"
-        :loading="files.photos.busy.value"
-        :label="t('inventory.item-files.add-photos')"
-        @click="photoInput?.click()"
-      />
-      <UButton
-        icon="i-lucide-paperclip"
-        color="neutral"
-        variant="outline"
-        :loading="files.documents.busy.value"
-        :label="t('inventory.item-files.add-documents')"
-        @click="documentInput?.click()"
-      />
-    </div>
     <p
       v-if="files.problem.value"
       class="text-sm text-error"
