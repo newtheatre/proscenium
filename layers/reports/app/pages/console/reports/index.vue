@@ -15,7 +15,7 @@ const { archive } = useReportArchive()
 const { $api } = useNuxtApp()
 const { offer } = useUndo()
 
-const { search, searching } = useReportSearch()
+const { search, searching, clearSearch } = useSearchInAddress()
 const showArchived = ref(false)
 const matches = (...texts: (string | null)[]) => {
   const words = search.value.trim().toLowerCase()
@@ -82,11 +82,10 @@ const rowActions = (s: Saved) => [
         :description="t('reports.empty-description')"
         icon="i-lucide-chart-column"
       />
-      <EmptyState
+      <NoMatches
         v-else-if="!groups.length && !saved.length"
         :title="t('reports.no-match', { search: search.trim() })"
-        icon="i-lucide-search-x"
-        :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+        @clear="clearSearch"
       />
       <div
         v-else

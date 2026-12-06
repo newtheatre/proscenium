@@ -374,7 +374,6 @@
   "fundraising.abilities.declaration.manage.label": "Enter, end and replace Gift Aid declarations",
   "fundraising.declaration.search": "Search by name or postcode",
   "fundraising.declaration.no-match": "No declaration matches “{search}”.",
-  "fundraising.declaration.clear-search": "Clear the search",
   "fundraising.declaration.empty": "No declarations yet",
   "fundraising.declaration.empty-help": "Declarations appear here when donors add Gift Aid, or when a signed paper form is entered.",
   "fundraising.declaration.kinds.single": "This gift only",

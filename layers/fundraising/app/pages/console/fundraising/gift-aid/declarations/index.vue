@@ -5,22 +5,11 @@ import { refDebounced } from '@vueuse/core'
 import type { DeclarationLine as Line } from '../../../../../components/FundraisingDeclarationList.vue'
 
 const { t } = useT()
-const route = useRoute()
-const router = useRouter()
-// The search lives in the address as ?q=, so Back and a shared link keep it.
-const query = computed({
-  get: () => typeof route.query.q === 'string' ? route.query.q : '',
-  set: (q: string) => { void router.replace({ query: { ...route.query, q: q || undefined } }) },
-})
-const searching = ref(!!query.value)
+const { search: query, searching, clearSearch } = useSearchInAddress()
 const debounced = refDebounced(query, 300) // not-policy: a pause in typing
 const params = computed(() => ({ q: debounced.value || undefined }))
 const { data, status, error, refresh } = await useAPI<{ declarations: Line[], canManage: boolean, canSearch: boolean, offer: GiftAidOffer | null }>('/api/fundraising/declarations', { key: 'fundraising:declarations', query: params })
 const entering = ref(false)
-function clearSearch() {
-  query.value = ''
-  searching.value = false
-}
 </script>
 
 <template>
@@ -46,11 +35,10 @@ function clearSearch() {
       :error="error"
       @retry="refresh()"
     >
-      <EmptyState
+      <NoMatches
         v-if="!data?.declarations.length && debounced"
-        icon="i-lucide-search-x"
         :title="t('fundraising.declaration.no-match', { search: debounced.trim() })"
-        :action="{ label: t('fundraising.declaration.clear-search'), icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: clearSearch }"
+        @clear="clearSearch"
       />
       <EmptyState
         v-else-if="!data?.declarations.length"
