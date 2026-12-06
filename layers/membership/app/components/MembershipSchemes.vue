@@ -40,6 +40,7 @@ const terms = (s: OfferedScheme) => withFees.value ? schemeTerms(s, { money: f =
         v-else-if="!s.online"
         class="text-sm text-muted"
       >{{ t('membership.screens.mine.not-online') }}</span>
+      <!-- Solid, unlike My membership's: a page that lists schemes is there to get people to join. -->
       <UButton
         v-else
         :label="t(s.applicationForm ? 'membership.screens.mine.apply' : 'membership.screens.mine.join')"
