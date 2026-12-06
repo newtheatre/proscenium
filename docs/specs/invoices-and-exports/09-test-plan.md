@@ -53,6 +53,7 @@ Sixty named cases that must never regress: one proof on real D1, then integratio
 | I-reminder-paid | I-33 | No reminder for an invoice paid before the task runs |
 | I-reminder-closed | I-33 | No reminder while the whole theatre is closed; a public holiday sends; the next open day catches up |
 | I-token | I-18, I-32 | A wrong, used or expired token gets one answer; a reminder's new token kills the old |
+| I-link-copy | I-18, IE-11a | Copying an open invoice's link answers the link already sent while it lasts and a fresh one once it has lapsed (the old one then opens nothing); a paid invoice has none; a viewer cannot ask |
 | I-pdf-retry | I-16 | A failed PDF leaves the invoice issued; the job makes it and the email follows |
 | I-card-off-default | I-18, IE-12 | With a Stripe provider account and the setting untouched, the public page offers no card payment; turning invoicing.pay-online on shows it; with no Stripe account the setting cannot be turned on |
 

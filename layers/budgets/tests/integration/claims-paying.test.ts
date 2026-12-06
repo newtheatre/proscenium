@@ -252,6 +252,21 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect((await rows<{ action: string }>("SELECT action FROM budgets_claim_events WHERE claim_id = ? AND action = 'payment-reversed'", claimId)).length).toBe(1)
   })
 
+  it.skipIf(keptOff('payments'))('offers the payer the claim\'s payment on its own page: what is owed, never on their own claim or once paid', async () => {
+    const payer = await member(PAY)
+    const claimant = await member()
+    const claimId = await approved(claimant, 2_400)
+    const own = await approved(payer, 300)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toEqual({ owedMinor: 2_400, paymentsOn: true })
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, treasurer)).toPay).toBeNull()
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, claimant)).toPay).toBeNull()
+    expect((await ok('GET', `/api/budgets/claims/${own}`, undefined, payer)).toPay).toBeNull()
+    await ok('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claimId, amountMinor: 900 }], method: 'bank-transfer', paidOn: '2026-11-24' }, payer)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toEqual({ owedMinor: 1_500, paymentsOn: true })
+    await ok('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claimId, amountMinor: 1_500 }], method: 'bank-transfer', paidOn: '2026-11-24' }, payer)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toBeNull()
+  })
+
   it('refuses the later of two payments made at once on one claim, so the one that pays it off is told so', async () => {
     const payer = await member(PAY)
     const claimId = await approved(await member(), 2_000)

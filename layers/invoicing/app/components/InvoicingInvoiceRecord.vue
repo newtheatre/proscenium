@@ -41,6 +41,7 @@ export interface InvoiceView {
   pdfUrl: string | null
   sends: { id: string, step: 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual', at: number }[]
   canSend: boolean
+  canCopyLink: boolean
   canEdit: boolean
   canAmend: boolean
   canDelete: boolean

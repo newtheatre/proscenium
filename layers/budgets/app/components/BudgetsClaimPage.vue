@@ -39,7 +39,8 @@ const route = useRoute()
 onMounted(() => {
   if (route.query.add === 'item' && editable.value) openItem(null)
 })
-const { problems, removeItem, setRoute, withdraw, submit } = useClaimantActions(id, data, refresh, act)
+const { problems, removeItem, setRoute, rename, withdraw, submit } = useClaimantActions(id, data, refresh, act)
+const renaming = ref(false)
 const routeItems = computed(() => (props.choices?.routes?.offered ?? []).map(r => ({ value: r, label: t(`budgets.settings.claims.routes.options.${r}`) })))
 const declaredCheck = () => declared.value ? [] : [{ name: 'declared', message: t('budgets.screens.claims.declare-needed') }]
 
@@ -54,7 +55,10 @@ function decided(i: ClaimItem) {
 const actions = computed(() => [
   ...(editable.value && data.value?.items.length ? [{ label: t('budgets.screens.claims.item-add'), icon: 'i-lucide-plus', onSelect: () => openItem(null) }] : []),
 ])
-const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.claims.withdraw'), icon: 'i-lucide-x', onSelect: withdraw }] : [])
+const menu = computed(() => [
+  ...(editable.value ? [{ label: t('budgets.screens.rename.action'), icon: 'i-lucide-pencil', onSelect: () => { renaming.value = true } }] : []),
+  ...(withdrawable.value ? [{ label: t('budgets.screens.claims.withdraw'), icon: 'i-lucide-x', onSelect: withdraw }] : []),
+])
 </script>
 
 <template>
@@ -225,6 +229,13 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
       :fixed-line="!!award"
       :currency="data.claim.currency"
       @saved="refresh()"
+    />
+    <BudgetsRenameDialog
+      v-if="data"
+      v-model:open="renaming"
+      :name="data.claim.title"
+      :label="t('budgets.screens.claims.title')"
+      :save-name="rename"
     />
   </PageFrame>
 </template>
