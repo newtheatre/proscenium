@@ -71,6 +71,7 @@ async function send() {
         <p class="text-sm">
           <USkeleton
             v-if="count === null"
+            aria-hidden="true"
             class="h-5 w-48"
           />
           <template v-else>

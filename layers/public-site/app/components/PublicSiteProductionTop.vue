@@ -3,9 +3,9 @@
 <script setup lang="ts">
 const props = defineProps<{ production: ShowPage }>()
 const { t } = useT()
-const { dateTime, span } = useDates()
+const { dateTime, span, language } = useDates()
 
-const priceLine = computed(() => props.production.price ? priceSummary(props.production.price, t) : '')
+const priceLine = computed(() => props.production.price ? priceSummary(props.production.price, t, language.value) : '')
 const length = computed(() => {
   const p = props.production
   if (!p.runningMinutes) return null

@@ -149,7 +149,7 @@ describe('the interface check', () => {
       '</form>',
       'const d = new Intl.DateTimeFormat(\'en-GB\')',
     ].join('\n')
-    expect(interfaceProblems('page.vue', source).map(p => p.line)).toEqual([1, 4, 6, 7, 11])
+    expect(interfaceProblems('page.vue', source).map(p => p.line)).toEqual([1, 4, 6, 7, 11, 11])
     expect(interfaceProblems('SettingsSections.vue', '<form novalidate>')).toEqual([])
     expect(interfaceProblems('RecordList.vue', '<ul class="divide-y rounded-lg border">')).toEqual([])
     expect(interfaceProblems('useDates.ts', 'new Intl.DateTimeFormat(language)')).toEqual([])
@@ -229,14 +229,78 @@ describe('the interface check', () => {
       '<h3 class="text-sm">On the night</h3>',
     ].join('\n')
     expect(interfaceProblems('x.vue', source, 'pages/console/x.vue').map(p => p.line)).toEqual([1, 7, 8, 9, 10, 11, 12, 25])
-    // The kit's own parts wrap what they replace; a component or a composable may name a default language.
+    // The kit's own parts wrap what they replace; only the kit's formatters name a default language.
     expect(interfaceProblems('FieldNumber.vue', '<UInputNumber v-bind="$attrs" />', 'components/FieldNumber.vue')).toEqual([])
     expect(interfaceProblems('QrCode.vue', "import { encode } from 'uqr'", 'components/QrCode.vue')).toEqual([])
-    expect(interfaceProblems('useMoney.ts', "new Intl.NumberFormat('en-GB')", 'composables/useMoney.ts')).toEqual([])
     expect(interfaceProblems('FieldGroup.vue', '<USeparator />\n<h3 :id="id">', 'components/FieldGroup.vue')).toEqual([])
     // Outside the console and Admin a sticky header may have its own offset.
     expect(interfaceProblems('x.vue', '<div class="lg:sticky lg:top-24">', 'pages/whats-on/x.vue')).toEqual([])
     expect(interfaceProblems('x.vue', '<PageFrame width="reading">\n  <TableOrList :rows="rows" />', 'pages/x.vue').map(p => p.line)).toEqual([2])
+  })
+})
+
+describe('the interface check, read as a tree of tags', () => {
+  it('refuses a control inside a row that is itself a link, but not beside it', async () => {
+    const { templateProblems } = await import('../../scripts/checks/template')
+    const source = [
+      '<script setup lang="ts">',
+      'const rows = ref<Row[]>([])',
+      '</script>',
+      '<template>',
+      '  <RecordListItem :to="`/x/${row.id}`" :name="row.name">',
+      '    <UBadge label="Open" />',
+      '    <RowActions :items="menu" />',
+      '    <template #leading>',
+      '      <UCheckbox v-model="picked" />',
+      '    </template>',
+      '    <template #trailing>',
+      '      <RowActions :items="menu" />',
+      '    </template>',
+      '  </RecordListItem>',
+      '  <RecordListItem name="Plain">',
+      '    <UButton label="Fine here" />',
+      '  </RecordListItem>',
+      '</template>',
+    ].join('\n')
+    expect(templateProblems('page.vue', source).map(p => p.line)).toEqual([7, 9])
+  })
+
+  it('wants a list that fills a section flush, and a skeleton hidden from screen readers', async () => {
+    const { templateProblems } = await import('../../scripts/checks/template')
+    const source = [
+      '<template>',
+      '  <PageSection title="Items">',
+      '    <template #actions>',
+      '      <UButton label="Add" />',
+      '    </template>',
+      '    <RecordList>',
+      '      <RecordListItem name="One" />',
+      '    </RecordList>',
+      '  </PageSection>',
+      '  <PageSection title="Flush">',
+      '    <SortableList flush />',
+      '  </PageSection>',
+      '  <PageSection title="Two things">',
+      '    <p>Intro</p>',
+      '    <RecordList />',
+      '  </PageSection>',
+      '  <USkeleton class="h-4" />',
+      '  <div aria-hidden="true">',
+      '    <USkeleton class="h-4" />',
+      '  </div>',
+      '</template>',
+    ].join('\n')
+    expect(templateProblems('page.vue', source).map(p => p.line)).toEqual([6, 17])
+    expect(templateProblems('DataBoundary.vue', '<template>\n  <USkeleton aria-hidden="true" />\n</template>')).toEqual([])
+  })
+
+  it('refuses a date made by hand from an instant in UTC, and a language named in any formatter', async () => {
+    const { interfaceProblems } = await import('../../scripts/checks/interface')
+    expect(interfaceProblems('x.vue', 'const day = new Date().toISOString().slice(0, 10)', 'pages/x.vue').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('x.vue', 'const next = new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10)', 'pages/x.vue')).toEqual([])
+    expect(interfaceProblems('price.ts', "const text = n.toLocaleString('en-GB')", 'utils/price.ts').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('price.ts', "new Intl.NumberFormat('en-GB')", 'utils/price.ts').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('useMoneyText.ts', "new Intl.NumberFormat('en-GB')", 'composables/useMoneyText.ts')).toEqual([])
   })
 })
 

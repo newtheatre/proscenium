@@ -103,7 +103,10 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.unknown-title')"
             :description="t('payments.screens.attention.unknown-help')"
           >
-            <RecordList :label="t('payments.screens.attention.unknown-title')">
+            <RecordList
+              flush
+              :label="t('payments.screens.attention.unknown-title')"
+            >
               <RecordListItem
                 v-for="a in loaded.unknown"
                 :key="a.id"
@@ -178,7 +181,10 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.unfulfilled-title')"
             :description="t('payments.screens.attention.unfulfilled-help')"
           >
-            <RecordList :label="t('payments.screens.attention.unfulfilled-title')">
+            <RecordList
+              flush
+              :label="t('payments.screens.attention.unfulfilled-title')"
+            >
               <RecordListItem
                 v-for="i in loaded.unfulfilled"
                 :key="i.id"
@@ -203,7 +209,10 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.awaiting-count-title')"
             :description="t('payments.screens.attention.awaiting-count-help')"
           >
-            <RecordList :label="t('payments.screens.attention.awaiting-count-title')">
+            <RecordList
+              flush
+              :label="t('payments.screens.attention.awaiting-count-title')"
+            >
               <RecordListItem
                 v-for="s in loaded.awaitingCount"
                 :key="s.id"
@@ -235,7 +244,10 @@ async function keep(i: Unfulfilled) {
                 size="sm"
               />
             </template>
-            <RecordList :label="t('payments.screens.attention.waiting-refunds-title')">
+            <RecordList
+              flush
+              :label="t('payments.screens.attention.waiting-refunds-title')"
+            >
               <RecordListItem
                 v-for="r in loaded.waitingRefunds"
                 :key="r.id"
@@ -250,7 +262,10 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.failed-refunds-title')"
             :description="t('payments.screens.attention.failed-refunds-help')"
           >
-            <RecordList :label="t('payments.screens.attention.failed-refunds-title')">
+            <RecordList
+              flush
+              :label="t('payments.screens.attention.failed-refunds-title')"
+            >
               <PaymentsFailedRefund
                 v-for="r in loaded.failedRefunds"
                 :key="r.id"

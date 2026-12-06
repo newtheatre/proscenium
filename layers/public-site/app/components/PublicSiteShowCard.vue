@@ -20,7 +20,8 @@ const props = defineProps<{
   price?: PriceSummaryView | null
 }>()
 const { t } = useT()
-const priceLine = computed(() => props.price ? priceSummary(props.price, t) : '')
+const { language } = useDates()
+const priceLine = computed(() => props.price ? priceSummary(props.price, t, language.value) : '')
 </script>
 
 <template>
