@@ -82,19 +82,27 @@ describe('the call on the plan page and the console home (PP-37, PP-38)', () => 
 })
 
 describe('a proposal\'s people and where it is listed (PP-40, PP-41)', () => {
-  it('names who the proposal listed with an address no account has verified', async () => {
+  it('names who the proposal listed with an address no account has verified, and why, leaving out the applicant', async () => {
     const { id: seasonId } = await season()
     const at = await attached(seasonId)
-    const address = `known-${newId('adr').slice(-8).toLowerCase()}@example.org`
-    await rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, 1, \'self\', 0)', newId('aem'), decider.accountId, address)
+    const tail = newId('adr').slice(-8).toLowerCase()
+    const email = async (accountId: string, address: string, verified: boolean) =>
+      rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, ?, \'self\', 0)', newId('aem'), accountId, address, verified ? 1 : null)
+    const una = person([], { name: 'Una Unconfirmed' })
+    await account(una)
+    await email(decider.accountId!, `known-${tail}@example.org`, true)
+    await email(una.accountId!, `una-${tail}@example.org`, false)
+    await email(proposer.accountId!, `pat-${tail}@example.org`, false)
     const team = [
-      { 'team-name': 'Kit Known', 'team-role': 'Director', 'team-email': address },
-      { 'team-name': 'Maya Goldberg', 'team-role': 'Musical director', 'team-email': 'maya-nobody@example.org' },
+      { 'team-name': 'Pat Proposer', 'team-role': 'Director', 'team-email': `pat-${tail}@example.org` },
+      { 'team-name': 'Kit Known', 'team-role': 'Designer', 'team-email': `known-${tail}@example.org` },
+      { 'team-name': 'Una Unconfirmed', 'team-role': 'Choreographer', 'team-email': `una-${tail}@example.org` },
+      { 'team-name': 'Maya Goldberg', 'team-role': 'Musical director', 'team-email': `maya-${tail}@example.org` },
       { 'team-name': 'Nameless Nell', 'team-role': 'Stage manager' },
     ]
     const entry = await entryOf(await proposed(at, proposer, { team }))
     const read = await get(`/api/programme-planning/entries/${entry.id}/proposal`, person(['programme-planning.entry.view', 'forms.response.read'], { name: 'Rae Reader' }))
-    expect(read.body.unmatched).toEqual(['Maya Goldberg'])
+    expect(read.body.unmatched).toEqual([{ name: 'Una Unconfirmed', reason: 'unconfirmed' }, { name: 'Maya Goldberg', reason: 'no-account' }])
   })
 
   it('leaves a proposal out of My forms once it is an entry, while My entries still reads where it is', async () => {

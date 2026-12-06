@@ -11,7 +11,7 @@ const props = defineProps<{ entryId: string, people: Person[], manage: boolean }
 const emit = defineEmits<{ save: [people: Omit<Person, 'name'>[], done: string] }>()
 const { t } = useT()
 // PP-40: who the proposal named with an address no account has verified, from the proposal's own read.
-const { data: proposal } = await useAPI<{ unmatched?: string[] }>(() => `/api/programme-planning/entries/${encodeURIComponent(props.entryId)}/proposal`, {
+const { data: proposal } = await useAPI<{ unmatched?: { name: string, reason: 'no-account' | 'unconfirmed' }[] }>(() => `/api/programme-planning/entries/${encodeURIComponent(props.entryId)}/proposal`, {
   key: `programme-planning:proposal:${props.entryId}`,
   default: () => ({ unmatched: [] }),
 })
@@ -89,14 +89,14 @@ function actions(p: Person): DropdownMenuItem[] {
       class="mt-3 space-y-1 text-sm text-muted"
     >
       <li
-        v-for="name in unmatched"
-        :key="name"
+        v-for="u in unmatched"
+        :key="u.name"
       >
         <UIcon
           name="i-lucide-user-x"
           class="align-middle"
         />
-        {{ t('programme-planning.people.unmatched', { name }) }}
+        {{ t(`programme-planning.people.unmatched.${u.reason}`, { name: u.name }) }}
       </li>
     </ul>
     <UModal
