@@ -21,6 +21,8 @@ export const courseInput = z.object({
 })
 export type CourseInput = z.infer<typeof courseInput>
 export const courseChange = courseInput.partial()
+// Markdown, as a lesson section's body is; empty clears it.
+export const trainerNotesInput = z.object({ notes: optionalText(20000) }).strict() // not-policy: a lesson section's limit
 export type CourseChange = z.infer<typeof courseChange>
 
 const common = {

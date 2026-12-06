@@ -25,6 +25,9 @@ export const courses = defineTable('training_courses', {
   // Seconds; defaults from training.records.default-valid-for.
   validFor: col.internal(integer('valid_for')),
   selfSignUp: col.internal(integer('self_sign_up', { mode: 'boolean' }).notNull().default(true)),
+  // How to run the course, for its trainers and managers only; never shown to learners. Its length
+  // is the input's limit: a CHECK here would rebuild the table.
+  trainerNotes: col.internal(text('trainer_notes')),
   status: col.internal(text('status', { enum: COURSE_STATES }).notNull().default('unpublished')),
   liveVersionId: col.ref('training_course_versions', { nullable: true }),
   createdBy: col.account('created_by', { role: 'actor' }),

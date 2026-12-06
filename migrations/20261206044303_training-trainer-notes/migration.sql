@@ -1,0 +1,1 @@
+ALTER TABLE `training_courses` ADD `trainer_notes` text;
