@@ -13,6 +13,11 @@ function badge(r: CatalogueRow) {
   return { tone: 'success' as const, label: r.items.length > 1 || r.items[0]!.tracking === 'counted' ? t('inventory.borrow.free-count', { count: r.available }) : t('inventory.loan.free') }
 }
 const describe = (r: CatalogueRow) => [r.category, r.items.length > 1 ? t('inventory.borrow.alike', { count: r.items.length }) : r.items[0]!.tag].join(' · ')
+// The request leads once the basket has something in it; on a phone My loans folds into the menu.
+const actions = computed(() => [
+  ...lines.value.length ? [{ label: t('inventory.borrow.request', { count: lines.value.length }), icon: 'i-lucide-send', to: '/members/kit/request' }] : [],
+  { label: t('inventory.borrow.my-loans'), icon: 'i-lucide-hand-helping', to: '/members/kit/loans', lesser: true },
+])
 const aboutDepartment = (g: { guidance: string | null, contact: string | null }) => [g.guidance, g.contact ? t('inventory.borrow.ask', { contact: g.contact }) : null].filter(Boolean).join(' ') || undefined
 </script>
 
@@ -22,19 +27,7 @@ const aboutDepartment = (g: { guidance: string | null, contact: string | null })
     :description="t('inventory.borrow.description')"
   >
     <template #primary>
-      <UButton
-        to="/members/kit/loans"
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-hand-helping"
-        :label="t('inventory.borrow.my-loans')"
-      />
-      <UButton
-        v-if="lines.length"
-        to="/members/kit/request"
-        icon="i-lucide-send"
-        :label="t('inventory.borrow.request', { count: lines.length })"
-      />
+      <PageActions :actions="actions" />
     </template>
     <div class="space-y-6">
       <div class="flex flex-wrap items-end gap-4">
@@ -65,7 +58,10 @@ const aboutDepartment = (g: { guidance: string | null, contact: string | null })
           :title="g.department"
           :description="aboutDepartment(g)"
         >
-          <RecordList :label="g.department">
+          <RecordList
+            flush
+            :label="g.department"
+          >
             <RecordListItem
               v-for="r in g.rows"
               :key="r.key"
