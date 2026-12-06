@@ -160,8 +160,13 @@ the build differs from the parts above:
   is checked before it can be attached; the screen waits for the check. Submitting needs the file,
   the supplier's number and date, and a line with an amount. With no due date given, the bill falls
   due after the usual terms.
-- Lines take any active expense account in the ledger, from every module. While VAT-registered each
-  line keeps the VAT typed from the supplier's invoice (I-43); with none typed it takes the rate's.
+- Lines take an active expense account that Invoicing posts to (I-07): its own, and any added on
+  Finance's Accounts screen for Invoicing. Another module's expense account (such as Budgets'
+  `budgets.expenses` or Payments' fees) is not offered, since only an account's own module may post
+  to it; a line coded to one is refused with `invoicing.line.account` (422) when the bill is saved,
+  and a submitted bill that still has one is refused at approval (409) so it can be sent back. While
+  VAT-registered each line keeps the VAT typed from the supplier's invoice (I-43); with none typed it
+  takes the rate's.
 - I-10 is a guard in the service over the logger's merged accounts, so it binds an Owner too. A send
   back needs a reason, which is kept in `returned_note` and shown on the draft until it is submitted
   again.
@@ -378,7 +383,7 @@ Where the build differs from the parts above:
   party; a raised invoice out takes the company's reference over the owner's, its reminders and its VAT
   rate; the due date already read the party's days.
 - **Expense account.** The tab also keeps the expense account a new bill line starts on
-  (`default_account_id`), any active expense account bills post to. `GET /api/invoicing/bills/party`
+  (`default_account_id`), any active expense account bills post to (I-07). `GET /api/invoicing/bills/party`
   (`invoicing.bill.log`) answers it with the VAT rate for the bill editor, which fills it in on lines
   with no account when the supplier is chosen.
 - **Parties on documents.** An invoice's customer and a bill's supplier may be a name typed there, a
