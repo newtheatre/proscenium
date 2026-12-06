@@ -25,7 +25,7 @@ const budgetsCrumb = useBudgetsCrumb()
 const { data, status, error, refresh } = await useAPI<RequestView>(() => `/api/budgets/requests/${id.value}`, { key: `budgets:request:${id.value}` })
 const refusal = ref<Refusal | null>(null)
 const shown = (r: Refusal) => { refusal.value = r }
-const { approveLabel, approve, decline } = useBudgetsRequestDecision(() => navigateTo('/console/budgets/approvals'), shown)
+const { approveLabel, approve, decline } = useBudgetsRequestDecision(async () => { await navigateTo('/console/budgets/approvals') }, shown)
 const { withdraw } = useBudgetsRequestDecision(refresh, shown)
 
 const request = computed(() => data.value ? { ...data.value.request, overMinor: data.value.overMinor } : null)
