@@ -138,14 +138,6 @@ async function move(term: Term, to: number) {
   data.value!.terms = next
   if (!await run(() => api('/order', 'PUT', { ids: next.map(t => t.id) }))) await refresh()
 }
-// On a handle the arrow keys move the row one place, and the handle keeps the focus.
-function onHandleKey(event: KeyboardEvent, id: string, at: number, moveTo: (to: number) => Promise<void>): Promise<void> | undefined {
-  const by = handleKeyMove(event)
-  if (!by) return
-  event.preventDefault()
-  return moveKeepingFocus(id, () => moveTo(at + by))
-}
-
 const retire = (term: Term) => run(() => api(`/terms/${term.id}/retire`, 'POST'), t('core.vocabulary-terms.retired-toast', { label: term.label }), () => api(`/terms/${term.id}/restore`, 'POST'))
 const restore = (term: Term) => run(() => api(`/terms/${term.id}/restore`, 'POST'), t('core.vocabulary-terms.restored-toast', { label: term.label }), () => api(`/terms/${term.id}/retire`, 'POST'))
 const showRetired = ref(false)
@@ -269,7 +261,6 @@ const actions = (term: Term, at: number, of: number) => [[
                 class="cursor-grab touch-none"
                 :label="t('core.vocabulary-terms.move', { label: h.label })"
                 aria-describedby="vocabulary-heading-order-help"
-                @keydown="onHandleKey($event, h.id, hIndex, to => moveHeading(h, to))"
               />
             </template>
             <RowActions
@@ -405,7 +396,6 @@ const actions = (term: Term, at: number, of: number) => [[
                   class="cursor-grab touch-none"
                   :label="t('core.vocabulary-terms.move', { label: term.label })"
                   aria-describedby="vocabulary-order-help"
-                  @keydown="onHandleKey($event, term.id, index, to => move(term, to))"
                 />
               </template>
               <RowActions

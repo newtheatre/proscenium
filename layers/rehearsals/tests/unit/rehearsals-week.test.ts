@@ -36,10 +36,20 @@ describe('the week and filter', () => {
     expect(odd[0]).not.toBe('soon')
   })
 
-  it('reads the filter, defaulting to all', async () => {
+  it('reads the filter, defaulting to all on a day other than Monday', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-03-03T10:00:00Z'), toFake: ['Date'] })
     expect((await setup({ show: 'lost' })).week.show.value).toBe('lost')
     expect((await setup({ show: 'rubbish' })).week.show.value).toBe('all')
     expect((await setup()).week.show.value).toBe('all')
+    vi.useRealTimers()
+  })
+
+  it('defaults to rooms not yet confirmed on a Monday, the job people come for, unless the address says otherwise', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-03-02T10:00:00Z'), toFake: ['Date'] })
+    expect((await setup()).week.show.value).toBe('unconfirmed')
+    expect((await setup({ show: 'all' })).week.show.value).toBe('all')
+    expect((await setup({ week: '2026-03-16' })).week.show.value).toBe('unconfirmed')
+    vi.useRealTimers()
   })
 
   it('steps by weeks and keeps the rest of the address', async () => {

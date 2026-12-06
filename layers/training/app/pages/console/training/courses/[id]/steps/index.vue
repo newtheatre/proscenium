@@ -1,6 +1,6 @@
 <!-- K2's step editor (TR-02): the steps of the version in preparation, in order, each opened in a
-     dialogue to change. Drag a step by its handle or use its menu to move it. Nothing is saved until
-     "Save steps"; publishing stays on the course. -->
+     dialogue to change, and about how long the course takes. Drag a step by its handle or use its menu
+     to move it. Nothing is saved until "Save steps"; publishing stays on the course. -->
 <script setup lang="ts">
 import type { CourseView } from '../../../../../../composables/useCourseRecord'
 import { newDraft, useStepEditor, type StepDraft } from '../../../../../../composables/useStepEditor'
@@ -30,7 +30,8 @@ const choices = computed<StepChoices>(() => ({
   sources: sources.data.value?.sources ?? [],
 }))
 const steps = computed(() => data.value?.preparing?.steps ?? [])
-const { drafts, refusal, saving, editing, put, move, menu, save } = useStepEditor(id, steps)
+const minutes = computed(() => data.value?.preparing?.version.durationMinutes ?? null)
+const { drafts, duration, refusal, saving, editing, put, move, menu, save } = useStepEditor(id, steps, minutes)
 const trail = computed(() => [
   { label: t('training.navigation.courses.label'), to: '/console/training/courses' },
   { label: data.value?.course.title ?? '', to: coursePath.value },
@@ -126,6 +127,15 @@ const rowActions = (d: StepDraft, i: number) => menu(i, [
             :label="t('training.step-editor.add')"
             @click="editing = newDraft()"
           />
+          <UFormField
+            :label="t('training.step-editor.duration')"
+            :help="t('training.step-editor.duration-help')"
+          >
+            <FieldNumber
+              v-model="duration"
+              :min="1"
+            />
+          </UFormField>
         </div>
         <TrainingStepDialog
           :step="editing"

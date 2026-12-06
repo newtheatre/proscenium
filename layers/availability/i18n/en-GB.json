@@ -455,8 +455,13 @@
   "availability.production-tab.mine": "Your availability",
   "availability.production-tab.mine-help": "The times you have said you are busy or might be, {period}. Only you see this here.",
   "availability.production-tab.change": "Change my availability",
+  "availability.production-tab.glance": "Your availability, {period}",
+  "availability.production-tab.later": "Later busy and maybe days",
   "availability.production-tab.clear": "Nothing marked",
   "availability.production-tab.clear-help": "You have not said you are busy or might be on any of these days.",
   "availability.production-tab.all-day": "All day",
-  "availability.production-tab.between": "{from} to {until}"
+  "availability.production-tab.between": "{from} to {until}",
+  "availability.records.request": "Availability request",
+  "availability.records.find": "Time poll",
+  "availability.records.meeting": "Meeting"
 }

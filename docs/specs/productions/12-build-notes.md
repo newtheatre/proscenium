@@ -83,10 +83,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
   given a new reference, whose reference already holds closes at once, as a template's does.
 - **Screens.** Production templates are under Programme (`/console/programme/templates`); a
-  template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
+  template's items reorder by drag or with the handle and the arrow keys, and Rename on its page
+  changes its name (`PATCH /api/productions/templates/<id>` with `name`). A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
   tick with Undo, and a menu (also on right click) for not needed (with Undo), reopen and edit. Somebody who
   works tasks but does not run the production, and has an open one of their own, starts on Mine.
+  The view, the search and the filters are kept in the address (`?view=`, `?q=`, `?department=`,
+  `?owner=`, `?due=`), so Back, a reload and a shared link keep them; with no `view` named, the tab
+  opens on that person's own default (Mine or Open), and choosing the default leaves `view` out.
 - **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
   departments), owner (each position or person owning a task) and due: overdue, in the next seven
   days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
@@ -184,7 +188,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   stacked migration is regenerated. Notes are append-only by trigger, as part 2 says.
 - **Timings.** The report screens record act up and down, holds and a show stop; the first five kinds
   wait for the show call. Each moment is once per act (holds repeat). The next expected one is a tap
-  away. Changing a time makes it typed.
+  away: an outline button on the console's report, where Submit is the one primary, and a large
+  solid one in Live, where the tap is the job. Changing a time makes it typed.
 - **Front of house's timings (PD-29, with FH-53).** Front of house now announces
   `front-of-house.timing.recorded` { performanceId, timingId, kind, at } on record and correction.
   Curtain up fills act 1 up, the interval act 1 down and act 2 up, curtain down the last act up's down;
@@ -335,6 +340,15 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Who sees it.** Only someone with `productions.team.manage` on the production, the same narrowing Rehearsals (W6) and Availability (A9) use. The team (`GET /api/productions/<id>/team`), the workspace and the contact sheet answer `underEighteen`, the account ids, and it is empty for anyone else. The screens show an "Under 18" chip beside those people; the contact sheet only beside people who share. It never reaches a credit, the public site or an export.
 - **Late finishes.** Once core's `core.under-18.latest-finish` is set (it ships unset), the schedule gives leads `underEighteen` on each of the production's performances that ends after that time on its day, naming the team members under 18 that day, and S3 and S17 show "Late finish for under 18s". Calls and meetings on the schedule are left to Rehearsals (W7) and Availability (A9), which already warn for the people involved. A milestone carries a date and no time, so there is no finish to compare. Nothing is ever refused.
 - **Tests.** `layers/productions/tests/integration/under-18.test.ts`.
+
+## UI/UX pass 3 (PD-47 to PD-51, 6 December 2026)
+
+- **Duplicate titles (PD-47).** `GET /api/productions/<id>/tasks` gives each template `duplicates`: its items' titles that the production already has as tasks made from another template, matched without regard to case. `POST .../tasks/apply` takes `skipDuplicates`; left out, every item not yet made from the template is made, as before.
+- **Overdue card (PD-48).** `GET /api/productions/overdue` answers the three productions with the most overdue tasks that the reader may see the tasks of; the card's count is unchanged. The Tasks tab (console and workspace) starts on the due filter that `?due=overdue|week|undated` names, among all open tasks.
+- **Act count (PD-49).** No new column: the show report view gives `acts`, the act count of the production's earliest submitted report that was not stopped, other than this performance's own; `next` carries `curtain: true` on the last act's down. Live mode and the console's report tab label it "Curtain down"; after it, a ghost button still offers another act, in case the show has changed.
+- **Rights from the proposal (PD-50).** Productions now `uses` Programme planning and listens to `programme-planning.entry.accepted`. With `rightsStatus: 'none-needed'`, it makes the default template's `licence:secured` items (in the seeded template, "Apply for the rights" and the "Rights secured" milestone) on the new production as `not-needed`, reason "new writing, per the proposal", with the entry's id in `rule_source_id`. The default template's first-performance apply ignores tasks so marked when it asks whether the production has tasks yet, and skips those items as already made. The task does not exist before then, which is why it is made at acceptance rather than ticked. Reopening one clears the marker like any reopening.
+- **Finished runs (PD-51).** `GET /api/productions/mine` reads each production's first start and last end from its scheduled and completed performances (core's stored dates can be empty for a run recorded after the fact) and adds `over` once the last performance has ended. Productions still current for the team (core's standing window) are listed; the over ones sort latest first.
+- **Tests.** `tasks.test.ts` ("UI/UX pass 3"), `show-reports.test.ts` (acts), `workspace.test.ts` (finished runs); unit `show-report-acts.test.ts` and `app-composables.test.ts` (the due filter from the address).
 
 ## Not built yet
 

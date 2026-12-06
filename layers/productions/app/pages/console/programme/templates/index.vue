@@ -6,7 +6,7 @@ import type { TemplateRow } from '../../../../../shared/productions'
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
+const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ templates: TemplateRow[] }>('/api/productions/templates', { key: 'productions:templates' })
@@ -18,26 +18,9 @@ const describe = (x: TemplateRow) => [
 ].filter(Boolean).join(' · ')
 
 const open = ref(false)
-const form = reactive({ name: '' })
-const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-let idempotency = ''
-function start() {
-  form.name = ''
-  refusal.value = null
-  idempotency = crypto.randomUUID()
-  open.value = true
-}
-async function create() {
-  try {
-    const { id } = await $api<{ id: string }>('/api/productions/templates', { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { name: form.name.trim() } })
-    open.value = false
-    await navigateTo(`/console/programme/templates/${id}`)
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
+async function create(name: string, idempotency: string) {
+  const { id } = await $api<{ id: string }>('/api/productions/templates', { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { name } })
+  await navigateTo(`/console/programme/templates/${id}`)
 }
 async function setArchived(x: TemplateRow, value: boolean) {
   await $api(`/api/productions/templates/${x.id}` as string, { method: 'PATCH', body: { archived: value } })
@@ -67,7 +50,7 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
     :description="t('productions.templates.help')"
   >
     <template #primary>
-      <PageActions :actions="[{ label: t('productions.templates.new'), icon: 'i-lucide-plus', onSelect: start }]" />
+      <PageActions :actions="[{ label: t('productions.templates.new'), icon: 'i-lucide-plus', onSelect: () => { open = true } }]" />
     </template>
     <DataBoundary
       :data="data"
@@ -126,41 +109,11 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
         </CollapsibleDivider>
       </div>
     </DataBoundary>
-    <UModal
+    <ProductionsTemplateNameDialog
       v-model:open="open"
       :title="t('productions.templates.new')"
-    >
-      <template #body>
-        <UForm
-          id="productions-template-new"
-          ref="formEl"
-          :state="form"
-          :validate="() => needs({ name: form.name })"
-          class="space-y-4"
-          novalidate
-          @submit="create"
-        >
-          <RefusalNotice :refusal="refusal" />
-          <UFormField
-            name="name"
-            :label="t('productions.positions.name')"
-            required
-          >
-            <UInput
-              v-model="form.name"
-              maxlength="80"
-            />
-          </UFormField>
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="productions-template-new"
-          :label="t('productions.templates.create')"
-          :loading="formEl?.loading"
-        />
-      </template>
-    </UModal>
+      :submit-label="t('productions.templates.create')"
+      :save="create"
+    />
   </PageFrame>
 </template>

@@ -254,4 +254,18 @@ describe('what is due, sessions and the digest (INV-28, INV-29; R2)', () => {
     expect(sent.length).toBe(departments)
     expect(JSON.parse(sent[0]!.payload)).toMatchObject({ by: 'Thursday 24 December' })
   })
+
+  it('R2: tells thirty departments in the one run, within the unit\'s statement limit', async () => {
+    const shelves = []
+    for (let i = 0; i < 30; i++) shelves.push((await testItem()).s.departmentId)
+    setClock(NOV_24 + 7 * 86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      await remindInspections(unit.view() as UnitView)
+      await unit.commit()
+    })
+    setClock(NOV_24)
+    const told = await rows<{ subject_id: string }>('SELECT DISTINCT subject_id FROM core_notifications WHERE type_key = \'inventory.inspections-due\' AND subject_id IN (SELECT value FROM json_each(?))', JSON.stringify(shelves))
+    expect(told).toHaveLength(30)
+  })
 })

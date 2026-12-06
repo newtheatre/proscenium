@@ -110,6 +110,8 @@ async function submit() {
       type="submit"
       :loading="daysForm?.loading"
       :label="t('festival.days.save')"
+      color="neutral"
+      variant="outline"
     />
   </UForm>
 </template>

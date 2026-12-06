@@ -35,6 +35,15 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a home card names the three soonest, each a link, and the way to its page', async ({ page }) => {
+    await visit(page, '/console')
+    const card = page.getByRole('listitem').filter({ hasText: '3 sample drafts are waiting.' })
+    await expect(card.getByRole('link', { name: /Hamlet/ })).toHaveAttribute('href', '/console/gallery/drafts?draft=d0')
+    await expect(card.getByRole('link', { name: /Twelfth Night/ })).toBeVisible()
+    await expect(card.getByText('Woyzeck')).toHaveCount(0)
+    await expect(card.getByRole('link', { name: 'Review drafts' })).toHaveAttribute('href', '/console/gallery/drafts')
+  })
+
   test('a console home that cannot be read says so and offers Try again, never "nothing is waiting"', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await page.route('**/api/core/home**', route => route.abort())
@@ -70,6 +79,22 @@ test.describe('someone who may view the gallery', () => {
     await visit(page, '/console/gallery/productions/prod-busy')
     await expect(page.locator('[data-slot="record-notice"]')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled()
+  })
+
+  test('a record still being read keeps its frame, title and trail, with a skeleton for the rest', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-loading')
+    await expect(page.getByRole('heading', { level: 1, name: 'Hamlet' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Loading' })).toBeAttached()
+    await expect(page.getByRole('tablist')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open the form' })).toHaveCount(0)
+    await expect(page.getByText('On sale')).toHaveCount(0)
+    await noViolations(page)
+  })
+
+  test('a state picks its colour, and a summary fact that needs someone is marked', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await expect(page.getByText('On sale', { exact: true }).locator('xpath=ancestor-or-self::*[contains(@class, "success")][1]')).toBeAttached()
+    await expect(page.locator('dd.text-warning', { hasText: '3' })).toBeVisible()
   })
 
   test('the history panel says when the person may not see it', async ({ page }) => {

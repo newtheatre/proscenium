@@ -56,7 +56,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **The calendar feed (V4).** Rehearsals contributes `rehearsals.calls` to `core.calendar-feed`: the person's published, cancelled and finished calls at their own times, titled "Production: Kind", at the room's space and venue, else the room's own name or the place in words. A cancelled call shows cancelled; drafts never appear.
 - **The sweep.** The task is `rehearsals.sweep-calls`, every 15 minutes, since the kit names tasks verb and noun (part 3 calls it `rehearsals.sweep`). Published calls whose end has passed become Done. Drafts whose start passed more than `rehearsals.drafts.expire-after` ago are deleted with their running order, people and room booking. Each is audited.
 - **Reminders (N4).** Everyone called, except anyone whose answer is that they cannot come (ruled 2 December 2026), gets `rehearsals.call.reminder` (optional, topic `rehearsals.calls`) once their own call time is within `rehearsals.reminders.before`; zero sends none. One per call time, so a moved call reminds again.
-- **The nudge (A2).** With `rehearsals.calls.ask-to-confirm` on, a person who has not answered gets `rehearsals.call.confirm-nudge` once, within 48 hours of the call.
+- **The nudge (A2).** With `rehearsals.calls.ask-to-confirm` on, a person who has not answered gets `rehearsals.call.confirm-nudge` once, within 48 hours of the call. Since 6 December 2026 (the optimisation pass), a sweep sends its reminders, its nudges and its room warnings (B6) as one set each, every recipient with their own call's words and subject, so thirty calls fit one unit.
 - **Not yet.** The M1 and M2 screens arrive with the members' pages. B6 is in the warnings slice below.
 
 ## My rehearsals pages (M1, M2; RH-31, RH-32), 29 November 2026
@@ -233,3 +233,17 @@ These first-release stories were built, but no code, commit or note named them o
 - **The Rehearsals tab** keeps Issue call sheet as its one solid button; Paste units and Ask the team are outline.
 - **Rehearsals this week** has its week and filter in the page's toolbar; a filter that matches nothing says so, with Show every call.
 - **Call kinds** says so when no kind is in use, and where to add one.
+
+## Matt's rulings on UI/UX pass 3, 6 December 2026
+
+- **A key to the colours.** Rehearsals this week (`/console/rehearsals`) and the planner draw a one-line key above the calendar (`CalendarBoard`'s `legend`): calendar colour 1 "Room confirmed, or none needed", 5 (red) "Room not yet confirmed, or lost" and 8 "Call cancelled".
+- **Who is not free, in the call editor.** Under the people called, the editor lists those of them (named directly or in a chosen unit) whom the planner's unavailable strip has as not free on the call's day, by name with the strip's word against the usual call time ("late 19:30"), never the reason; each such person is also marked "Not free that day" in the Also called list. It reads the strip already loaded for the week shown, so a day outside that week shows nothing. Saving still warns against the call's own times (W2) as before.
+
+Tests: unit `legend.test.ts`.
+
+## The UI review's proposals (Matt's approval), 6 December 2026
+
+- **"Add to your calendar" folds once the address is made.** `GET /api/rehearsals/me/calls` also answers `feed`: whether the person has a calendar address (`hasFeed` from `#modules/calendar-feed`, which reads the address row through the account scope). With one, My rehearsals shows "Your calls are in your calendar feed." and a link to Your calendar (`/account/calendar`) in place of the panel. Calendar feed records no fetch of the feed, so "has its address" stands for "has subscribed"; telling the two apart would need a column, and so a migration.
+- **Rehearsals this week opens on rooms not yet confirmed on a Monday.** With no `show` in the address, the filter is "Rooms not yet confirmed" when today, in the theatre's zone, is a Monday, and "Every call" on other days. The filter now always writes `show` to the address (`all` included), and "Show every call" writes `show=all`.
+
+Tests: unit `rehearsals-week.test.ts` ("defaults to rooms not yet confirmed on a Monday…"); integration `mine.test.ts` ("says whether the person has a calendar address yet…"); browser `rehearsals-mine.spec.ts` (the panel folding), and `rehearsals-planner.spec.ts` now names `show=all`, so it passes on a Monday.

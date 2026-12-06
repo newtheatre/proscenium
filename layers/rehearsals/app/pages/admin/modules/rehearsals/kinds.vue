@@ -3,6 +3,7 @@
      Admin's lists; this page only chooses the purpose each uses. -->
 <script setup lang="ts">
 import type { Kind } from '../../../../../server/kinds'
+import { CALL_KIND_VOCABULARY } from '../../../../../shared/states'
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -12,6 +13,9 @@ const { data, status, error, refresh } = await useAPI<{ kinds: Kind[], purposes:
 const items = computed(() => (data.value?.purposes ?? []).map(p => ({ value: p.slug, label: p.name })))
 const live = computed(() => (data.value?.kinds ?? []).filter(k => !k.retired))
 const retired = computed(() => (data.value?.kinds ?? []).filter(k => k.retired))
+// The kinds themselves are edited in Admin's lists, offered only to someone that page will open for.
+const listPage = `/admin/vocabularies/${CALL_KIND_VOCABULARY}`
+const { opens } = useViewer()
 
 async function choose(kind: Kind, purposeSlug: string) {
   try {
@@ -31,6 +35,18 @@ async function choose(kind: Kind, purposeSlug: string) {
     :title="t('rehearsals.navigation.kinds.label')"
     :description="t('rehearsals.kinds.help')"
   >
+    <template
+      v-if="opens(listPage)"
+      #primary
+    >
+      <UButton
+        :to="listPage"
+        :label="t('rehearsals.kinds.edit-list')"
+        icon="i-lucide-list-tree"
+        color="neutral"
+        variant="outline"
+      />
+    </template>
     <DataBoundary
       :data="data"
       :status="status"

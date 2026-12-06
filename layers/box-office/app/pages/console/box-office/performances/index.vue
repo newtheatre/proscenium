@@ -89,7 +89,6 @@ const when = (row: Row) => row.label ? `${dateTime(row.startsAt)}, ${row.label}`
             </template>
             <RecordList
               :label="group.title"
-              flush
             >
               <RecordListItem
                 v-for="row in group.rows"

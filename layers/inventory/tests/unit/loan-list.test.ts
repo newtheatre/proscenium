@@ -7,8 +7,9 @@ import type { LoanRow } from '../../shared/loans'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const loan = (id: string, state: string, more: Partial<LoanRow> = {}) => ({ id, state, borrower: id, department: 'Lighting', dueBackAt: Date.now() + 86_400_000, ...more }) as LoanRow
-const loans = [loan('a', 'approved'), loan('b', 'out'), loan('c', 'out', { dueBackAt: 1 }), loan('d', 'returned')]
+const loan = (id: string, state: string, more: Partial<LoanRow> = {}) => ({ id, state, borrower: id, department: 'Lighting', dueBackAt: Date.now() + 86_400_000, overdue: false, ...more }) as LoanRow
+// Overdue is the server's word (`overdue`), not worked out from `dueBackAt` against the browser's clock.
+const loans = [loan('a', 'approved'), loan('b', 'out', { dueBackAt: 1 }), loan('c', 'out', { overdue: true }), loan('d', 'returned')]
 
 function setUp(query: Record<string, string> = {}) {
   stubApp(null)

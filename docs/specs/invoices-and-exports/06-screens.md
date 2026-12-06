@@ -38,7 +38,7 @@ A draft is a form: party picker (from `invoicing.counterparty`, or "Someone else
 
 While the theatre is VAT-registered, each line gains a VAT dropdown (Finance's active codes, labelled with their rate, starting on the party's default) and a VAT amount worked by the server; the draft gains a "Time of supply" date, hidden behind "Supplied on a different date" because it is rarely needed; and the totals read Net, VAT and Total. The confirmation names the gross: "Issue INV-0043 to Lamps Ltd for £504.00 (£420.00 plus £84.00 VAT)?". If the theatre's VAT number is not set, Issue is disabled with a link to Finance's settings (rule I-41).
 
-An issued invoice is a record page: the PDF preview, then the facts (number, dates, party, total, outstanding), then a timeline of what happened (issued, sent, reminders, payments, credit notes) from the allocations, reminders and audit. Actions: Record a payment, Send again, Make a credit note, Write off (when overdue long enough), Copy payment link.
+An issued invoice is a record page: the PDF preview, then the facts (number, dates, party, total, outstanding), then a timeline of what happened (issued, sent, reminders, payments, credit notes) from the allocations, reminders and audit. Actions: Record a payment, Send again, Make a credit note, Write off (when overdue long enough), Copy payment link. Copy payment link, offered on an open invoice to whoever may issue invoices, asks the server for the link (only its hash is kept): the link already sent while it lasts, so the one in the customer's email keeps working, or a fresh one once it has lapsed or when none was ever sent; it is copied to the clipboard and the asking is audited.
 
 ## S4 Bill
 
@@ -50,7 +50,7 @@ _Diagram in the source doc: S4 Bill · wireframe, illustrative figures_
 
 ## S5 Debtors and creditors
 
-Owed to us: one row per party, with columns Current, 1 to 30, 31 to 60, 61 to 90, Over 90 and Total, sorted by the oldest overdue amount; a row expands to its invoices. We owe: bills by due date, with what is due this week highlighted, and a "Paid by the parent body" filter so a society can hand the union one list.
+Owed to us: one row per party, with columns Current, 1 to 30, 31 to 60, 61 to 90, Over 90 and Total, sorted by the oldest overdue amount; a row expands to its invoices. As built (6 December 2026): the totals by band head the tab, and each party is a section headed by its name, what it owes and its own bands, holding a table of its invoices (number, due date, how overdue, and what is owed on the right), each opening the invoice; on a phone the table is a list. We owe: bills by due date, with what is due this week highlighted, and a "Paid by the parent body" filter so a society can hand the union one list.
 
 ## S8 Exports
 
@@ -66,7 +66,7 @@ Below the code map, a Tax codes section lists each Finance tax code with an inpu
 
 ## S12 Public invoice and S13 the email
 
-The public page shows the theatre's branding, the frozen invoice, what is outstanding, a Download PDF link and, when the treasurer has turned card payment on (it is off by default, even when Stripe is set up), "Pay £420.00 by card" using Payments' card form. Bank details for a transfer are the theatre's own, from the setting `invoicing.pay.bank-details`, never a payee's. Paid or credited invoices show "Nothing to pay" and keep the PDF link until the token expires. The email has the PDF attached, the total, the due date, and a button to the page.
+The public page shows the theatre's branding, the frozen invoice, what is outstanding, a Download PDF link (beside the title, as many customers want it first) and, when the treasurer has turned card payment on (it is off by default, even when Stripe is set up), "Pay £420.00 by card" using Payments' card form. Bank details for a transfer are the theatre's own, from the setting `invoicing.pay.bank-details`, never a payee's. Paid or credited invoices show "Nothing to pay" and keep the PDF link until the token expires. The email has the PDF attached, the total, the due date, and a button to the page.
 
 ## S14 The PDF
 

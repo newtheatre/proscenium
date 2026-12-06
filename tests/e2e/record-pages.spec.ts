@@ -10,6 +10,7 @@ const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}
 let productionId = ''
 let performanceId = ''
 let seasonId = ''
+let venueId = ''
 
 test.beforeAll(async ({ playwright }) => {
   const owner = { kind: 'person', accountId: 'acc_recordpagesowner', name: 'Record Owner', assurance: 'strong', reassertedAt: Date.now(), grants: [grant('core.settings.manage')] }
@@ -20,6 +21,7 @@ test.beforeAll(async ({ playwright }) => {
   seasonId = (await (await api.post('/api/core/seasons', { data: { name: `Paged Season ${RUN}`, startsOn: '2032-03-01', endsOn: '2032-03-31' } })).json()).id
   productionId = (await (await api.post('/api/core/productions', { data: { title: `Paged Play ${RUN}`, kind: 'own', seasonId } })).json()).id
   const venue = await (await api.post('/api/core/venues', { data: { name: `Paged Hall ${RUN}` } })).json()
+  venueId = venue.venueId
   const added = await api.post(`/api/core/productions/${productionId}/performances`, { data: { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: Date.parse('2032-03-12T19:30:00Z'), endsAt: Date.parse('2032-03-12T21:30:00Z') } })
   expect(added.ok(), await added.text()).toBe(true)
   performanceId = ((await added.json()) as { id: string }).id
@@ -61,4 +63,18 @@ test('a season opens from its production\'s facts and lists its productions', as
   await page.getByRole('link', { name: 'Edit season' }).click()
   await expect(page).toHaveURL(/\/console\/programme\/seasons\?edit=/)
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Name' })).toHaveValue(`Paged Season ${RUN}`)
+})
+
+test('a venue\'s space opens its window from the row, and the row\'s menu keeps the rest', async ({ page }) => {
+  await visit(page, `/admin/modules/core/venues/${venueId}`)
+  const spaces = page.getByRole('list', { name: 'Spaces' })
+  await spaces.getByRole('button', { name: new RegExp(`^Paged Hall ${RUN}`) }).click()
+  const window = page.getByRole('dialog', { name: 'Edit space' })
+  await expect(window.getByRole('textbox', { name: 'Name' })).toHaveValue(`Paged Hall ${RUN}`)
+  await noViolations(page)
+  await page.keyboard.press('Escape')
+  await expect(window).toHaveCount(0)
+  await spaces.getByRole('button', { name: `Actions for Paged Hall ${RUN}` }).click()
+  await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0)
 })

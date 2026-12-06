@@ -57,12 +57,20 @@ useSeoMeta({ title: () => t('programme-planning.mine.title') })
           :description="describe(e)"
         >
           <template
-            v-if="e.responseId"
+            v-if="e.responseId || e.links.length"
             #actions
           >
             <UButton
+              v-for="l in e.links"
+              :key="l.to"
+              :label="t(l.labelKey)"
+              :to="l.to"
+              icon="i-lucide-ticket"
+            />
+            <UButton
+              v-if="e.responseId"
               :label="changes(e) ? t('programme-planning.mine.send-changes') : t('programme-planning.mine.see-proposal')"
-              :to="`/account/forms/${encodeURIComponent(e.responseId)}`"
+              :to="`/account/forms/${encodeURIComponent(e.responseId)}?back=/account/entries`"
               :color="changes(e) ? 'primary' : 'neutral'"
               :variant="changes(e) ? 'solid' : 'ghost'"
               :trailing-icon="changes(e) ? undefined : 'i-lucide-arrow-right'"

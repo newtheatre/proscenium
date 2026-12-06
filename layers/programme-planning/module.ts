@@ -67,9 +67,13 @@ export default defineModule({
   // PP-29: a season's board days from another module, such as a festival's own days.
   points: {
     'programme-planning.board-days': point({ kind: 'code', contract: 'board-days' }),
+    // PP-43: where else a person deals with an accepted entry, such as Companies' engagement, linked from My entries.
+    'programme-planning.entry-links': point({ kind: 'code', contract: 'entry-links' }),
   },
 
   contributes: {
+    // PP-42: the company a festival call's proposal named, for Companies to find or make at acceptance.
+    'companies.entry-company': [{ id: 'programme-planning.call', file: 'call' }],
     // P1: pencils take a space tentatively and yield to everything.
     'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
     // P2: an entry's people are pencilled too, advisory, so Rehearsals and Availability see it.
@@ -110,12 +114,14 @@ export default defineModule({
     'core.account-section': [
       { id: 'programme-planning.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'ProgrammePlanningMine', order: 46, to: '/account/entries', icon: 'i-lucide-clapperboard', count: 'programme-planning.mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
+    'core.count': [{ id: 'programme-planning.mine', file: 'mine' }, { id: 'programme-planning.to-decide', file: 'to-decide' }],
+    // PP-38: the call's proposals waiting for a decision, under Needs doing.
+    'core.home-card': [{ id: 'programme-planning.to-decide', home: 'console', ability: 'programme-planning.entry.decide', component: 'ProgrammePlanningToDecideCard', urgency: 'today', count: 'programme-planning.to-decide' }],
     'core.merge-handler': [{ id: 'programme-planning.settle-people', file: 'people' }],
     // E6: an erased applicant's candidates leave the board in the erasure.
     'core.erasure-handler': [{ id: 'programme-planning.applicants', file: 'applicants' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
-    'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
+    'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1, listedByHost: true }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
     // PP-17: a call can ask which offered slots a proposer would like.

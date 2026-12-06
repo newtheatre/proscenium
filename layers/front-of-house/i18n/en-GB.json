@@ -361,6 +361,9 @@
   "front-of-house.checklists.required": "Must be done",
   "front-of-house.checklists.add-item": "Add an item",
   "front-of-house.checklists.add-button": "Add checklist",
+  "front-of-house.checklists.not-found.title": "There is no such checklist",
+  "front-of-house.checklists.not-found.description": "It may have been archived. Archived checklists are restored from the list.",
+  "front-of-house.checklists.back": "Back to checklists",
   "front-of-house.emergency.description": "What to do in an emergency at each venue, shown large to everyone on shift.",
   "front-of-house.emergency.empty.title": "No venues yet",
   "front-of-house.emergency.empty.description": "Add a venue first; each venue has its own card.",
@@ -546,6 +549,7 @@
   "front-of-house.live.exceptions": "{count} problems",
   "front-of-house.live.exceptions.one": "1 problem",
   "front-of-house.live.figures": "Figures",
+  "front-of-house.live.figure-link": "{label}: {value}",
   "front-of-house.live.extend": "Extend tonight",
   "front-of-house.live.extend-consequence": "Everyone on tonight's shifts keeps their access for another half hour.",
   "front-of-house.live.extended": "Tonight extended by half an hour",
@@ -557,7 +561,7 @@
   "front-of-house.live.arrived-at": "Arrived at {when}",
   "front-of-house.live.not-arrived-yet": "Not here yet, and past their call",
   "front-of-house.live.arrived": "Arrived",
-  "front-of-house.live.mark-arrived": "Mark {name} arrived",
+  "front-of-house.live.mark-arrived": "Mark arrived: {name}",
   "front-of-house.live.marked-arrived": "{name} marked arrived",
   "front-of-house.live.no-shifts.title": "No shifts tonight",
   "front-of-house.live.no-shifts.description": "This performance has no published shifts.",
@@ -955,5 +959,10 @@
   "front-of-house.ready-made.volunteers": "Volunteers",
   "front-of-house.ready-made.volunteers.description": "Places on shifts, how many were filled and left empty, no-shows, time worked and how many people volunteered, by month.",
   "front-of-house.ready-made.incidents": "Incidents",
-  "front-of-house.ready-made.incidents.description": "Incidents and near misses by month, to see trends. Break them down by kind, severity, category or venue; no personal detail is shown."
+  "front-of-house.ready-made.incidents.description": "Incidents and near misses by month, to see trends. Break them down by kind, severity, category or venue; no personal detail is shown.",
+  "front-of-house.records.shift": "Shift",
+  "front-of-house.records.assignment": "Shift place",
+  "front-of-house.records.checklist-run": "Checklist run",
+  "front-of-house.records.incident": "Incident",
+  "front-of-house.records.crew-call": "Crew call"
 }

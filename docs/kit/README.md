@@ -224,7 +224,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   notification's payload once every delivery is finished and any sealed variables left after seven
   days.
 - `notifyAddresses(unit, typeKey, { to, variables?, record?, senderKey? })` is the set form of
-  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale? }`, written
+  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale?, record? }` (a
+  `record` of its own over the shared one), written
   set-wise, an address on the suppression list skipped, and a repeated dedupe key answered with the
   earlier notification (`{ sent: false, notificationId }`).
 - **Words a person wrote (N1).** A type whose subject and body are written in the site, such as a
@@ -252,6 +253,11 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+  A file `detachFile` removed can be put back while `core.files.deleted-retention` lasts with
+  `POST /api/core/files/<id>/restore`, for every slot: it needs the slot's ability on the owner,
+  comes back as it was (in use or waiting), sets aside the file a one-file slot holds, and refuses a
+  file that never passed its check (404) or whose period has passed (410). Offer it as the Undo of
+  your module's Remove; a file removed with `discardFiles` has no restore period.
 - `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
   removes, in one statement and with no restore period, the files of every owner `owners.sql`
   selects (its parameters numbered from `?1`; with `except`, every owner it does not select, so that
@@ -301,7 +307,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   registry refuses a personal, free-text or special column there, since anyone holding the address
   reads them. `siteMarker()` gives the marker (the host the feed was first served from, kept in
   `core.calendar.site-marker`); `icsFile(name, events)` from `#modules/calendar-feed` writes any
-  other calendar file with the same escaping and folding.
+  other calendar file with the same escaping and folding, and `hasFeed(accountId)` says whether the
+  person has made their address yet (a page can then show a link in place of the panel).
 - Busy elsewhere (C-66): `personBusy(accountId, from, to)` and `personsBusy(accountIds, from, to)`
   from the support module `person-busy` (require it, import `#modules/person-busy`) merge every
   `core.person-busy` contribution overlapping `[from, to)` into `{ accountId, kind, from, to, firm,
@@ -662,7 +669,7 @@ record: every page that listens must still be right, only slower, without it.
   `send(data, { keep })` passes a message to the others, and with `keep` the room holds it for a
   device that arrives later (`ask()`, or starting to listen, brings it marked `kept`). The room
   forgets what it kept when the last device leaves. A device cannot publish on any other channel.
-  The till's linked sale (`device.payments.till`, in `PaymentsTill.vue`) is the pattern: each
+  The till's linked sale (`device.payments.till`, in `usePaymentsTillLink`) is the pattern: each
   message is the whole sale with a revision number, the newest wins, and money is never passed
   this way. A till panel must take up a `modelValue` it did not emit (Bar's `adopt`, Box office's
   `restore`).

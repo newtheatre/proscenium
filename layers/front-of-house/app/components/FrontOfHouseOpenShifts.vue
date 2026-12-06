@@ -109,7 +109,6 @@ const why = (s: OpenShift) => [
     >
       <RecordList
         :label="g.label"
-        flush
       >
         <RecordListItem
           v-for="s in g.shifts"

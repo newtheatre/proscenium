@@ -138,7 +138,6 @@ const pageActions = computed(() => [
             :title="t('bar.screens.age-checks.signatures')"
           >
             <RecordList
-              flush
               :label="t('bar.screens.age-checks.signatures')"
             >
               <RecordListItem

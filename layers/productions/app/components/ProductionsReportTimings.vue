@@ -2,7 +2,8 @@
      A time prefilled from front of house says so until someone types over it. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { ShowReportView, TimingRow } from '../../shared/show-reports'
+import { nextTiming } from '../../shared/show-reports'
+import type { NextTiming, ShowReportView, TimingRow } from '../../shared/show-reports'
 
 const props = defineProps<{ view: ShowReportView, busy: boolean }>()
 const emit = defineEmits<{ send: [path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object, message?: string] }>()
@@ -13,8 +14,11 @@ const at = ref<number | null>(null)
 const writable = computed(() => props.view.can.write && props.view.report?.state !== 'submitted')
 const holding = computed(() => props.view.timings.filter(x => x.kind === 'hold-start').length > props.view.timings.filter(x => x.kind === 'hold-end').length)
 const stopped = computed(() => props.view.timings.filter(x => x.kind === 'show-stop').length > props.view.timings.filter(x => x.kind === 'show-resume').length)
-const label = (x: Pick<TimingRow, 'kind' | 'act'>) => t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
+const label = (x: Pick<TimingRow, 'kind' | 'act'> & { curtain?: boolean }) => x.curtain ? t('productions.report.curtain-down') : t(`productions.report.timings.${x.kind}`, { act: x.act ?? '' })
 const tap = (body: object) => emit('send', '/timings', 'POST', body)
+const tapNext = (x: NextTiming) => tap({ kind: x.kind, act: x.act })
+// PD-49: past the act count the show is known to have, a further act is still one quieter tap away.
+const another = computed(() => !props.view.next && props.view.acts ? nextTiming(props.view.timings) : null)
 
 function edit(x: TimingRow) {
   editing.value = x
@@ -38,10 +42,18 @@ const actions = (x: TimingRow): DropdownMenuItem[] => [
     >
       <UButton
         v-if="view.next"
+        variant="outline"
         icon="i-lucide-timer"
         :label="label(view.next)"
         :loading="busy"
-        @click="tap(view.next)"
+        @click="tapNext(view.next)"
+      />
+      <UButton
+        v-if="another"
+        variant="ghost"
+        color="neutral"
+        :label="label(another)"
+        @click="tapNext(another)"
       />
       <UButton
         variant="outline"

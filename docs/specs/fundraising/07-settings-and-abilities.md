@@ -1,6 +1,6 @@
 # 6. Settings and abilities
 
-Thirty-two settings and eighteen abilities. Settings are on the module's console page, reached from the cog on the Fundraising overview, except the retention group, which is advanced. Every number is a proposed default that a theatre can change; Gift Aid's legal figures are settings too, so a change in tax law is a settings change, not a release.
+Thirty-two settings and eighteen abilities. Settings are on the module's console page, reached from the cog on Fundraising's console pages, except the retention group, which is advanced. Every number is a proposed default that a theatre can change; Gift Aid's legal figures are settings too, so a change in tax law is a settings change, not a release.
 
 ## Settings
 

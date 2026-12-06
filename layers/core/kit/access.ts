@@ -163,7 +163,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
   if (!by) {
     // Inside a practice store the person holds the scenario's abilities and nothing else (M6).
     const grants = currentContext()?.practice ? actor.grants ?? [] : await provider.grants!(actor)
-    const chain = record ? await lineage(record) : []
+    let chain: Promise<Ref[]> | undefined // The record's ancestors, read only for a grant held on a record.
     for (const grant of grants) {
       if (grant.ability ? implying.has(grant.ability) : [...implying].some(name => registry.abilities.get(name)!.module === grant.module)) {
         by = grant.via
@@ -173,7 +173,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!levels.includes(level as any)) continue
       const covers = grant.module ? grant.module === module : !!grant.ability && granting.has(grant.ability)
       if (!covers) continue
-      if (grant.record && !(options.anyRecord && !record) && !chain.some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
+      if (grant.record && !(options.anyRecord && !record) && !(await (chain ??= record ? lineage(record) : Promise.resolve([]))).some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
       by = grant.via
       break
     }

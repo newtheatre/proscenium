@@ -9,7 +9,7 @@ export function useMyRehearsals() {
   const { toRefusal } = useRefusal()
   const { offer } = useUndo()
   const toast = useToast()
-  const query = useAPI<{ calls: MyCall[] }>('/api/rehearsals/me/calls', { key: 'rehearsals:mine' })
+  const query = useAPI<{ calls: MyCall[], feed?: boolean }>('/api/rehearsals/me/calls', { key: 'rehearsals:mine' })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
   const calledAt = (c: MyCall) => c.fromAt ?? c.startsAt
@@ -53,5 +53,8 @@ export function useMyRehearsals() {
     return sent
   }
 
-  return { ...query, refusal, coming, past, days, when, name, place, order, seen, cannot }
+  // Once the person has a calendar address, the page folds "Add to your calendar" to a link.
+  const feed = computed(() => !!query.data.value?.feed)
+
+  return { ...query, refusal, coming, past, days, feed, when, name, place, order, seen, cannot }
 }

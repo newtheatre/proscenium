@@ -485,12 +485,6 @@
   },
   "layers/core/app/components/PageForm.vue": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },
@@ -1672,25 +1666,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "layers/payments/app/components/PaymentsTill.vue": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
-    }
-  },
-  "layers/payments/app/pages/admin/modules/payments/providers.vue": {
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },

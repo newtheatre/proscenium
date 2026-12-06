@@ -137,6 +137,7 @@ export default defineModule({
     'core.upcoming': [{ id: 'festival.plan', file: 'plan' }],
     'core.browser-storage': [
       { id: 'festival.device-plan', names: ['Events you starred before signing in'], kind: 'storage', purpose: 'So the events you star are kept on this device until you sign in', essential: false, order: 300 },
+      { id: 'festival.timetable-view', names: ['proscenium-timetable-view'], kind: 'cookie', purpose: 'So the timetable stays as a list or a grid, as you last chose', lasts: '1 year', essential: false, order: 301 },
     ],
     'core.privacy-record': [
       { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },

@@ -1,6 +1,6 @@
-<!-- One membership scheme (MEM-01, 02, 24, 56): what opening it still needs, its details, the
-     lengths it can be held for with the dates a membership taken today would run to, and its fee
-     where Membership fees is on. Members are added from Console > Members. -->
+<!-- One membership scheme (MEM-01, 02, 24, 56): what opening it still needs, its details (first
+     while it is a draft, last once opened), the lengths it can be held for with the dates a membership
+     taken today would run to, and its fee where Membership fees is on. Members are added from Members. -->
 <script setup lang="ts">
 import type { MembershipSchemeDetail } from '../../../../../utils/membership-scheme'
 
@@ -146,6 +146,13 @@ const schemeStateLabel = (state: string) => state === 'draft' || state === 'arch
           </template>
         </UAlert>
 
+        <!-- A draft is set up details first; once open, what changes most comes first. -->
+        <MembershipSchemeDetails
+          v-if="scheme.state === 'draft'"
+          :detail="data"
+          @saved="refresh()"
+        />
+
         <MembershipSchemeLengths
           :detail="data"
           @changed="refreshAll()"
@@ -171,6 +178,7 @@ const schemeStateLabel = (state: string) => state === 'draft' || state === 'arch
         </template>
 
         <MembershipSchemeDetails
+          v-if="scheme.state !== 'draft'"
           :detail="data"
           @saved="refresh()"
         />

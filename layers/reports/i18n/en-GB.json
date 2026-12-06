@@ -214,6 +214,17 @@
   "reports.builder.kind-figures": "Figures",
   "reports.builder.kind-people": "Named people",
   "reports.builder.kind-help": "A report about named people shows up to 6 figures per person. It is never shared, and every opening is recorded.",
+  "reports.builder.switch-kind": "Switch",
+  "reports.builder.switch-kind-to.figures": "this report to figures",
+  "reports.builder.switch-kind-to.people": "this report to named people",
+  "reports.builder.switch-kind-clears": "This clears its {parts}. The two kinds of report draw on different figures.",
+  "reports.builder.switch-kind-button": "Switch and clear",
+  "reports.builder.clears.columns.one": "column",
+  "reports.builder.clears.columns.other": "{count} columns",
+  "reports.builder.clears.layout": "layout",
+  "reports.builder.clears.filter": "filter",
+  "reports.builder.clears.chart": "chart",
+  "reports.builder.clears.sharing": "sharing",
   "reports.settings.schedules.send-at.label": "Usual sending time",
   "reports.settings.schedules.send-at.help": "The time a new schedule starts with. Each schedule can choose its own.",
   "reports.settings.schedules.per-owner.label": "Schedules per person",
@@ -328,5 +339,9 @@
   "reports.ready-made.season.description": "Each production in the season: its performances and seats, with tickets, attendance, money, bar takings and spending where those modules are on.",
   "reports.ready-made.year": "Committee year in numbers",
   "reports.ready-made.year.description": "The committee year by month: performances and seats, with tickets, money, bar takings and members where those modules are on.",
-  "reports.record-tabs.season.label": "Numbers"
+  "reports.record-tabs.season.label": "Numbers",
+  "reports.records.run": "Saved copy",
+  "reports.records.definition": "Report",
+  "reports.records.schedule": "Report schedule",
+  "reports.records.pin": "Pinned report"
 }

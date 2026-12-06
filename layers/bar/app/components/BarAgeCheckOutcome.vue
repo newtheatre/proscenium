@@ -1,6 +1,6 @@
-<!-- An age check's outcome: a refusal stands out; an ID seen is marked done. -->
+<!-- An age check's outcome, as a status like every other: its tone comes from barAgeCheckOutcomeTone. -->
 <script setup lang="ts">
-import type { AgeCheckOutcome } from '../composables/useBarAgeChecks'
+import { barAgeCheckOutcomeTone, type AgeCheckOutcome } from '../composables/useBarAgeChecks'
 
 defineProps<{ outcome: AgeCheckOutcome }>()
 
@@ -9,14 +9,7 @@ const { outcomeLabel } = useBarAgeCheckWords()
 
 <template>
   <StatusBadge
-    v-if="outcome === 'refused'"
-    tone="warning"
-    :label="outcomeLabel(outcome)"
-  />
-  <UBadge
-    v-else
-    :color="outcome === 'id_checked' ? 'success' : 'neutral'"
-    icon="i-lucide-circle-check"
+    :tone="barAgeCheckOutcomeTone(outcome)"
     :label="outcomeLabel(outcome)"
   />
 </template>

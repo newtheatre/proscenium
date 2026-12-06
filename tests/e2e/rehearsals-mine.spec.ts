@@ -91,4 +91,16 @@ test.describe('a cast member', () => {
     await expect(page.getByRole('button', { name: 'Can\'t make it' })).toHaveCount(0)
     await noViolations(page)
   })
+
+  test('offers "Add to your calendar" until they have its address, then folds it to a link', async ({ page }) => {
+    await visit(page, '/account/rehearsals')
+    await expect(page.getByRole('heading', { name: 'Add to your calendar' })).toBeVisible()
+    await page.getByRole('button', { name: 'Get my calendar address' }).click()
+    await expect(page.getByRole('link', { name: 'Subscribe in my calendar' })).toBeVisible()
+    await visit(page, '/account/rehearsals')
+    await expect(page.getByRole('heading', { name: 'Add to your calendar' })).toHaveCount(0)
+    await expect(page.getByText('Your calls are in your calendar feed.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Your calendar address' })).toHaveAttribute('href', '/account/calendar')
+    await noViolations(page)
+  })
 })

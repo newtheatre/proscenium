@@ -56,10 +56,14 @@ The screens PM-S1 to PM-S9 in core's app, with the browser test `tests/e2e/pract
 
 - **The card reader sheet** does not show the amount: an external call's attempt keeps no amount,
   and the till behind the sheet shows it.
-- **PM-S1** lists scenarios in one list, not grouped under the live screen each opens. Each card
-  names the course and lesson that open it ("Opened by Box office volunteer, lesson 3"), from the
-  code point `core.practice-opener` that Training contributes; an administrator's card for a
-  scenario no course opens names none.
+- **PM-S1** groups its cards under the live screen each opens, as written (Matt, 6 December 2026;
+  it was one list before). `GET /api/core/practice` gives each scenario a `screen` (`to`, `label`,
+  `icon`): the live navigation entry whose address covers the scenario's first route, named by the
+  entry's catalogue key as the Tonight hub names its tile (`server/practice/screens.ts`). A scenario
+  no live entry covers goes under "Other screens", last. Each group is a region headed by the
+  screen's name, with the cards' names a level below. Each card names the course and lesson that
+  open it ("Opened by Box office volunteer, lesson 3"), from the code point `core.practice-opener`
+  that Training contributes; an administrator's card for a scenario no course opens names none.
 - **PM-S9** is a generated settings page: the scenarios switched off are the `core.practice.scenarios-off`
   list, not a switch on each scenario.
 - **Printing** carries "Practice: not valid" at the head of the first page.

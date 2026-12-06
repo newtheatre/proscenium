@@ -1,11 +1,11 @@
 <!-- My rehearsals (screen M1; RH-31, RH-32): the person's coming calls by day, their own call time
      first, each with its place and running order and their answer; then those that have ended, and
-     the link to their calendar feed. A cancelled call is struck through with its note. A production
+     their calendar feed (a link alone once they have its address). A cancelled call is struck through with its note. A production
      asking for the person's availability says so first, one tap from answering. -->
 <script setup lang="ts">
 const { t } = useT()
 const mine = useMyRehearsals()
-const { data, status, error, refresh, days, past, refusal } = mine
+const { data, status, error, refresh, days, past, refusal, feed } = mine
 // Rehearsals needs Availability, so the requests asking this person sit here, where they look for rehearsals.
 const asked = await useAPI<{ requests: { id: string, title: string, dueOn: string, state: string, open: boolean }[] }>('/api/availability/requests', { key: 'availability:asked' })
 const toAnswer = computed(() => (asked.data.value?.requests ?? []).filter(r => r.open && r.state === 'asked'))
@@ -49,7 +49,6 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
         >
           <RecordList
             :label="d.day"
-            flush
           >
             <RecordListItem
               v-for="c in d.calls"
@@ -91,7 +90,6 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
         >
           <RecordList
             :label="t('rehearsals.mine.past')"
-            flush
           >
             <RecordListItem
               v-for="c in past"
@@ -104,9 +102,28 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
             />
           </RecordList>
         </PageSection>
-        <PageSection :title="t('rehearsals.mine.calendar')">
+        <PageSection
+          v-if="!feed"
+          :title="t('rehearsals.mine.calendar')"
+        >
           <CalendarFeedPanel />
         </PageSection>
+        <p
+          v-else
+          class="flex flex-wrap items-center gap-x-2 text-sm text-muted"
+        >
+          <UIcon
+            name="i-lucide-calendar-check"
+            class="size-4"
+          />
+          {{ t('rehearsals.mine.in-calendar') }}
+          <ULink
+            to="/account/calendar"
+            class="text-primary underline"
+          >
+            {{ t('rehearsals.mine.calendar-link') }}
+          </ULink>
+        </p>
       </div>
     </DataBoundary>
   </PageFrame>

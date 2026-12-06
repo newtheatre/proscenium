@@ -1,5 +1,6 @@
 <!-- Debtors and creditors (IE-18, wireframe S5). Owed to us: each customer with open invoices, most
-     overdue first, in ageing bands. We owe, for those who see bills: bills not yet paid, by due date. -->
+     overdue first, in ageing bands, their invoices a table with what is owed on the right. We owe, for
+     those who see bills: bills not yet paid, by due date. -->
 <script setup lang="ts">
 type Band = 'current' | '1-30' | '31-60' | '61-90' | 'over-90'
 interface Debtor { key: string, name: string, owedMinor: number, daysOverdue: number, bands: Record<Band, number>, invoices: { id: string, number: string, dueOn: string, owedMinor: number, daysOverdue: number }[] }
@@ -26,7 +27,15 @@ const describe = (d: Debtor) => [
   text.overdue(d.daysOverdue),
   ageing(d),
 ].filter(Boolean).join(' · ')
-const invoiceLine = (i: Debtor['invoices'][number]) => [t('invoicing.screens.invoices.due', { date: day(i.dueOn) }), text.overdue(i.daysOverdue)].filter(Boolean).join(' · ')
+type Owed = Debtor['invoices'][number]
+const invoiceLine = (i: Owed) => [t('invoicing.screens.invoices.due', { date: day(i.dueOn) }), text.overdue(i.daysOverdue)].filter(Boolean).join(' · ')
+const columns = computed(() => [
+  { accessorKey: 'number', header: t('invoicing.screens.owed.number') },
+  { accessorKey: 'dueOn', header: t('invoicing.screens.owed.due') },
+  { accessorKey: 'daysOverdue', header: t('invoicing.screens.owed.overdue') },
+  { accessorKey: 'owedMinor', header: t('invoicing.screens.owed.owed'), meta: figureColumn },
+])
+const invoiceTo = (i: Owed) => `/console/invoicing/invoices/${i.id}`
 </script>
 
 <template>
@@ -63,31 +72,51 @@ const invoiceLine = (i: Debtor['invoices'][number]) => [t('invoicing.screens.inv
           :facts="facts"
           row
         />
-        <RecordList :label="t('invoicing.navigation.owed.label')">
-          <RecordListItem
-            v-for="d in data.debtors"
-            :key="d.key"
-            icon="i-lucide-building-2"
-            :name="d.name"
-            :description="describe(d)"
-            align="start"
+        <PageSection
+          v-for="d in data.debtors"
+          :key="d.key"
+          :title="d.name"
+          :description="describe(d)"
+        >
+          <template #actions>
+            <span class="font-semibold tabular-nums">{{ money(d.owedMinor) }}</span>
+          </template>
+          <TableOrList
+            :rows="d.invoices"
+            :columns="columns"
+            :label="t('invoicing.screens.owed.invoices-of', { name: d.name })"
+            :to="invoiceTo"
+            :row-key="i => i.id"
           >
-            <span class="text-sm tabular-nums">{{ money(d.owedMinor) }}</span>
-            <template #below>
-              <ul class="mt-2 space-y-1 text-sm">
-                <li
-                  v-for="i in d.invoices"
-                  :key="i.id"
-                >
-                  <ULink :to="`/console/invoicing/invoices/${i.id}`">
-                    {{ i.number }}
-                  </ULink>
-                  <span class="text-muted"> · {{ money(i.owedMinor) }} · {{ invoiceLine(i) }}</span>
-                </li>
-              </ul>
+            <template #item="{ row: i }">
+              <RecordListItem
+                icon="i-lucide-file-text"
+                :name="i.number"
+                :description="invoiceLine(i)"
+                :to="invoiceTo(i)"
+              >
+                <span class="text-sm tabular-nums">{{ money(i.owedMinor) }}</span>
+              </RecordListItem>
             </template>
-          </RecordListItem>
-        </RecordList>
+            <template #number-cell="{ row }">
+              <ULink
+                :to="invoiceTo(row.original)"
+                class="font-medium text-highlighted"
+              >
+                {{ row.original.number }}
+              </ULink>
+            </template>
+            <template #dueOn-cell="{ row }">
+              {{ day(row.original.dueOn) }}
+            </template>
+            <template #daysOverdue-cell="{ row }">
+              <span :class="row.original.daysOverdue > 0 && 'text-warning'">{{ text.overdue(row.original.daysOverdue) ?? t('invoicing.screens.owed.bands.current') }}</span>
+            </template>
+            <template #owedMinor-cell="{ row }">
+              {{ money(row.original.owedMinor) }}
+            </template>
+          </TableOrList>
+        </PageSection>
       </div>
     </DataBoundary>
   </PageFrame>

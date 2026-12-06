@@ -328,6 +328,10 @@
   "invoicing.screens.issue.no-email": "There is no email address on it, so print the PDF and send it yourself, or add an address before issuing.",
   "invoicing.screens.invoices.pdf": "Download PDF",
   "invoicing.screens.send.send": "Send by email",
+  "invoicing.screens.link.copy": "Copy payment link",
+  "invoicing.screens.link.copied": "Payment link copied",
+  "invoicing.screens.link.copied-help": "It opens the invoice to pay without signing in. Send it only to the customer.",
+  "invoicing.screens.link.not-copied": "The link could not be copied. Copy it from here:",
   "invoicing.screens.send.remind": "Send a reminder",
   "invoicing.screens.send.sent": "Sent to {email}",
   "invoicing.screens.send.reminded": "Reminder sent to {email}",
@@ -529,5 +533,10 @@
   "invoicing.screens.exports.file-name": "{profile} {from} to {to}",
   "invoicing.screens.exports.file-name-open": "{profile} {from} to {to} (open)",
   "invoicing.screens.exports.to-before-from": "The last day is before the first.",
-  "invoicing.screens.owed.band-amount": "{band} {amount}"
+  "invoicing.screens.owed.band-amount": "{band} {amount}",
+  "invoicing.screens.owed.number": "Invoice",
+  "invoicing.screens.owed.due": "Due",
+  "invoicing.screens.owed.overdue": "Overdue",
+  "invoicing.screens.owed.owed": "Owed",
+  "invoicing.screens.owed.invoices-of": "Invoices {name} has still to pay"
 }

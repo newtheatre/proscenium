@@ -12,7 +12,7 @@ import decline from '../../server/api/inventory/loans/[id]/decline.post'
 import cancel from '../../server/api/inventory/loans/[id]/cancel.post'
 import addLineRoute from '../../server/api/inventory/loans/[id]/lines/index.post'
 import removeLineRoute from '../../server/api/inventory/loans/[id]/lines/[lineId].delete'
-import { day, item, ready, request, shelf, type Shelf } from './stage'
+import { DAY, NOV_24, day, item, ready, request, shelf, type Shelf } from './stage'
 
 const app = server({
   'GET /api/inventory/loans': listLoans,
@@ -112,6 +112,19 @@ describe('deciding a request (INV-19, L7, L17)', () => {
 })
 
 describe('who sees loans (S4, S5)', () => {
+  it('says which loans are overdue, so no screen works it out from its own clock', async () => {
+    const s = await shelf()
+    const { loanId: late } = ok(await req('POST', '/api/inventory/loans', lendTo(s, [await item(s)])))
+    const { loanId: due } = ok(await req('POST', '/api/inventory/loans', lendTo(s, [await item(s)])))
+    await rows('UPDATE inventory_loans SET state = \'out\', starts_at = ?, due_back_at = ? WHERE id = ?', NOV_24 - 2 * DAY, NOV_24 - DAY, late)
+    await rows('UPDATE inventory_loans SET state = \'out\' WHERE id = ?', due)
+    const list = ok(await req('GET', '/api/inventory/loans')).loans as { id: string, overdue: boolean }[]
+    expect(list.find(l => l.id === late)?.overdue).toBe(true)
+    expect(list.find(l => l.id === due)?.overdue).toBe(false)
+    expect(ok(await req('GET', `/api/inventory/loans/${late}`)).loan.overdue).toBe(true)
+    expect(ok(await req('GET', `/api/inventory/loans/${due}`)).loan.overdue).toBe(false)
+  })
+
   it('lists only the departments a person holds loan.view on, and shows the borrower', async () => {
     const mine = await shelf()
     const theirs = await shelf()
@@ -121,11 +134,14 @@ describe('who sees loans (S4, S5)', () => {
     const list = ok(await req('GET', '/api/inventory/loans', undefined, viewer))
     expect(list.loans.map((l: any) => l.id)).toEqual([loanId])
     expect(list.loans[0]).toMatchObject({ borrower: 'Albany Players', state: 'approved', lines: 1 })
-    expect(list.lending).toEqual([])
+    expect([list.lending, list.issuing, list.loanDays]).toEqual([[], [], 14])
     const seen = ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, viewer)).loan
     expect(seen.can).toEqual({ approve: false, edit: false, cancel: false, submit: false, extend: false, askMoreTime: true, issue: false })
     const issuer = person([], { grants: [{ ability: 'inventory.loan.issue', via: 'role', record: { type: 'inventory.department', id: mine.departmentId } }] } as any)
     expect(ok(await req('GET', `/api/inventory/loans/${loanId}`, undefined, issuer)).loan.can.issue).toBe(true)
+    // The list's row menu offers the desk only where the person works it.
+    const desk = person([], { grants: [...['inventory.loan.view', 'inventory.loan.issue'].map(ability => ({ ability, via: 'role', record: { type: 'inventory.department', id: mine.departmentId } }))] } as any)
+    expect(ok(await req('GET', '/api/inventory/loans', undefined, desk)).issuing.map((d: any) => d.id)).toEqual([mine.departmentId])
     expect((await req('GET', '/api/inventory/loans', undefined, person([]))).status).toBe(403)
   })
 })

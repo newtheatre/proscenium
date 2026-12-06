@@ -6,27 +6,12 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="flex items-start gap-2">
-      <UIcon
-        name="i-lucide-mail-warning"
-        class="mt-0.5 size-5 shrink-0 text-warning"
-      />
-      <div>
-        <p class="font-medium">
-          {{ t('core.email-unverified.title') }}
-        </p>
-        <p class="text-sm text-muted">
-          {{ t('core.email-unverified.description') }}
-        </p>
-      </div>
-    </div>
-    <UButton
-      to="/admin/email"
-      :label="t('core.email-unverified.action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    icon="i-lucide-mail-warning"
+    warning
+    :text="t('core.email-unverified.title')"
+    :description="t('core.email-unverified.description')"
+    to="/admin/email"
+    :action="t('core.email-unverified.action')"
+  />
 </template>

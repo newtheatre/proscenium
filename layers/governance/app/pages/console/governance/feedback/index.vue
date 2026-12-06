@@ -1,8 +1,9 @@
 <!-- Feedback (GV-11): the queue of reports from staff screens, new ones first, each with the words,
-     who sent it, where from and what had just failed. Moves are in each row's menu; done and dismissed
-     reports sit below a divider. -->
+     who sent it, where from and what had just failed. Moves are in each row's menu (Mark done and
+     Dismiss confirm, with an optional note); done and dismissed reports sit below a divider. -->
 <script setup lang="ts">
 import type { FeedbackRow } from '../../../../../server/feedback'
+import type { FeedbackClose } from '../../../../composables/useFeedbackTriage'
 import { FEEDBACK_STATES } from '../../../../../shared/governance'
 import type { FeedbackState } from '../../../../../shared/governance'
 
@@ -14,7 +15,12 @@ const query = computed(() => ({ state: (FEEDBACK_STATES as readonly string[]).in
 const { data, status, error, refresh } = await useAPI<{ reports: FeedbackRow[] }>('/api/governance/feedback', { key: 'governance:feedback', query, watch: [query] })
 const forwarding = ref<FeedbackRow | null>(null)
 const forwardOpen = computed({ get: () => !!forwarding.value, set: (v) => { if (!v) forwarding.value = null } })
-const triage = useFeedbackTriage(refresh, (r) => { forwarding.value = r })
+const closing = ref<{ report: FeedbackRow, to: FeedbackClose } | null>(null)
+const closeOpen = computed({ get: () => !!closing.value, set: (v) => { if (!v) closing.value = null } })
+const askToClose = (report: FeedbackRow, to: FeedbackClose) => {
+  closing.value = { report, to }
+}
+const triage = useFeedbackTriage(refresh, (r) => { forwarding.value = r }, askToClose)
 const stateItems = computed(() => [{ value: 'all', label: t('governance.feedback-queue.all') }, ...FEEDBACK_STATES.map(value => ({ value, label: t(`governance.feedback-states.${value}`) }))])
 // The name carries the choice shown, so a speech-input user can say what they see (label-content-name-mismatch).
 const stateName = computed(() => `${t('governance.feedback-queue.filter-state')}: ${stateItems.value.find(i => i.value === state.value)?.label ?? ''}`)
@@ -25,7 +31,10 @@ const narrowed = computed(() => state.value !== 'all')
 const open = computed(() => (data.value?.reports ?? []).filter(r => narrowed.value || !CLOSED.includes(r.state)))
 const closed = computed(() => narrowed.value ? [] : (data.value?.reports ?? []).filter(r => CLOSED.includes(r.state)))
 async function forward(report: FeedbackRow, link: string) {
-  if (await triage.move(report, 'forwarded', link)) forwarding.value = null
+  if (await triage.move(report, 'forwarded', { forwardedRef: link })) forwarding.value = null
+}
+async function close(report: FeedbackRow, to: FeedbackClose, note: string) {
+  if (await triage.move(report, to, { note })) closing.value = null
 }
 </script>
 
@@ -100,6 +109,13 @@ async function forward(report: FeedbackRow, link: string) {
       :report="forwarding"
       :busy="triage.busy.value"
       @forward="forward"
+    />
+    <GovernanceFeedbackCloseDialog
+      v-model:open="closeOpen"
+      :report="closing?.report ?? null"
+      :to="closing?.to ?? 'done'"
+      :busy="triage.busy.value"
+      @close="close"
     />
   </PageFrame>
 </template>

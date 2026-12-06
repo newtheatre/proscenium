@@ -163,5 +163,6 @@
   "promotions.batch.count-help": "Up to 1,000 at a time.",
   "promotions.batch.count-needed": "Say how many codes to make.",
   "promotions.batch.prefix": "Starting with",
-  "promotions.batch.prefix-help": "Optional letters before each code, such as FLYER."
+  "promotions.batch.prefix-help": "Optional letters before each code, such as FLYER.",
+  "promotions.records.promotion": "Promotion"
 }

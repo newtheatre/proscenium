@@ -86,7 +86,7 @@ test('makes a call on a day, sees it as a draft, and issues the week\'s call she
 })
 
 test('lists the call in the console\'s Rehearsals this week, and opens it in the planner', async ({ page }) => {
-  await visit(page, `/console/rehearsals?week=${monday}`)
+  await visit(page, `/console/rehearsals?week=${monday}&show=all`)
   await expect(page.getByRole('heading', { name: 'Rehearsals this week', level: 1 })).toBeVisible()
   const call = page.getByRole('link', { name: new RegExp(`The Tempest ${stamp}: Rehearsal, Act 1 blocking`) })
   await expect(call).toBeVisible()

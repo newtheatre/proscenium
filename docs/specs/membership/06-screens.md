@@ -68,6 +68,7 @@ Rules for this page:
 - The card shows the holder's name from the account, the scheme and the end date. Opened full screen, it carries a code that the door or the desk scans on the same page as tickets (MEM-51). The code is signed with the current key each time the page is opened.
 - A lapsed member sees the same page with "Your membership ended on 31 July" and a Renew or Join again button. This page is on the audience side precisely so it is still there.
 - Nothing on the page links into the members' area. The header's members' entry, drawn by the shell from `describeViewer`, is the only way in.
+- Ending a membership here (where the scheme lets its holders end it) asks once, then says "Membership ended" and redraws the page and the header in place, without reloading the app. When the membership was the person's way into the members' area, the members' entry goes from the header at once and a `/members` address answers as it does for anyone who is not a member (Matt, 6 December 2026).
 - Where the scheme allows it, ending a membership is a secondary action in the card's menu, with a confirmation naming what is lost.
 
 ### Join a scheme
@@ -98,7 +99,7 @@ The wireframe shows steps 1 and 2 on one sheet. The length question belongs to s
 | --- | --- | --- | --- |
 | Renewal | members, account | A holder inside the renewal window or in grace | "Your Student membership ends on 31 July. Renew" |
 | Finish joining | account | A person with an open application whose next step is theirs | "Pay £15.00 to finish joining Friends of the theatre" |
-| Applications waiting | console | Holders of `membership.membership.view` | "4 membership applications are waiting", leading to Members |
+| Applications waiting | console | Holders of `membership.membership.view` | "4 membership applications are waiting", leading to Waiting under Members |
 
 ## Pages in the console
 
@@ -159,7 +160,7 @@ A Form page: the person (picker, or name and address), the scheme, the dates (pr
 
 ### Applications waiting
 
-Not a page of its own (Matt, 21 November 2026): applications that need a person are a section above the rows of Members, drawn only while something waits, so the membership secretary has one screen for one list of people. The old address `/console/membership/applications` leads to Members. The section holds pending memberships waiting on a staff check (verifier `staff`, or `needs-staff` from another verifier) and those waiting for approval, and each row says which. A check is passed or declined on the row. Approval is decided through the form's decision stage, so that row has one button, "Read and decide", which opens the response in the form builder, where the form's own stages, reasons and conflict rules apply. The count beside Members in the sidebar, and the console home card, count both kinds. The oldest five show; a longer queue unfolds.
+A view beneath Members, at `/console/membership/waiting`, with no sidebar entry of its own (Matt, 21 November 2026, and 6 December 2026). While something waits, Members carries a count in its header ("3 waiting") that opens this view, so a long queue never pushes the members down the page; with nothing waiting the count is not drawn. The view's trail leads back to Members, and with nothing waiting it says so. The old address `/console/membership/applications` leads here. The view holds pending memberships waiting on a staff check (verifier `staff`, or `needs-staff` from another verifier) and those waiting for approval, and each row says which. A check is passed or declined on the row. Approval is decided through the form's decision stage, so that row has one button, "Read and decide", which opens the response in the form builder, where the form's own stages, reasons and conflict rules apply. The count beside Members in the sidebar, the count in Members' header and the console home card count both kinds, and the home card leads to this view. Every waiting application is listed, oldest first.
 
 Each row shows the applicant, the scheme, what it is waiting for and for how long. Pass and Decline open a dialog showing the application's answers, the verifier's reason and a note field. A person never sees their own application in this queue (rule V3).
 
@@ -186,6 +187,8 @@ The panel shows the length the applicant chose and lets the member of staff chan
 
 The wireframe shows Length and renewal with its Lengths offered table (rule D8). Joining also holds "Accept a student ID or member number in place of signing in" (`accepts_reference`) and "Members may end their membership themselves" (`holder_may_end`). With the fees module on, Fee holds a price for each length.
 
+A draft scheme's page puts Details first, under the list of what opening it still needs, then lengths, fee, join link and application form: the order an officer sets a new scheme up in. Once the scheme has opened, Details goes to the end of the page, below what is changed more often (Matt, 6 December 2026).
+
 New scheme asks for the name only: the key is made from the name (with a number added when it is taken) and the draft starts as a members' scheme of rolling length, all of which its page changes before it opens (Matt, 21 November 2026). Adding and importing members are on Members only, not on the scheme's page.
 
 Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving asks first, and the confirmation says what the change means and who it touches, from `GET /api/membership/schemes/<id>/affected`: "Nobody new can join. Current members keep their membership and can still renew. 214 people hold it now. 3 applications are waiting on it." The applications line is left out when none wait.
@@ -200,7 +203,7 @@ A List page: name, key kind, entries, uploaded when and by whom, valid until, an
 | --- | --- |
 | The console page of an account (`core.record-tab`) | A Membership tab: the person's memberships and applications, with Add a member prefilled |
 | My account (`core.account-section`) | The Membership section, which is My membership above |
-| A theatre's content page (`core.public-component`) | `MembershipSchemes`, written `::membership-schemes`: each open scheme with its summary, its lengths and prices, and Join or Apply, which goes to the scheme's join page (signing in first). `schemes="friends,students"` shows those keys alone, in that order; `fees="false"` leaves the prices out. A scheme given only by staff, or one that cannot be paid for online, says so in place of the button. Signed-out visitors see it only while `membership.join.public-listing` is on; otherwise it shows nothing |
+| A theatre's content page (`core.public-component`) | `MembershipSchemes`, written `::membership-schemes`: each open scheme with its summary, its lengths and prices, and Join or Apply, which goes to the scheme's join page (signing in first). `schemes="friends,students"` shows those keys alone, in that order; `fees="false"` leaves the prices out. A scheme given only by staff, or one that cannot be paid for online, says so in place of the button. Join and Apply are solid buttons here, unlike the outline ones on My membership: a content page that lists schemes is there to get people to join (Matt, 6 December 2026). Signed-out visitors see it only while `membership.join.public-listing` is on; otherwise it shows nothing |
 | Search (`core.search-source`) | Members by name or number. A name or email is found through Identity's `findAccounts`, here and in the members list's search box, under core.account.find, which membership.membership.view implies. Membership matches the number itself |
 
 ## States every page handles

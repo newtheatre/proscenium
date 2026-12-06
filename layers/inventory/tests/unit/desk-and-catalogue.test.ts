@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openingFor } from '../../app/utils/desk'
+import { deskHoldUp, openingFor } from '../../app/utils/desk'
 import { toGroups } from '../../app/utils/catalogue'
 import type { DeskLine, DeskLoan } from '../../shared/desk'
 import type { CatalogueItem } from '../../shared/borrowing'
@@ -17,6 +17,24 @@ describe('opening a loan at the desk (S6)', () => {
   it('opens a loan number in Return when nothing is left to go out, and leaves the mode alone otherwise', () => {
     expect(openingFor(loanOf([line('a', 'LX-0001', 'out'), line('c', 'LX-0003', 'returned')]), 'kln_1')).toEqual({ mode: 'back', tick: null })
     expect(openingFor(loanOf([line('a', 'LX-0001', 'out'), line('b', 'LX-0002', 'promised')]), 'kln_1')).toEqual({ mode: null, tick: null })
+  })
+})
+
+describe('what stops the desk sending (S6, K4)', () => {
+  it('asks for something ticked first, in the words of the mode', () => {
+    expect(deskHoldUp({ mode: 'out', ticked: 0, unmet: 0, canOverride: false, reason: false })).toBe('tick-out')
+    expect(deskHoldUp({ mode: 'back', ticked: 0, unmet: 0, canOverride: false, reason: false })).toBe('tick-back')
+  })
+
+  it('asks for a reason from someone who may override, and says who may to anyone else', () => {
+    expect(deskHoldUp({ mode: 'out', ticked: 2, unmet: 1, canOverride: true, reason: false })).toBe('choose-reason')
+    expect(deskHoldUp({ mode: 'out', ticked: 2, unmet: 1, canOverride: false, reason: false })).toBe('needs-override')
+  })
+
+  it('lets it go once something is ticked and every need is met or overridden', () => {
+    expect(deskHoldUp({ mode: 'out', ticked: 1, unmet: 0, canOverride: false, reason: false })).toBeNull()
+    expect(deskHoldUp({ mode: 'out', ticked: 1, unmet: 1, canOverride: true, reason: true })).toBeNull()
+    expect(deskHoldUp({ mode: 'back', ticked: 1, unmet: 0, canOverride: false, reason: false })).toBeNull()
   })
 })
 

@@ -1,10 +1,11 @@
 <!-- Rehearsals this week (C2): every production's calls for a week, read-only, filtered to rooms not
-     yet confirmed or rooms lost. Each call opens in its production's planner. -->
+     yet confirmed or rooms lost, with a key to the colours. Each call opens in its production's planner. -->
 <script setup lang="ts">
 const { t } = useT()
 const week = await useRehearsalsWeek()
 const { data, status, error, refresh, days, heading, show, step, go, items } = week
 const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.console.show.${value}`) }))
+const legend = rehearsalsLegend(t)
 </script>
 
 <template>
@@ -42,7 +43,7 @@ const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.
           :items="shows"
           :aria-label="t('rehearsals.console.show.label')"
           class="w-56"
-          @update:model-value="go({ show: $event === 'all' ? undefined : String($event) })"
+          @update:model-value="go({ show: String($event) })"
         />
       </div>
     </template>
@@ -57,7 +58,7 @@ const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.
         icon="i-lucide-filter-x"
         :title="t('rehearsals.console.no-match')"
         :description="t('rehearsals.console.no-match-help', { show: t(`rehearsals.console.show.${show}`) })"
-        :action="{ label: t('rehearsals.console.show-every'), color: 'neutral', variant: 'outline', onClick: () => go({ show: undefined }) }"
+        :action="{ label: t('rehearsals.console.show-every'), color: 'neutral', variant: 'outline', onClick: () => go({ show: 'all' }) }"
       />
       <CalendarBoard
         v-else
@@ -65,6 +66,7 @@ const shows = REHEARSALS_WEEK_SHOWS.map(value => ({ value, label: t(`rehearsals.
         :days="days"
         :items="items"
         :empty="t('rehearsals.console.empty')"
+        :legend="legend"
       />
     </DataBoundary>
   </PageFrame>

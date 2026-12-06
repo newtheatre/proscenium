@@ -18,8 +18,6 @@ const redating = ref(false)
 const pricing = ref(false)
 const { money } = useMoneyText()
 const matching = ref<LoanLine | null>(null)
-const note = ref('')
-const declineForm = useFormRef('declineForm')
 const { confirm } = useConfirm()
 const wanted = ref('')
 
@@ -34,7 +32,7 @@ const actions = computed((): DropdownMenuItem[][] => {
     l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancelIt() } }] : [],
   ].filter(g => g.length)
 })
-const overdue = computed(() => loan.value?.state === 'out' && loan.value.dueBackAt < Date.now())
+const overdue = computed(() => !!loan.value?.overdue)
 // Approval promises every line or none (L7), so the lines in the way are named together, with one press to take them off.
 const inTheWay = computed(() => (loan.value?.lineList ?? []).filter(l => l.free && !l.free.free))
 async function takeOffInTheWay() {
@@ -64,9 +62,6 @@ const lineActions = (line: LoanLine) => [
   ...removable(line) ? [{ label: t('inventory.loan.remove-line'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void removeLine(line) } }] : [],
 ]
 const removable = (line: LoanLine) => !!loan.value?.can.edit && !line.withLineId && ['wanted', 'listed', 'promised'].includes(line.state) && loan.value.state !== 'out'
-async function sendDecline() {
-  if (await decline(note.value)) declining.value = false
-}
 async function pickDueBack(dueBackOn: string) {
   if (await changeDueBack(dueBackOn)) redating.value = false
 }
@@ -221,43 +216,11 @@ async function addWanted() {
         :refusal="refusal"
         :save="pickDueBack"
       />
-      <UModal
+      <InventoryDeclineDialog
         v-model:open="declining"
-        :title="t('inventory.loan.decline')"
-      >
-        <template #body>
-          <UForm
-            id="inventory-decline"
-            ref="declineForm"
-            class="space-y-4"
-            :state="{ note }"
-            novalidate
-            @submit="sendDecline"
-          >
-            <RefusalNotice :refusal="refusal" />
-            <UFormField
-              name="note"
-              :label="t('inventory.loan.decline-note')"
-              :help="t('inventory.loan.decline-help')"
-            >
-              <UTextarea
-                v-model="note"
-                maxlength="500"
-                :rows="3"
-              />
-            </UFormField>
-          </UForm>
-        </template>
-        <template #footer>
-          <UButton
-            type="submit"
-            form="inventory-decline"
-            color="error"
-            :loading="declineForm?.loading"
-            :label="t('inventory.loan.decline')"
-          />
-        </template>
-      </UModal>
+        :refusal="refusal"
+        :save="decline"
+      />
     </template>
   </DataBoundary>
 </template>

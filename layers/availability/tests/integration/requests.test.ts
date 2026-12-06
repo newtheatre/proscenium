@@ -91,6 +91,20 @@ describe('reminders (R3, T-AV-13)', () => {
     expect(await told('availability.request-reminder', ben)).toBe(2)
   })
 
+  it('reminds one person asked by thirty requests in the one run, within the unit\'s statement limit', async () => {
+    setClock(on(1))
+    const eve = await account('Eve')
+    const planner = person(['availability.request.send'])
+    crews.set('crews:busy', { label: 'Busy', members: [eve.accountId!], planners: [planner.accountId!] })
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      await open(planner, 'crews:busy', { title: `Week ${i}` })
+    }
+    setClock(on(7))
+    await run(sendReminders)
+    expect(await told('availability.request-reminder', eve)).toBe(30)
+  })
+
   it('lets the organiser remind everyone still asked once a day, and nobody else', async () => {
     setClock(on(2))
     const [ana, ben] = [await account('Ana'), await account('Ben')]
@@ -139,6 +153,23 @@ describe('joiners and leavers (R2, R6, T-AV-14)', () => {
     expect(await told('availability.request-opened', ana)).toBe(2)
     await run(sweepRequests)
     expect(await told('availability.request-opened', ana)).toBe(2)
+  })
+})
+
+describe('following groups at a realistic count', () => {
+  it('asks and tells a joiner of thirty requests\' group in the one daily run, within the unit\'s statement limit', async () => {
+    setClock(on(1))
+    const [fay, gil] = [await account('Fay'), await account('Gil')]
+    const planner = person(['availability.request.send'])
+    crews.set('crews:many', { label: 'Many', members: [fay.accountId!], planners: [planner.accountId!] })
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      await open(planner, 'crews:many', { title: `Term ${i}` })
+    }
+    crews.set('crews:many', { label: 'Many', members: [fay.accountId!, gil.accountId!], planners: [planner.accountId!] })
+    setClock(on(2, 4))
+    await run(sweepRequests)
+    expect(await told('availability.request-opened', gil)).toBe(30)
   })
 })
 

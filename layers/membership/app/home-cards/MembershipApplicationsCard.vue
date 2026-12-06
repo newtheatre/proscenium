@@ -5,16 +5,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('membership.screens.home-card.applications', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/console/membership#waiting"
-      :label="t('membership.screens.home-card.applications-action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('membership.screens.home-card.applications', { count: count ?? 0 })"
+    to="/console/membership/waiting"
+    :action="t('membership.screens.home-card.applications-action')"
+  />
 </template>

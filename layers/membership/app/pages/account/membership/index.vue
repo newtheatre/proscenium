@@ -66,7 +66,9 @@ async function endMine(m: Mine['memberships'][number]) {
   if (!(await confirm({ verb: t('membership.screens.mine.verb-end'), thing: m.schemeName, consequence: t(m.side === 'members' ? 'membership.screens.mine.confirm-end-members' : 'membership.screens.mine.confirm-end'), button: t('membership.screens.mine.end') }))) return
   try {
     await $api(`/api/membership/mine/${m.id}/end` as string, { method: 'POST', body: {} })
-    reloadNuxtApp()
+    toast.add({ title: t('membership.screens.mine.ended'), color: 'success' })
+    // The header and the members' area follow the viewer: refreshed, a lost members' side goes at once.
+    await refreshNuxtData()
   }
   catch (e) {
     toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
@@ -176,7 +178,6 @@ async function withdraw(a: Mine['applications'][number]) {
           :title="t('membership.screens.mine.applications')"
         >
           <RecordList
-            flush
             :label="t('membership.screens.mine.applications')"
           >
             <RecordListItem

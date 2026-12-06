@@ -26,6 +26,9 @@ export default defineAppConfig({
     // A tick box is square whatever the brand's corner radius, so a choice of many never looks like
     // a choice of one (round is for radio buttons only). A rounder brand can make rounded-sm a circle.
     checkbox: { slots: { base: 'rounded-[0.1875rem]' } },
+    // A disabled switch dims only its control: Nuxt UI dims the whole field, which takes its
+    // explanation below 4.5:1, and the explanation is often why it is disabled.
+    switch: { variants: { disabled: { true: { root: 'opacity-100', base: 'opacity-75' } } } },
     // Tables carry their own frame, so a page needs no wrapping card.
     table: { slots: { root: 'rounded-lg border border-default', thead: 'bg-elevated/50' } },
     // Dialogue actions sit on the right, so a footer takes its buttons directly.

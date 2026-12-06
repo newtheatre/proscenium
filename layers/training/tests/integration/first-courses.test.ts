@@ -62,4 +62,30 @@ describe('courses to take first', () => {
     expect(register.body.missing).toEqual([expect.objectContaining({ name: 'Lee Newcomer', courseIds: [before.courseId] })])
     expect((await req(learner, 'GET', `/api/training/sessions/${sessionId}/first`)).status).toBe(403)
   })
+
+  it('warns at booking of a course to take first that the person will not hold by the session', async () => {
+    const manager = await someone(MANAGER)
+    const lapsing = await liveCourse(manager, undefined, { validFor: 40 * 86_400 })
+    const kept = await liveCourse(manager)
+    const never = await liveCourse(manager)
+    const bookedFirst = await liveCourse(manager, [{ kind: 'session', title: 'Come to a session' }])
+    const { courseId } = await liveCourse(manager, [{ kind: 'session', title: 'Come to a session' }])
+    await req(manager, 'PUT', `/api/training/courses/${courseId}/first`, { courseIds: [lapsing.courseId, kept.courseId, never.courseId, bookedFirst.courseId] })
+    const session = async (course: string, startsAt: number) => {
+      const made = await req(manager, 'POST', `/api/training/courses/${course}/sessions`, { startsAt, endsAt: startsAt + DAY / 12, capacity: 4 })
+      await req(manager, 'POST', `/api/training/sessions/${made.body.sessionId}/publish`, {})
+      return made.body.sessionId as string
+    }
+    const later = NOV_24 + 60 * DAY
+    const earlier = await session(bookedFirst.courseId, later - DAY)
+    const sessionId = await session(courseId, later)
+    const learner = await someone(['training.place.book', 'training.course.view'])
+    for (const c of [lapsing, kept])
+      await req(manager, 'POST', `/api/training/courses/${c.courseId}/sign-offs`, { accountId: learner.accountId, stepId: c.stepIds[0], occurredOn: '2026-11-24' })
+    expect((await req(learner, 'POST', `/api/training/sessions/${earlier}/places`, {})).status).toBe(200)
+
+    const seen = await req(learner, 'GET', `/api/training/sessions/${sessionId}`)
+    expect(seen.body.firstGaps.map((c: { id: string, lapses: boolean }) => [c.id, c.lapses])).toEqual([[lapsing.courseId, true], [never.courseId, false]])
+    expect((await req(manager, 'GET', `/api/training/sessions/${earlier}`)).body.firstGaps).toEqual([])
+  })
 })

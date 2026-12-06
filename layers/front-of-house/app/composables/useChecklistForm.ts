@@ -9,6 +9,8 @@ export interface ChecklistForm { name: string, moment: ChecklistMoment, venueId:
 
 /** "Any venue" and "any duty" in the pickers, sent as nothing. */
 export const ANY_CHECKLIST_PLACE = 'any'
+/** Admin › Checklists; a list's own page is under it, and `new` is the page for adding one. */
+export const CHECKLISTS_ADDRESS = '/admin/modules/front-of-house/checklists'
 
 // A row's own key for dragging: its id once saved, made here until then.
 export const blankChecklistItem = (): ChecklistFormItem => ({ key: crypto.randomUUID(), label: '', help: null, kind: 'tick', unit: '', required: true })
@@ -34,4 +36,9 @@ export function checklistBody(f: ChecklistForm) {
 export function moveChecklistItem(items: ChecklistFormItem[], from: number, to: number) {
   if (to < 0 || to >= items.length || from === to) return
   items.splice(to, 0, ...items.splice(from, 1))
+}
+
+/** Whether the form would save something other than the list it opened with (nothing typed yet is no change). */
+export function checklistChanged(f: ChecklistForm, list?: Checklist): boolean {
+  return JSON.stringify(checklistBody(f)) !== JSON.stringify(checklistBody(checklistForm(list)))
 }

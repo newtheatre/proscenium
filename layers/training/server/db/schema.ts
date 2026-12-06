@@ -58,6 +58,9 @@ export const versions = defineTable('training_course_versions', {
   cutTo: col.timestamp('cut_to'),
   publishedBy: col.account('published_by', { role: 'actor', nullable: true }),
   publishedAt: col.timestamp('published_at'),
+  // About how long the course takes, in minutes; carried to the next version. Bounded by its input:
+  // a CHECK here would rebuild the table.
+  durationMinutes: col.internal(integer('duration_minutes')),
   createdAt: col.createdAt(),
 }, {
   id: 'tver',
@@ -534,7 +537,24 @@ export const courseFirst = defineTable('training_course_first', {
   ],
 })
 
+// A member asking for a course with no session planned; answered when the next session is published.
+export const courseRequests = defineTable('training_course_requests', {
+  id: col.id(),
+  courseId: col.ref('training_courses'),
+  accountId: col.account('account_id', { role: 'subject' }),
+  createdAt: col.createdAt(),
+  answeredAt: col.timestamp('answered_at'),
+}, {
+  id: 'tcrq',
+  realm: 'members',
+  onErasure: 'delete-row',
+  extra: t => [
+    uniqueIndex('training_course_requests_open').on(t.courseId, t.accountId).where(sql`answered_at IS NULL`),
+    index('training_course_requests_account').on(t.accountId),
+  ],
+})
+
 export const tables = {
   courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers, courseFirst,
-  sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records,
+  sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records, courseRequests,
 }

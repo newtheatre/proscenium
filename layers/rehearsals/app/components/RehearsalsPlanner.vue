@@ -13,6 +13,8 @@ const props = defineProps<{
   kinds: { id: string, label: string }[]
   people: Column[]
   units: Unit[]
+  /** Who is in a unit, so the call editor knows everyone a call names. */
+  membersOf: (unitId: string) => string[]
 }>()
 const { t } = useT()
 const planner = await usePlanner(() => props.productionId, () => props.kinds, () => props.canManage)
@@ -98,6 +100,7 @@ function onDay(day: string) {
         :days="days"
         :items="items"
         :empty="t('rehearsals.planner.empty')"
+        :legend="rehearsalsLegend(t)"
         @day="onDay"
         @move="move"
       >
@@ -122,6 +125,8 @@ function onDay(day: string) {
       :kinds="kinds"
       :people="people"
       :units="units"
+      :members-of="membersOf"
+      :away="away"
       :attendance="data?.attendance"
       @saved="refresh()"
       @made="show"

@@ -1,6 +1,6 @@
 <!-- The public invoice (S12, rule I-18): the page the link in an invoice's email opens, with no sign-in.
      It shows the invoice as issued, what is still owed and the theatre's bank details, with the PDF to
-     download. Nothing else about the customer is shown, since anyone holding the link sees this page.
+     download beside the title. Nothing else about the customer is shown, since anyone holding the link sees this page.
      While the treasurer has card payment on, what is owed may be paid by card here (IE-12). -->
 <script setup lang="ts">
 interface PublicInvoice {
@@ -59,6 +59,18 @@ const lineDescription = (l: PublicInvoice['lines'][number]) => [
     :title="data ? t('invoicing.screens.public.heading', { number: data.number, theatre: data.theatre }) : t('invoicing.screens.public.title')"
     width="reading"
   >
+    <template #primary>
+      <UButton
+        v-if="data?.pdfReady"
+        :to="`/api/invoicing/pay/${token}/pdf`"
+        external
+        target="_blank"
+        icon="i-lucide-file-down"
+        color="neutral"
+        variant="outline"
+        :label="t('invoicing.screens.public.pdf')"
+      />
+    </template>
     <EmptyState
       v-if="unknown"
       icon="i-lucide-file-x"
@@ -123,7 +135,6 @@ const lineDescription = (l: PublicInvoice['lines'][number]) => [
         <PageSection :title="t('invoicing.screens.draft.lines')">
           <RecordList
             :label="t('invoicing.screens.draft.lines')"
-            flush
           >
             <RecordListItem
               v-for="(l, i) in data.lines"
@@ -142,16 +153,6 @@ const lineDescription = (l: PublicInvoice['lines'][number]) => [
         >
           {{ data.notes }}
         </p>
-        <UButton
-          v-if="data.pdfReady"
-          :to="`/api/invoicing/pay/${token}/pdf`"
-          external
-          target="_blank"
-          icon="i-lucide-file-down"
-          color="neutral"
-          variant="outline"
-          :label="t('invoicing.screens.public.pdf')"
-        />
       </div>
     </DataBoundary>
   </PageFrame>

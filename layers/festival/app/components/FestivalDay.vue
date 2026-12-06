@@ -1,5 +1,5 @@
 <!-- A festival day's timetable (P2, FE-02; on a festival site P9 at /events): a list on a phone and a grid on a wide screen, or either
-     by choice; the choice and the day live in the address, so a view can be shared. -->
+     by choice; the choice and the day live in the address, so a view can be shared, and the last choice is kept for the next day. -->
 <script setup lang="ts">
 import { filtersFromQuery, filtersToQuery, matches, NO_FILTERS } from '../../shared/filters'
 import type { TimetableFilters } from '../../shared/filters'
@@ -16,7 +16,7 @@ const { data } = await useAPI<{ day: string, entries: TimetableEntry[] }>(() => 
 if (!data.value) throw createError({ statusCode: 404, statusMessage: t('festival.public.not-found'), fatal: true })
 const plan = useFestivalPlan(() => home.value.id, () => home.value.state === 'announced')
 const day = computed(() => home.value.days.find(d => d.operatingDay === date.value))
-const view = computed(() => route.query.view === 'grid' || route.query.view === 'list' ? route.query.view : null)
+const { view, choose } = useFestivalTimetableView()
 const router = useRouter()
 const FILTER_KEYS = Object.keys(filtersToQuery(filtersFromQuery({})))
 const filters = computed<TimetableFilters>({
@@ -69,7 +69,7 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
         active-color="neutral"
         active-variant="solid"
         size="sm"
-        @update:model-value="v => router.replace({ query: { ...route.query, view: typeof v === 'string' ? v : undefined } })"
+        @update:model-value="choose"
       />
       <UButton
         :to="`/festival/${home.slug}/plan`"

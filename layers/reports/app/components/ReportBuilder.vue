@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { ColumnEdit } from './ReportColumnDialog.vue'
 import { PAGE_BREAKDOWNS, isPageBreakdown, type PeriodRule, type ScopeKind } from '../../shared/reports'
-import { moveColumn } from '../../shared/columns'
+import { kindSwitchClears, moveColumn } from '../../shared/columns'
 
 export interface BuilderColumn { measure?: string, formula?: string, label?: string }
 export interface BuilderForm {
@@ -57,11 +57,19 @@ const rowKeys = computed(() => [{ value: 'none', label: t('reports.by.none') }, 
 const acrossKeys = computed(() => [{ value: 'none', label: t('reports.builder.across-none') }, ...shared(f => f.by).filter(k => (PAGE_BREAKDOWNS as readonly string[]).includes(k) && k !== form.rowsBy).map(k => ({ value: k, label: nameOf(k) }))])
 const filterKeys = computed(() => [{ value: 'none', label: t('reports.builder.filter-none') }, ...shared(f => f.filters).map(k => ({ value: k, label: nameOf(k) }))])
 const kindItems = computed(() => [{ value: 'figures', label: t('reports.builder.kind-figures') }, { value: 'people', label: t('reports.builder.kind-people') }])
-// A people report has none of the builder's extras (P3, P8), and its figures come from another list.
-watch(() => form.kind, () => {
-  Object.assign(form, { columns: [], rowsBy: null, acrossBy: null, filter: null, chart: null, shareRole: null })
+// A people report has none of the builder's extras (P3, P8), and its figures come from another list,
+// so a switch starts them again: asked first once there are columns to lose.
+const { confirm } = useConfirm()
+const { language } = useDates()
+async function switchKind(value: string) {
+  const kind: BuilderForm['kind'] = value === 'people' ? 'people' : 'figures'
+  if (kind === form.kind) return
+  const parts = kindSwitchClears(form).map(part => t(`reports.builder.clears.${part}`, part === 'columns' ? { count: form.columns.length } : {}))
+  const clears = new Intl.ListFormat(language.value, { type: 'conjunction' }).format(parts)
+  if (parts.length && !await confirm({ verb: t('reports.builder.switch-kind'), thing: t(`reports.builder.switch-kind-to.${kind}`), consequence: t('reports.builder.switch-kind-clears', { parts: clears }), button: t('reports.builder.switch-kind-button') })) return
+  Object.assign(form, { kind, columns: [], rowsBy: null, acrossBy: null, filter: null, chart: null, shareRole: null })
   keys.value = []
-})
+}
 watch(() => form.scopeKind, (kind) => {
   form.scopeId = null
   if (kind === 'none' && form.periodRule === 'scope') form.periodRule = 'last-month'
@@ -178,8 +186,9 @@ async function save() {
             name="kind"
           >
             <USelect
-              v-model="form.kind"
+              :model-value="form.kind"
               :items="kindItems"
+              @update:model-value="switchKind"
             />
           </UFormField>
           <UFormField
