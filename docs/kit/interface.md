@@ -226,6 +226,12 @@ The last three read the template as a tree of tags (`scripts/checks/template.ts`
 The Translations check also refuses a key written out in `t('…')` that no catalogue holds (or holds
 only as `.one` and `.other`), which a screen would show raw.
 
+A page carries only the words it shows. The server notes the module of every key it renders (the
+part before the first dot, which is always the module whose catalogue holds it) and lists them in
+the payload; the browser fetches those catalogues before it hydrates and every other one once the
+page is up, and a move to another page waits for them. Words a screen shows only after that, such
+as a dialog's, need nothing extra.
+
 ## Checking a form
 
 A form is checked by its schema, never by the browser, so every problem shows beside its field in the
