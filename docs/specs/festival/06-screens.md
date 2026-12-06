@@ -44,7 +44,7 @@ _Diagram in the [planning doc](https://claude.ai/artifact/1uokAvLAVL6rF1umi1GMBm
 
 ## P2, the day timetable on a phone
 
-A list by start time, because a grid of ten venues cannot be read at 390 pixels. Day tabs stick to the top; the filter button opens a sheet; drop-in events sit in a collapsible "Open all day" group above the list so they do not repeat at every hour.
+A list by start time, because a grid of ten venues cannot be read at 390 pixels. A visitor may choose List or Grid whatever the width; the choice is in the address and is kept for the next day and visit in the cookie `proscenium-timetable-view` (a year), until they press the chosen one again to go back to the width's own. Day tabs stick to the top; the filter button opens a sheet; drop-in events sit in a collapsible "Open all day" group above the list so they do not repeat at every hour.
 
 _Diagram in the [planning doc](https://claude.ai/artifact/1uokAvLAVL6rF1umi1GMBm): P2 on a phone, wireframe, sample events._
 
@@ -64,7 +64,7 @@ The starred events of one festival, by day, with clash warnings inline and a sum
 
 ## C2, the Festival tab of a season
 
-One page, sections in order, each saved on its own with inline validation:
+One page, sections in order, each saved on its own with inline validation. Each section's Save is an outline button, so Announce (the page's primary) is the one solid button:
 
 1. **Festival.** A switch "This season is a festival" (creating the row), state and the Announce or Withdraw announcement button with a confirm modal naming what the public will see.
 2. **Days.** The season's dates as a list of checkboxes (square, per Matt), each with label, grid from and until, and one-line note.

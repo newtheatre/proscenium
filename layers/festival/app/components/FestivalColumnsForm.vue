@@ -117,6 +117,8 @@ async function save() {
       v-if="!disabled && columns.length"
       :loading="saving"
       :label="t('festival.columns.save')"
+      color="neutral"
+      variant="outline"
       @click="save"
     />
   </div>
