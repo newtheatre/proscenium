@@ -74,6 +74,9 @@ auto-import finds them and a reader knows where they live.
   and helpers.
 - **One unit of work per change**: the change, its audit entry, events and jobs commit together.
 - **Lists paginate in SQL** and are declared once with `defineList`/`defineListSource`.
+- **No query per row.** A list or page reads its rows' related records in one statement each
+  (`json_each` over the ids, or a join), not one call per row; a correlated subquery reaches its
+  row through an index on that row's own key, not through every row of a performance.
 - **Customer-facing responses are column allow-listed.** Never return a whole row to the public.
 - No `any`. Where a type truly cannot be known, use `unknown` and narrow it.
 
@@ -101,6 +104,9 @@ and test coverage may not get worse than the committed baseline. Fixing one shri
 - **The upgrade test** (`tests/integration/migrations-upgrade.test.ts`) applies every migration to a
   database already full of rows. A new migration that fails it is fixed, never listed as an exception.
 - Concurrency claims ("race-safe", "at most once") are proven by a test that races.
+- **Query counts.** `tally` (`tests/integration/queries.ts`) counts the statements a request sends
+  and the rows D1 reads. A busy screen's test holds its statements the same as its rows grow
+  (see `layers/box-office/tests/integration/query-counts.test.ts`).
 - New code that handles money, capacity or security is tested branch by branch.
 
 ## Writing
