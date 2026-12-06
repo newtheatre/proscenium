@@ -23,14 +23,19 @@ watch(visible, (state) => {
   }
   else pause()
 })
-const now = ref(Date.now())
-useIntervalFn(() => { now.value = Date.now() }, 15_000) // not-policy: how often the countdown moves
+const now = useClock(15_000) // not-policy: how often the countdown moves
 const sheet = computed(() => data.value?.sheet ?? null)
 const live = computed(() => (sheet.value?.running ?? []).filter(i => !i.cancelled))
-const current = computed(() => data.value?.running ? live.value.filter(i => i.startsAt <= now.value && now.value < i.endsAt).map(i => i.id) : [])
-const next = computed(() => live.value.find(i => i.startsAt > now.value) ?? null)
-const minutesToNext = computed(() => next.value ? Math.max(0, Math.ceil((next.value.startsAt - now.value) / MINUTE)) : 0)
-const stale = computed(() => !!data.value && isStale(data.value.readAt, now.value, data.value.refreshMs))
+const current = computed(() => {
+  const at = now.value
+  return data.value?.running && at !== null ? live.value.filter(i => i.startsAt <= at && at < i.endsAt).map(i => i.id) : []
+})
+const next = computed(() => {
+  const at = now.value
+  return at === null ? null : live.value.find(i => i.startsAt > at) ?? null
+})
+const minutesToNext = computed(() => next.value && now.value !== null ? Math.max(0, Math.ceil((next.value.startsAt - now.value) / MINUTE)) : 0)
+const stale = computed(() => !!data.value && now.value !== null && isStale(data.value.readAt, now.value, data.value.refreshMs))
 const notes = computed(() => sheet.value ? `/api/festival/sheet/${encodeURIComponent(sheet.value.festivalId)}/${encodeURIComponent(sheet.value.spaceId)}/${sheet.value.operatingDay}/notes` : '')
 </script>
 
