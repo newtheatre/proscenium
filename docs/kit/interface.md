@@ -410,6 +410,9 @@ the server for actions and sources when it is first opened, not on every page.
 
 One language and one time zone, set once: `UApp` takes its `locale` from `core.locale.language`
 (`useUiLocale()`), so Nuxt UI's date and time controls read day first on a 24-hour clock for `en-GB`.
+British English is built in; Nuxt UI's other languages are fetched only when the theatre's language
+is another one, so they stay out of every page's JavaScript. Import `en_gb` from its own file, never
+from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
 
 - **Text**: `useDates()` gives `day`, `dayLong`, `dayNamed`, `dateTime`, `time` and `range`. An instant
   (milliseconds) is shown in the theatre's time zone, whatever the viewer's; a calendar date

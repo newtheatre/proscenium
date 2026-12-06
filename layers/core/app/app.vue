@@ -4,7 +4,7 @@ const { t } = useT()
 const { data: brand } = await useBrand()
 const site = computed(() => brand.value?.name ?? t('core.public.default-name'))
 // Nuxt UI's own words and its date and time controls follow the theatre's language.
-const locale = useUiLocale()
+const locale = await useUiLocale()
 // In live mode the foot of the screen holds the actions that matter most (report an incident, the
 // emergency card), so a toast comes in at the top, one at a time, and goes sooner.
 const route = useRoute()
