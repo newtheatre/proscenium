@@ -76,14 +76,6 @@
       "count": 1
     }
   },
-  "layers/bar/app/pages/console/bar/stock/deliveries/[id].vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/bar/app/till-panels/BarTillLivePanel.vue": {
     "vue/no-unused-properties": {
       "count": 1
@@ -1585,11 +1577,6 @@
   },
   "layers/front-of-house/app/home-cards/FrontOfHouseShiftsCard.vue": {
     "vue/no-unused-properties": {
-      "count": 1
-    }
-  },
-  "layers/front-of-house/app/pages/admin/modules/front-of-house/checklists.vue": {
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },

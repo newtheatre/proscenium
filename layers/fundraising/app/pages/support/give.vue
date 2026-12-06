@@ -5,7 +5,7 @@ definePageMeta({ key: 'fundraising-give' })
 const { t } = useT()
 const { money } = useMoneyText()
 useSeoMeta({ title: () => t('fundraising.give.title') })
-const { options, campaign, mayShowAmount, fund, purpose, form, declaration, challenge, refusal, card, token, choose, validate, give, signedIn } = await useGive()
+const { options, campaign, mayShowAmount, thanksInPublic, giftAidCovered, fund, purpose, form, declaration, challenge, refusal, card, token, choose, validate, give, signedIn } = await useGive()
 const { data, status, error, refresh } = options
 const formEl = useFormRef('formEl')
 const fundItems = computed(() => (data.value?.funds ?? []).map(f => ({ value: f.id, label: f.name })))
@@ -89,9 +89,18 @@ watch(token, (link) => {
             v-model:acknowledge-as="form.acknowledgeAs"
             v-model:message="form.message"
             :signed-in="signedIn"
+            :thanks-in-public="thanksInPublic"
+          />
+          <UAlert
+            v-if="loaded.giftAid && giftAidCovered"
+            icon="i-lucide-circle-check"
+            color="success"
+            variant="subtle"
+            :title="t('fundraising.give.gift-aid-covered')"
+            :actions="[{ label: t('fundraising.give.gift-aid-covered-link'), to: '/account/giving', color: 'neutral', variant: 'link' }]"
           />
           <FundraisingGiftAidFields
-            v-if="loaded.giftAid"
+            v-else-if="loaded.giftAid"
             v-model:declaration="declaration"
             :offer="loaded.giftAid"
             :amount-minor="form.amountMinor"

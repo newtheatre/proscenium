@@ -24,6 +24,11 @@ const line = (d: DeclarationLine) => [t(`fundraising.declaration.kinds.${d.kind}
         tone="neutral"
         :label="t('fundraising.declaration.ended-on', { date: day(d.endsOn) })"
       />
+      <StatusBadge
+        v-else-if="d.kind === 'enduring'"
+        tone="success"
+        :label="t('fundraising.declaration.in-force')"
+      />
     </RecordListItem>
   </RecordList>
 </template>

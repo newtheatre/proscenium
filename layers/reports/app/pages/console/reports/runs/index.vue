@@ -14,8 +14,7 @@ const { badge } = useRunState()
 const { data, status, error, refresh } = await useAPI<{ runs: RunListed[] }>('/api/reports/runs', { key: 'reports:runs' })
 
 // A copy is found by the report's name or its question ("Autumn 2026", "by performance").
-const search = ref('')
-const searching = ref(false)
+const { search, searching } = useReportSearch()
 const runs = computed(() => {
   const asked = search.value.trim().toLowerCase()
   const all = data.value?.runs ?? []
@@ -51,12 +50,12 @@ const runs = computed(() => {
         :description="t('reports.runs.empty-description')"
         icon="i-lucide-files"
       />
-      <p
+      <EmptyState
         v-else-if="!runs.length"
-        class="text-sm text-muted"
-      >
-        {{ t('reports.runs.no-match', { search: search.trim() }) }}
-      </p>
+        :title="t('reports.runs.no-match', { search: search.trim() })"
+        icon="i-lucide-search-x"
+        :action="{ label: t('reports.clear-search'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }"
+      />
       <RecordList
         v-else
         :label="t('reports.runs.title')"

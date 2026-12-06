@@ -7,6 +7,7 @@ interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', ref
 definePageMeta({ key: 'fundraising-thanks' })
 const { t } = useT()
 const { $api } = useNuxtApp()
+const { viewer } = useViewer()
 const { money } = useMoneyText()
 const { dayLong } = useDates()
 const route = useRoute()
@@ -67,6 +68,21 @@ onMounted(async () => {
               :currency="gift.currency"
               @added="refresh()"
             />
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+              <ULink
+                v-if="viewer.signedIn"
+                to="/account/giving"
+                class="text-primary"
+              >
+                {{ t('fundraising.thanks.see-giving') }}
+              </ULink>
+              <ULink
+                to="/support"
+                class="text-primary"
+              >
+                {{ t('fundraising.thanks.back') }}
+              </ULink>
+            </div>
           </template>
           <p
             v-else-if="gift.state === 'pending' && asking"
