@@ -9,7 +9,7 @@ import type { FeedbackState } from '../../../../../shared/governance'
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
-const state = useAddressFilter('state', 'all')
+const state = useListFilterInAddress('state', 'all')
 const query = computed(() => ({ state: (FEEDBACK_STATES as readonly string[]).includes(state.value) ? state.value : undefined }))
 const { data, status, error, refresh } = await useAPI<{ reports: FeedbackRow[] }>('/api/governance/feedback', { key: 'governance:feedback', query, watch: [query] })
 const forwarding = ref<FeedbackRow | null>(null)

@@ -1,6 +1,6 @@
 // A list's filter or search words kept in the address (design-judgment 4), so back, refresh and a
 // shared link keep them. The value meaning "no filter" leaves the address without the key.
-export function useAddressFilter(key: string, none: string) {
+export function useListFilterInAddress(key: string, none: string) {
   const route = useRoute()
   const router = useRouter()
   return computed({
