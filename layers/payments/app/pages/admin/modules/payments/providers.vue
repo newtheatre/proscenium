@@ -1,8 +1,8 @@
 <!-- Providers and readers (Box office specification, part 5; PAY-01, PAY-02): the payment providers
      this site can use, chosen from when an account is added; and the accounts set up with them, each
-     a small card of one size. Payouts are entered on Reconciliation. An account's keys (on the
+     a row of one list with its state and Manage. Payouts are entered on Reconciliation. An account's keys (on the
      KeysCard every page uses), notification address, card readers, test payment and taking it out of use open in a
-     slide-over from its card (PaymentsAccountPanel). -->
+     slide-over from its row (PaymentsAccountPanel). -->
 <script setup lang="ts">
 interface Provider { id: string, capabilities: string[], methods: { method: string, channels: string[] }[], pairsReaders: boolean }
 interface Key { name: string, source: 'saved' | 'saved-for-module' | null, hint: string | null, start?: string | null }
@@ -25,7 +25,7 @@ const iconOf = (a: Account) => {
   if (p?.pairsReaders) return 'i-lucide-smartphone-nfc'
   return 'i-lucide-credit-card'
 }
-// Whether the account has anything to show or change beyond its card.
+// Whether the account has anything to show or change beyond its row.
 const hasDetails = (a: Account) => {
   const p = providerOf(a)
   return a.keys.length > 0 || a.missingKeys.length > 0 || a.mode === 'test' || !!p?.pairsReaders || !!p?.capabilities.includes('webhooks')
@@ -108,75 +108,55 @@ async function add() {
               icon="i-lucide-credit-card"
               :action="{ label: t('payments.screens.providers.add'), icon: 'i-lucide-plus', onClick: openAdd }"
             />
-            <ul
+            <RecordList
               v-else
-              class="grid gap-4 md:grid-cols-2"
+              :label="t('payments.screens.providers.accounts-title')"
+              flush
             >
-              <li
+              <RecordListItem
                 v-for="a in loaded.accounts"
                 :key="a.id"
+                :icon="iconOf(a)"
+                :name="a.label"
+                :description="summaryOf(a)"
+                :muted="!a.active"
               >
-                <UCard
-                  class="h-full"
-                  :ui="{ root: 'flex h-full flex-col', body: 'flex flex-1 flex-col justify-between gap-3' }"
-                >
-                  <div class="flex items-start gap-3">
-                    <div class="rounded-md bg-elevated p-2">
-                      <UIcon
-                        :name="iconOf(a)"
-                        class="size-5"
-                      />
-                    </div>
-                    <div class="min-w-0 flex-1">
-                      <h3 class="truncate font-medium text-highlighted">
-                        {{ a.label }}
-                      </h3>
-                      <p class="text-sm text-muted">
-                        {{ summaryOf(a) }}
-                      </p>
-                    </div>
-                  </div>
-                  <div class="flex min-h-8 items-center gap-2">
-                    <div class="flex flex-1 flex-wrap items-center gap-2">
-                      <StatusBadge
-                        v-if="a.mode === 'test'"
-                        tone="info"
-                        :label="t('payments.screens.providers.test-mode')"
-                      />
-                      <StatusBadge
-                        v-if="!a.active"
-                        tone="neutral"
-                        :label="t('payments.screens.providers.inactive')"
-                      />
-                      <StatusBadge
-                        v-else-if="a.missingKeys.length"
-                        tone="danger"
-                        :label="t('payments.screens.providers.not-ready')"
-                      />
-                      <span
-                        v-else-if="!hasDetails(a)"
-                        class="text-sm text-muted"
-                      >{{ t('payments.screens.providers.nothing-to-set-up') }}</span>
-                      <StatusBadge
-                        v-else
-                        tone="success"
-                        :label="t('payments.screens.providers.ready')"
-                      />
-                    </div>
-                    <UButton
-                      class="shrink-0"
-                      :label="t('payments.screens.providers.manage')"
-                      :aria-label="t('payments.screens.providers.manage-account', { account: a.label })"
-                      trailing-icon="i-lucide-chevron-right"
-                      color="neutral"
-                      variant="ghost"
-                      size="sm"
-                      @click="managing = a.id"
-                    />
-                  </div>
-                </UCard>
-              </li>
-            </ul>
+                <StatusBadge
+                  v-if="a.mode === 'test'"
+                  tone="info"
+                  :label="t('payments.screens.providers.test-mode')"
+                />
+                <StatusBadge
+                  v-if="!a.active"
+                  tone="neutral"
+                  :label="t('payments.screens.providers.inactive')"
+                />
+                <StatusBadge
+                  v-else-if="a.missingKeys.length"
+                  tone="danger"
+                  :label="t('payments.screens.providers.not-ready')"
+                />
+                <span
+                  v-else-if="!hasDetails(a)"
+                  class="text-sm text-muted"
+                >{{ t('payments.screens.providers.nothing-to-set-up') }}</span>
+                <StatusBadge
+                  v-else
+                  tone="success"
+                  :label="t('payments.screens.providers.ready')"
+                />
+                <UButton
+                  class="shrink-0"
+                  :label="t('payments.screens.providers.manage')"
+                  :aria-label="t('payments.screens.providers.manage-account', { account: a.label })"
+                  trailing-icon="i-lucide-chevron-right"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  @click="managing = a.id"
+                />
+              </RecordListItem>
+            </RecordList>
           </PageSection>
         </div>
       </template>
