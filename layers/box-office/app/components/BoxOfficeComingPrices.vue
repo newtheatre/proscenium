@@ -1,5 +1,5 @@
-<!-- Price changes set for later, in words, each with Cancel; a section is named only where there is
-     more than one. Shared by the production's Tickets tab and a performance's set-up. -->
+<!-- Price changes set for later, under their own heading, in words, each with Cancel; a section is
+     named only where there is more than one. Shared by the production's Tickets tab and a night's set-up. -->
 <script setup lang="ts">
 export interface ComingPrice { bandId: string, ticketTypeId: string, amountMinor: number | null, inherits?: boolean, from: number }
 
@@ -29,21 +29,26 @@ const cancelLabel = (s: ComingPrice) => props.sectioned
 </script>
 
 <template>
-  <RecordList :label="t('box-office.setup.prices.coming.title')">
-    <RecordListItem
-      v-for="s in coming"
-      :key="`${s.bandId} ${s.ticketTypeId} ${s.from}`"
-      :name="line(s)"
+  <FieldGroup :title="t('box-office.setup.prices.coming.title')">
+    <RecordList
+      :label="t('box-office.setup.prices.coming.title')"
+      flush
     >
-      <UButton
-        color="neutral"
-        variant="link"
-        icon="i-lucide-x"
-        loading-auto
-        :label="t('box-office.setup.prices.coming.cancel')"
-        :aria-label="cancelLabel(s)"
-        @click="cancel(s)"
-      />
-    </RecordListItem>
-  </RecordList>
+      <RecordListItem
+        v-for="s in coming"
+        :key="`${s.bandId} ${s.ticketTypeId} ${s.from}`"
+        :name="line(s)"
+      >
+        <UButton
+          color="neutral"
+          variant="link"
+          icon="i-lucide-x"
+          loading-auto
+          :label="t('box-office.setup.prices.coming.cancel')"
+          :aria-label="cancelLabel(s)"
+          @click="cancel(s)"
+        />
+      </RecordListItem>
+    </RecordList>
+  </FieldGroup>
 </template>

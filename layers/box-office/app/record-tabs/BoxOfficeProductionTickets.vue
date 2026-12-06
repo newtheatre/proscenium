@@ -255,6 +255,8 @@ async function openRun() {
             <div class="flex flex-wrap items-center gap-2">
               <UButton
                 type="submit"
+                color="neutral"
+                variant="outline"
                 loading-auto
                 :label="t('box-office.production-tickets.run-seats.save')"
               />
@@ -324,22 +326,20 @@ async function openRun() {
             />
             <UButton
               type="submit"
+              color="neutral"
+              variant="outline"
               loading-auto
               :label="t(takes === 'later' ? 'box-office.setup.prices.save-later' : 'box-office.setup.prices.save')"
             />
           </UForm>
-          <FieldGroup
+          <BoxOfficeComingPrices
             v-if="data.scheduledPrices?.length"
-            :title="t('box-office.setup.prices.coming.title')"
-          >
-            <BoxOfficeComingPrices
-              :coming="data.scheduledPrices"
-              :sectioned="sectioned"
-              :sections="data.sections"
-              :types="types?.ticketTypes ?? []"
-              :cancel="cancelScheduled"
-            />
-          </FieldGroup>
+            :coming="data.scheduledPrices"
+            :sectioned="sectioned"
+            :sections="data.sections"
+            :types="types?.ticketTypes ?? []"
+            :cancel="cancelScheduled"
+          />
         </PageSection>
 
         <PageSection

@@ -401,21 +401,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
                     v-model:from="from"
                   />
                 </template>
-                <div
-                  v-if="coming.length"
-                  class="space-y-2"
-                >
-                  <h4 class="text-sm font-medium">
-                    {{ t('box-office.setup.prices.coming.title') }}
-                  </h4>
-                  <BoxOfficeComingPrices
-                    :coming="coming"
-                    :sectioned="sectioned"
-                    :sections="d.bands"
-                    :types="types?.ticketTypes ?? []"
-                    :cancel="cancelScheduled"
-                  />
-                </div>
                 <p
                   v-if="runComing"
                   class="text-sm text-muted"
@@ -426,6 +411,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
                   </ULink>
                 </p>
               </FieldGroup>
+
+              <BoxOfficeComingPrices
+                v-if="d.bands.length && coming.length"
+                :coming="coming"
+                :sectioned="sectioned"
+                :sections="d.bands"
+                :types="types?.ticketTypes ?? []"
+                :cancel="cancelScheduled"
+              />
 
               <BoxOfficeSeatingLayout
                 ref="layout"
