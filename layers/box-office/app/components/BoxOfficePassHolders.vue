@@ -120,6 +120,12 @@ async function submitGive() {
     refusal.value = toRefusal(e)
   }
 }
+// Cancelled, paid, given free, or still to pay: the holder's state as a word with its tone.
+function badgeOf(h: Holder): { tone: 'success' | 'warning' | 'info' | 'neutral', label: string } {
+  if (h.state === 'void') return { tone: 'neutral', label: t('box-office.passes.holders.badge.cancelled') }
+  if (!h.paidAt) return { tone: 'warning', label: t('box-office.passes.holders.badge.not-paid') }
+  return h.amountMinor ? { tone: 'success', label: t('box-office.passes.holders.badge.paid') } : { tone: 'info', label: t('box-office.passes.holders.badge.given') }
+}
 const describe = (h: Holder) => [
   h.priceName,
   money(h.amountMinor),
@@ -201,26 +207,33 @@ const describe = (h: Holder) => [
             mode="staff"
             @covered="show(picked.pass.id); load(); emit('changed')"
           />
-          <UFormField
+          <UForm
             v-if="moving"
-            :label="t('box-office.passes.holders.move-to')"
-            :help="t('box-office.passes.holders.move-help')"
-            name="moveTo"
+            :state="{ moveTo }"
+            :validate="() => needs({ moveTo })"
+            novalidate
+            @submit="move"
           >
-            <div class="flex gap-2">
-              <PersonPicker
-                v-model="moveTo"
-                :exclude="picked.pass.accountId ? [picked.pass.accountId] : []"
-                class="min-w-0 flex-1"
-              />
-              <UButton
-                :label="t('box-office.passes.holders.move')"
-                :disabled="!moveTo"
-                loading-auto
-                @click="move"
-              />
-            </div>
-          </UFormField>
+            <UFormField
+              :label="t('box-office.passes.holders.move-to')"
+              :help="t('box-office.passes.holders.move-help')"
+              name="moveTo"
+              required
+            >
+              <div class="flex items-start gap-2">
+                <PersonPicker
+                  v-model="moveTo"
+                  :exclude="picked.pass.accountId ? [picked.pass.accountId] : []"
+                  class="min-w-0 flex-1"
+                />
+                <UButton
+                  type="submit"
+                  :label="t('box-office.passes.holders.move')"
+                  loading-auto
+                />
+              </div>
+            </UFormField>
+          </UForm>
           <div
             v-if="picked.pass.state === 'active'"
             class="flex flex-wrap gap-2"
@@ -270,7 +283,14 @@ const describe = (h: Holder) => [
         </template>
 
         <!-- Giving one by hand. -->
-        <template v-else-if="giving">
+        <UForm
+          v-else-if="giving"
+          :state="give"
+          :validate="() => needs({ passPriceId: give.passPriceId })"
+          class="space-y-4"
+          novalidate
+          @submit="submitGive"
+        >
           <UFormField
             :label="t('box-office.passes.holders.give-price')"
             name="passPriceId"
@@ -301,10 +321,9 @@ const describe = (h: Holder) => [
           </UFormField>
           <div class="flex gap-2">
             <UButton
+              type="submit"
               :label="t('box-office.passes.holders.give')"
               loading-auto
-              :disabled="!give.passPriceId"
-              @click="submitGive"
             />
             <UButton
               color="neutral"
@@ -313,7 +332,7 @@ const describe = (h: Holder) => [
               @click="giving = false"
             />
           </div>
-        </template>
+        </UForm>
 
         <!-- Everyone who holds one. -->
         <template v-else>
@@ -335,37 +354,16 @@ const describe = (h: Holder) => [
             v-else-if="rows"
             :label="t('box-office.passes.holders.title', { name: pass?.name ?? '' })"
           >
-            <li
+            <RecordListItem
               v-for="h in rows"
               :key="h.id"
+              :name="h.holder ?? t('box-office.passes.holders.nobody')"
+              :description="describe(h)"
+              :muted="h.state === 'void'"
+              @select="show(h.id)"
             >
-              <button
-                type="button"
-                class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-start hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary"
-                @click="show(h.id)"
-              >
-                <span class="min-w-0 flex-1">
-                  <span :class="['block font-medium', h.state === 'void' ? 'text-muted line-through' : '']">{{ h.holder ?? t('box-office.passes.holders.nobody') }}</span>
-                  <span class="block text-sm text-muted">{{ describe(h) }}</span>
-                </span>
-                <UBadge
-                  v-if="h.state === 'void'"
-                  color="neutral"
-                  variant="subtle"
-                  :label="t('box-office.passes.holders.badge.cancelled')"
-                />
-                <UBadge
-                  v-else
-                  :color="h.paidAt ? (h.amountMinor ? 'success' : 'info') : 'warning'"
-                  variant="subtle"
-                  :label="t(h.paidAt ? (h.amountMinor ? 'box-office.passes.holders.badge.paid' : 'box-office.passes.holders.badge.given') : 'box-office.passes.holders.badge.not-paid')"
-                />
-                <UIcon
-                  name="i-lucide-chevron-right"
-                  class="shrink-0 text-muted"
-                />
-              </button>
-            </li>
+              <StatusBadge v-bind="badgeOf(h)" />
+            </RecordListItem>
           </RecordList>
         </template>
       </div>

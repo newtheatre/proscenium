@@ -78,6 +78,8 @@ The three largest selling screens are split into parts that share one composable
 - **An order's page** holds its summary and what may be done with it; its tickets are `BoxOfficeOrderTickets` and its payments and refunds `BoxOfficeOrderPayments`. A payment's row is named for how it was paid, and a payment's or a refund's amount sits at the row's end, as the tickets' do.
 - **Printed pages** (the door list on paper and a booking's tickets) offer Print, and Download PDF where the site can make one, through `usePrint`'s actions in `PageActions`, beside the way back.
 
+**Passes** (`pages/console/box-office/passes/`) are listed on `index.vue`, each row ending with its prices, and made or changed on a page of their own, `[id].vue` (`new` for a new one), rather than in a window (ui-review proposals, Matt, 6 December 2026). The page has four groups, What it covers, Prices, Using it and Selling it (`BoxOfficePassWhat`, `BoxOfficePassPrices`, `BoxOfficePassUse`), all shown, so the window's More options has gone. `BoxOfficePassProblems` lists what needs putting right at the top. The pass's form, its body and what it checks are `passTypeForm` in `app/utils/`. A pass's holders (`BoxOfficePassHolders`) are rows that open the holder, each with a status badge, and Move and Give say which field they still need rather than staying greyed out.
+
 ## Stories with no earlier trace
 
 These first-release stories were built, but no code, commit or note cited their ids.
