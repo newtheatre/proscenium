@@ -4,8 +4,8 @@
 // first. A basket, an expired order and a cancelled one are left out.
 import { sql } from 'drizzle-orm'
 import { inAccountScope, nowMs, useDb } from '#kit'
-import { getPerformance, getProduction, placeName } from '#modules/core'
-import { liveLines } from './orders'
+import { performanceSummaries } from '#modules/core'
+import { liveLinesOf } from './orders'
 import { lineKey, unnamedLines, withSections } from './line-names'
 import { doorCodesForOrders } from './tickets'
 
@@ -29,23 +29,23 @@ export async function myBookings(accountId: string): Promise<{ upcoming: MyVisit
     WHERE ${inAccountScope('account_id', accountId)} AND state IN ('reserved', 'awaiting_payment', 'confirmed')
     ORDER BY created_at DESC LIMIT 200`) // not-policy: a page's worth
   const codes = new Map((await doorCodesForOrders(orders.filter(o => o.state === 'confirmed').map(o => o.id))).map(t => [t.lineId, t]))
+  const lines = await withSections(await liveLinesOf(orders.map(o => o.id)))
+  const [unnamed, performances] = await Promise.all([unnamedLines(lines), performanceSummaries(lines.map(l => l.performance_id))])
   const visits: MyVisit[] = []
   for (const order of orders) {
-    const lines = await withSections(await liveLines(order.id))
-    const unnamed = await unnamedLines(lines)
-    for (const performanceId of new Set(lines.map(l => l.performance_id))) {
-      const performance = await getPerformance(performanceId).catch(() => null)
-      const production = performance ? await getProduction(performance.productionId).catch(() => null) : null
-      if (!performance || !production) continue
+    const own = lines.filter(l => l.order_id === order.id)
+    for (const performanceId of new Set(own.map(l => l.performance_id))) {
+      const performance = performances.get(performanceId)
+      if (!performance) continue
       visits.push({
         orderId: order.id,
         reference: order.reference,
         state: order.state,
         currency: order.currency,
         amountDueMinor: order.state === 'confirmed' ? 0 : order.total_minor,
-        performance: { id: performance.id, startsAt: performance.startsAt, endsAt: performance.endsAt, venue: await placeName(performance.spaceId) ?? performance.venueName, state: performance.state },
-        production: { title: production.title, slug: production.slug },
-        tickets: lines.filter(l => l.performance_id === performanceId).map(l => ({
+        performance: { id: performance.id, startsAt: performance.startsAt, endsAt: performance.endsAt, venue: performance.place, state: performance.state },
+        production: { title: performance.productionTitle, slug: performance.productionSlug },
+        tickets: own.filter(l => l.performance_id === performanceId).map(l => ({
           lineId: l.id,
           // Empty where there is one kind to book, as Choose tickets shows it.
           label: unnamed.has(lineKey(l)) ? '' : l.band_name ? `${l.band_name}, ${l.type_name}` : l.type_name,
