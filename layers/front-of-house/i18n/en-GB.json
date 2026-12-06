@@ -546,6 +546,7 @@
   "front-of-house.live.exceptions": "{count} problems",
   "front-of-house.live.exceptions.one": "1 problem",
   "front-of-house.live.figures": "Figures",
+  "front-of-house.live.figure-link": "{label}: {value}",
   "front-of-house.live.extend": "Extend tonight",
   "front-of-house.live.extend-consequence": "Everyone on tonight's shifts keeps their access for another half hour.",
   "front-of-house.live.extended": "Tonight extended by half an hour",
