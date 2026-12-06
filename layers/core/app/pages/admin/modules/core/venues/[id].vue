@@ -117,8 +117,8 @@ async function removeSpace(s: Space) {
   if (!await confirm({ verb: t('core.venue.delete'), thing: s.name, consequence: t('core.venue.delete-consequence'), button: t('core.venue.delete-space') })) return
   await run(() => api(`/spaces/${s.id}`, 'DELETE'), t('core.venue.space-deleted', { name: s.name }))
 }
+// The row itself opens the space's window, so its menu holds only what changes the space's standing.
 const spaceActions = (s: Space) => [[
-  { label: t('core.venue.edit'), icon: 'i-lucide-pencil', onSelect: () => openSpace(s) },
   s.archived
     ? { label: t('core.venue.restore'), icon: 'i-lucide-archive-restore', onSelect: () => run(() => api(`/spaces/${s.id}/restore`, 'POST'), t('core.venue.space-restored', { name: s.name }), () => api(`/spaces/${s.id}/archive`, 'POST')) }
     : { label: t('core.venue.archive'), icon: 'i-lucide-archive', onSelect: () => run(() => api(`/spaces/${s.id}/archive`, 'POST'), t('core.venue.space-archived', { name: s.name }), () => api(`/spaces/${s.id}/restore`, 'POST')) },
@@ -316,6 +316,7 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
               :name="s.name"
               :description="`${kindLabel(s.kindTermId)} · ${s.defaultCapacity ? t('core.venue.seats', { count: s.defaultCapacity }) : t('core.venue.no-capacity')}`"
               :muted="s.archived"
+              @select="openSpace(s)"
             >
               <StatusBadge
                 v-if="!s.managed"
@@ -327,10 +328,12 @@ const saveAccess = () => run(() => api('/access', 'PUT', {
                 tone="neutral"
                 :label="t('core.states.archived')"
               />
-              <RowActions
-                :items="spaceActions(s)"
-                :label="t('core.venue.actions-for', { name: s.name })"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="spaceActions(s)"
+                  :label="t('core.venue.actions-for', { name: s.name })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>

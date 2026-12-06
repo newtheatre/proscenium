@@ -1,9 +1,7 @@
-<!-- The Tonight hub: tonight's performances, each with its start time and the figures other modules
-     give for it (core.tonight-figure), read again while the hub is open (on a dark day, when the next
-     performance is), then the live screens this
-     person may open, one large tile each. Each performance says when latecomers are let in. The tiles are the live menu's entries (core.navigation with
-     menu 'live'), so a module that brings live screens adds its own tile and nothing here names a
-     module. Performances are those of the operating day, so a late show stays past midnight. -->
+<!-- The Tonight hub: tonight's performances, each a section with its start time, when latecomers are
+     let in and the figures modules give for it (core.tonight-figure), read again while the hub is open
+     (on a dark day, when the next performance is); then the live menu's entries, one large tile each,
+     so a module that brings live screens adds its own tile. Performances are the operating day's. -->
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
 
@@ -34,90 +32,52 @@ function valueOf(f: Figure): string {
   if (typeof f.value === 'number' && isCurrency(f.unit)) return money(f.value, f.unit)
   return f.unit ? `${f.value} ${f.unit}` : String(f.value)
 }
+const factsOf = (p: Performance) => p.figures.map(f => ({ label: labelOf(f.label), value: valueOf(f), ...f.to ? { to: f.to } : {}, ...f.state === 'attention' ? { tone: 'warning' as const } : {} }))
 </script>
 
 <template>
   <PageLive :title="t('core.live.title')">
     <div class="flex flex-col gap-6">
-      <section
-        v-if="tiles.length"
-        aria-labelledby="tonight-performances"
-        class="flex flex-col gap-3"
-      >
-        <h2
-          id="tonight-performances"
-          class="text-sm font-semibold text-muted"
-        >
-          {{ t('core.live.performances') }}
-        </h2>
-        <ul
+      <template v-if="tiles.length">
+        <div
           v-if="performances.length"
           class="grid grid-cols-1 gap-3 lg:grid-cols-2"
         >
-          <li
+          <PageSection
             v-for="p in performances"
             :key="p.id"
-            class="flex flex-col gap-3 rounded-lg border border-default p-4"
+            :title="[p.title, p.label].filter(Boolean).join(', ')"
+            :description="p.venue"
           >
-            <div class="flex items-baseline justify-between gap-3">
-              <span class="flex min-w-0 flex-col">
-                <strong class="truncate text-lg">{{ [p.title, p.label].filter(Boolean).join(', ') }}</strong>
-                <span class="text-sm text-muted">{{ p.venue }}</span>
-              </span>
+            <template #actions>
               <span class="shrink-0 text-2xl font-semibold tabular-nums">{{ time(p.startsAt) }}</span>
-            </div>
+            </template>
             <LatecomersNote
               v-if="p.latecomers"
               :rule="p.latecomers"
               staff
             />
-            <dl
+            <FactStrip
               v-if="p.figures.length"
-              class="grid grid-cols-3 gap-2"
-            >
-              <div
-                v-for="f in p.figures"
-                :key="f.id"
-                class="flex flex-col"
-              >
-                <dt class="text-xs text-muted">
-                  {{ labelOf(f.label) }}
-                </dt>
-                <dd
-                  class="text-xl font-semibold tabular-nums"
-                  :class="f.state === 'attention' ? 'text-warning' : undefined"
-                >
-                  <ULink
-                    v-if="f.to"
-                    :to="f.to"
-                    :aria-label="`${labelOf(f.label)}: ${valueOf(f)}`"
-                    class="underline-offset-4 hover:underline"
-                  >
-                    {{ valueOf(f) }}
-                  </ULink>
-                  <template v-else>
-                    {{ valueOf(f) }}
-                  </template>
-                </dd>
-              </div>
-            </dl>
-          </li>
-        </ul>
-        <div
+              :facts="factsOf(p)"
+            />
+          </PageSection>
+        </div>
+        <PageSection
           v-else
-          class="rounded-lg border border-default p-4"
+          :title="t('core.live.performances')"
         >
           <p class="text-muted">
             {{ t('core.live.no-performances') }}
           </p>
           <p
             v-if="next"
-            class="mt-1 text-lg"
+            class="text-lg"
           >
             {{ t('core.live.next', { title: [next.title, next.label].filter(Boolean).join(', '), when: `${dayBrief(next.startsAt)}, ${time(next.startsAt)}`, venue: next.venue }) }}
           </p>
-        </div>
-      </section>
+        </PageSection>
+      </template>
       <section
         v-if="tiles.length"
         aria-labelledby="tonight-screens"
