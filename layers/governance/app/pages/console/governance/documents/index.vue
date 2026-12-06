@@ -12,9 +12,9 @@ const { t } = useT()
 const { data, status, error, refresh } = await useAPI<{ documents: DocumentWithPermissions[], kinds: Kind[], mayCreate: boolean }>('/api/governance/documents', { key: 'governance:documents' })
 const kinds = () => data.value?.kinds ?? []
 const labels = useDocumentLabels(kinds)
-const kind = ref('all')
-const q = ref('')
-const searching = ref(false)
+const kind = useListFilterInAddress('kind', 'all')
+const q = useListFilterInAddress('q', '')
+const searching = ref(!!q.value)
 const creating = ref(false)
 const uploading = ref<DocumentRow | null>(null)
 const uploadOpen = computed({ get: () => !!uploading.value, set: (v) => { if (!v) uploading.value = null } })
@@ -86,11 +86,15 @@ const to = (d: DocumentRow) => `/console/governance/documents/${encodeURICompone
             :description="labels.line(d)"
           >
             <StatusBadge v-bind="labels.state(d)" />
-            <RowActions
+            <template
               v-if="actions.items(d).length"
-              :items="actions.items(d)"
-              :label="t('governance.documents.actions-for', { title: d.title })"
-            />
+              #trailing
+            >
+              <RowActions
+                :items="actions.items(d)"
+                :label="t('governance.documents.actions-for', { title: d.title })"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider

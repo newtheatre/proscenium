@@ -461,6 +461,7 @@
   "invoicing.screens.vat.relief-help": "Written-off VAT invoices more than six months past the later of their due date and time of supply. Recording the claim moves the VAT from bad debts to VAT on purchases, so the VAT return counts it as VAT to reclaim on the day it is recorded.",
   "invoicing.screens.vat.relief-line": "{written} written off · {vat} VAT · claimable from {date}",
   "invoicing.screens.vat.record-claim": "Record the claim",
+  "invoicing.screens.vat.record-claim-for": "Record the claim for {number}",
   "invoicing.screens.vat.claim-recorded": "The relief on {number} is claimed and counts in this period's VAT return",
   "invoicing.screens.bill.pay": "Record a payment",
   "invoicing.screens.bill.payments": "Payments",

@@ -23,7 +23,8 @@ async function claim(r: Relief) {
     await refresh()
   }
   catch (e) {
-    toast.add({ title: toRefusal(e).reason, color: 'error' })
+    const refusal = toRefusal(e)
+    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
   }
 }
 </script>
@@ -78,9 +79,11 @@ async function claim(r: Relief) {
             <UButton
               v-if="data?.canClaim"
               :label="t('invoicing.screens.vat.record-claim')"
+              :aria-label="t('invoicing.screens.vat.record-claim-for', { number: r.number })"
               color="neutral"
               variant="outline"
               size="sm"
+              loading-auto
               @click="claim(r)"
             />
           </RecordListItem>

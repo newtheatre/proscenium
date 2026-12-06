@@ -20,11 +20,11 @@ Practice is reached through Training (Matt, 24 November 2026). The main entry po
 
 ## Rules for every practice screen
 
-- **The banner** is Interface's practice banner: "Practice · not real", the scenario's tasks count, and the button that opens the panel. It is part of the frame, not of any page, so no page can leave it out (P1). It cannot be dismissed or scrolled away. On a phone the count stays whole: "not real" is cut first and the panel button shows its icon alone.
+- **The banner** is Interface's practice banner: "Practice · not real", the scenario's tasks count, the button that opens the panel, and Leave practice, so leaving is one press from any screen (S5). It is part of the frame, not of any page, so no page can leave it out (P1). It cannot be dismissed or scrolled away. On a phone the count stays whole: "not real" is cut first and both buttons show their icons alone.
 - **The border** is a straight 4-pixel line in the theme's warning colour around the whole viewport, square to the screen edge. It is not a decorative accent bar: it exists so that a glance across a busy box office tells you which device is practising.
 - **The title** starts "Practice ·", so a practice tab is recognisable in the tab bar and the app switcher.
 - **Sound and haptics** on the door are unchanged: practice should feel like the real thing.
-- **Leaving** returns to `/live` (or to the lesson that opened it) and ends the session (S5).
+- **Leaving** ends the session (S5) and returns to where practice began: the lesson that opened it, or the practice list; otherwise `/live`. Someone learning may not open `/live` at all.
 
 ## Wireframe: the door in practice, and the panel
 
@@ -34,7 +34,7 @@ Left, the real door screen inside the frame: nothing about the page itself chang
 
 ## PM-S1, the scenario list
 
-A list of cards, one per scenario the person's courses open to them, grouped under the live screen each opens, with the course that opens it named under the summary ("Opened by Box office volunteer, lesson 3"). Each card: label, summary, minutes, and one button. A card for the scenario with an active session reads "Carry on" with "Started 19:02" and a secondary "Start again"; starting any other card first asks to leave the active one, naming it ("Leave Sell drinks at the bar?"), says which one starts in its place, and offers "Leave and start" (S2). A scenario that cannot start says why in a line ("Bar is switched off"), with no button. A person with no open scenario sees "Practice opens through a training course" with a link to My training; an administrator sees every scenario, marked "Checking as an administrator", and with none sees "No practice is switched on" with the switched-off modules that bring practices and a link to Modules.
+A list of cards, one per scenario the person's courses open to them, grouped under the live screen each opens, with how long it takes and the course that opens it in one line under the summary ("About 10 minutes · From Box office volunteer, lesson 3"). Above the cards a line says what practice is: the real screen in a pretend theatre, nothing kept, no money taken, no emails sent, and Leave in the yellow bar. Each card: label, summary, minutes, and one button. A card for the scenario with an active session reads "Carry on" with "Started 19:02" and a secondary "Start again"; starting any other card first asks to leave the active one, naming it ("Leave Sell drinks at the bar?"), says which one starts in its place, and offers "Leave and start" (S2). A scenario that cannot start says why in a line ("Bar is switched off"), with no button. A person with no open scenario sees "Practice opens through a training course" with a link to My training; an administrator sees every scenario, marked "Checking as an administrator", and with none sees "No practice is switched on" with the switched-off modules that bring practices and a link to Modules.
 
 ## PM-S7, the practice card reader
 
