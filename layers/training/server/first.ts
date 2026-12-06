@@ -1,6 +1,7 @@
 // Courses to take first (advisory): a course names others worth holding before it. Nothing is
 // refused for want of them; learners see which they hold, and trainers see it on the register.
-import { all, nowMs, type UnitView } from '#kit'
+import { sql } from 'drizzle-orm'
+import { all, inAccountScope, nowMs, useDb, type UnitView } from '#kit'
 import type { CourseState } from '../shared/states'
 
 export interface FirstCourse { id: string, slug: string, title: string, status: CourseState }
@@ -32,6 +33,26 @@ export async function firstCoursesFor(courseId: string, accountId: string | unde
   const courses = (await firstCoursesOf(courseId)).filter(c => c.status !== 'unpublished')
   const held = accountId ? (await heldAmong([accountId], courses.map(c => c.id))).get(accountId) : undefined
   return courses.map(c => ({ ...c, held: held?.has(c.id) ?? false }))
+}
+
+export interface FirstCourseGap extends FirstCourse { lapses: boolean }
+
+/** M4: the courses to take first this person will not hold when a session starts, unless booked at an earlier session of one. */
+export async function firstGapsBy(courseId: string, accountId: string | undefined, startsAt: number): Promise<FirstCourseGap[]> {
+  const courses = accountId ? (await firstCoursesOf(courseId)).filter(c => c.status !== 'unpublished') : []
+  if (!accountId || !courses.length) return []
+  const ids = courses.map(c => c.id)
+  const [now, then, booked] = await Promise.all([
+    heldAmong([accountId], ids),
+    heldAmong([accountId], ids, startsAt),
+    useDb().all<{ courseId: string }>(sql`SELECT DISTINCT s.course_id AS courseId FROM training_session_places p JOIN training_sessions s ON s.id = p.session_id
+      WHERE ${inAccountScope('p.account_id', accountId)} AND p.state = 'booked' AND s.status = 'published' AND s.starts_at < ${startsAt}
+      AND s.course_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`),
+  ])
+  const planned = new Set(booked.map(b => b.courseId))
+  return courses
+    .filter(c => !then.get(accountId)?.has(c.id) && !planned.has(c.id))
+    .map(c => ({ ...c, lapses: now.get(accountId)?.has(c.id) ?? false }))
 }
 
 /** Replaces the list in the order given. Every id must name another course, or nothing changes. */

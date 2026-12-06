@@ -173,7 +173,9 @@ all of a PageSection is flush without saying so: the card is its frame, and it m
 A list with words, an alert or a divider beside it in the card takes `flush` itself: it reaches the
 card's sides, and its top or bottom only where it is the first or last thing in the card, so a line or
 an alert above it keeps its gap; current rows, then a `CollapsibleDivider` with the retired ones as a second flush list,
-sit in one card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
+sit in one card. Rows in headed groups inside one card (a team by department, warnings by kind) are
+one **RecordListGroup** (`title`) each: a small heading, then a flush list it names, with no wrapper
+between them and the card. **FactStrip** (`facts: { label, value, to?, tone? }[]`) is the
 row of figures on a record's summary and on a screen's totals; its columns follow the width of what
 holds it, and a long value takes two columns. A fact with `tone` (`warning` or `error`) is one that
 needs someone: its value is coloured, marked with a shape and read out as needing attention. **FieldGroup** (`title`, `description`, `first`) is a
@@ -478,7 +480,13 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
   sets a code or an address in a fixed-width face; `copy-label` words the button ("Copy link").
   Do not write `navigator.clipboard` and a "Copied" flag by hand for this.
 - `RowActions`: the ellipsis menu a row or a record ends with. It takes `items` and a `label`
-  ("Actions for Hamlet") and draws nothing when there are no items.
+  ("Actions for Hamlet") and draws nothing when there are no items. An item that cannot be chosen
+  now stays in the menu with a `reason` ("It is taken, so it cannot be deleted."): it is disabled and
+  the reason is drawn under its label, so the person is told why rather than finding it missing.
+- **A link to a page the person may not open.** Offer it only where it will open:
+  `useViewer().opens('/admin/vocabularies/…')` answers from the navigation entries the server gave the
+  person (an entry's own page and those below it; a shell's home covers only itself). No component tests
+  a role or an ability in the browser.
 - **Right-click menus.** A row's right-click menu is its ellipsis menu, never a second list: a
   `RowActions` inside a `RecordListItem` (or a `SortableRow`) tells the row its items, and the row
   offers the same ones on a right click, followed by "Open in a new tab" where the row is a link.
