@@ -639,5 +639,13 @@
   "governance.audiences.post-holders": "Whoever holds a post",
   "governance.audiences.parameters.body": "Committee",
   "governance.audiences.parameters.post": "Post",
-  "governance.setup-steps.bodies": "Set up who runs your theatre"
+  "governance.setup-steps.bodies": "Set up who runs your theatre",
+  "governance.records.body": "Committee",
+  "governance.records.post": "Post",
+  "governance.records.term": "Term in post",
+  "governance.records.document": "Document",
+  "governance.records.feedback": "Feedback",
+  "governance.records.handover-pack": "Handover pack",
+  "governance.records.meeting": "Meeting",
+  "governance.records.action": "Action"
 }

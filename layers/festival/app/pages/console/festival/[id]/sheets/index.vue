@@ -46,7 +46,7 @@ useSeoMeta({ title: () => t('festival.sheets.title') })
           :key="day"
           :title="dayNamed(day)"
         >
-          <RecordList flush>
+          <RecordList>
             <RecordListItem
               v-for="s in sheets"
               :key="s.spaceId"

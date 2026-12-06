@@ -1,5 +1,6 @@
 <!-- Your giving (A1, FR-23): the donor's gifts newest first, each with its Gift Aid status while Gift Aid
-     is on; the declaration in force with Cancel; past declarations; and withdrawing a shown amount (K3). -->
+     is on; the declaration in force with Cancel, or Add Gift Aid to my gifts while a gift lacks one (FR-23a);
+     past declarations; and withdrawing a shown amount (K3). -->
 <script setup lang="ts">
 import { declarationInForce } from '../../../../shared/giving'
 
@@ -13,7 +14,7 @@ const toast = useToast()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 useSeoMeta({ title: () => t('fundraising.navigation.mine.label') })
-const { data, status, error, refresh } = await useAPI<{ gifts: Gift[], declarations: Declaration[], giftAid: boolean, today: string }>('/api/fundraising/mine', { key: 'fundraising:mine' })
+const { data, status, error, refresh } = await useAPI<{ gifts: Gift[], declarations: Declaration[], giftAid: boolean, today: string, declare: { offer: GiftAidOffer, gifts: number } | null }>('/api/fundraising/mine', { key: 'fundraising:mine' })
 // In force: enduring, and not yet past the day a cancellation takes effect.
 const current = computed(() => data.value ? declarationInForce(data.value.declarations, data.value.today) : undefined)
 const past = computed(() => (data.value?.declarations ?? []).filter(d => d !== current.value))
@@ -78,6 +79,14 @@ async function hideAmount(g: Gift) {
                 @click="cancelling = true"
               />
             </div>
+            <FundraisingGiftAidForm
+              v-else-if="giving.declare"
+              :offer="giving.declare.offer"
+              path="/api/fundraising/mine/declarations"
+              :help="t('fundraising.mine.declare-help', { charity: giving.declare.offer.charity, rate: giving.declare.offer.ratePercent, count: giving.declare.gifts })"
+              enduring-only
+              @added="refresh()"
+            />
             <p
               v-else
               class="text-muted"

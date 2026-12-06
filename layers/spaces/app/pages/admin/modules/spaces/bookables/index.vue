@@ -112,7 +112,6 @@ const origin = computed(() => typeof route.query.origin === 'string' && route.qu
             >
               <RecordList
                 :label="t('spaces.bookables.spaces-in', { venue: venue.name })"
-                flush
               >
                 <RecordListItem
                   v-for="space in venue.spaces"

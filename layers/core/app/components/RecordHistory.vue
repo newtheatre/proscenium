@@ -1,45 +1,61 @@
-<!-- A record's history panel (UI-12): what happened to it, who did it and when, from the audit trail.
-     It reads the trail the first time it opens; a refusal says so, anything else offers Try again. -->
+<!-- A record's history panel, from the audit trail: what happened, who did it and when, newest first.
+     A run of changes by the system (follow-on work after a person's change) folds into one line that
+     opens, so the change a person made is not buried among them. -->
 <script setup lang="ts">
 import type { RefusalView } from '../utils/refusal'
+import { foldSystemRuns, type RecordHistoryEntry } from '../utils/history'
 
 const props = defineProps<{ recordType: string, recordId: string }>()
-const open = defineModel<boolean>('open', { default: false })
-const { $api } = useNuxtApp()
+const open = defineModel<boolean>('open', { required: true })
 const { t, te } = useT()
-const history = ref<{ at: number, who: string | null, kind: string, action: string, ability: string | null, detail: Record<string, unknown>, changes: { field: string }[] }[] | null>(null)
+const { $api } = useNuxtApp()
+const { toRefusal } = useRefusal()
+
+const history = ref<RecordHistoryEntry[] | null>(null)
 // A refusal (403) is said as one; anything else can be tried again from the panel.
-const historyFailed = ref<RefusalView | null>(null)
-const historyLoading = ref(false)
-async function loadHistory() {
-  historyFailed.value = null
-  historyLoading.value = true
+const failed = ref<RefusalView | null>(null)
+const loading = ref(false)
+async function load() {
+  failed.value = null
+  loading.value = true
   try {
-    history.value = (await $api<{ entries: NonNullable<typeof history.value> }>('/api/core/history', { query: { type: props.recordType, id: props.recordId } })).entries
+    history.value = (await $api<{ entries: RecordHistoryEntry[] }>('/api/core/history', { query: { type: props.recordType, id: props.recordId } })).entries
   }
   catch (error) {
-    historyFailed.value = toRefusal(error)
+    failed.value = toRefusal(error)
   }
   finally {
-    historyLoading.value = false
+    loading.value = false
   }
 }
 watch(open, (now) => {
-  if (now && !history.value && !historyLoading.value) void loadHistory()
+  if (now && !history.value && !loading.value) void load()
 })
+
 const { dateTime: when } = useDates()
 const { listOf: list } = useModuleWords()
 const actionName = (action: string) => (te(`core.history.action.${action}`) ? t(`core.history.action.${action}`) : action)
-// What happened, who did it and when, newest first as the server gives them. A person's change has
-// a person's icon and the system's own a cog, so the two can be told apart down the line.
 const fieldName = useFieldName(props.recordType)
-const timeline = computed(() => (history.value ?? []).map((entry, i) => ({
-  value: i,
+interface Line { value: number | string, title: string, description?: string, date: string, icon: string, fold?: string }
+// A person's change has a person's icon and the system's own a cog, so the two can be told apart down the line.
+const line = (entry: RecordHistoryEntry, index: number): Line => ({
+  value: index,
   title: entry.changes.length ? t('core.history.changed', { action: actionName(entry.action), fields: list(entry.changes.map(c => fieldName(c.field))) }) : actionName(entry.action),
   description: entry.who ?? t('core.history.system'),
   date: when(entry.at),
   icon: entry.who ? 'i-lucide-user' : 'i-lucide-cog',
-})))
+})
+const opened = ref(new Set<string>())
+function toggle(key: string) {
+  const next = new Set(opened.value)
+  if (!next.delete(key)) next.add(key)
+  opened.value = next
+}
+const timeline = computed<Line[]>(() => foldSystemRuns(history.value ?? []).flatMap((l) => {
+  if (l.kind === 'entry') return [line(l.entry, l.index)]
+  const fold: Line = { value: l.key, fold: l.key, title: t('core.history.system-run', { count: l.entries.length }), date: when(l.entries[0]!.entry.at), icon: 'i-lucide-cog' }
+  return [fold, ...(opened.value.has(l.key) ? l.entries.map(e => line(e.entry, e.index)) : [])]
+}))
 </script>
 
 <template>
@@ -50,14 +66,14 @@ const timeline = computed(() => (history.value ?? []).map((entry, i) => ({
   >
     <template #body>
       <UAlert
-        v-if="historyFailed"
+        v-if="failed"
         role="alert"
-        :color="historyFailed.status === 403 ? 'neutral' : 'error'"
+        :color="failed.status === 403 ? 'neutral' : 'error'"
         variant="subtle"
-        :icon="historyFailed.status === 403 ? 'i-lucide-lock' : 'i-lucide-circle-alert'"
-        :title="historyFailed.status === 403 ? t('core.history.unavailable') : t('core.history.failed')"
-        :description="historyFailed.status === 403 ? undefined : historyFailed.reason"
-        :actions="historyFailed.status === 403 ? undefined : [{ label: t('core.failed.retry'), icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', loading: historyLoading, onClick: loadHistory }]"
+        :icon="failed.status === 403 ? 'i-lucide-lock' : 'i-lucide-circle-alert'"
+        :title="failed.status === 403 ? t('core.history.unavailable') : t('core.history.failed')"
+        :description="failed.status === 403 ? undefined : failed.reason"
+        :actions="failed.status === 403 ? undefined : [{ label: t('core.failed.retry'), icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', loading, onClick: load }]"
       />
       <EmptyState
         v-else-if="history && !history.length"
@@ -69,7 +85,23 @@ const timeline = computed(() => (history.value ?? []).map((entry, i) => ({
         :items="timeline"
         color="neutral"
         size="xs"
-      />
+      >
+        <template #title="{ item }">
+          <UButton
+            v-if="item.fold"
+            variant="link"
+            color="neutral"
+            class="p-0 font-medium"
+            :trailing-icon="opened.has(item.fold) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+            :aria-expanded="opened.has(item.fold)"
+            :label="item.title"
+            @click="toggle(item.fold)"
+          />
+          <template v-else>
+            {{ item.title }}
+          </template>
+        </template>
+      </UTimeline>
       <div
         v-else
         role="status"

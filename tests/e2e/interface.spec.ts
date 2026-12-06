@@ -264,6 +264,17 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
     })
 
+    test('a list that is all of a section meets the card\'s edges with no frame of its own', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample lone list' })
+      const list = section.getByRole('list', { name: 'Lone list' })
+      const card = (await section.boundingBox())!
+      const box = (await list.boundingBox())!
+      expect(Math.abs(box.x - card.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x + box.width - (card.x + card.width))).toBeLessThanOrEqual(1)
+      expect(await list.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px')
+    })
+
     test('headed groups of rows sit in one card, and a menu item that cannot be chosen says why', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const section = page.getByRole('region', { name: 'Sample team' })

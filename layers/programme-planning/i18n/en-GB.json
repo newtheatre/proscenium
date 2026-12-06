@@ -490,5 +490,7 @@
   "programme-planning.entry-page.proposal": "The proposal",
   "programme-planning.entry-page.proposal-from": "As {name} sent it.",
   "programme-planning.entry-page.applicant": "Proposed by",
-  "programme-planning.entry-page.open-production": "Open the production"
+  "programme-planning.entry-page.open-production": "Open the production",
+  "programme-planning.records.plan": "Season plan",
+  "programme-planning.records.entry": "Plan entry"
 }

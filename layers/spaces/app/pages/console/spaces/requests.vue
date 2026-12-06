@@ -1,6 +1,6 @@
 <!-- Room booking requests (spec part 5, "Requests"; SP-25 to SP-28, SP-30): the requests this person
-     may decide, soonest first, each with its clashes and the booker's record. Confirm or decline with
-     a note the booker is sent; for a room booked elsewhere, mark it asked, then confirm with the
+     may decide, soonest first, each with its clashes and the booker's record. A plain request confirms
+     at once with Undo; otherwise confirm or decline with a note the booker is sent; for a room booked elsewhere, mark it asked, then confirm with the
      owner's reference. A request that is the viewer's own is shown, but someone else decides it. -->
 <script setup lang="ts">
 interface Row {
@@ -24,6 +24,7 @@ interface Row {
   bumps: { title: string, bookedForName: string, startsAt: number, endsAt: number }[]
   clashes: number
   own: boolean
+  plain: boolean
   record: { noShows: number, lateCancels: number }
   bookerFlag: 'suspended' | 'no-standing' | null
 }
@@ -36,18 +37,7 @@ const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ requests: Row[] }>('/api/spaces/requests', { key: 'spaces:requests' })
 
 // A7: a series is one request, shown once with how many of its dates wait.
-const rows = computed(() => {
-  const counts = new Map<string, number>()
-  for (const r of data.value?.requests ?? []) if (r.seriesId) counts.set(r.seriesId, (counts.get(r.seriesId) ?? 0) + 1)
-  const seen = new Set<string>()
-  return (data.value?.requests ?? []).filter((r) => {
-    if (!r.seriesId) return true
-    if (seen.has(r.seriesId)) return false
-    seen.add(r.seriesId)
-    return true
-  }).map(r => ({ ...r, dates: r.seriesId ? counts.get(r.seriesId) ?? 1 : 1 }))
-})
-type Shown = Row & { dates: number }
+const rows = computed(() => onePerSeries(data.value?.requests ?? []))
 
 const describe = (r: Row) => [
   dates.range(r.startsAt, r.endsAt, 'dateTime'),
@@ -59,9 +49,7 @@ const recordLine = (r: Row) => r.record.noShows || r.record.lateCancels
   ? t('spaces.requests.record', { noShows: r.record.noShows, lateCancels: r.record.lateCancels })
   : t('spaces.requests.record-clean')
 
-const deciding = ref<{ row: Shown, verb: 'confirm' | 'decline' } | null>(null)
-const open = computed({ get: () => !!deciding.value, set: (v: boolean) => { if (!v) deciding.value = null } })
-const start = (row: Shown, verb: 'confirm' | 'decline') => { deciding.value = { row, verb } }
+const { deciding, open, start } = useDecideRequest(() => refresh())
 async function markAsked(row: Row) {
   try {
     await $api(`/api/spaces/bookings/${row.id}/placed`, { method: 'POST', body: {} })
@@ -187,6 +175,7 @@ async function markAsked(row: Row) {
                     icon="i-lucide-check"
                     :label="t('spaces.requests.confirm')"
                     :aria-label="t('spaces.requests.confirm-named', { title: r.title })"
+                    loading-auto
                     @click="start(r, 'confirm')"
                   />
                   <UButton

@@ -271,7 +271,6 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
             <RecordList
               v-if="comingUp.length"
               :label="t('core.productions.views.coming-up')"
-              flush
             >
               <RecordListItem
                 v-for="p in comingUp"

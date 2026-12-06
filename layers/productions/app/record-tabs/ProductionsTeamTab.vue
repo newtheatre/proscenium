@@ -145,7 +145,6 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
         >
           <RecordList
             :label="t('productions.team.credited-label')"
-            flush
           >
             <RecordListItem
               v-for="c in d.credited"

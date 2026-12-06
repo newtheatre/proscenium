@@ -1,4 +1,5 @@
-<!-- Add one draft shift in each picked duty cell (FH-48), at the times given, in the theatre's zone. -->
+<!-- Add one draft shift in each picked duty cell (FH-48), at the times given, in the theatre's zone,
+     sent as one request that adds them all or none. -->
 <script setup lang="ts">
 import { parseDate, parseDateTime, toZoned } from '@internationalized/date'
 import type { GridCell } from '../utils/rota-grid'
@@ -25,11 +26,9 @@ async function add() {
   refusal.value = null
   const f = form.value
   try {
-    for (const c of props.cells) {
-      const body = { title: f.title.trim(), venueId: c.venueId, dutyId: c.dutyId, places: f.places, callAt: instant(c.day, f.callTime, false), endsAt: instant(c.day, f.endTime, f.endTime <= f.callTime), signUp: f.signUp, crewCallId: props.crewCallId ?? null }
-      await write('/api/front-of-house/shifts', { method: 'POST', body })
-    }
-    toast.add({ title: t('front-of-house.grid.shifts-added', { count: props.cells.length }), color: 'success' })
+    const shifts = props.cells.map(c => ({ venueId: c.venueId, dutyId: c.dutyId, callAt: instant(c.day, f.callTime, false), endsAt: instant(c.day, f.endTime, f.endTime <= f.callTime) }))
+    const { shiftIds } = await write<{ shiftIds: string[] }>('/api/front-of-house/shifts/bulk', { method: 'POST', body: { title: f.title.trim(), places: f.places, signUp: f.signUp, crewCallId: props.crewCallId ?? null, shifts } })
+    toast.add({ title: t('front-of-house.grid.shifts-added', { count: shiftIds.length }), color: 'success' })
     open.value = false
     emit('done')
   }
