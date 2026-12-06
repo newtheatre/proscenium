@@ -185,13 +185,21 @@ const actions = computed<DropdownMenuItem[][]>(() => {
     [{ label: t('spaces.bookable.archive'), icon: 'i-lucide-archive', color: 'error', onSelect: () => { void move('archived') } }],
   ]
 })
+// The week in a few words when every open day keeps the same hours, as most rooms do.
+function hoursInWords(hours: Hours[]): string {
+  if (!hours.length) return t('spaces.bookable.summary.none')
+  const [h] = hours
+  const days = new Set(hours.map(x => x.weekday)).size
+  if (days !== hours.length || hours.some(x => x.opensAt !== h!.opensAt || x.closesAt !== h!.closesAt)) return t('spaces.bookable.summary.set')
+  return t(days === 7 ? 'spaces.bookable.summary.every-day' : 'spaces.bookable.summary.some-days', { from: h!.opensAt, to: h!.closesAt, count: days })
+}
 const summary = computed(() => {
   const b = data.value?.bookable
   if (!b) return []
   return [
     { label: t('spaces.bookable.summary.kind'), value: t(`spaces.bookable.kind.${b.kind}`) },
     { label: t('spaces.bookables.control.label'), value: t(`spaces.bookables.control.${b.control}`) },
-    { label: t('spaces.bookable.summary.hours'), value: b.alwaysOpen ? t('spaces.hours.always-open') : data.value!.hours.length ? t('spaces.bookable.summary.set') : t('spaces.bookable.summary.none') },
+    { label: t('spaces.bookable.summary.hours'), value: b.alwaysOpen ? t('spaces.hours.always-open') : hoursInWords(data.value!.hours) },
     ...(b.capacity ? [{ label: t('spaces.bookable.summary.capacity'), value: String(b.capacity) }] : []),
   ]
 })

@@ -219,16 +219,13 @@ function takeNearest() {
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
-const validate = () => needs({
+const TITLE_MIN = 3 // not-policy: as the title's minimum
+const validate = () => [...needs({
   purposeId: form.purposeId, bookableId: form.bookableId, day: form.day, start: form.start, end: form.end, title: form.title,
   ...(purpose.value?.needsProduction ? { productionId: form.productionId === NONE ? '' : form.productionId } : {}),
   ...(form.repeat && form.endBy === 'date' ? { lastDate: form.lastDate } : {}),
   ...(form.repeat && form.endBy === 'count' ? { count: form.count ? String(form.count) : '' } : {}),
-})
-const titled = computed(() => form.title.trim().length >= 3) // not-policy: as the title's minimum
-const ready = computed(() => form.repeat
-  ? !!seriesAsk.value && !!series.value && titled.value && !seriesCounts.value.blocked && seriesCounts.value.kept > 0
-  : !!ask.value && titled.value && check.value?.outcome !== 'refused')
+}), ...(form.title.trim() && form.title.trim().length < TITLE_MIN ? [{ name: 'title', message: t('spaces.book.what-short') }] : [])]
 const submitLabel = computed(() => {
   if (form.repeat && series.value) return t(series.value.needsDecision ? 'spaces.book.request-some' : 'spaces.book.book-some', { n: seriesCounts.value.kept, m: seriesCounts.value.all })
   return check.value?.outcome === 'request' ? t('spaces.book.send-request') : t('spaces.book.book')
@@ -520,7 +517,6 @@ async function save() {
               type="submit"
               :label="submitLabel"
               :loading="formEl?.loading"
-              :disabled="!ready"
             />
             <UButton
               to="/members/spaces"
