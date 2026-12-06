@@ -52,27 +52,25 @@ const what = (fee: WaitingFee) => fee.lengthName ? `${fee.schemeName}, ${fee.len
   <div class="space-y-4">
     <RefusalNotice :refusal="refusal" />
 
-    <div
+    <RecordList
       v-if="chosen"
-      class="space-y-2 rounded-lg border border-default p-4"
+      :label="t('membership-fees.desk.chosen')"
     >
-      <p class="font-medium">
-        {{ chosen.accountName ?? t('membership-fees.desk.no-name') }}
-      </p>
-      <p class="text-sm">
-        {{ what(chosen) }}
-      </p>
-      <p class="font-medium">
-        {{ t('membership-fees.desk.due', { amount: money(chosen.amountMinor) }) }}
-      </p>
-      <UButton
-        :label="t('membership-fees.desk.remove')"
-        color="neutral"
-        variant="link"
-        :disabled="locked"
-        @click="choose(null)"
-      />
-    </div>
+      <RecordListItem
+        icon="i-lucide-id-card"
+        :name="chosen.accountName ?? t('membership-fees.desk.no-name')"
+        :description="`${what(chosen)} · ${t('membership-fees.desk.due', { amount: money(chosen.amountMinor) })}`"
+      >
+        <UButton
+          :label="t('membership-fees.desk.remove')"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :disabled="locked"
+          @click="choose(null)"
+        />
+      </RecordListItem>
+    </RecordList>
 
     <template v-else>
       <UForm
@@ -115,6 +113,8 @@ const what = (fee: WaitingFee) => fee.lengthName ? `${fee.schemeName}, ${fee.len
         >
           <UButton
             :label="t('membership-fees.desk.add')"
+            color="neutral"
+            variant="outline"
             :disabled="locked || fee.beingPaid"
             @click="choose(fee)"
           />

@@ -14,9 +14,12 @@ const tabs = computed(() => [{ value: 'to-us', label: t('invoicing.screens.owed.
 const { currency: theatreCurrency } = await useMoney()
 const money = (minor: number) => text.money(minor, data.value?.currency ?? theatreCurrency.value)
 const facts = computed(() => BANDS.map(b => ({ label: t(`invoicing.screens.owed.bands.${b}`), value: money(data.value?.totals[b] ?? 0) })))
+// S5: each customer's own ageing, when their money falls in more than one band.
+const ageing = (d: Debtor) => BANDS.filter(b => d.bands[b]).length < 2 ? '' : BANDS.filter(b => d.bands[b]).map(b => t('invoicing.screens.owed.band-amount', { band: t(`invoicing.screens.owed.bands.${b}`), amount: money(d.bands[b]) })).join(', ')
 const describe = (d: Debtor) => [
-  t('invoicing.screens.owed.count', { n: d.invoices.length }),
+  t('invoicing.screens.owed.count', { n: d.invoices.length, count: d.invoices.length }),
   text.overdue(d.daysOverdue),
+  ageing(d),
 ].filter(Boolean).join(' · ')
 const invoiceLine = (i: Debtor['invoices'][number]) => [t('invoicing.screens.invoices.due', { date: day(i.dueOn) }), text.overdue(i.daysOverdue)].filter(Boolean).join(' · ')
 </script>
