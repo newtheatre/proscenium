@@ -3,8 +3,6 @@
      a note the booker is sent; for a room booked elsewhere, mark it asked, then confirm with the
      owner's reference. A request that is the viewer's own is shown, but someone else decides it. -->
 <script setup lang="ts">
-definePageMeta({ layout: 'console' })
-
 interface Row {
   id: string
   bookableName: string
@@ -93,6 +91,7 @@ async function markAsked(row: Row) {
           v-if="!d.requests.length"
           icon="i-lucide-inbox"
           :title="t('spaces.requests.empty')"
+          :description="t('spaces.requests.empty-why')"
         />
         <RecordList
           v-else
@@ -184,8 +183,10 @@ async function markAsked(row: Row) {
                   />
                   <UButton
                     size="sm"
+                    variant="soft"
                     icon="i-lucide-check"
                     :label="t('spaces.requests.confirm')"
+                    :aria-label="t('spaces.requests.confirm-named', { title: r.title })"
                     @click="start(r, 'confirm')"
                   />
                   <UButton
@@ -194,6 +195,7 @@ async function markAsked(row: Row) {
                     variant="outline"
                     icon="i-lucide-x"
                     :label="t('spaces.requests.decline')"
+                    :aria-label="t('spaces.requests.decline-named', { title: r.title })"
                     @click="start(r, 'decline')"
                   />
                 </div>
