@@ -23,6 +23,7 @@ before 24 November 2026; it stops new code adding to it.
 | `@ts-ignore` and `eslint-disable` comments | No more than `metrics.json` | `bun run metrics` |
 | Test coverage (unit and integration) | No less than the thresholds in `vitest.config.ts` | `bun run test:coverage` |
 | Worker and browser bundles, gzipped | At most 5% above `metrics.json` in one change | `bun run metrics worker` after a build |
+| The browser's first load: the entry and its static imports, and the most one page adds to them, gzipped | At most 5% above `metrics.json` in one change | `bun run metrics worker` after a build |
 
 The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
 
@@ -40,7 +41,9 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   `extra: t => [...]`, counted as untyped.
 - **Coverage.** When coverage rises, raise the thresholds in `vitest.config.ts`. They never go down.
 - **Bundles.** A feature may grow the Worker. If it grows more than 5%, run `bun run build`, then
-  `bun run metrics worker --update`, and say in the PR why it grew.
+  `bun run metrics worker --update`, and say in the PR why it grew. The entry is what every visitor
+  downloads before any page runs; a barrel import that brings a catalogue or every language back into
+  it fails here. The figures come from CI's Build job (the gallery build), shown in its summary.
 - **Build memory.** Workers Builds gives the build 8 GB. `bun run build` sets Node's heap to 5 GB
   (in `package.json`), because Node's default on an 8 GB machine is too small for this build and,
   unbounded, the build passes 8 GB. The Worker is minified by esbuild, chunk by chunk, rather than
