@@ -180,3 +180,8 @@ FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` an
 ## UI/UX pass 3 (FE-39, 6 December 2026)
 
 - **The engagement panel without the festival's days.** `companies.engagement-panel`'s festival information no longer reads or returns `days`; the panel shows the festival's name, the act's slots, the information, the map and the timetable link. Tested in `engagement-panel.test.ts`.
+
+## UI proposals (6 December 2026)
+
+- **Quiet section Saves.** On a festival's page each section's Save (and the map's "Use this map") is an outline button; the life cycle (Announce, Withdraw) stays the one primary.
+- **The timetable remembers List or Grid.** `useFestivalTimetableView` reads `?view=` first, then the cookie `proscenium-timetable-view`, then lets the width decide. Choosing sets both; unchoosing clears both. The cookie is declared in `core.browser-storage` (`festival.timetable-view`, not essential, a year), so it is in the cookies table of the privacy notice. Being a cookie, the server draws the kept view on the first render.
