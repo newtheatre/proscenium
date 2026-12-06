@@ -10,7 +10,7 @@ test.use({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(maker) } })
 test.beforeAll(async ({ playwright }) => {
   const admin = { ...maker, accountId: 'acc_builderadmin', grants: [grant('core.modules.manage')] }
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: { 'x-test-actor': JSON.stringify(admin) } })
-  for (const id of ['finance', 'payments', 'box-office', 'calendar-feed', 'front-of-house', 'reports']) {
+  for (const id of ['finance', 'payments', 'box-office', 'front-of-house', 'reports']) {
     const on = await api.put(`/api/core/modules/${id}`, { data: { on: true } })
     expect(on.ok(), `${id}: ${await on.text()}`).toBe(true)
   }
