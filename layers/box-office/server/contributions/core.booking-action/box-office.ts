@@ -5,7 +5,7 @@
 // theatre's availability.seats-left allows (seats-left.ts), never the house's size.
 import { all, nowMs, requirements, useSetting } from '#kit'
 import type { BookingAction, BookingAnswer, PriceSummary } from '#modules/core'
-import { pricesFor, WHEELCHAIR_TYPE } from '../../prices'
+import { pricesForMany, WHEELCHAIR_TYPE } from '../../prices'
 import { sellableTypes, soldOn } from '../../ticket-types'
 import { seatsLeftRule, seatsLeftSay } from '../../seats-left'
 import { waitingListLink } from '../../waiting-list'
@@ -87,7 +87,8 @@ async function prices(productionIds: string[]): Promise<Record<string, PriceSumm
       JSON.stringify(productionIds), at, DATES_PER_PRODUCTION),
     sellableTypes(),
   ])
-  const priced = await Promise.all(dates.map(async d => ({ productionId: d.production_id, prices: await pricesFor(d.id, at) })))
+  const many = await pricesForMany(dates.map(d => d.id), at)
+  const priced = dates.map(d => ({ productionId: d.production_id, prices: many.get(d.id) ?? [] }))
 
   const lowest = new Map<string, { currency: string, byType: Map<string, number> }>()
   for (const { productionId, prices: rows } of priced) {
