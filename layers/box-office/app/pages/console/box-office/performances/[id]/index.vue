@@ -5,6 +5,9 @@
      night differs from the run: its seats, its prices and its wheelchair spaces. One Save at the
      foot saves whatever changed, with one Undo. -->
 <script setup lang="ts">
+import type { ComingPrice } from '../../../../../components/BoxOfficeComingPrices.vue'
+import type { NightLimits, NightWindow } from '../../../../../components/BoxOfficeNightWindow.vue'
+
 // The Wheelchair space and the Access ticket take the lowest price the buyer can have, so neither is priced here.
 const ACCESS_TYPES = ['box-office.wheelchair', 'box-office.access']
 definePageMeta({ layout: 'console' })
@@ -13,10 +16,9 @@ interface Band { id: string, name: string, kind: string, sort: number }
 interface Pool { bandId: string, capacity: number, claimed: number }
 interface TicketType { id: string, name: string, kind: string, active: boolean, available?: boolean, managedBy?: string | null }
 interface PriceLayer { bandId: string, ticketTypeId: string, production: number | null, own: { amountMinor: number | null } | null }
-interface ScheduledPrice { bandId: string, ticketTypeId: string, performanceId: string | null, amountMinor: number | null, inherits: boolean, from: number }
-interface Limits { maxPerOrder: number | null, holdMinutes: number | null, releaseMinutes: number | null }
+interface ScheduledPrice extends ComingPrice { performanceId: string | null, inherits: boolean }
 interface Setup {
-  sales: ({ state: SaleState, onSaleAt: number | null, offSaleAt: number | null } & Limits) | null
+  sales: ({ state: SaleState, onSaleAt: number | null, offSaleAt: number | null } & NightLimits) | null
   houseCapacity: number | null
   pools: Pool[]
   priceLayers: PriceLayer[]
@@ -25,7 +27,7 @@ interface Setup {
   performance: { id: string, productionId: string, productionState: string, title: string, label: string | null, startsAt: number, state: string }
   bands: Band[]
   run: { seats: Record<string, number>, ownSeats: boolean }
-  defaults: Limits
+  defaults: NightLimits
 }
 
 const { t } = useT()
@@ -69,9 +71,8 @@ async function act(run: () => Promise<unknown>, done: string, undo?: () => Promi
 
 // What the one Save holds: when it sells and its limits, this night's seats, and this night's prices.
 const WINDOW = ['onSaleAt', 'offSaleAt', 'maxPerOrder', 'holdMinutes', 'releaseMinutes'] as const
-type Window = Record<typeof WINDOW[number], number | null>
-const windowForm = ref<Window>({ onSaleAt: null, offSaleAt: null, maxPerOrder: null, holdMinutes: null, releaseMinutes: null })
-const savedWindow = (d: Setup): Window => ({ onSaleAt: d.sales?.onSaleAt ?? null, offSaleAt: d.sales?.offSaleAt ?? null, maxPerOrder: d.sales?.maxPerOrder ?? null, holdMinutes: d.sales?.holdMinutes ?? null, releaseMinutes: d.sales?.releaseMinutes ?? null })
+const windowForm = ref<NightWindow>({ onSaleAt: null, offSaleAt: null, maxPerOrder: null, holdMinutes: null, releaseMinutes: null })
+const savedWindow = (d: Setup): NightWindow => ({ onSaleAt: d.sales?.onSaleAt ?? null, offSaleAt: d.sales?.offSaleAt ?? null, maxPerOrder: d.sales?.maxPerOrder ?? null, holdMinutes: d.sales?.holdMinutes ?? null, releaseMinutes: d.sales?.releaseMinutes ?? null })
 const capacity = ref<Record<string, number>>({})
 const savedSeats = (d: Setup, bandId: string) => d.pools.find(p => p.bandId === bandId)?.capacity ?? 0
 // One amount for each section and ticket type, in the minor unit; null is not sold.
@@ -95,21 +96,10 @@ function seed() {
 watch([data, activeTypes], seed, { immediate: true })
 // When a change of price takes effect: now, or from a moment set ahead.
 const takes = ref<'now' | 'later'>('now')
-const whens = computed(() => (['now', 'later'] as const).map(value => ({ value, label: t(`box-office.setup.prices.when.${value}`) })))
 const from = ref<number | null>(null)
-const soon = Date.now()
 
 const sectioned = computed(() => (data.value?.bands.length ?? 0) > 1)
-const seating = computed(() => (data.value?.bands ?? []).filter(b => b.kind !== 'wheelchair'))
-const runHasSeats = computed(() => Object.keys(data.value?.run.seats ?? {}).length > 0)
-const differsFromRun = (bandId: string) => runHasSeats.value && (capacity.value[bandId] ?? 0) !== (data.value?.run.seats[bandId] ?? 0)
-function followRunSeats() {
-  for (const b of seating.value) capacity.value[b.id] = data.value?.run.seats[b.id] ?? 0
-}
-function seatsHelp(d: Setup, b: Band): string {
-  const taken = t('box-office.setup.capacity.taken', { count: d.pools.find(p => p.bandId === b.id)?.claimed ?? 0 })
-  return runHasSeats.value && b.kind !== 'wheelchair' ? `${taken}. ${t('box-office.setup.own.run-sells', { count: d.run.seats[b.id] ?? 0 })}` : taken
-}
+const taken = computed(() => Object.fromEntries((data.value?.pools ?? []).map(p => [p.bandId, p.claimed])))
 function priceHelp(bandId: string, typeId: string): string {
   const l = layer(bandId, typeId)
   if (handingBack.value.has(cell(bandId, typeId)) || !l.own) return l.production === null ? t('box-office.setup.prices.inherited-none') : t('box-office.setup.prices.inherited')
@@ -201,19 +191,8 @@ async function save(confirmOverVenue = false): Promise<void> {
 // This night's own price changes still to come; the run's are on its Tickets tab.
 const coming = computed(() => (data.value?.scheduledPrices ?? []).filter(s => s.performanceId !== null))
 const runComing = computed(() => (data.value?.scheduledPrices ?? []).filter(s => s.performanceId === null).length)
-const typeName = (typeId: string) => types.value?.ticketTypes.find(type => type.id === typeId)?.name ?? ''
-const bandName = (bandId: string) => data.value?.bands.find(b => b.id === bandId)?.name ?? ''
-function becomes(s: ScheduledPrice): string {
-  if (s.inherits) return t('box-office.setup.prices.coming.inherits')
-  return s.amountMinor === null ? t('box-office.setup.prices.coming.unsold') : money(s.amountMinor)
-}
-const comingLine = (s: ScheduledPrice) => sectioned.value
-  ? t('box-office.setup.prices.coming.line', { band: bandName(s.bandId), type: typeName(s.ticketTypeId), becomes: becomes(s), when: dateTime(s.from) })
-  : t('box-office.setup.prices.coming.line-whole', { type: typeName(s.ticketTypeId), becomes: becomes(s), when: dateTime(s.from) })
-const comingCancel = (s: ScheduledPrice) => sectioned.value
-  ? t('box-office.setup.prices.coming.cancel-label', { type: typeName(s.ticketTypeId), band: bandName(s.bandId), when: dateTime(s.from) })
-  : t('box-office.setup.prices.coming.cancel-label-whole', { type: typeName(s.ticketTypeId), when: dateTime(s.from) })
-async function cancelScheduled(s: ScheduledPrice) {
+async function cancelScheduled(change: ComingPrice) {
+  const s = change as ScheduledPrice
   // Undo sets the same change for the same moment again.
   const again = { bandId: s.bandId, ticketTypeId: s.ticketTypeId, performanceId: s.performanceId, amountMinor: s.inherits ? null : s.amountMinor, ...(s.inherits ? { inherit: true } : {}) }
   await act(() => $api(`${pricesUrl.value}/cancel-scheduled`, { method: 'POST', body: { bandId: s.bandId, ticketTypeId: s.ticketTypeId, performanceId: s.performanceId, from: s.from } }), t('box-office.setup.prices.coming.cancelled'),
@@ -319,103 +298,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
           @submit="save()"
         >
           <RefusalNotice :refusal="refusal" />
-          <UAlert
-            v-if="d.performance.productionState !== 'published'"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-triangle-alert"
-            :title="t('box-office.setup.unpublished.title')"
-            :description="t('box-office.setup.unpublished.description')"
-            :actions="[{ label: t('box-office.setup.unpublished.link'), to: `/console/programme/productions/${encodeURIComponent(d.performance.productionId)}`, color: 'neutral', variant: 'outline' }]"
-          />
-          <BoxOfficeHeldMoney
-            v-if="d.performance.state === 'cancelled'"
-            :performance-id="d.performance.id"
-          />
-          <div class="flex flex-wrap gap-4">
-            <ULink
-              :to="runUrl"
-              class="inline-flex items-center gap-1 text-sm"
-            >
-              <UIcon name="i-lucide-ticket" />
-              {{ t('box-office.setup.run-link') }}
-            </ULink>
-            <ULink
-              v-if="d.sales && d.sales.state !== 'draft'"
-              :to="`/console/box-office/performances/${encodeURIComponent(d.performance.id)}/door`"
-              class="inline-flex items-center gap-1 text-sm"
-            >
-              <UIcon name="i-lucide-door-open" />
-              {{ t('box-office.door.title') }}
-            </ULink>
-          </div>
-          <p
-            v-if="folded"
-            class="flex items-center gap-2 text-sm"
-          >
-            <UIcon
-              name="i-lucide-circle-check"
-              class="size-4 shrink-0 text-success"
-            />
-            {{ t('box-office.setup.checklist-done') }}
-          </p>
-          <RecordChecks
-            v-else
-            :title="t('box-office.setup.checklist')"
+          <BoxOfficeNightChecks
+            :performance="d.performance"
+            :run-url="runUrl"
+            :sold="!!d.sales && d.sales.state !== 'draft'"
+            :folded="folded"
             :checks="checks"
           />
 
-          <PageSection
-            :title="t('box-office.setup.window.title')"
-            :description="t('box-office.setup.window.description')"
-          >
-            <div class="grid gap-4 sm:grid-cols-2">
-              <UFormField
-                :label="t('box-office.setup.window.on-sale')"
-                :help="t('box-office.setup.window.on-sale-help')"
-              >
-                <FieldDateTime v-model="windowForm.onSaleAt" />
-              </UFormField>
-              <UFormField
-                :label="t('box-office.setup.window.off-sale')"
-                :help="t('box-office.setup.window.off-sale-help')"
-              >
-                <FieldDateTime v-model="windowForm.offSaleAt" />
-              </UFormField>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-3">
-              <UFormField :label="t('box-office.setup.window.max-per-order')">
-                <DefaultedNumber
-                  v-model="windowForm.maxPerOrder"
-                  :fallback="d.defaults.maxPerOrder"
-                  :min="1"
-                  :max="500"
-                  :label="t('box-office.setup.window.max-per-order')"
-                />
-              </UFormField>
-              <UFormField :label="t('box-office.setup.window.hold')">
-                <DefaultedMinutes
-                  v-model="windowForm.holdMinutes"
-                  :fallback="d.defaults.holdMinutes"
-                  :min="1"
-                  :max="60"
-                  :label="t('box-office.setup.window.hold')"
-                />
-              </UFormField>
-              <UFormField
-                :label="t('box-office.setup.window.release')"
-                :help="windowForm.releaseMinutes === null && d.defaults.releaseMinutes === null ? t('box-office.setup.window.release-none') : t('box-office.setup.window.release-help')"
-              >
-                <DefaultedMinutes
-                  v-model="windowForm.releaseMinutes"
-                  :fallback="d.defaults.releaseMinutes"
-                  :min="0"
-                  :max="1440"
-                  :label="t('box-office.setup.window.release')"
-                />
-              </UFormField>
-            </div>
-          </PageSection>
+          <BoxOfficeNightWindow
+            v-model="windowForm"
+            :defaults="d.defaults"
+          />
 
           <BoxOfficeWheelchairStanding
             :performance-id="d.performance.id"
@@ -457,49 +351,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
               :id="ownId"
               class="space-y-6"
             >
-              <FieldGroup
-                :title="t('box-office.setup.capacity.title')"
-                :description="sectioned
-                  ? (d.houseCapacity ? t('box-office.setup.capacity.house', { capacity: d.houseCapacity, total: Object.values(capacity).reduce((sum, n) => sum + (n ?? 0), 0) }) : t('box-office.setup.capacity.description'))
-                  : (d.houseCapacity ? t('box-office.setup.capacity.house-whole', { capacity: d.houseCapacity }) : t('box-office.setup.capacity.description-whole'))"
-                first
-              >
-                <p
-                  v-if="!d.bands.length"
-                  class="text-sm text-muted"
-                >
-                  {{ t('box-office.setup.own.no-run') }}
-                  <ULink :to="runUrl">
-                    {{ t('box-office.setup.run-link') }}
-                  </ULink>
-                </p>
-                <div
-                  v-else
-                  class="flex flex-wrap gap-x-6 gap-y-4"
-                >
-                  <UFormField
-                    v-for="b in d.bands"
-                    :key="b.id"
-                    :label="sectioned ? b.name : t('box-office.setup.capacity.whole')"
-                    :help="seatsHelp(d, b)"
-                  >
-                    <FieldNumber
-                      v-model="capacity[b.id]"
-                      class="w-40"
-                      :min="0"
-                    />
-                  </UFormField>
-                </div>
-                <UButton
-                  v-if="seating.some(b => differsFromRun(b.id))"
-                  color="neutral"
-                  variant="link"
-                  class="px-0"
-                  icon="i-lucide-undo-2"
-                  :label="t('box-office.setup.own.follow-seats')"
-                  @click="followRunSeats"
-                />
-              </FieldGroup>
+              <BoxOfficeNightSeats
+                v-model="capacity"
+                :bands="d.bands"
+                :taken="taken"
+                :run-seats="d.run.seats"
+                :house-capacity="d.houseCapacity"
+                :sectioned="sectioned"
+                :run-url="runUrl"
+              />
 
               <FieldGroup
                 v-if="d.bands.length"
@@ -516,68 +376,30 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
                   </ULink>
                 </p>
                 <template v-else>
-                  <fieldset
-                    v-for="b in d.bands"
-                    :key="b.id"
-                    class="grid grid-cols-2 items-start gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                  <BoxOfficePriceGrid
+                    v-model="prices"
+                    :sections="d.bands"
+                    :types="activeTypes"
+                    :sectioned="sectioned"
+                    :help="priceHelp"
+                    @typed="(bandId, typeId) => handingBack.delete(cell(bandId, typeId))"
                   >
-                    <legend
-                      v-if="sectioned"
-                      class="mb-3 font-medium"
-                    >
-                      {{ b.name }}
-                    </legend>
-                    <UFormField
-                      v-for="type in activeTypes"
-                      :key="type.id"
-                      :help="priceHelp(b.id, type.id)"
-                    >
-                      <!-- Each box is named for its section too, so a screen reader does not hear "Member" twice. -->
-                      <template #label>
-                        <span
-                          v-if="sectioned"
-                          class="sr-only"
-                        >{{ b.name }}, </span>{{ type.name }}<span class="sr-only"> {{ t('box-office.setup.prices.price') }}</span>
-                      </template>
-                      <div class="flex flex-wrap items-center gap-2">
-                        <FieldMoney
-                          v-model="prices[cell(b.id, type.id)]"
-                          @update:model-value="handingBack.delete(cell(b.id, type.id))"
-                        />
-                        <UButton
-                          v-if="layer(b.id, type.id).own && !handingBack.has(cell(b.id, type.id))"
-                          color="neutral"
-                          variant="link"
-                          icon="i-lucide-undo-2"
-                          :label="t('box-office.setup.prices.revert')"
-                          @click="handBack(b.id, type.id)"
-                        />
-                      </div>
-                    </UFormField>
-                  </fieldset>
-                  <UFormField
+                    <template #after="{ bandId, typeId }">
+                      <UButton
+                        v-if="layer(bandId, typeId).own && !handingBack.has(cell(bandId, typeId))"
+                        color="neutral"
+                        variant="link"
+                        icon="i-lucide-undo-2"
+                        :label="t('box-office.setup.prices.revert')"
+                        @click="handBack(bandId, typeId)"
+                      />
+                    </template>
+                  </BoxOfficePriceGrid>
+                  <BoxOfficePriceWhen
                     v-if="priceRows.length"
-                    :label="t('box-office.setup.prices.when.label')"
-                  >
-                    <URadioGroup
-                      v-model="takes"
-                      orientation="horizontal"
-                      variant="table"
-                      :items="whens"
-                    />
-                  </UFormField>
-                  <UFormField
-                    v-if="priceRows.length && takes === 'later'"
-                    name="from"
-                    :label="t('box-office.setup.prices.when.from')"
-                    :help="t('box-office.setup.prices.when.from-help')"
-                    required
-                  >
-                    <FieldDateTime
-                      v-model="from"
-                      :min="soon"
-                    />
-                  </UFormField>
+                    v-model:takes="takes"
+                    v-model:from="from"
+                  />
                 </template>
                 <div
                   v-if="coming.length"
@@ -586,23 +408,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
                   <h4 class="text-sm font-medium">
                     {{ t('box-office.setup.prices.coming.title') }}
                   </h4>
-                  <RecordList :label="t('box-office.setup.prices.coming.title')">
-                    <RecordListItem
-                      v-for="s in coming"
-                      :key="`${s.bandId} ${s.ticketTypeId} ${s.from}`"
-                      :name="comingLine(s)"
-                    >
-                      <UButton
-                        color="neutral"
-                        variant="link"
-                        icon="i-lucide-x"
-                        loading-auto
-                        :label="t('box-office.setup.prices.coming.cancel')"
-                        :aria-label="comingCancel(s)"
-                        @click="cancelScheduled(s)"
-                      />
-                    </RecordListItem>
-                  </RecordList>
+                  <BoxOfficeComingPrices
+                    :coming="coming"
+                    :sectioned="sectioned"
+                    :sections="d.bands"
+                    :types="types?.ticketTypes ?? []"
+                    :cancel="cancelScheduled"
+                  />
                 </div>
                 <p
                   v-if="runComing"
