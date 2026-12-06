@@ -47,6 +47,8 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
             #actions
           >
             <UButton
+              color="neutral"
+              variant="outline"
               icon="i-lucide-award"
               :label="t('training.person.award')"
               @click="awarding = true"
