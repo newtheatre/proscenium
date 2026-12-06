@@ -125,6 +125,7 @@ async function save() {
       <UButton
         type="submit"
         form="invoicing-schedule"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.schedules.save')"
       />
     </template>

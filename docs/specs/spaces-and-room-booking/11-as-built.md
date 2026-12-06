@@ -167,3 +167,12 @@ A review of the sweep found two things it did not do. Both are now built in `swe
 - **Flagged for staff.** A booking still to come whose booker is suspended or holds no standing carries `bookerFlag` (`suspended` or `no-standing`) on `GET /api/spaces/bookings/<id>` for someone who may manage it, shown as a warning on the booking's page, and on each row of the requests queue as a badge. It is worked out when read (`server/booker.ts`), so nothing is stored. Confirmed bookings stay until staff decide.
 
 Integration tests: `booking.test.ts` ("withdraws a suspended booker's open requests", "withdraws a request its booker made once they hold no standing") and `series.test.ts` ("the sweep ends a spent series").
+
+## Screens after the UI pass, 5 December 2026
+
+- **Deciding where the request is read.** `GET /api/spaces/bookings/<id>` also answers `decide`: true when the booking is Requested and the viewer may decide it (never its booker, A2). The booking's page then offers Confirm as its main action and Decline beside it, in the same dialog as the requests queue (`SpacesDecideDialog`), so a request opened from the console home card or the queue can be finished on its own page. Each row of the queue now opens its booking.
+- **Console home.** A card (`spaces.requests`, for `spaces.booking.decide`) says how many requests wait, counted as the console's Requests entry, and lists the three that start soonest.
+- **Calendar.** In the Day view each room has a Book link that opens Book a room with that room and day filled in. Rooms come before resources such as a piano or a van.
+- **Book a room.** The submit button is never disabled; a missing or short title, and anything else missing, is said beside its field when the person presses it, and a refused booking is explained by the server's refusal as before.
+- **A room's opening hours** read as words on its page ("09:00 to 23:00, every day") when every open day keeps the same hours, else "Varies by day".
+- **Times on one day** name the day once everywhere (`useDates().range(…, 'dateTime')`): "Tue, 8 Dec 2026, 17:00 to 18:30".

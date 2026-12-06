@@ -41,7 +41,7 @@ export async function usePlanner(productionId: () => string, kinds: () => { id: 
 
   const items = computed<BoardItem[]>(() => inWeek.value.map(c => ({
     id: c.id,
-    title: c.title ? `${kindLabel(c.kindTermId)}: ${c.title}` : kindLabel(c.kindTermId),
+    title: callHeading(kindLabel(c.kindTermId), c.title),
     detail: [c.room ?? c.place, roomWord(c), c.units.map(u => u.label).join(', ')].filter(Boolean).join(' · ') || undefined,
     day: dayOf(c.startsAt),
     startsAt: c.startsAt,

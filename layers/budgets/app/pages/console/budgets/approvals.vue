@@ -101,7 +101,10 @@ async function decline() {
           v-if="data.claims.length"
           :title="t('budgets.screens.approvals.claims')"
         >
-          <RecordList :label="t('budgets.screens.approvals.claims')">
+          <RecordList
+            :label="t('budgets.screens.approvals.claims')"
+            flush
+          >
             <RecordListItem
               v-for="c in data.claims"
               :key="c.id"
@@ -118,10 +121,12 @@ async function decline() {
                   {{ data.approvesAny ? t('budgets.screens.approvals.over', { amount: text.money(c.overMinor, c.currency) }) : t('budgets.screens.approvals.needs-treasurer', { amount: text.money(c.overMinor, c.currency) }) }}
                 </span>
               </template>
-              <RowActions
-                :items="claimActions(c)"
-                :label="t('budgets.screens.approvals.claim-actions', { claim: c.number ?? c.title })"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="claimActions(c)"
+                  :label="t('budgets.screens.approvals.claim-actions', { claim: c.number ?? c.title })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>
@@ -129,7 +134,10 @@ async function decline() {
           v-if="data.requests.length"
           :title="t('budgets.screens.approvals.requests')"
         >
-          <RecordList :label="t('budgets.screens.approvals.requests')">
+          <RecordList
+            :label="t('budgets.screens.approvals.requests')"
+            flush
+          >
             <RecordListItem
               v-for="r in data.requests"
               :key="r.id"
@@ -146,10 +154,12 @@ async function decline() {
                   {{ mayApprove(r) ? t('budgets.screens.approvals.over', { amount: text.money(r.overMinor, r.currency) }) : t('budgets.screens.approvals.needs-treasurer', { amount: text.money(r.overMinor, r.currency) }) }}
                 </span>
               </template>
-              <RowActions
-                :items="actions(r)"
-                :label="t('budgets.screens.approvals.actions')"
-              />
+              <template #trailing>
+                <RowActions
+                  :items="actions(r)"
+                  :label="t('budgets.screens.approvals.actions', { request: r.description })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </PageSection>

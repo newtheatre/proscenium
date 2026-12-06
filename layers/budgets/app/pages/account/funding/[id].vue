@@ -53,6 +53,12 @@ const facts = computed(() => factsOf(award.value!))
     :trail="[{ label: t('core.account.title'), to: '/account' }, { label: t('budgets.navigation.funding.label'), to: '/account/funding' }]"
     width="reading"
   >
+    <template
+      v-if="award"
+      #status
+    >
+      <StatusBadge v-bind="text.awardState(award.state)" />
+    </template>
     <DataBoundary
       :data="data"
       :status="status"
@@ -63,7 +69,6 @@ const facts = computed(() => factsOf(award.value!))
         v-if="award"
         class="space-y-6"
       >
-        <StatusBadge v-bind="text.awardState(award.state)" />
         <FactStrip :facts="facts" />
         <PageSection
           v-if="award.conditions"
