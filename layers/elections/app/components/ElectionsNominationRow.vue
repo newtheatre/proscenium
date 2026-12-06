@@ -33,7 +33,7 @@ async function decide(body: { decision: 'valid' } | { decision: 'rejected', reas
   >
     <StatusBadge v-bind="nominationStatus(nomination.state)" />
     <template #below>
-      <div class="space-y-3 px-4 pb-3">
+      <div class="space-y-3">
         <p
           v-if="nomination.rejectionReason"
           class="text-sm"
