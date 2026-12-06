@@ -12,13 +12,12 @@
 // the response moved on, the round closed. A working copy kept by somebody signed out lives on
 // their device, so nobody knows to remind them. A returned response can be sent back after its form
 // closes, so a closing date is no reason to remind about one.
-import { all, siteUrl, theatreTimeZone, useSetting, type UnitView } from '#kit'
+import { all, inOwnUnits, siteUrl, theatreTimeZone, useSetting, type UnitView } from '#kit'
 import { notify, notifyAddress } from '#modules/core'
 import { issueChangeLink } from './changes'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 const BATCH = 200 // not-policy: one run's share, to keep the unit small; the next run takes the rest
-const GUESTS = 8 // not-policy: each email to an address is its own few statements, so a run takes a unit's share and the next the rest
 
 type ReminderSetting = 'forms.reminders.unfinished' | 'forms.reminders.closing' | 'forms.reminders.returned' | 'forms.reminders.review'
 const lengthOf = async (key: ReminderSetting) => (Number(await useSetting(key) ?? 0)) * SECOND
@@ -115,15 +114,14 @@ async function returned(unit: UnitView, at: number): Promise<number> {
 /**
  * The same for somebody who answered signed out: a fresh link to make their changes through
  * (R-19), which replaces the one sent with the return, so a link that has run out is renewed once.
+ * Each has a link of its own to write, so each goes in a unit of its own.
  */
-async function returnedGuests(unit: UnitView, at: number): Promise<number> {
-  const rows = (await returnedDue(at, true)).slice(0, GUESTS)
-  for (const r of rows) {
+async function returnedGuests(at: number): Promise<number> {
+  return inOwnUnits(await returnedDue(at, true), async (unit, r) => {
     const link = await issueChangeLink(unit, r.id, at)
     await notifyAddress(unit, 'forms.returned-reminder-guest', { address: r.respondentEmail!, variables: { form: r.title, reference: r.reference, link }, record: ['forms.response', r.id], dedupeKey: `returned:${r.id}:${r.returnedAt}` })
-  }
-  markReturnedReminded(unit, rows.map(r => r.id), at)
-  return rows.length
+    markReturnedReminded(unit, [r.id], at)
+  }, { event: 'forms.reminders-failed', what: 'returned-guest' })
 }
 
 /** Reviews in open rounds, not yet given, asked for at least `reminders.review` ago. A reviewer with a conflict owes none. */
@@ -145,5 +143,5 @@ async function reviews(unit: UnitView, at: number): Promise<number> {
 
 /** Sends every reminder that is due. Returns how many were sent. Safe to run any number of times. */
 export async function sendReminders(unit: UnitView, at: number): Promise<number> {
-  return await unfinished(unit, at) + await returned(unit, at) + await returnedGuests(unit, at) + await reviews(unit, at)
+  return await unfinished(unit, at) + await returned(unit, at) + await returnedGuests(at) + await reviews(unit, at)
 }
