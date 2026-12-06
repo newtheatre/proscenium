@@ -43,7 +43,7 @@ A declined acceptance or a declined supporter does not end a nomination by itsel
 
 **N2.** One live nomination per person per contest. A person may stand in several contests of one election unless `elections.nominations.one-contest` is on.
 
-**N3.** Nominating someone else creates the nomination in awaiting-acceptance; only the nominee can accept, and a nominee who declines ends it.
+**N3.** Nominating someone else creates the nomination in awaiting-acceptance; only the nominee can accept, and a nominee who declines ends it. The nominator chooses the nominee by name from a picker that lists only people the election's electorate includes now, by name alone; no email address is needed (amended 6 December 2026).
 
 **N4.** Supporters must meet the electorate when they confirm, must not be the nominee, and confirm by their own action. A person may support as many nominations as `elections.nominations.supports-per-person` allows (default no limit).
 
