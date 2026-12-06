@@ -281,7 +281,9 @@ can be reversed. `useUndo().offer(message, undo)` is the success toast with an U
 seconds: `undo` does the reverse act (move a record back to the state it was in, patch the old
 values back, delete what was just added, add again what was just deleted), then the toast says
 Undone, or why it could not be. Use it in place of a plain success toast wherever the reverse act
-exists; Seasons is the worked example. Browser `alert`, `confirm` and `prompt` are a lint error.
+exists; Seasons is the worked example. `useUndo().act({ run, done, undo?, refresh?, refused? })`
+is the whole of it: it runs the act, refreshes, says done with Undo (Undo refreshes too), and puts a
+refusal in `refused` for the screen's `RefusalNotice`, or in a toast without one; it never throws. Browser `alert`, `confirm` and `prompt` are a lint error.
 
 **A sign-in that is not strong enough.** An ability that needs a strong sign-in refuses a basic one
 with one of two codes, both 403: `core.access.needs-strong-sign-in` when the account has a passkey
@@ -409,7 +411,9 @@ the server for actions and sources when it is first opened, not on every page.
   false until the page has hydrated, so the browser's first render matches the server's.
 - **`PageHome`** (UI-16): a queue. Cards come from `core.home-card` (`{ id, home, ability, component,
   urgency, count? }`), components in the module's `app/home-cards/` folder that receive `count`. They
-  sort overdue, today, information; a card whose count is zero is absent. With nothing waiting the page
+  sort overdue, today, information; a card whose count is zero is absent. A card is `HomeCardLink`
+  (its sentence, an optional `description` and `icon`, and the button to its page), with
+  `HomeCardList` in its slot when it names a few records (the three soonest, each a link). With nothing waiting the page
   says so and offers up to three of the viewer's quick actions. The members', Tonight and Admin homes
   use it. A home that could not be read shows the reason and Try again (`PageFailed`), never "nothing
   is waiting"; `ConsoleHome` does the same.
