@@ -1580,11 +1580,6 @@
       "count": 1
     }
   },
-  "layers/front-of-house/app/pages/admin/modules/front-of-house/checklists.vue": {
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
   "layers/front-of-house/app/pages/console/front-of-house/incidents/[id].vue": {
     "max-lines": {
       "count": 1
