@@ -678,7 +678,7 @@ test.describe('setting up passes', () => {
     const what = page.getByRole('region', { name: 'What it covers' })
     const prices = page.getByRole('region', { name: 'Prices' })
     await what.getByLabel('Name', { exact: true }).fill(name)
-    await what.getByRole('combobox', { name: 'Shows' }).click()
+    await what.getByRole('button', { name: 'Shows' }).click()
     await page.getByRole('option', { name: 'The Desk Show' }).first().click()
     await page.keyboard.press('Escape')
     await prices.getByLabel('Name', { exact: true }).fill('Adult')
