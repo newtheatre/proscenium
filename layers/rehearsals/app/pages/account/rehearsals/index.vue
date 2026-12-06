@@ -1,10 +1,15 @@
 <!-- My rehearsals (screen M1; RH-31, RH-32): the person's coming calls by day, their own call time
      first, each with its place and running order and their answer; then those that have ended, and
-     the link to their calendar feed. A cancelled call is struck through with its note. -->
+     the link to their calendar feed. A cancelled call is struck through with its note. A production
+     asking for the person's availability says so first, one tap from answering. -->
 <script setup lang="ts">
 const { t } = useT()
 const mine = useMyRehearsals()
 const { data, status, error, refresh, days, past, refusal } = mine
+// Rehearsals needs Availability, so the requests asking this person sit here, where they look for rehearsals.
+const asked = await useAPI<{ requests: { id: string, title: string, dueOn: string, state: string, open: boolean }[] }>('/api/availability/requests', { key: 'availability:asked' })
+const toAnswer = computed(() => (asked.data.value?.requests ?? []).filter(r => r.open && r.state === 'asked'))
+const { dayBrief } = useDates()
 const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(c), mine.order(c) && t('rehearsals.mine.order', { order: mine.order(c) })].filter(Boolean).join(' · ')
 </script>
 
@@ -21,6 +26,16 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
     >
       <div class="space-y-6">
         <RefusalNotice :refusal="refusal" />
+        <UAlert
+          v-for="r in toAnswer"
+          :key="r.id"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-calendar-check"
+          :title="t('rehearsals.mine.asked', { title: r.title, due: dayBrief(r.dueOn) })"
+          :description="t('rehearsals.mine.asked-help')"
+          :actions="[{ label: t('rehearsals.mine.asked-answer'), to: `/members/availability/requests/${encodeURIComponent(r.id)}` }]"
+        />
         <EmptyState
           v-if="!days.length"
           :title="t('rehearsals.mine.none')"
@@ -32,7 +47,10 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
           :key="d.day"
           :title="d.day"
         >
-          <RecordList :label="d.day">
+          <RecordList
+            :label="d.day"
+            flush
+          >
             <RecordListItem
               v-for="c in d.calls"
               :key="c.id"
@@ -65,7 +83,10 @@ const line = (c: Parameters<typeof mine.place>[0]) => [mine.when(c), mine.place(
           v-if="past.length"
           :title="t('rehearsals.mine.past')"
         >
-          <RecordList :label="t('rehearsals.mine.past')">
+          <RecordList
+            :label="t('rehearsals.mine.past')"
+            flush
+          >
             <RecordListItem
               v-for="c in past"
               :key="c.id"

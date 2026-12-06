@@ -3,16 +3,15 @@
      who signs the register may erase a description of a person refused. The licensing export takes a
      range of days to a CSV file (BAR-44). -->
 <script setup lang="ts">
-type Outcome = 'not_needed' | 'id_checked' | 'self_attested' | 'refused'
-interface Row { id: string, at: number, outlet: string, outcome: Outcome, reason: string | null, product: string | null, scope: 'restricted' | 'all' | null, idType: string | null, by: string, sale: string | null, description: string | null }
-interface Review { id: string, outlet: string | null, fromDay: string, toDay: string, refusals: number, by: string, at: number }
+import type { AgeCheckOutcome as Outcome, AgeCheckReview as Review, AgeCheckRow as Row } from '../../../composables/useBarAgeChecks'
+
 interface Register { rows: Row[], reviews: Review[], nextReview: { fromDay: string, toDay: string }, outlets: { id: string, name: string }[], canReview: boolean, canExport: boolean, describing: boolean, ages: { minimum: number, challenge: number } }
 
 const { t } = useT()
 const route = useRoute()
 const router = useRouter()
 const { $api } = useNuxtApp()
-const { dateTime, day, range: dayRange } = useDates()
+const { dateTime, range: dayRange } = useDates()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
@@ -37,8 +36,7 @@ const query = computed(() => ({
 const { data, status, error, refresh } = await useAPI<Register>('/api/bar/age-checks', { key: 'bar:age-checks', query })
 
 const outcomes: Outcome[] = ['refused', 'id_checked', 'not_needed', 'self_attested']
-const idTypeLabel = (id: string) => t(`bar.desk.id-types.${id}`)
-const outcomeLabel = (o: Outcome) => t(`bar.screens.age-checks.outcome.${o}`)
+const { idTypeLabel, outcomeLabel } = useBarAgeCheckWords()
 const filtersOn = computed(() => Number(outlet.value !== ALL) + Number(outcome.value !== ALL))
 const clearFilters = () => void router.replace({ query: { ...route.query, outlet: undefined, outcome: undefined } })
 const outletItems = computed(() => [{ value: ALL, label: t('bar.screens.age-checks.every-outlet') }, ...(data.value?.outlets ?? []).map(o => ({ value: o.id, label: o.name }))])
@@ -74,45 +72,11 @@ async function erase(row: Row) {
   }
 }
 
-// Signing: choose the days (and an outlet, or every outlet), see how many refusals they cover, confirm.
+// Signing: opens on the days not yet signed, up to today, which can still be changed.
 const signing = ref<{ days: { start: string, end: string }, outlet: string } | null>(null)
-const covered = ref<number | null>(null)
-// The signature that reaches latest, which the offered days follow on from.
-const lastSigned = computed(() => [...(data.value?.reviews ?? [])].sort((a, b) => b.toDay.localeCompare(a.toDay))[0])
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const signForm = useFormRef('signForm')
 function startSigning() {
-  // The days not yet signed, up to today: the usual signature, and the dates can still be changed.
   const next = data.value?.nextReview
   signing.value = { days: { start: next?.fromDay ?? '', end: next?.toDay ?? '' }, outlet: ALL }
-  covered.value = null
-  refusal.value = null
-}
-const signBody = computed(() => signing.value && signing.value.days.start && signing.value.days.end
-  ? { fromDay: signing.value.days.start, toDay: signing.value.days.end, outletId: signing.value.outlet === ALL ? null : signing.value.outlet }
-  : null)
-watch(signBody, async (body) => {
-  covered.value = null
-  if (!body) return
-  try {
-    covered.value = (await $api<{ refusals: number }>('/api/bar/age-checks/review', { query: { fromDay: body.fromDay, toDay: body.toDay, ...(body.outletId ? { outletId: body.outletId } : {}) } })).refusals
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-})
-async function sign() {
-  if (!signBody.value) return
-  refusal.value = null
-  try {
-    await $api('/api/bar/age-checks/review', { method: 'POST', body: signBody.value })
-    signing.value = null
-    toast.add({ title: t('bar.screens.age-checks.signed'), color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
 }
 const days = (r: Review) => dayRange(r.fromDay, r.toDay)
 // The licensing export's days: the register's filter when one is set, else the days a check would cover next.
@@ -203,17 +167,7 @@ const pageActions = computed(() => [
                 :name="[r.reason ?? (r.idType ? idTypeLabel(r.idType) : null), r.scope === 'all' ? t('bar.screens.age-checks.whole-sale') : r.product].filter(Boolean).join(' · ') || outcomeLabel(r.outcome)"
                 :description="[dateTime(r.at), r.outlet, r.by, r.sale].filter(Boolean).join(' · ')"
               >
-                <StatusBadge
-                  v-if="r.outcome === 'refused'"
-                  tone="warning"
-                  :label="outcomeLabel(r.outcome)"
-                />
-                <UBadge
-                  v-else
-                  :color="r.outcome === 'id_checked' ? 'success' : 'neutral'"
-                  icon="i-lucide-circle-check"
-                  :label="outcomeLabel(r.outcome)"
-                />
+                <BarAgeCheckOutcome :outcome="r.outcome" />
                 <template
                   v-if="r.description"
                   #below
@@ -234,17 +188,7 @@ const pageActions = computed(() => [
               {{ dateTime(row.original.at) }}
             </template>
             <template #outcome-cell="{ row }">
-              <StatusBadge
-                v-if="row.original.outcome === 'refused'"
-                tone="warning"
-                :label="outcomeLabel(row.original.outcome)"
-              />
-              <UBadge
-                v-else
-                :color="row.original.outcome === 'id_checked' ? 'success' : 'neutral'"
-                icon="i-lucide-circle-check"
-                :label="outcomeLabel(row.original.outcome)"
-              />
+              <BarAgeCheckOutcome :outcome="row.original.outcome" />
             </template>
             <template #idType-cell="{ row }">
               {{ row.original.idType ? idTypeLabel(row.original.idType) : '' }}
@@ -295,61 +239,13 @@ const pageActions = computed(() => [
       </template>
     </DataBoundary>
 
-    <UModal
-      :open="!!signing"
-      :title="t('bar.screens.age-checks.sign')"
-      :description="t('bar.screens.age-checks.sign-help')"
-      @update:open="v => { if (!v) signing = null }"
-    >
-      <template #body>
-        <UForm
-          v-if="signing"
-          id="bar-sign"
-          ref="signForm"
-          :state="signing"
-          :validate="() => needs({ days: signing?.days.start && signing?.days.end })"
-          class="space-y-4"
-          novalidate
-          @submit="sign"
-        >
-          <RefusalNotice :refusal="refusal" />
-          <p class="text-sm text-muted">
-            {{ lastSigned ? t('bar.screens.age-checks.last-signed', { day: day(lastSigned.toDay), name: lastSigned.by }) : t('bar.screens.age-checks.never-signed') }}
-          </p>
-          <UFormField
-            :label="t('bar.screens.age-checks.days-filter')"
-            name="days"
-            required
-          >
-            <FieldDateRange v-model="signing.days" />
-          </UFormField>
-          <UFormField
-            :label="t('bar.screens.age-checks.outlet')"
-            name="outlet"
-          >
-            <USelectMenu
-              v-model="signing.outlet"
-              :items="outletItems"
-              value-key="value"
-            />
-          </UFormField>
-          <p
-            v-if="covered !== null"
-            class="text-sm"
-          >
-            {{ t('bar.screens.age-checks.covers', { count: covered }) }}
-          </p>
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="bar-sign"
-          :loading="signForm?.loading"
-          :label="t('bar.screens.age-checks.sign-confirm')"
-        />
-      </template>
-    </UModal>
+    <BarAgeCheckSign
+      v-if="data"
+      v-model:signing="signing"
+      :outlets="data.outlets"
+      :reviews="data.reviews"
+      :refresh="refresh"
+    />
     <BarLicensingExport
       v-if="data?.canExport"
       v-model:open="exporting"

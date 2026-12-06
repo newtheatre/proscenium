@@ -14,7 +14,8 @@ const text = useBudgetText()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
+const { toRefusal, fieldErrors } = useRefusal()
+const { confirm } = useConfirm()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ award: Award, claims: AwardClaim[] }>(() => `/api/budgets/awards/${id.value}`, { key: `budgets:award:${id.value}` })
 const { data: choices } = await useAPI<AwardChoices>('/api/budgets/awards', { key: 'budgets:awards' })
@@ -35,20 +36,35 @@ async function run(go: () => Promise<unknown>, done: string): Promise<boolean> {
 }
 const move = (step: Step, note: string | null = null) => run(() => $api(`/api/budgets/awards/${id.value}/step` as string, { method: 'POST', body: { step, note } }), `budgets.screens.awards.done.${step}`).finally(() => refresh())
 async function remove() {
-  if (await run(() => $api(`/api/budgets/awards/${id.value}` as string, { method: 'DELETE', body: {} }), 'budgets.screens.awards.deleted')) await navigateTo('/console/budgets/awards')
+  const sure = await confirm({ verb: t('budgets.screens.awards.delete'), thing: award.value!.title, consequence: t('budgets.screens.awards.delete-consequence'), button: t('budgets.screens.awards.delete') })
+  if (sure && await run(() => $api(`/api/budgets/awards/${id.value}` as string, { method: 'DELETE', body: {} }), 'budgets.screens.awards.deleted')) await navigateTo('/console/budgets/awards')
 }
 
 // Recording an answer, withdrawing and closing each take a note; only withdrawing must have one.
+// A refusal stays in the dialog, beside the note.
 const noting = ref<Exclude<Step, 'offer'> | null>(null)
 const note = ref('')
+const noteEl = useFormRef('noteEl')
+const noteRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
 function openNote(step: Exclude<Step, 'offer'>) {
   note.value = ''
+  noteRefusal.value = null
   noting.value = step
 }
 async function sendNote() {
   const step = noting.value!
+  noteRefusal.value = null
+  try {
+    await $api(`/api/budgets/awards/${id.value}/step` as string, { method: 'POST', body: { step, note: note.value.trim() || null } })
+  }
+  catch (e) {
+    noteRefusal.value = toRefusal(e)
+    noteEl.value?.setErrors(fieldErrors(noteRefusal.value))
+    return
+  }
   noting.value = null
-  await move(step, note.value.trim() || null)
+  toast.add({ title: t(`budgets.screens.awards.done.${step}`), color: 'success' })
+  await refresh()
 }
 const stepAction = (step: Exclude<Step, 'offer'>, icon: string) => ({ label: t(`budgets.screens.awards.steps.${step}`), icon, onSelect: () => openNote(step) })
 const actions = computed(() => {
@@ -75,6 +91,12 @@ const facts = computed(() => {
     :title="award ? `${award.companyName ?? t('budgets.screens.awards.unknown-company')}: ${award.title}` : t('budgets.navigation.awards.label')"
     :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }, { label: t('budgets.navigation.awards.label'), to: '/console/budgets/awards' }]"
   >
+    <template
+      v-if="award"
+      #status
+    >
+      <StatusBadge v-bind="text.awardState(award.state)" />
+    </template>
     <template #primary>
       <PageActions
         :actions="actions"
@@ -91,7 +113,6 @@ const facts = computed(() => {
         v-if="award"
         class="space-y-6"
       >
-        <StatusBadge v-bind="text.awardState(award.state)" />
         <FactStrip :facts="facts" />
         <PageSection
           v-if="award.conditions"
@@ -107,6 +128,7 @@ const facts = computed(() => {
         >
           <BudgetsAwardClaims
             :claims="data.claims"
+            flush
             :currency="award.currency"
             :link-of="claim => `/console/budgets/claims/${claim.id}`"
           />
@@ -137,12 +159,14 @@ const facts = computed(() => {
       <template #body>
         <UForm
           id="budgets-award-note"
+          ref="noteEl"
           :state="{ note }"
           :validate="() => noting === 'withdraw' ? needs({ note }) : []"
           class="space-y-4"
           novalidate
           @submit="sendNote"
         >
+          <RefusalNotice :refusal="noteRefusal" />
           <UFormField
             name="note"
             :label="t('budgets.screens.awards.note')"
@@ -160,6 +184,7 @@ const facts = computed(() => {
         <UButton
           type="submit"
           form="budgets-award-note"
+          :loading="noteEl?.loading"
           :label="noting ? t(`budgets.screens.awards.steps.${noting}`) : ''"
         />
       </template>

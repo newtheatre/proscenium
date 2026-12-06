@@ -61,7 +61,10 @@ const facts = computed(() => {
           v-if="call.order.length"
           :title="t('rehearsals.mine.running-order')"
         >
-          <RecordList :label="t('rehearsals.mine.running-order')">
+          <RecordList
+            :label="t('rehearsals.mine.running-order')"
+            flush
+          >
             <RecordListItem
               v-for="u in call.order"
               :key="u.label"
