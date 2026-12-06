@@ -1,6 +1,6 @@
 // A checklist as Admin › Checklists edits it, and as the server takes it.
 import { describe, expect, it } from 'vitest'
-import { blankChecklistItem, checklistBody, checklistForm, moveChecklistItem, type Checklist } from '../../app/composables/useChecklistForm'
+import { blankChecklistItem, checklistBody, checklistChanged, checklistForm, moveChecklistItem, type Checklist } from '../../app/composables/useChecklistForm'
 
 const list: Checklist = {
   id: 'open',
@@ -61,5 +61,26 @@ describe('moveChecklistItem', () => {
     moveChecklistItem(items, 0, -1)
     moveChecklistItem(items, 1, 1)
     expect(items.map(i => i.key)).toEqual(['i2', 'i1'])
+  })
+})
+
+describe('checklistChanged', () => {
+  it('is false for a list as it opened and for a new one with nothing typed', () => {
+    expect(checklistChanged(checklistForm(list), list)).toBe(false)
+    const f = checklistForm()
+    f.name = '  '
+    expect(checklistChanged(f)).toBe(false)
+  })
+
+  it('is true once a name, an item or the order differs', () => {
+    const named = checklistForm()
+    named.name = 'Closing'
+    expect(checklistChanged(named)).toBe(true)
+    const moved = checklistForm(list)
+    moveChecklistItem(moved.items, 0, 1)
+    expect(checklistChanged(moved, list)).toBe(true)
+    const added = checklistForm(list)
+    added.items.push({ ...blankChecklistItem(), label: 'Doors' })
+    expect(checklistChanged(added, list)).toBe(true)
   })
 })
