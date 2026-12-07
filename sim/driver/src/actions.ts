@@ -65,7 +65,7 @@ function mergeCookies(current: string | null, set: string[]): string {
 
 // The app's simulation mailer writes each message to the shared bucket, newest key last.
 async function latestCode(store: R2Bucket, email: string, since: number): Promise<string | undefined> {
-  const listed = await store.list({ prefix: `sim/mail/${email.toLowerCase()}/` })
+  const listed = await store.list({ prefix: `sim/mail/${email.toLowerCase()}/` }).catch(() => ({ objects: [] as R2Object[] }))
   const newest = listed.objects.map(o => o.key).sort().at(-1)
   if (!newest || Number(newest.split('/').at(-1)!.slice(0, 14)) < since) return undefined
   const mail = await store.get(newest).then(o => o?.json<{ text?: string }>())
@@ -110,7 +110,7 @@ async function book(ctx: Ctx, a: Action): Promise<{ status: number, ms: number, 
   const ms = page.ms + basket.ms + done.ms
   if (done.status >= 300 || done.json?.state !== 'confirmed') return { status: done.status >= 300 ? done.status : 422, ms, detail: `checkout ${fail(done)}` }
   await ctx.store.put(`sim/tickets/${perf}/${a.person}.json`, JSON.stringify({ reference: done.json.reference, codes: done.json.doorCodes, quantity }))
-  return { status: done.status, ms }
+  return { status: done.status, ms, detail: `page ${page.ms} basket ${basket.ms} checkout ${done.ms}` }
 }
 
 // Turning up: a ticket holder joins the queue the steward scans from.

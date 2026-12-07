@@ -102,13 +102,19 @@ export class Person extends DurableObject<Env> {
   }
 
   async alarm() {
-    const due = this.sql.exec('SELECT rowid, body FROM queue WHERE at <= ? ORDER BY at', Date.now()).toArray()
+    // At most once: due actions leave the queue before any runs, so a retried alarm never repeats one.
+    const now = Date.now()
+    const due = this.sql.exec('SELECT rowid, body FROM queue WHERE at <= ? ORDER BY at', now).toArray()
+    this.sql.exec('DELETE FROM queue WHERE at <= ?', now)
     const outcomes: Outcome[] = []
-    for (const row of due) {
-      outcomes.push(await this.run(JSON.parse(row.body as string) as Action))
-      this.sql.exec('DELETE FROM queue WHERE rowid = ?', row.rowid)
+    for (const row of due) outcomes.push(await this.run(JSON.parse(row.body as string) as Action))
+    for (let i = 0; outcomes.length && i < 3; i++) {
+      try {
+        await this.env.CLOCK.get(this.env.CLOCK.idFromName('clock')).report(outcomes)
+        break
+      }
+      catch { await new Promise(r => setTimeout(r, 1000 * (i + 1))) }
     }
-    if (outcomes.length) await this.env.CLOCK.get(this.env.CLOCK.idFromName('clock')).report(outcomes)
     await this.schedule()
   }
 
