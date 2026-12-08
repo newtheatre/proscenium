@@ -158,20 +158,25 @@ function ipFor(person: string): string {
 }
 
 /** Files a timeline (an array of actions, from the spike branch on GitHub) under one R2 object per minute, once. */
-async function loadTimeline(env: Env, url: string) {
+async function loadTimeline(env: Env, url: string): Promise<boolean> {
+  // The marker is claimed first: a cron run that overlaps a long load must not append it again.
   const marker = `sim/loaded/${encodeURIComponent(url)}`
-  if (await env.STORE.head(marker)) return
+  if (await env.STORE.head(marker)) return false
+  await env.STORE.put(marker, JSON.stringify({ state: 'loading', at: new Date().toISOString() }))
   const actions = await (await fetch(url)).json() as Action[]
   const byMinute = new Map<string, Action[]>()
   for (const a of actions) {
     const key = minuteKey(a.at)
     byMinute.set(key, [...(byMinute.get(key) ?? []), a])
   }
+  const same = (a: Action) => `${a.at} ${a.person} ${a.kind}`
   for (const [minute, list] of byMinute) {
-    const existing = await env.STORE.get(`sim/timeline/${minute}.json`).then(o => o?.json() as Promise<Action[]> | undefined)
-    await env.STORE.put(`sim/timeline/${minute}.json`, JSON.stringify([...(existing ?? []), ...list]))
+    const existing = await env.STORE.get(`sim/timeline/${minute}.json`).then(o => o?.json() as Promise<Action[]> | undefined) ?? []
+    const seen = new Set(existing.map(same))
+    await env.STORE.put(`sim/timeline/${minute}.json`, JSON.stringify([...existing, ...list.filter(a => !seen.has(same(a)))]))
   }
   await env.STORE.put(marker, JSON.stringify({ actions: actions.length, minutes: byMinute.size, at: new Date().toISOString() }))
+  return true
 }
 
 // No public address: the driver is steered by sim/control.json in R2 ({"running": true|false}),
@@ -180,7 +185,8 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env) {
     const clock = env.CLOCK.get(env.CLOCK.idFromName('clock'))
     const control = await env.STORE.get('sim/control.json').then(o => o?.json() as Promise<{ running?: boolean, load?: string[] }> | undefined).catch(() => undefined)
-    for (const url of control?.load ?? []) await loadTimeline(env, url)
+    // One timeline per run keeps each run well inside its subrequest budget.
+    for (const url of control?.load ?? []) if (await loadTimeline(env, url)) break
     const status = await clock.control(control?.running ? 'start' : 'pause')
     await env.STORE.put('sim/driver-status.json', JSON.stringify({ ...status, at: new Date().toISOString() }))
   },
