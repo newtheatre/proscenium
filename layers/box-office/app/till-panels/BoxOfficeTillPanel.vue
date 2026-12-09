@@ -127,10 +127,7 @@ const found = useTillFound({ refusal, performances, admit, money, pass: { look: 
 provide(TILL_FOUND, found)
 const { order, matches, query, find, clear } = found
 
-function tell(value: unknown) {
-  lastSaid = JSON.stringify(value)
-  emit('update:modelValue', value)
-}
+const tell = (value: Record<string, unknown> | null) => panel.say(value)
 // The receipt's lines for a walk-up sale: one for each kind of ticket in the sale, at its price, so
 // the total shows before the server's. A code or discount is the till's, and its saving the till's line.
 function sendReceipt(rows: TillRow[]) {
@@ -184,8 +181,6 @@ onMounted(() => {
   }
 })
 
-// What the panel last said, so a value the till hands back can be told from its own.
-let lastSaid = 'null'
 // The till hands back what a sale was for when it picks a payment up after a reload: the
 // performance and how many of each ticket are shown again, as they were.
 async function restore(value: { performanceId?: unknown, lines?: unknown, admit?: unknown, passes?: unknown, buy?: unknown, collect?: unknown, cover?: unknown, fromHold?: unknown }) {
@@ -201,26 +196,23 @@ async function restore(value: { performanceId?: unknown, lines?: unknown, admit?
   await passes.restore(value)
 }
 
-// The till empties every panel after a sale, and when the seller clears the sale.
-watch(() => [props.modelValue, props.locked] as const, ([now], [, wasLocked]) => {
-  if (now !== null && now !== undefined) {
-    if (typeof now === 'object' && JSON.stringify(now) !== lastSaid) void restore(now as Record<string, unknown>)
-    return
-  }
-  // A holder ticket still to be named, such as a wheelchair space, is not in the sale yet, so the
-  // panel says there is nothing; its own word coming back leaves the ticket waiting to be named.
-  if (lastSaid === 'null' && naming.value.some(r => unnamed(r) > 0)) return
-  // Emptied by the till rather than by this panel saying there is nothing.
-  const fromTill = lastSaid !== 'null'
-  lastSaid = 'null'
-  if (exchange.value) dropExchange()
-  empty()
-  // The next buyer never sees who the last one was, nor uses their passes.
-  if (passes.hasPasses.value || passFound.value) passes.drop()
-  if (!order.value || mode.value !== 'collect') return
-  // After a sale the booking is found again, to show it paid; the receipt's Clear puts it away.
-  if (fromTill && !wasLocked) clear()
-  else if (order.value.state === 'reserved') void find(order.value.reference)
+// The till hands the panel a sale it did not say (restore), and empties every panel after a sale
+// and when the seller clears the sale.
+const panel = useTillPanel<Record<string, unknown>>(props, (event, value) => emit(event, value), {
+  given: value => void restore(value),
+  emptied: ({ paid, byTill }) => {
+    // A holder ticket still to be named, such as a wheelchair space, is not in the sale yet, so the
+    // panel says there is nothing; its own word coming back leaves the ticket waiting to be named.
+    if (!byTill && naming.value.some(r => unnamed(r) > 0)) return
+    if (exchange.value) dropExchange()
+    empty()
+    // The next buyer never sees who the last one was, nor uses their passes.
+    if (passes.hasPasses.value || passFound.value) passes.drop()
+    if (!order.value || mode.value !== 'collect') return
+    // After a sale the booking is found again, to show it paid; the receipt's Clear puts it away.
+    if (byTill && !paid) clear()
+    else if (order.value.state === 'reserved') void find(order.value.reference)
+  },
 })
 
 const { sold: soldOrders, refusal: soldRefusal, busy: soldBusy, admit: admitSold } = useTillSold(() => props.settled)
