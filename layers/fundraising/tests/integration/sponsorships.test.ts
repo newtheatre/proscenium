@@ -158,6 +158,9 @@ describe('Part 3 by task, and S2', () => {
   it('moves, audits and announces nothing when a term changed after the run read it', async () => {
     const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2028-01-01', endsOn: '2028-01-31' }))).body.sponsorshipId
     await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+    const audited = () => rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)
+    // Agreeing it is audited; the run must add nothing.
+    const before = (await audited()).length
     setClock(Date.UTC(2028, 1, 5, 12))
     const run = inContext(async () => {
       const unit = createUnit()
@@ -169,7 +172,7 @@ describe('Part 3 by task, and S2', () => {
     await expect(run).rejects.toMatchObject({ code: 'fundraising.sponsorship.moved' })
     setClock(NOV_29)
     expect(await stateOf(id)).toBe('withdrawn')
-    expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)).toEqual([])
+    expect((await audited()).length).toBe(before)
     expect(await rows("SELECT 1 FROM core_events WHERE name = 'fundraising.sponsorship.ended' AND payload LIKE ?", `%${id}%`)).toEqual([])
   })
 
