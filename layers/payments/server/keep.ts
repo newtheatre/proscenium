@@ -11,13 +11,21 @@ import { isTestMoney } from './test-money'
 import type { AttemptRow } from './answers'
 import { SOLD_VAT, soldEntries, type SoldVat } from './part-vat'
 
+// SQL on `payments_attempts a` for intent `i`: money taken that has not all gone back. One refund
+// per paid attempt, so a cash hand-back that succeeded does not clear a card refund that failed.
+const NOT_BACK = `a.intent_id = i.id AND a.state = 'succeeded'
+  AND a.amount_minor > (SELECT coalesce(sum(r.amount_minor), 0) FROM payments_refunds r WHERE r.attempt_id = a.id AND r.state = 'succeeded')`
+const COULD_NOT_COMPLETE = "i.settled_at IS NULL AND i.state IN ('unfulfilled', 'cancelled', 'expired')"
+
 /**
  * SQL on `payments_intents i`: money taken for a payment that could not complete, neither kept nor
- * back with the buyer yet. A seller's cancelled payment that the provider took after all counts too.
+ * all back with the buyer yet. A seller's cancelled payment that the provider took after all counts too.
  */
-export const BEING_RETURNED = `i.settled_at IS NULL AND i.state IN ('unfulfilled', 'cancelled', 'expired')
-  AND EXISTS (SELECT 1 FROM payments_attempts a WHERE a.intent_id = i.id AND a.state = 'succeeded')
-  AND NOT EXISTS (SELECT 1 FROM payments_refunds r JOIN payments_intent_parts p ON p.id = r.part_id WHERE p.intent_id = i.id AND r.state = 'succeeded')`
+export const BEING_RETURNED = `${COULD_NOT_COMPLETE} AND EXISTS (SELECT 1 FROM payments_attempts a WHERE ${NOT_BACK})`
+
+/** As BEING_RETURNED, for money taken between two bound times (from inclusive, to exclusive). */
+export const BEING_RETURNED_TAKEN_BETWEEN = `${COULD_NOT_COMPLETE} AND EXISTS (SELECT 1 FROM payments_attempts a WHERE ${NOT_BACK}
+  AND coalesce(a.answered_at, a.started_at) >= ? AND coalesce(a.answered_at, a.started_at) < ?)`
 
 /** The reason a withdrawn refund carries, from the list of reasons for declining a refund. */
 export const KEPT_TERM = 'payment-kept'
