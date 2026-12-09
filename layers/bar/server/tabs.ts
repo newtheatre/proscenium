@@ -77,9 +77,11 @@ export async function openAndCharge(unit: UnitView, input: z.infer<typeof openTa
 
 const NOT_EMPTY = { code: 'bar.tab.not-empty', reason: 'This tab owes something, or has closed.', remedy: 'Settle it, or ask a bar manager to write it off.' }
 
-/** Ruling 16: a floating tab that owes nothing, such as one whose drinks were all taken off, is closed by whoever may open tabs there. */
+/**
+ * Ruling 16: a floating tab that owes nothing, such as one whose drinks were all taken off, is closed by whoever may open tabs there.
+ * Like settling, it takes nothing new on, so it works with tabs switched off (ruling 15).
+ */
 export async function closeEmptyTab(unit: UnitView, tabId: string): Promise<void> {
-  await requireTabs()
   const { actor } = useContext()
   const tab = await first<{ outletId: string | null }>("SELECT outlet_id AS outletId FROM bar_tabs WHERE id = ? AND kind = 'floating'", tabId)
   if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
