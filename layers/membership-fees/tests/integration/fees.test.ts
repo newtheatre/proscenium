@@ -171,17 +171,21 @@ describe('an application that goes before it is paid', () => {
     const who = await applicant('Just In Time')
     const m = (await req('POST', `/api/membership/schemes/${id}/join`, {}, who)).body.membershipId as string
     await fees('POST', `/api/membership-fees/mine/${m}/checkout`, {}, who)
+    // Read as due, then taken into a staff check (its clock stopped) before the task's own unit commits.
+    await rows('UPDATE membership_memberships SET expires_at = NULL WHERE id = ?', m)
     setClock(NOV_17 + 15 * 86_400_000)
-    // Read as due, then approved by staff before the task's own unit commits.
-    await rows("UPDATE membership_memberships SET state = 'active' WHERE id = ?", m)
-    const late = inContext(async () => {
-      const unit = createUnit()
-      await expireApplication(unit.view(), m, Date.now(), await charger())
-      await unit.commit()
-    }, { kind: 'job' } as never)
-    await expect(late).rejects.toMatchObject({ code: 'membership.application.moved' })
-    setClock(NOV_17)
-    expect((await membership(m)).state).toBe('active')
+    try {
+      const late = inContext(async () => {
+        const unit = createUnit()
+        await expireApplication(unit.view(), m, Date.now(), await charger())
+        await unit.commit()
+      }, { kind: 'job' } as never)
+      await expect(late).rejects.toMatchObject({ code: 'membership.application.moved' })
+    }
+    finally {
+      setClock(NOV_17)
+    }
+    expect((await membership(m)).state).toBe('pending')
     expect((await charge(m))?.state).toBe('open')
   })
 
