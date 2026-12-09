@@ -172,9 +172,10 @@ export default defineModule({
     ],
     'core.count': [{ id: 'forms.mine', file: 'mine' }],
     // What forms tells people. Nothing anybody wrote is in a message: it says what happened and where to read the rest.
+    // A message about one response opens that response: My forms leaves out one listed elsewhere, such as a call proposal.
     'core.notification-type': [
       {
-        id: 'forms.received', ...notice, variables: { form: text, reference: text, link: text }, link: '/account/forms',
+        id: 'forms.received', ...notice, variables: { form: text, reference: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'We have your response: {{ form }}', body: '{{ theatre }} has received your response to **{{ form }}**. Your reference is {{ reference }}.\n\n[See what you sent]({{ link }})' } },
       },
       {
@@ -182,11 +183,11 @@ export default defineModule({
         wording: { 'en-GB': { subject: 'We have your response: {{ form }}', body: '{{ theatre }} has received your response to **{{ form }}**. Your reference is {{ reference }}. Quote it if you get in touch about your response.' } },
       },
       {
-        id: 'forms.returned', ...notice, variables: { form: text, reference: text, status: text, link: text }, link: '/account/forms',
+        id: 'forms.returned', ...notice, variables: { form: text, reference: text, status: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'Changes needed: {{ form }}', body: '{{ theatre }} has sent your response to **{{ form }}** ({{ reference }}) back to you for changes.\n\n[See what is asked and make your changes]({{ link }})' } },
       },
       {
-        id: 'forms.status', ...notice, variables: { form: text, reference: text, status: text, link: text }, link: '/account/forms',
+        id: 'forms.status', ...notice, variables: { form: text, reference: text, status: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: '{{ status }}: {{ form }}', body: 'Your response to **{{ form }}** ({{ reference }}) is now: **{{ status }}**.\n\n[See your response]({{ link }})' } },
       },
       {
@@ -212,7 +213,7 @@ export default defineModule({
         wording: { 'en-GB': { subject: 'Closing soon: {{ form }}', body: '**{{ form }}** closes on {{ closes }}, and your answers have not been sent yet.\n\n[Finish and send them]({{ link }})' } },
       },
       {
-        id: 'forms.returned-reminder', ...notice, variables: { form: text, reference: text, link: text }, link: '/account/forms',
+        id: 'forms.returned-reminder', ...notice, variables: { form: text, reference: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'Still waiting for your changes: {{ form }}', body: 'Your response to **{{ form }}** ({{ reference }}) is still back with you for changes.\n\n[See what is asked and make your changes]({{ link }})' } },
       },
       {

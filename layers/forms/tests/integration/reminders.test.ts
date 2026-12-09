@@ -112,6 +112,10 @@ describe('returned for changes', () => {
     expect(told).toHaveLength(1)
     expect(JSON.parse(told[0]!.payload)).toMatchObject({ form: 'Show proposals', reference })
     expect(JSON.parse(told[0]!.payload).link).toContain(`/account/forms/${responseId}`)
+    // FORM-W1: the inbox item opens the response too, not My forms.
+    const [item] = await rows<{ link: string | null }>(`SELECT i.link FROM core_inbox_items i JOIN core_notification_deliveries d ON d.id = i.delivery_id
+      JOIN core_notifications n ON n.id = d.notification_id WHERE n.type_key = 'forms.returned-reminder' AND n.account_id = ?`, returner.accountId)
+    expect(item!.link).toBe(`/account/forms/${responseId}`)
     await run(NOV_17 + 9 * DAY)
     expect(await toldOf('forms.returned-reminder', returner)).toHaveLength(1)
 
