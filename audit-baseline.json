@@ -14,7 +14,6 @@
     "layers/bar/server/tasks/sweep-retention.ts",
     "layers/box-office/server/api/box-office/orders/link/exchange/pay.post.ts",
     "layers/box-office/server/api/box-office/orders/link/send-pass.post.ts",
-    "layers/box-office/server/listeners/follow-move.ts",
     "layers/box-office/server/listeners/managed-ticket-types.ts",
     "layers/budgets/server/api/budgets/claims/[id]/items/[itemId].delete.ts",
     "layers/budgets/server/api/budgets/claims/[id]/items/[itemId]/receipts/[fileId].delete.ts",
