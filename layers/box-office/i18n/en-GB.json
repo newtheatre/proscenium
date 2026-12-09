@@ -131,6 +131,7 @@
   "box-office.email.what.cancelled": "has been cancelled",
   "box-office.email.what.moved": "has moved to a new place",
   "box-office.email.what.rescheduled": "has moved to a new time",
+  "box-office.email.what.rescheduled-and-moved": "has moved to a new time and place",
   "box-office.email.refund": "A refund of {amount} will go back the way you paid.",
   "box-office.email.cancelled.paid": "Your tickets have been cancelled.",
   "box-office.email.cancelled.reserved": "Your reservation has been cancelled, and there is nothing to pay.",
