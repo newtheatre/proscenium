@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, setClock } from '#kit'
+import { holdersOf } from '#modules/core'
 import { inContext, setModule } from '../../../../tests/integration/helpers'
 import priceLists from '../../server/contributions/core.setup-step/price-lists'
 import sellers from '../../server/contributions/core.setup-step/sellers'
@@ -25,15 +26,20 @@ const give = async (roleId: string, abilities: string[]) => {
 }
 const MONEY = ['payments.session.open', 'payments.attempt.attest']
 
-/** An account that holds the given abilities through a role, as holdersOf reads them. */
-async function account(abilities: string[]): Promise<string> {
-  const id = newId('acc')
-  await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, 'Bar volunteer', 'invite', ?, ?)").bind(id, NOW, NOW).run()
+/** A role with these abilities granted to the account, as holdersOf reads it. */
+async function grant(accountId: string, abilities: string[]): Promise<string> {
   const roleId = newId('rol')
   await env.DB.prepare("INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, 'Setup role', 0, 0, 0, 'none', ?)").bind(roleId, `role-${roleId.slice(-10)}`, NOW).run()
   await give(roleId, abilities)
-  await env.DB.prepare("INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, 'site', ?, 'acc_testgranter', ?)").bind(newId('gra'), id, roleId, NOW - 1000, NOW - 1000).run()
+  await env.DB.prepare("INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, 'site', ?, 'acc_testgranter', ?)").bind(newId('gra'), accountId, roleId, NOW - 1000, NOW - 1000).run()
   return roleId
+}
+
+/** An account that holds the given abilities through a role of its own; answers the role. */
+async function account(abilities: string[]): Promise<string> {
+  const id = newId('acc')
+  await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, 'Bar volunteer', 'invite', ?, ?)").bind(id, NOW, NOW).run()
+  return await grant(id, abilities)
 }
 
 beforeAll(async () => {
@@ -58,6 +64,9 @@ describe('the sellers step', () => {
     await give(volunteer, ['payments.session.open'])
     expect(await inContext(() => sellers.done())).toBe(false)
     await give(volunteer, ['payments.attempt.attest'])
+    // Sellers other test files left in the database take the money too, so only this file's volunteer decides.
+    const [sell, opens, attests] = await inContext(() => Promise.all(['bar.sale.sell', ...MONEY].map(a => holdersOf(a))))
+    for (const id of sell!.filter(id => !opens!.includes(id) || !attests!.includes(id))) await grant(id, MONEY)
     expect(await inContext(() => sellers.done())).toBe(true)
   })
 })
