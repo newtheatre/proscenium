@@ -31,11 +31,16 @@ export async function requestedAt(courseId: string, accountId: string | undefine
   return row?.at ?? null
 }
 
-/** Open requests by course, for the courses given; a course nobody asked for is left out. */
+// After a merge one person may hold an open request under each account, so people are counted
+// and told by their survivor (merged_into_id names the final one), never by request.
+const PERSON = 'coalesce((SELECT a.merged_into_id FROM core_accounts a WHERE a.id = r.account_id), r.account_id)'
+
+/** People with an open request, by course, for the courses given; a course nobody asked for is left out. */
 export async function requestCounts(courseIds: readonly string[]): Promise<Map<string, number>> {
   if (!courseIds.length) return new Map()
   const rows = await all<{ courseId: string, n: number }>(
-    'SELECT course_id AS courseId, count(*) AS n FROM training_course_requests WHERE answered_at IS NULL AND course_id IN (SELECT value FROM json_each(?)) GROUP BY course_id',
+    `SELECT r.course_id AS courseId, count(DISTINCT ${PERSON}) AS n FROM training_course_requests r
+      WHERE r.answered_at IS NULL AND r.course_id IN (SELECT value FROM json_each(?)) GROUP BY r.course_id`,
     JSON.stringify(courseIds),
   )
   return new Map(rows.map(r => [r.courseId, r.n]))
@@ -44,7 +49,7 @@ export async function requestCounts(courseIds: readonly string[]): Promise<Map<s
 /** Tells everyone waiting on the course that a session is planned, and answers their requests, in the publishing unit. */
 export async function answerRequests(unit: UnitView, session: { id: string, courseId: string, courseTitle: string, startsAt: number }): Promise<void> {
   const waiting = await all<{ id: string, accountId: string }>(
-    'SELECT id, account_id AS accountId FROM training_course_requests WHERE course_id = ? AND answered_at IS NULL',
+    `SELECT r.id, ${PERSON} AS accountId FROM training_course_requests r WHERE r.course_id = ? AND r.answered_at IS NULL ORDER BY r.created_at, r.id`,
     session.courseId,
   )
   if (!waiting.length) return
@@ -52,8 +57,10 @@ export async function answerRequests(unit: UnitView, session: { id: string, cour
     sql: 'UPDATE training_course_requests SET answered_at = ? WHERE id IN (SELECT value FROM json_each(?)) AND answered_at IS NULL',
     params: [nowMs(), JSON.stringify(waiting.map(w => w.id))],
   })
+  const firstEach = new Map<string, string>()
+  for (const w of waiting) if (!firstEach.has(w.accountId)) firstEach.set(w.accountId, w.id)
   await notify(unit, 'training.course-session-published', {
-    to: waiting.map(w => ({ accountId: w.accountId, dedupeKey: w.id })),
+    to: [...firstEach].map(([accountId, requestId]) => ({ accountId, dedupeKey: requestId })),
     variables: { course: session.courseTitle, when: await whenOf(session), sessionId: session.id },
     subject: ['training.session', session.id],
   })
