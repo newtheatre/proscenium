@@ -82,7 +82,7 @@ The same shape as the bar's stock locations (name, optional venue and space), wi
 | `name` | text | not null, at most 120 | internal | keep | "ETC Source Four 26°" |
 | `description` | text | markdown, at most 4,000 | internal | keep | About the thing, shown in the members' catalogue. Never about a person (rule I10) |
 | `tracking` | text | not null, one of `individual`, `counted`; fixed once the item has a loan or an inspection | internal | keep |  |
-| `quantity` | integer | not null, default 1; exactly 1 when individual, at least 1 when counted | internal | keep | Lowered only by a disposal of part of a counted item, raised by editing |
+| `quantity` | integer | not null, default 1; exactly 1 when individual, at least 1 when counted | internal | keep | Lowered by editing or by a part disposal, never below the most of it promised or out at any one time from now on (C2); raised by editing |
 | `home_location_id` | ref `inventory_locations` | not null, restrict, an active location | internal | keep |  |
 | `current_location_id` | ref `inventory_locations` | nullable, restrict | internal | keep | Set when moved away from home without a loan; null means at home |
 | `container_id` | ref `inventory_items` | nullable, restrict; an individual item, not itself in a container; never the item itself | internal | keep | One level of nesting only (rule I6) |
