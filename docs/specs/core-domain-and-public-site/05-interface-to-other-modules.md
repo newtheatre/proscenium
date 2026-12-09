@@ -154,8 +154,8 @@ An event's payload carries ids and times, never names or free text. "Internal" i
 | `core.production.updated` | A public field changes on a published production | The names of the changed fields | No |
 | `core.production.withdrawn`, `core.production.cancelled` | The move happens | The reason code | No |
 | `core.performance.scheduled` | Draft or Cancelled to Scheduled | `reinstated`: true or false | No |
-| `core.performance.rescheduled` | The time changes on a scheduled performance | Old and new start and end | No |
-| `core.performance.moved` | The venue or space changes | Old and new space | No |
+| `core.performance.rescheduled` | The time changes on a scheduled performance | Old and new start and end; `moved` when the same edit also moved it | No |
+| `core.performance.moved` | The venue or space changes | Old and new space; `rescheduled` when the same edit also changed the time | No |
 | `core.performance.capacity-changed` | The capacity changes | Old and new capacity | No |
 | `core.performance.cancelled` | The move happens | The reason code | No |
 | `core.performance.completed` | The task marks it complete | The operating day | No |

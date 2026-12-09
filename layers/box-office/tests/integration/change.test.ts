@@ -144,6 +144,30 @@ describe('a performance with bookings', () => {
     expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, { startsAt: later.startsAt + 3_600_000, endsAt: later.endsAt + 3_600_000 })).body.code).toBe('box-office.change.decision-needed')
   })
 
+  it('carries out one decision once when one edit both reschedules and moves the performance', async () => {
+    const [refunded, kept] = [await house(10), await house(10)]
+    const [one, two] = [await paid(refunded, 1), await paid(kept, 1)]
+    const edit = async (h: House) => {
+      const [p] = await rows<{ starts_at: number, ends_at: number }>('SELECT starts_at, ends_at FROM core_performances WHERE id = ?', h.performanceId)
+      const venue = await req('POST', '/api/core/venues', { name: `Elsewhere ${++guests}` })
+      return { startsAt: p!.starts_at + 3_600_000, endsAt: p!.ends_at + 3_600_000, venueId: venue.body.venueId, spaceId: venue.body.spaceId }
+    }
+    const away = await edit(refunded)
+    expect((await req('PATCH', `/api/core/performances/${refunded.performanceId}`, away)).body.code).toBe('box-office.change.decision-needed')
+    await decide(refunded, 'refund_all', 'move')
+    expect((await req('PATCH', `/api/core/performances/${refunded.performanceId}`, away)).status).toBe(200)
+    await decide(kept, 'keep', 'reschedule')
+    const moved = await req('PATCH', `/api/core/performances/${kept.performanceId}`, await edit(kept))
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+    await deliver()
+
+    expect(await state(one)).toBe('cancelled')
+    expect(await told('box-office.performance-changed', one)).toBe(0)
+    expect(await state(two)).toBe('confirmed')
+    expect(await told('box-office.performance-changed', two)).toBe(1)
+    expect(await sent('box-office.performance-changed', two)).toMatchObject({ what: say('box-office.email.what.rescheduled-and-moved'), next: say('box-office.email.change.keep') })
+  })
+
   it('asks again when a decision was made for another kind of change, and audits who decided', async () => {
     const h = await house(10)
     const bought = await paid(h, 1)
