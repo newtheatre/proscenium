@@ -5,8 +5,8 @@ import { taxRate } from '../../shared/tax'
 
 export function useFinanceWords() {
   const { t } = useT()
-  const { language } = useDates()
-  const period = (p: { startsOn: string, endsOn: string }) => periodName(p.startsOn, p.endsOn, language.value, (from, to) => t('core.dates.range', { from, to }))
+  const { language, monthYear, monthBrief, day, addDays } = useDates()
+  const period = (p: { startsOn: string, endsOn: string }) => periodName(p.startsOn, p.endsOn, { monthYear, monthBrief, day, addDays, range: (from, to) => t('core.dates.range', { from, to }) })
   const rate = (basisPoints: number) => taxRate(basisPoints, language.value)
   const kind = (k: string) => t(`finance.screens.ledger.kinds.${k}`)
   const kindInSentence = (k: string) => t(`finance.screens.ledger.kind-in-sentence.${k}`)
