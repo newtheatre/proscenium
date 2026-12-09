@@ -19,7 +19,7 @@ export interface SaleOptions {
   refused: Ref<Refused | null>
   money: (minor: number) => string
   reasonOf: (id: string) => string
-  tell: { value: (value: unknown) => void, receipt: (receipt: Receipt) => void }
+  tell: { value: (value: Record<string, unknown> | null) => void, receipt: (receipt: Receipt) => void }
 }
 
 // The question, opened by the first line that needs an age check (the product itself, or something
@@ -69,7 +69,7 @@ function useBarTillReceipt(o: SaleOptions, state: BarTillBasket, ask: (entry: nu
 
 // A bar tab being settled (BAR-25) stands in the panel instead of a basket: the till shows its lines
 // from the server's summary and takes one payment for its whole total.
-function useBarTillSettling(o: SaleOptions, sale: { clear: () => void, send: () => void, said: (value: unknown) => void }) {
+function useBarTillSettling(o: SaleOptions, sale: { clear: () => void, send: () => void, said: (value: Record<string, unknown> | null) => void }) {
   const { t } = useT()
   const settling = ref<Tab | null>(null)
   // A floating tab's receipt address (BAR-28) goes with the settle once it is a valid one.
@@ -106,13 +106,7 @@ export function useBarTillSale(o: SaleOptions) {
   const keeper = useBarTillKeep(o.menu, state, { avoid: o.avoid, refused: o.refused })
   const { prompt, ask, needsPrompt } = useBarTillPrompt(o.menu, state)
   const receipt = useBarTillReceipt(o, state, ask, undoLast)
-  // What this panel last said its sale was, so a value from elsewhere can be told from its own.
-  let lastSaid = 'null'
-  const told = (value: unknown) => value !== null && value !== undefined && typeof value === 'object' && JSON.stringify(value) !== lastSaid
-  function said(value: unknown) {
-    lastSaid = value === null ? 'null' : JSON.stringify(value)
-    o.tell.value(value)
-  }
+  const said = (value: Record<string, unknown> | null) => o.tell.value(value)
   // The basket as last sent, for "Add to tab" (BarTabCharge), which charges it instead of paying.
   const sentBasket = ref<Record<string, unknown> | null>(null)
   const tab = useBarTillSettling(o, { clear, send, said })
@@ -169,7 +163,7 @@ export function useBarTillSale(o: SaleOptions) {
     state.last.value = null
     if (entry) set(entry, entry.quantity - 1)
   }
-  return { ...state, ...tab, keeper, prompt, ask, sentBasket, told, send, set, add, clear, forgetAnswer, ...useBarTillSaleEnds(o, state, { prompt, set, send, clear, settling: tab.settling }) }
+  return { ...state, ...tab, keeper, prompt, ask, sentBasket, send, set, add, clear, forgetAnswer, ...useBarTillSaleEnds(o, state, { prompt, set, send, clear, settling: tab.settling }) }
 }
 
 export type BarTillSale = ReturnType<typeof useBarTillSale>
