@@ -62,7 +62,7 @@ The screens PM-S1 to PM-S9 in core's app, with the browser test `tests/e2e/pract
   entry's catalogue key as the Tonight hub names its tile (`server/practice/screens.ts`). A scenario
   no live entry covers goes under "Other screens", last. Each group is a region headed by the
   screen's name, with the cards' names a level below. Each card names the course and lesson that
-  open it ("Opened by Box office volunteer, lesson 3"), from the code point `core.practice-opener`
+  open it ("From Box office volunteer, lesson 3"), from the code point `core.practice-opener`
   that Training contributes; an administrator's card for a scenario no course opens names none.
 - **PM-S9** is a generated settings page: the scenarios switched off are the `core.practice.scenarios-off`
   list, not a switch on each scenario.
