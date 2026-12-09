@@ -14,6 +14,7 @@ import people from '../../server/api/spaces/bookables/[id]/people.get'
 import { sweepBookings } from '../../server/changes'
 import remindApprovers from '../../server/tasks/remind-approvers'
 import noApprover from '../../server/contributions/core.health-check/no-approver'
+import { decideAccess } from '../../../core/server/interface/access'
 import { NOV_24, at, bookable, place, purpose, ready, realDecider, withRealDeciders } from './stage'
 
 const app = server({
@@ -186,7 +187,7 @@ describe('messages (A5, A6, SP-27, SP-31)', () => {
     const a = await request(who, r.id, p, at(70), at(71))
     await deliver()
     expect((await told('spaces.request-new', a)).map(n => n.account_id)).toContain(approver)
-    expect(new Set(await linkOf('spaces.request-new', a))).toEqual(new Set([`/members/spaces/bookings/${a}`]))
+    expect(new Set(await linkOf('spaces.request-new', a))).toEqual(new Set([`/console/spaces/bookings/${a}`]))
     setClock(at(70, 30))
     await inContext(async () => {
       const unit = createUnit()
@@ -238,5 +239,12 @@ describe('who can decide (SP-13)', () => {
     const seen = await req(person(['spaces.bookable.manage']), 'GET', `/api/spaces/bookables/${r.id}/people`)
     expect(seen.status).toBe(200)
     expect(seen.body.decide.map((p: any) => p.id)).toContain(approver)
+  })
+})
+
+describe('the booking page for approvers (SP-W1)', () => {
+  it('opens in the console for someone who may decide, so an approver who is not a member is not turned away', async () => {
+    const approver = person(['spaces.booking.decide'])
+    expect(await inContext(() => decideAccess(approver, '/console/spaces/bookings/sbk_any'), approver)).toEqual({ decision: 'allow' })
   })
 })

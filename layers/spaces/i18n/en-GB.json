@@ -463,6 +463,7 @@
   "spaces.words.no-note": "The room manager left no note.",
   "spaces.abilities.booking.decide.label": "Decide room booking requests",
   "spaces.navigation.requests.label": "Booking requests",
+  "spaces.navigation.booking-page.label": "Room booking",
   "spaces.bookable.tabs.people": "People",
   "spaces.people.decide": "Who decides requests",
   "spaces.people.manage": "Who manages bookings",
