@@ -29,21 +29,22 @@ function choose(preset: number | null) {
   amount.value = preset
 }
 
-// Sends the gift to the till whenever it is complete, and nothing while it is not.
-watch([amount, fundId, email], () => {
-  const ok = !!amount.value && amount.value > 0 && emailOk.value
-  emit('update:modelValue', ok ? { amountMinor: amount.value!, fundId: fundId.value ?? null, email: email.value.trim() || null } : null)
-})
-
 // The till empties every panel after a payment: start again. A null while the gift is still
 // incomplete is only the panel's own answer coming back.
-watch(() => props.modelValue, (value) => {
-  if (value === null && amount.value && emailOk.value) {
+const { say } = useTillPanel<Gift>(props, emit, {
+  emptied: ({ byTill }) => {
+    if (!byTill) return
     amount.value = null
     other.value = false
     email.value = ''
     fundId.value = undefined
-  }
+  },
+})
+
+// Sends the gift to the till whenever it is complete, and nothing while it is not.
+watch([amount, fundId, email], () => {
+  const ok = !!amount.value && amount.value > 0 && emailOk.value
+  say(ok ? { amountMinor: amount.value!, fundId: fundId.value ?? null, email: email.value.trim() || null } : null)
 })
 </script>
 

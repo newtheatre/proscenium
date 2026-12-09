@@ -30,20 +30,21 @@ async function search() {
   }
 }
 
-function choose(fee: WaitingFee | null) {
-  chosen.value = fee
-  emit('update:modelValue', fee ? { chargeId: fee.chargeId, expectedAmountMinor: fee.amountMinor } : null)
-}
-
 // The till empties every panel after a payment: start again with nothing chosen.
-watch(() => props.modelValue, (value) => {
-  if (value === null && chosen.value) {
+const { say } = useTillPanel<{ chargeId: string, expectedAmountMinor: number }>(props, emit, {
+  emptied: ({ byTill }) => {
+    if (!byTill) return
     chosen.value = null
     fees.value = []
     searched.value = false
     query.value = ''
-  }
+  },
 })
+
+function choose(fee: WaitingFee | null) {
+  chosen.value = fee
+  say(fee ? { chargeId: fee.chargeId, expectedAmountMinor: fee.amountMinor } : null)
+}
 
 const what = (fee: WaitingFee) => fee.lengthName ? `${fee.schemeName}, ${fee.lengthName}` : fee.schemeName
 </script>
