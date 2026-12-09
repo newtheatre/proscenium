@@ -103,9 +103,9 @@ Indexes: unique (`direction`, `number`) where direction is out; unique (`party_m
 | `position` | integer | not null; unique with `invoice_id` | internal | keep |  |
 | `description` | text | 1 to 300 characters | free text | redact |  |
 | `quantity_milli` | integer | not null, 1 to 1,000,000,000 | internal | keep | Thousandths: 2.5 hours is 2500 |
-| `unit_minor` | minor units | not null, at least 0 | internal | keep |  |
+| `unit_minor` | minor units | not null, at least 0, except on a line an owner raised, which may be negative (ruling R6, 5 December 2026; `invoicing_lines_amounts`) | internal | keep |  |
 | `net_minor` | minor units | not null; equals quantity times unit, rounded half away from zero (rule I-05) | internal | keep |  |
-| `tax_code` | text | not null; a code in `finance_tax_codes`: `none` while the theatre is not VAT-registered, otherwise an active code other than `none` (rule I-06) | internal | keep |  |
+| `tax_code` | text | not null; a code in `finance_tax_codes`: `none` while the theatre is not VAT-registered, otherwise an active code other than `none`, except that a line an owner raised may carry `none` when its owner names it (rule I-06) | internal | keep |  |
 | `tax_minor` | minor units | not null, 0 when `tax_code` is none (CHECK) | internal | keep |  |
 | tax\_rate\_bp | integer | not null, default 0; 0 to 10,000 | internal | keep | The code's rate in basis points, copied when the line is saved, so 20% is 2000 (rule I-42). For a bill, tax\_minor is typed and this is only the check (rule I-43) |
 | `account_id` | ref `finance_accounts` | nullable; set when `owner_key` is null | internal | keep | An account this module may post to (rule I-07) |

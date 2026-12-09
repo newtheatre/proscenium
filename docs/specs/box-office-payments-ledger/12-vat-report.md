@@ -7,13 +7,13 @@ code, any VAT that moved with no code, and what is to pay or to reclaim. It is t
 
 ## Where the figures come from, and why
 
-**The ledger, by the day each posting happened.** Every sale, refund and fee already carries its code
+**The ledger, by the period each posting was filed in, or by date.** Every sale, refund and fee already carries its code
 and its VAT on the entry (part 3, "VAT on sales"), and the VAT itself sits on Finance's two VAT
 accounts. Reading the ledger through `taxTotals` means every module's VAT is counted, including one
 written after this report, with no module having to report its sales to Finance. A till sale or a
 ticket bought online is a cash sale: the money and the supply happen together, so its tax point is the
 day it was paid, which is the posting's `occurred_at`. That is true on both schemes, so the ledger's
-date is right for them under standard and cash accounting alike.
+date is right for them under standard and cash accounting alike. Over whole periods the report reads the ledger by the period each posting was filed in, so a late posting counts once (cross-module ruling R1, below); over any other range it counts by that date.
 
 **Which entries are sales and which are purchases.** A coded entry on an income or liability account
 is a sale (ticket money is credited to Box office's deferred ticket income, a liability, with its code),
