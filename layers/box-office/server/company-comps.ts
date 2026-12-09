@@ -13,6 +13,13 @@ import { poolsOf } from './setup'
 const MOST = 200 // not-policy: how many performances are offered at once
 const TAKEN = { code: 'box-office.comp.allowance-taken', reason: 'Someone else from your company has just used the last of its allowance for this production.', remedy: 'Ask again, and it will wait for the box office.' }
 const NOT_YOURS = { code: 'box-office.comp.not-company', reason: 'There is no such request from your company.' }
+const NOT_ON_SALE = { code: 'box-office.comp.not-on-sale', reason: 'This performance is not on sale.', remedy: 'Choose a performance that is on sale.' }
+
+/** CT8: of these performances, those whose sale is on sale now; the online on-sale time does not matter, as staff issue these. */
+async function onSale(performanceIds: readonly string[]): Promise<Set<string>> {
+  const rows = await all<{ id: string }>("SELECT performance_id AS id FROM box_office_performance_sales WHERE state = 'on_sale' AND performance_id IN (SELECT value FROM json_each(?))", JSON.stringify(performanceIds))
+  return new Set(rows.map(r => r.id))
+}
 
 /** Tickets a company holds or is waiting for on one production: asks waiting or approved, and issued ones still booked. */
 const USED = `SELECT coalesce(sum(r.quantity), 0) AS n FROM box_office_comp_requests r JOIN core_performances p ON p.id = r.performance_id
@@ -46,6 +53,7 @@ async function capLeaves(performanceId: string, quantity: number): Promise<boole
 /** CT5 to CT7: the request, issued in the same batch when the allowance and the limit allow, else waiting. */
 export async function requestForCompany(unit: UnitView, ask: CompanyAsk): Promise<{ requestId: string, issued: boolean }> {
   const actor = useContext().actor
+  if (!(await onSale([ask.performanceId])).size) refuse(NOT_ON_SALE.code, NOT_ON_SALE.reason, { status: 409, fields: { performanceId: 'invalid' }, remedy: NOT_ON_SALE.remedy })
   const { bandId, accountId } = await prepareRequest(unit, ask)
   const productionId = (await getPerformance(ask.performanceId)).productionId
   const within = !ask.needsApproval
@@ -87,7 +95,9 @@ export async function cancelForCompany(unit: UnitView, request: { companyRef: st
 export async function offersForCompany(companyRef: string) {
   const now = nowMs()
   const byProduction = new Map<string, { productionId: string, title: string, used: number, performances: { id: string, startsAt: number, label: string | null }[] }>()
-  for (const p of (await listPerformances({ from: now })).filter(x => x.state !== 'cancelled' && x.startsAt > now).slice(0, MOST)) {
+  const coming = (await listPerformances({ from: now })).filter(x => x.state !== 'cancelled' && x.startsAt > now)
+  const selling = await onSale(coming.map(p => p.id))
+  for (const p of coming.filter(x => selling.has(x.id)).slice(0, MOST)) {
     if (!(await poolsOf(p.id)).length) continue
     let entry = byProduction.get(p.productionId)
     if (!entry) {

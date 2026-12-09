@@ -133,6 +133,16 @@ describe('asking from My account (CO-49, CT5, CT8, CT9)', () => {
     expect(told.map(r => r.type_key)).toEqual(['box-office.company-comps-declined', 'box-office.company-comps-issued'])
   })
 
+  it('offers and issues only performances on sale (CT8)', async () => {
+    const draft = await house(20, { open: false })
+    const { id, contact } = await company('Preview Post')
+    await setUp(id)
+    const offers = (await req(contact, 'GET', `/api/companies/${id}/comps/asks`)).body.offers as { productionId: string }[]
+    expect(offers.map(o => o.productionId)).not.toContain(draft.productionId)
+    expect((await ask(contact, id, draft.performanceId)).body).toMatchObject({ code: 'box-office.comp.not-on-sale' })
+    expect(await rows('SELECT id FROM box_office_comp_requests WHERE performance_id = ?', draft.performanceId)).toEqual([])
+  })
+
   it('refuses a company whose arrangement has ended', async () => {
     const h = await house(20)
     const { id, contact } = await company('Stage Notes')
