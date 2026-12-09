@@ -46,7 +46,7 @@ const recordLine = computed(() => props.row.record.noShows || props.row.record.l
 
 <template>
   <RecordListItem
-    :to="`/members/spaces/bookings/${row.id}`"
+    :to="`/console/spaces/bookings/${row.id}`"
     :name="row.title"
     :description="description"
     :muted="row.own"

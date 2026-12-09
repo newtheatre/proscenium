@@ -11,7 +11,7 @@ const soonest = computed(() => onePerSeries((data.value?.requests ?? []).filter(
   id: r.id,
   title: r.title,
   detail: [dates.range(r.startsAt, r.endsAt, 'dateTime'), r.bookableName, r.urgent ? t('spaces.requests.urgent') : null].filter(Boolean).join(' · '),
-  to: `/members/spaces/bookings/${encodeURIComponent(r.id)}`,
+  to: `/console/spaces/bookings/${encodeURIComponent(r.id)}`,
 })))
 </script>
 
