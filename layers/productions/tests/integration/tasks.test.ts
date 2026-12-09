@@ -325,4 +325,28 @@ describe('UI/UX pass 3 (PD-47, PD-48, PD-50)', () => {
     expect((await req('POST', `/api/productions/${newWriting}/tasks/${rights}/tick`, { to: 'open' })).status).toBe(200)
     expect((await task(rights)).state).toBe('open')
   })
+
+  it('still applies the default template when a lead reopened the rights task before the first performance (PD-50)', async () => {
+    const changed = (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
+    await listen(followEntries, 'programme-planning.entry.accepted', { entryId: 'ppen_changed', productionId: changed, rightsStatus: 'none-needed' })
+    const rights = (await rows<{ id: string }>('SELECT id FROM productions_tasks WHERE production_id = ? AND title = \'Apply for the rights\'', changed))[0]!.id
+    expect((await req('POST', `/api/productions/${changed}/tasks/${rights}/tick`, { to: 'open' })).status).toBe(200)
+    await performance(changed, Date.UTC(2027, 5, 12, 19, 30))
+    await listen(followPerformances, 'core.performance.scheduled', { productionId: changed })
+    const made = await rows<{ title: string, state: string }>('SELECT title, state FROM productions_tasks WHERE production_id = ?', changed)
+    expect(made).toHaveLength(12)
+    expect(made.filter(x => x.title === 'Apply for the rights')).toEqual([{ title: 'Apply for the rights', state: 'open' }])
+  })
+
+  it('makes the rights tasks once when acceptance is heard twice in one batch', async () => {
+    const twice = (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
+    await inContext(async () => {
+      const unit = createUnit()
+      const accepted = { name: 'programme-planning.entry.accepted', payload: { entryId: 'ppen_twice', productionId: twice, rightsStatus: 'none-needed' } }
+      await followEntries(accepted as never, unit.view())
+      await followEntries(accepted as never, unit.view())
+      await unit.commit()
+    })
+    expect(await rows('SELECT title FROM productions_tasks WHERE production_id = ? ORDER BY sort', twice)).toEqual([{ title: 'Apply for the rights' }, { title: 'Rights secured' }])
+  })
 })
