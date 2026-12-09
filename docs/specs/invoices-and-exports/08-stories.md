@@ -362,6 +362,8 @@ Where the build differs from the parts above:
   top-up are coded `none` by default, as the company's own supply outside the theatre's VAT; every other
   line takes the usual code. So the document's net equals the settlement's figure, VAT is charged only on
   what the theatre supplies, and a `none` line never counts as a standard sale in the VAT return. A
+  deduction on a bill is the theatre's own supply: its VAT is output VAT, posted to `finance.vat-output`
+  on approval and reported under sales, never as negative input VAT (I-44). A
   document raised before the ruling keeps its one netted line, which Companies still splits back by line,
   in proportion on a part credit.
 - **Credited.** A deduction line is credited whole, alongside the lines it was taken from: a credit note

@@ -12,7 +12,7 @@ import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writ
 import { checkCoding, fulfilRequests } from './cost-coding'
 import { expenseAccounts, refuseOthersAccounts } from './expense-accounts'
 import { invoices as invoicesTable } from './db/schema'
-import { ownerEntries, refuseWithdrawn } from './owners'
+import { ownerEntries, refuseWithdrawn, vatEntries } from './owners'
 import { sameAccount } from './allocations'
 
 const BILL_FILE_SLOT = 'invoicing.bill-file'
@@ -170,7 +170,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
   for (const line of lines) {
     if (!line.ownerKey && (line.netMinor || line.taxMinor)) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
   }
-  if (bill.taxMinor) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: bill.taxMinor, forModule: 'finance' })
+  entries.push(...vatEntries('in', lines, 1))
   entries.push({ account: { key: 'invoicing.payable' }, amountMinor: -bill.totalMinor })
   const at = nowMs()
   const postingId = await postEntries(unit, {

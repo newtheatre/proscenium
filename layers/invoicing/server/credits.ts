@@ -11,7 +11,7 @@ import { assertTerm } from '#modules/core'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { lineTax } from '../shared/invoices'
 import { linesOf, writeLines, type Invoice, type Worked } from './invoices'
-import { ownerEntries } from './owners'
+import { ownerEntries, vatEntries } from './owners'
 import { defaultSeries, takeNumber } from './series'
 import { raiseAllocated, sameAccount } from './allocations'
 
@@ -150,11 +150,11 @@ export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, ov
         AND l.tax_code = o.tax_code AND l.tax_rate_bp = o.tax_rate_bp AND l.production_id IS o.production_id AND l.budget_line_id IS o.budget_line_id)))`).expect(1, lineOver)
 }
 
-/** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT, Cr Debtors. */
+/** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT (ruling R6 aside), Cr Debtors. */
 function creditEntries(worked: Worked, total: number): EntryInput[] {
   const entries: EntryInput[] = []
   for (const line of worked.lines) if (line.netMinor && !line.ownerKey) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId })
-  if (worked.taxMinor) entries.push({ account: { key: 'finance.vat-output' }, amountMinor: worked.taxMinor, forModule: 'finance' })
+  entries.push(...vatEntries('out', worked.lines, 1))
   entries.push({ account: { key: 'invoicing.receivable' }, amountMinor: -total })
   return entries
 }

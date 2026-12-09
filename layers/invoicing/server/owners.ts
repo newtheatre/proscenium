@@ -98,6 +98,17 @@ export async function ownerEntries(unit: UnitView, invoice: Pick<Invoice, 'direc
   return out
 }
 
+/**
+ * I-44 with ruling R6: the document's VAT on its own side's account, signed for the posting; an owner's
+ * deduction line is the other side's supply, so its VAT goes to the other account (a bar tab on a bill is a sale).
+ */
+export function vatEntries(direction: 'out' | 'in', lines: Pick<Line, 'taxMinor'>[], sign: 1 | -1): EntryInput[] {
+  const own = lines.reduce((n, l) => n + Math.max(0, l.taxMinor), 0)
+  const deducted = lines.reduce((n, l) => n + Math.min(0, l.taxMinor), 0)
+  const [ownKey, otherKey] = direction === 'in' ? ['finance.vat-input', 'finance.vat-output'] : ['finance.vat-output', 'finance.vat-input']
+  return ([[ownKey, own], [otherKey, deducted]] as const).filter(([, tax]) => tax).map(([key, tax]) => ({ account: { key }, amountMinor: sign * tax, forModule: 'finance' }))
+}
+
 /** I-19: a raised draft whose owner has nothing left to invoice is refused; an owner switched off is refused on posting. */
 export async function refuseWithdrawn(invoice: Pick<Invoice, 'sourceModule' | 'sourceType' | 'sourceId'>): Promise<void> {
   const owner = invoice.sourceModule ? await contributed<LineOwner>('invoicing.line-owner', invoice.sourceModule) : null
