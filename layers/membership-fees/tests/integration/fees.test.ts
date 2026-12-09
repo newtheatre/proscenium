@@ -9,7 +9,8 @@ import { addAttempt } from '../../../payments/server/answers'
 import { recordAnswer } from '../../../payments/server/services'
 import { inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { NOV_17, applicant, req } from '../../../membership/tests/integration/stage'
-import expireApplications from '../../../membership/server/tasks/expire-applications'
+import expireApplications, { expireApplication } from '../../../membership/server/tasks/expire-applications'
+import { charger } from '../../../membership/server/charge'
 import chargeResolver from '../../server/contributions/core.record-resolver/charge'
 import unpostedCharges from '../../server/contributions/core.health-check/unposted-charges'
 import { charge, fees, income, membership, paid, pay, providers, ready, treasurer } from './stage'
@@ -163,6 +164,25 @@ describe('an application that goes before it is paid', () => {
       expect(await charge(m)).toMatchObject({ state: 'void', intent_id: null })
       expect(await rows('SELECT state FROM payments_intents WHERE id = ?', intentId)).toEqual([{ state: 'cancelled' }])
     }
+  })
+
+  it('leaves an application and its charge alone when it moved on after the task read it', async () => {
+    const id = await paid()
+    const who = await applicant('Just In Time')
+    const m = (await req('POST', `/api/membership/schemes/${id}/join`, {}, who)).body.membershipId as string
+    await fees('POST', `/api/membership-fees/mine/${m}/checkout`, {}, who)
+    setClock(NOV_17 + 15 * 86_400_000)
+    // Read as due, then approved by staff before the task's own unit commits.
+    await rows("UPDATE membership_memberships SET state = 'active' WHERE id = ?", m)
+    const late = inContext(async () => {
+      const unit = createUnit()
+      await expireApplication(unit.view(), m, Date.now(), await charger())
+      await unit.commit()
+    }, { kind: 'job' } as never)
+    await expect(late).rejects.toMatchObject({ code: 'membership.application.moved' })
+    setClock(NOV_17)
+    expect((await membership(m)).state).toBe('active')
+    expect((await charge(m))?.state).toBe('open')
   })
 
   it('settles nothing when the money arrives after the application was withdrawn', async () => {
