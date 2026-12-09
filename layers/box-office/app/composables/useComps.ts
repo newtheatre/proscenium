@@ -62,7 +62,10 @@ export async function useComps() {
   const { toRefusal } = useRefusal()
   const { ticketsFor } = useCompWords()
 
+  // PROTOTYPE: ?fixture=1 shows a fixed busy week and stubs every decision.
+  const fixture = useRoute().query.fixture === '1'
   const { data, status, error, refresh } = await useAPI<CompsScreen>('/api/box-office/comps', { key: 'box-office:comps' })
+  if (fixture) data.value = compsPrototypeFixture()
 
   // Your own still waiting; withdrawn and declined fold away, yours and those you declined, once each.
   const yours = computed(() => (data.value?.mine ?? []).filter(r => r.state === 'requested' || r.state === 'approved'))
@@ -75,6 +78,7 @@ export async function useComps() {
   const busy = ref<string | null>(null)
   async function act(r: CompEntry, verb: 'approve' | 'decline' | 'withdraw') {
     if (verb !== 'approve' && !await confirm({ verb: t(`box-office.comps.${verb}.verb`), thing: ticketsFor(r), consequence: t(`box-office.comps.${verb}.consequence`), button: t(`box-office.comps.${verb}.button`) })) return
+    if (fixture) return void toast.add({ title: `Prototype: would ${verb} ${ticketsFor(r)}`, color: 'info' })
     busy.value = r.id
     try {
       await $api(`/api/box-office/comps/${encodeURIComponent(r.id)}/${verb}`, { method: 'POST', body: {} })

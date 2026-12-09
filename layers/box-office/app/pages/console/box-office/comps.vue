@@ -2,7 +2,21 @@
      your own requests, and every comp given that you may see, including tickets made free on a
      booking at the desk. Approving issues the tickets at once; nobody decides their own request. -->
 <script setup lang="ts">
+import PrototypeSwitcher from '../../../components/prototype/PrototypeSwitcher.vue'
+import CompsByPerformance from '../../../components/prototype/CompsByPerformance.vue'
+import CompsOneList from '../../../components/prototype/CompsOneList.vue'
+import CompsQueueDetail from '../../../components/prototype/CompsQueueDetail.vue'
+
 definePageMeta({ layout: 'console' })
+// PROTOTYPE: four layouts of this page on ?variant=A..D, A being today's. Spike branch only.
+const VARIANTS = [{ key: 'A', name: 'Today: sections' }, { key: 'B', name: 'By performance' }, { key: 'C', name: 'One list' }, { key: 'D', name: 'Queue and detail' }]
+const route = useRoute()
+const variant = computed(() => (route.query.variant as string | undefined) ?? 'A')
+const preset = ref<string>()
+function askFor(performanceId?: string) {
+  preset.value = performanceId
+  asking.value = true
+}
 
 const { t } = useT()
 const { data, status, error, refresh, yours, closed, busy, act } = await useComps()
@@ -29,7 +43,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
       <UButton
         icon="i-lucide-gift"
         :label="t(`box-office.comps.ask.title${direct ? '-direct' : ''}`)"
-        @click="asking = true"
+        @click="askFor()"
       />
     </template>
     <DataBoundary
@@ -44,6 +58,31 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
           :title="t('box-office.comps.empty.title')"
           :description="t(`box-office.comps.ask.empty-description${direct ? '-direct' : ''}`)"
           icon="i-lucide-gift"
+        />
+        <CompsByPerformance
+          v-else-if="variant === 'B'"
+          :data="d"
+          :yours="yours"
+          :closed="closed"
+          :busy="busy"
+          @act="act"
+          @ask="askFor"
+        />
+        <CompsOneList
+          v-else-if="variant === 'C'"
+          :data="d"
+          :yours="yours"
+          :closed="closed"
+          :busy="busy"
+          @act="act"
+        />
+        <CompsQueueDetail
+          v-else-if="variant === 'D'"
+          :data="d"
+          :yours="yours"
+          :closed="closed"
+          :busy="busy"
+          @act="act"
         />
         <div
           v-else
@@ -160,7 +199,9 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
       v-model:open="asking"
       :performances="data.performances"
       :direct="direct"
+      :preset="preset"
       @changed="refresh()"
     />
+    <PrototypeSwitcher :variants="VARIANTS" />
   </PageFrame>
 </template>
