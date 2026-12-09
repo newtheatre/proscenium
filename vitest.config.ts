@@ -27,7 +27,8 @@ export default defineConfig({
       provider: 'istanbul',
       include: ['layers/**/*.ts'],
       exclude: ['**/tests/**', '**/*.d.ts'],
-      reporter: ['text-summary', 'json-summary'],
+      // json: tests/audit/reach.ts reads which handlers ran.
+      reporter: ['text-summary', 'json-summary', 'json'],
       thresholds: { lines: 85, functions: 81, branches: 70 }, // not-policy: the coverage measured on 24 November 2026
     },
     projects: [

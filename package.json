@@ -20,6 +20,7 @@
     "check:changed": "bun scripts/check-changed.ts",
     "lint": "eslint . --pass-on-unpruned-suppressions",
     "lint:prune": "eslint . --prune-suppressions",
+    "audit:reach": "bun tests/audit/reach.ts",
     "metrics": "bun scripts/metrics.ts",
     "typecheck": "nuxt typecheck && vue-tsc --noEmit -p tests/types/tsconfig.json",
     "test": "vitest run",
