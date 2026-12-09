@@ -1,10 +1,11 @@
 // The bar's optional steps on "Get your theatre ready" (BAR-05): price lists of its own besides Standard,
 // and sellers who may also take the money (07-settings-and-abilities).
 import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createUnit, newId, setClock } from '#kit'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createUnit, newId, setAccessProvider, setClock } from '#kit'
 import { holdersOf } from '#modules/core'
-import { inContext, setModule } from '../../../../tests/integration/helpers'
+import { inContext, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { kitGrantsOf } from '../../../core/server/identity/grants'
 import priceLists from '../../server/contributions/core.setup-step/price-lists'
 import sellers from '../../server/contributions/core.setup-step/sellers'
 import standardListener from '../../server/listeners/standard-price-list'
@@ -45,7 +46,10 @@ async function account(abilities: string[]): Promise<string> {
 beforeAll(async () => {
   setClock(NOW)
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
+  // holdersOf asks for an account's grants with no grants on the actor, so they are read from the roles granted.
+  setAccessProvider({ ...testAccess, grants: async actor => actor.grants?.length ? actor.grants : actor.accountId ? await kitGrantsOf(actor.accountId) : [] })
 })
+afterAll(() => setAccessProvider(testAccess))
 
 describe('the price lists step', () => {
   it('is not done by the Standard list the bar makes for itself, and is done by a list the theatre adds', async () => {
