@@ -2,6 +2,7 @@
 // companies.comps.manage give a company an allowance and an end date, and are told when one ends soon.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { addDays } from '#kit/clock'
 import type { Actor } from '#kit'
 import { listTerms } from '#modules/core'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
@@ -102,5 +103,14 @@ describe('arrangements ending soon (CT10)', () => {
     expect(await inContext(() => endingCount.value(admin))).toBe(listed.length)
     expect(await inContext(() => endingCount.value(viewer))).toBe(0)
     expect((await req(viewer, 'GET', '/api/companies/comps/ending')).status).toBe(403)
+    // The window's last day is in it, the next is not (30 days by default).
+    const today = new Date(NOW).toISOString().slice(0, 10)
+    const last = await company('Last Day Listings')
+    await setUp(last, { endsOn: addDays(today, 30) })
+    const after = await company('Day After Digest')
+    await setUp(after, { endsOn: addDays(today, 31) })
+    const edge = ((await req(admin, 'GET', '/api/companies/comps/ending')).body.ending as { companyId: string }[]).map(r => r.companyId)
+    expect(edge).toContain(last)
+    expect(edge).not.toContain(after)
   })
 })
