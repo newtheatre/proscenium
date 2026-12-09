@@ -2,6 +2,11 @@
 
 Where the build departs from, or is narrower than, parts 1 to 10. The build is the reference from here on.
 
+## Setup steps (BAR-05, corrected 9 December 2026)
+
+- **Set up price lists** is done once the bar has an active price list besides Standard (`system_key IS NULL`). The Standard list is made when the bar is switched on, so it no longer ticks the step.
+- **Sellers** is done once someone besides the Owner may sell (`bar.sale.sell`) and everyone who may sell also holds Payments' `payments.session.open` and `payments.attempt.attest` (part 7). The step does not yet say who lacks them: the `core.setup-step` contract has no line for a detail, only done or not.
+
 ## Bar tabs: floating tabs and "Add to tab" (BAR-24, 30 November 2026)
 
 - **A sale on a tab is stored as `awaiting_payment` with its `tab_id` and no intent.** Part 2 gives `bar_sales` a new state, `on_tab`. Adding a value to the state's CHECK makes Drizzle Kit rebuild `bar_sales`, and D1 cannot rebuild it: the old table's rows are still referred to by `bar_sale_lines` and `bar_age_checks`, and the rename fails while `bar_sale_lines`' triggers name the dropped table. So "on a tab" is `state = 'awaiting_payment' AND tab_id IS NOT NULL`. A payment in hand always has an intent and never a tab, so the two cannot be confused. Bar sales screens and their filter show it as "On a tab" (`on_tab`); closing an opening waits only for sales awaiting a payment of their own.
