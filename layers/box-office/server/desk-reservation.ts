@@ -14,7 +14,7 @@ import { newReference } from './codes'
 import { confirmOrder } from './confirm'
 import { reserveBasket } from './reservations'
 import { cancellations, orderLines } from './db/schema'
-import { liveLines, ORDER, type OrderRow } from './orders'
+import { liveLines, ORDER, sayMoney, type OrderRow } from './orders'
 import { pricesFor } from './prices'
 import { moveTicketSavings, releaseTicketSavings } from './promotions'
 import { dropFee, feeMinorOf } from './fees'
@@ -44,8 +44,7 @@ export async function prepareDeskReservation(unit: UnitView, input: { sale: unkn
   const priced = await priceAtTill(() => deskItems({ input: input.sale }), input.pricing)
   const plan = await deskSale(sale, at, priced ?? undefined)
   if (plan.totalMinor !== input.expectedTotalMinor) {
-    const say = (minor: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: plan.currency }).format(minor / 100) // not-policy: minor units to units
-    refuse('box-office.order.total-changed', `The reservation comes to ${say(plan.totalMinor)}, not the ${say(input.expectedTotalMinor)} shown.`, { status: 409, remedy: 'Check what is in the sale and reserve again.' })
+    refuse('box-office.order.total-changed', `The reservation comes to ${await sayMoney(plan.totalMinor, plan.currency)}, not the ${await sayMoney(input.expectedTotalMinor, plan.currency)} shown.`, { status: 409, remedy: 'Check what is in the sale and reserve again.' })
   }
   let accountId: string
   let madeWith: { address: string } | null = null
