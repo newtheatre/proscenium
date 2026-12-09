@@ -142,6 +142,8 @@ describe('settings', () => {
   })
   it('format a quotable value for a page', () => {
     expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'GBP' })).toBe('£1.50')
+    // Each currency has its own minor digits: yen has none, so 150 is ¥150, not ¥2 (S-CORE-1).
+    expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'JPY' })).toMatch(/¥150$/)
   })
   it('refuse a default outside the limits', () => {
     expect(() => defineSettings('x', { 'a.b': setting.integer({ default: 99, min: 1, max: 10, unit: 'x.u', change: 'x.settings.manage' }) })).toThrow(DeclarationError)

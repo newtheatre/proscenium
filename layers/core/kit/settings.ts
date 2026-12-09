@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { DeclarationError } from './refusal'
 import { DURATION_UNITS, formatDuration, isDuration, parseDuration, type DurationUnit } from './duration'
 import { catalogueValues, isCatalogue, type Catalogue } from './catalogues'
+import { dayInWords, minorFormatter } from './formats'
 
 export type Audience = 'public' | 'signed-in' | 'staff'
 
@@ -283,13 +284,13 @@ export function formatSetting(entry: SettingEntry, value: unknown, options: { un
   switch (entry.kind) {
     case 'boolean': return value ? 'yes' : 'no'
     case 'duration': return formatDuration(value as number)
-    case 'money': return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((value as number) / 100) // not-policy: minor units per pound
+    case 'money': return minorFormatter(currency)(value as number)
     case 'integer': return unitLabel ? `${value} ${unitLabel}` : String(value)
     case 'time': {
       const [h, m] = (value as string).split(':').map(Number) as [number, number]
       return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` // not-policy: a twelve-hour clock
     }
-    case 'date': return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value as string}T00:00:00Z`))
+    case 'date': return dayInWords(value as string)
     case 'list': return (value as string[]).join(', ')
     case 'rate': {
       const { count, per } = value as Rate
