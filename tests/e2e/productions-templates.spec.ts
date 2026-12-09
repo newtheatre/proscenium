@@ -43,6 +43,6 @@ test('makes a template and renames it', async ({ page }) => {
   await noViolations(page)
   await rename.getByLabel('Name').fill(`Studio drama ${stamp}`)
   await rename.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText(`Renamed Studio drama ${stamp}`)).toBeVisible()
+  await expect(page.getByText(`Renamed Studio drama ${stamp}`, { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: `Studio drama ${stamp}` })).toBeVisible()
 })
