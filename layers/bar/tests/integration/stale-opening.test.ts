@@ -77,4 +77,24 @@ describe('a tab left open past its show night (ruling 14)', () => {
     ])
     setClock(FRIDAY)
   })
+
+  it('opens and adds to a tab at the first sale of the night once last night\'s only tab is written off', async () => {
+    const outlet = await commit(async unit => addOutlet(unit.view(), { name: 'Stale studio bar', kind: 'bar' }))
+    const left = (await send('/api/bar/tabs', { outletId: outlet, name: 'Studio company', basket: { outletId: outlet, clientKey: newId('key'), lines: [{ variantId: s.crisps, quantity: 1 }], expectedTotalMinor: 150 } })).body.id
+    const friday = await openingOf(left)
+
+    setClock(FRIDAY + DAY)
+    expect((await send(`/api/bar/tabs/${left}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 150 }, manager)).status).toBe(200)
+    const opened = await send('/api/bar/tabs', { outletId: outlet, name: 'Studio regular', basket: { outletId: outlet, clientKey: newId('key'), lines: [{ variantId: s.crisps, quantity: 2 }], expectedTotalMinor: 300 } })
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200)
+    expect(opened.body).toMatchObject({ totalMinor: 300 })
+    const saturday = await openingOf(opened.body.id)
+    expect(await rows('SELECT opening_id FROM bar_sales WHERE tab_id = ?', opened.body.id)).toEqual([{ opening_id: saturday }])
+    expect(await rows('SELECT state, operating_day FROM bar_openings WHERE outlet_id = ? ORDER BY operating_day', outlet)).toEqual([
+      { state: 'closed', operating_day: '2026-11-27' },
+      { state: 'open', operating_day: '2026-11-28' },
+    ])
+    expect(friday).not.toBe(saturday)
+    setClock(FRIDAY)
+  })
 })
