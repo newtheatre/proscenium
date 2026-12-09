@@ -41,7 +41,7 @@ Named exports of `layers/core/server/services.ts`, imported as `#modules/core`. 
 | `getPerformance(id)` | One performance with its production, venue, space and capacity. |
 | `listPerformances({ productionId, from, to, state, spaceId })` | Performances in a window, in time order. |
 | `listPerformancesOnDay(operatingDay)` | Everything on one operating day. Front of house uses it for "tonight". |
-| `currentProduction(today)` | The production playing now: the one with the next scheduled show night from `today` on, else the last one. Reports opens a production's report on it. |
+| `currentProduction(today)` | The production playing now: the one with the next show night from `today` on that is not a draft or cancelled (scheduled, or already completed tonight), else the last such one. Reports opens a production's report on it. |
 | `performanceSummaries(ids)`, `productionNames(ids)` | Many performances (with their production's title and address and their place) or many productions' titles, each in one read whatever the number of ids. For a list that shows one row per order or performance, instead of `getPerformance` or `getProduction` per row. |
 | `capacityOf(performanceId)` | The house capacity of one performance: its own if set, else its space's, else uncapped. |
 | `spaceCapacity(spaceId)` | The space's own capacity, or uncapped. Box office compares a seating plan or a pool against it. |

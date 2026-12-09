@@ -172,6 +172,24 @@ The answer to question 4 adds one table, `training_videos` (prefix `tvid`, realm
 
 **`training_course_versions`** gains `duration_minutes` (integer, nullable): about how long the course takes, for learners to plan by. It is set with the steps of the version in preparation, 1 to 6,000 (checked by the route, since a check constraint would rebuild the table), and copied to the next version when one is started.
 
+## Notes for trainers and courses to take first, added 5 December 2026
+
+**`training_courses`** gains `trainer_notes`, and a new table `training_course_first` holds the courses worth holding before a course. Both are operational and carry no subject, so neither is touched by a person's erasure or merge.
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `training_courses.trainer_notes` | text | nullable; Markdown, at most 20,000 characters (checked by the route, since a check constraint would rebuild the table) | internal | keep | How to run the course, written by staff: free text, but about the course and not a person. Internal: shown to the course's managers and the people who run its sessions or sign off its steps, never to learners. Not versioned with the steps |
+
+**`training_course_first`** (no id prefix): the courses a course advises taking first, up to ten, in order. Realm operational; subject none; no retention; not append-only. Advice only: nothing is refused for want of them.
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `course_id` | ref `training_courses` | not null; primary key with `first_course_id` | internal | keep | The course that gives the advice |
+| `first_course_id` | ref `training_courses` | not null; indexed; check: not the same as `course_id` | internal | keep | The course to take first |
+| `position` | integer | not null; check: 1 to 10 | internal | keep | The order shown |
+
+Neither needs an erasure, download or merge handler: there is no personal data in either.
+
 ## Rules the schema enforces, added
 
 | Rule | How |

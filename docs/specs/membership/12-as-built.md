@@ -52,3 +52,7 @@ Approved by Matt on 6 December 2026 (decisions 22 to 25).
 - **`::membership-schemes`** keeps a solid Join or Apply on a content page; My membership's are outline.
 - **Applications waiting** have their own view, `/console/membership/waiting` (`MembershipWaiting`, every application, oldest first, and "Nothing is waiting" when empty). Members shows "3 waiting" in its header while any wait, and no longer draws the queue above its rows. The console home card and the old `/console/membership/applications` address lead to the view. There is still no sidebar entry: the count stays beside Members.
 - **A scheme's page** puts Details first while the scheme is a draft and last once it has opened.
+
+### Setup steps (MEM-45), 9 December 2026
+
+Membership has two steps on the setup checklist. "Open the first membership scheme" is required and done once a scheme is open (`state = 'open'`). "Choose how members are verified" is optional and done once any verification list exists, whatever the schemes use: a theatre whose schemes verify by staff check or by nothing has no list, so the step stays to do for ever. Nothing is blocked, because it is optional. Its name promises more than its rule checks; either the rule should widen to every open scheme having a verifier or the step should be renamed for the list (open question for Matt). Membership fees adds its own step (a price exists, optional).

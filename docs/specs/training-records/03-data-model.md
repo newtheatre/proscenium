@@ -73,11 +73,12 @@ All ids are time-sorted. Nothing in Training grants access by being known, so no
 | `title` | text | not null, at most 120 | internal | keep |  |
 | `slug` | text | not null, unique | internal | keep | Used in addresses |
 | `summary` | text | at most 500 | internal | keep | Shown in the catalogue |
-| `category_term_id` | ref `core_terms` | nullable | internal | keep | Meant for a vocabulary of course categories, which is not declared yet; stored as sent |
+| `category_term_id` | ref `core_terms` | nullable | internal | keep | The course's category, a live term of the vocabulary `training.course-category`, which the write checks and K1, K2 and M2 offer |
 | `delivery` | text | one of `in-person`, `online`, `on-the-job`, `external` | internal | keep | A label for filtering. The steps decide what is actually needed |
 | `expires` | boolean | not null | internal | keep | False for a course whose training record never lapses |
 | `valid_for` | integer | seconds; not null when `expires` | internal | keep | Defaults from `training.records.default-valid-for` |
 | `self_sign_up` | boolean | not null, default true | internal | keep | False where places are given by staff only |
+| `trainer_notes` | text | nullable; Markdown, at most 20,000 characters (checked by the route, since a check constraint would rebuild the table) | internal | keep | Free text written by staff, for trainers and managers only, never shown to learners. See Training part 3, "Notes for trainers and courses to take first" |
 | `status` | text | one of `unpublished`, `live`, `retired` | internal | keep | Part 3 |
 | `live_version_id` | ref `training_course_versions` | nullable | internal | keep | Null until first published |
 | `created_by` | account, actor | not null | internal | keep | On merge: alias, as every actor column is |
