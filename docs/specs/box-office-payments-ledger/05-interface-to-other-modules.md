@@ -26,6 +26,10 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `balances(filter)` | read | Totals by account, period, production or performance. The only way another module reads the ledger |
 | `performanceBalances(filter, performances)` | read | The same totals by account and performance, for the performances a subquery selects, in one read, with when each last moved |
 | `isPeriodOpen(date)` | read | For screens that warn before a late posting |
+| `splitVatGiven(entries, side, given)` | read | Splits VAT-inclusive entries at VAT already worked out, keyed by tax code: each code's tax shared across its entries by amount, the rest on the largest. Payments uses it for a refund, so it reverses its sale's own VAT (ruling R2) |
+| `settlementsIn(range, account, purpose)` | read | Debits less credits on one of a module's accounts, posting by posting, for postings with the purpose: what dates a payment under cash accounting by its posting (ruling R8). Budgets reads a claim's input VAT this way |
+| `ledgerRangeOf(from, to)` | read | The range an export or VAT return reads: over whole periods, by the period each posting was filed in, so a posting dated into a closed period goes out once, in the next (ruling R1) |
+| `filedWithinSql(dateSql, atSql)` | read | SQL true when a fact was filed in one of the whole periods in the range, repeating the posting's choice of period, for a module that gives its own VAT figures (ruling R1) |
 | `accountsOf(module, kind?)`, `incomeSources()`, `accountCodes(ids)` | read | Accounts given to a module; the system-keyed income accounts a budget line may read; account codes by id. Other modules read no `finance_` table |
 
 ### `#modules/payments`
