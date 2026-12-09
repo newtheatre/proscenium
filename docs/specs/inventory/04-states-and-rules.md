@@ -141,7 +141,7 @@ A pass sets the next date; a fail takes the item out and opens a fault in the sa
 
 - **D1. A proposed item stays put but stops going out.** It keeps its state, and C4 refuses new promises.
 - **D2. A second person approves.** The proposer may not approve (`owner: 'refuses'`; the Owner role is exempt). Where the item's replacement value is at or below `inventory.disposals.approve-above` and that setting is above nought, the proposer may mark it done without approval.
-- **D3. Done is final, and tidies up.** The item becomes Disposed (or a counted item's quantity falls, Disposed at nought). In the same unit its future promised lines are cancelled with reason `item-withdrawn` and each loan's department told, it leaves its container, its dues stop applying, and `inventory.item.withdrawn` is announced.
+- **D3. Done is final, and tidies up.** The item becomes Disposed (or a counted item's quantity falls, Disposed at nought). In the same unit its future promised lines are cancelled with reason `item-withdrawn` and each loan's department told, it leaves its container, its dues stop applying, and `inventory.item.withdrawn` is announced. When part of a counted item goes, any other open disposal of it (one is allowed a method) larger than what is left is cut to what is left, its value in proportion, in the same unit, so it can still be done (9 December 2026).
 - **D4. No undo.** A disposal done in error is put right by adding the item again; the history of the old one stays.
 - **D5. Recipients are organisations.** "Donated to Leamington Youth Theatre"; a private buyer is "Private sale".
 

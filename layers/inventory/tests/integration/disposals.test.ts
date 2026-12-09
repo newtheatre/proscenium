@@ -153,6 +153,22 @@ describe('done (INV-39; D3, D4)', () => {
     expect(await itemOf(chairs)).toMatchObject({ state: 'active', quantity: 8 })
   })
 
+  it('a part done first cuts another open disposal to what is left, so it can still be done (IN-W1)', async () => {
+    const s = await shelf()
+    const chairs = await item(s, { quantity: 10 })
+    await rows('UPDATE inventory_items SET replacement_value = 1000 WHERE id = ?', chairs)
+    const scrap = ok(await propose(chairs, { quantity: 10, method: 'recycled' })).disposalId
+    const loss = newId('kdis')
+    await rows('INSERT INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at) VALUES (?, ?, 4, \'proposed\', \'lost\', 400, ?, 0, 0)', loss, chairs, lead.accountId)
+    ok(await decide(loss, 'approved'))
+    ok(await done(loss))
+    expect(await itemOf(chairs)).toMatchObject({ state: 'active', quantity: 6 })
+    expect(await rows('SELECT quantity, value_at_disposal AS value, state FROM inventory_disposals WHERE id = ?', scrap)).toEqual([{ quantity: 6, value: 600, state: 'proposed' }])
+    ok(await decide(scrap, 'approved'))
+    ok(await done(scrap))
+    expect(await itemOf(chairs)).toMatchObject({ state: 'disposed', quantity: 0 })
+  })
+
   it('refuses while the item is out on a loan', async () => {
     const s = await shelf()
     const lamp = await item(s)
