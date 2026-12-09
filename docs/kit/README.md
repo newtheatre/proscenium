@@ -861,6 +861,9 @@ duration setting, held in seconds, into milliseconds.
 `addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
 calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
 reach the next day.
+The pure formatters underneath, which read no setting, are in `#kit/formats`: `dayInWords(date)`
+("14 March 2027", in British English) and `minorFormatter(currency, language?)`. Kit code that
+cannot import the settings store, such as `formatSetting` in `#kit/settings`, uses these.
 
 ## The interface
 
