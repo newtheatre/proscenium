@@ -954,6 +954,16 @@ since 29 November 2026, so every change the tests run is audited. The run's summ
 source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
 run that does not see it means it can come off.
 
+The ratchet judges only what the tests run, so CI also lists what they never reach. After the shards'
+reports merge, `bun run audit:reach` reads the merged coverage (`coverage/coverage-final.json`) and
+finds every changing route (POST, PUT, PATCH, DELETE), job, listener and task whose handler (the
+function its file hands to `defineRoute`, `defineJob` and the rest) ran no statement. A route stopped
+by its ability check before its handler counts as not reached. Each one must be listed under
+`unreached` in `audit-baseline.json`; a new one fails CI naming itself (add an integration test that
+runs it), and a listed one a test now reaches fails until it is taken off. `AUDIT_BASELINE=write bun
+run audit:reach` rewrites the list after a coverage run. `bun run metrics` counts it as "Changing
+sources no test reaches".
+
 ## Measurements still owed
 
 - **Building a large set in the Worker.** Rule U9's limits were measured on 2026-11-16 on a

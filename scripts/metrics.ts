@@ -103,12 +103,17 @@ async function measure(): Promise<Record<string, Metric>> {
     typeCoverageApp: { value: await typeCoverage('app'), better: 'higher', label: 'Type coverage, app .ts (strict)', unit: '%' },
     ignoreComments: { value: await ignoreComments(), better: 'lower', label: 'ts-ignore and eslint-disable comments' },
     auditGaps: { value: auditGaps(), better: 'lower', label: 'Actions with no audit entry (audit-baseline.json)' },
+    auditUnreached: { value: auditUnreached(), better: 'lower', label: 'Changing sources no test reaches (audit-baseline.json)' },
   }
 }
 
 function auditGaps(): number {
   const baseline = JSON.parse(readFileSync('audit-baseline.json', 'utf8')) as { bare: string[], quiet?: string[] }
   return baseline.bare.length + (baseline.quiet?.length ?? 0)
+}
+
+function auditUnreached(): number {
+  return ((JSON.parse(readFileSync('audit-baseline.json', 'utf8')) as { unreached?: string[] }).unreached ?? []).length
 }
 
 // Size grows with features, so the Worker may grow by this share in one change before it fails.

@@ -89,6 +89,8 @@ jobs:
           merge-multiple: true
       # Coverage may not fall below the thresholds in vitest.config.ts.
       - run: bunx vitest run --merge-reports --coverage
+      # The audit ratchet judges only what tests run; changing sources no test reaches may only fall.
+      - run: bun run audit:reach
 
   build:
     name: Build
