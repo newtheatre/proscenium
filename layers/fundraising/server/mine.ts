@@ -33,10 +33,15 @@ export async function myGiving(actor: Actor) {
 const UNCOVERED = `FROM fundraising_donations d WHERE d.state = 'received' AND d.gift_aid = 'ineligible' AND d.gift_aid_reason = 'no-declaration'
   AND d.received_on >= ?2 AND ${mine('d', 1)}`
 
+// FR-23a: an enduring declaration of the donor's, under any of their merged accounts, not yet ended on ?2.
+const IN_FORCE = `SELECT 1 FROM fundraising_declarations x LEFT JOIN fundraising_declaration_ends e ON e.declaration_id = x.id
+  WHERE x.kind = 'enduring' AND (e.ends_on IS NULL OR e.ends_on > ?2) AND ${mine('x', 1)}`
+const inForce = async (accountId: string) => !!await first(IN_FORCE, accountId, await today())
+
 /** FR-23a: the wording to offer and how many gifts it would cover, or null when there is nothing to declare for. */
 async function declarationOffer(accountId: string): Promise<{ offer: GiftAidOffer, gifts: number } | null> {
   const offer = await giftAidOffer()
-  if (!offer) return null
+  if (!offer || await inForce(accountId)) return null
   const row = await first<{ n: number }>(`SELECT count(*) AS n ${UNCOVERED}`, accountId, pastFourYears(await today()))
   return row?.n ? { offer, gifts: row.n } : null
 }
@@ -47,6 +52,7 @@ async function declarationOffer(accountId: string): Promise<{ offer: GiftAidOffe
  */
 export async function declareMine(unit: UnitView, actor: Actor, fields: DeclarationFields): Promise<void> {
   if (fields.scope !== 'enduring') refuse('fundraising.gift-aid.enduring-only', 'From Your giving a declaration covers your past and future gifts.', { status: 422, fields: { scope: 'fundraising.gift-aid.enduring-only' } }) // not-policy: HTTP status
+  if (actor.accountId && await inForce(actor.accountId)) refuse('fundraising.gift-aid.in-force', 'Your Gift Aid declaration already covers your gifts.', { status: 409 }) // not-policy: HTTP status
   const gift = actor.accountId
     ? await first<GiftForGiftAid>(`SELECT d.id, d.account_id, d.contact_email, d.received_on, (d.company_id IS NOT NULL OR d.organisation_name IS NOT NULL) AS organisation, d.has_benefit, d.gift_aid, d.gift_aid_reason, d.amount_minor, d.currency
         ${UNCOVERED} ORDER BY d.received_on DESC, d.created_at DESC LIMIT 1`, actor.accountId, pastFourYears(await today()))
