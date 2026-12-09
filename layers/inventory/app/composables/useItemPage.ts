@@ -16,7 +16,7 @@ export function useItemPage(page: Ref<ItemPage | null | undefined>) {
     return { label: t('inventory.item.now-at'), value: i.onLoan ? t('inventory.item.out-on-loan') : i.location }
   }
   const lending = (p: ItemPage) => p.loan
-    ? { label: t('inventory.item.due-back'), value: p.loan.dueBackAt < Date.now() ? t('inventory.item.overdue', { date: day(p.loan.dueBackOn) }) : day(p.loan.dueBackOn) }
+    ? { label: t('inventory.item.due-back'), value: p.loan.overdue ? t('inventory.item.overdue', { date: day(p.loan.dueBackOn) }) : day(p.loan.dueBackOn) }
     : { label: t('inventory.item.loan'), value: t(p.item.onLoan ? 'inventory.item.on-loan' : p.item.lendable ? 'inventory.item.lendable' : 'inventory.item.not-lendable') }
   const summary = computed(() => {
     const p = page.value
