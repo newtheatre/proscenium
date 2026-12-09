@@ -113,4 +113,9 @@ export async function moveTicketSavings(unit: UnitView, orderId: string, lines: 
   return new Map(Object.entries(await moveSavings(unit, moves)))
 }
 
+/** Gives back the uses of ticket savings that no longer come off (a ticket retyped at its new list price). */
+export async function releaseTicketSavings(unit: UnitView, orderId: string, redemptionIds: readonly string[]): Promise<void> {
+  if (redemptionIds.length) await redeemSale(unit, { items: [], applied: [], savings: [], stale: [...redemptionIds] }, { kind: TICKET_KIND, saleRef: orderId, refs: {} })
+}
+
 export { describeSavings }
