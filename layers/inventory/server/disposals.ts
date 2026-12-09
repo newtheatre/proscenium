@@ -99,7 +99,14 @@ export async function finishDisposal(unit: UnitView, actor: Actor, disposalId: s
       state = ${whole ? 'disposed' : sql`state`}, out_of_service_reason = ${whole ? null : sql`out_of_service_reason`}, container_id = ${whole ? null : sql`container_id`}, updated_at = ${at}
     WHERE id = ${d.item_id} AND state <> 'disposed' AND quantity >= ${d.quantity}`)
     .expect(1, { code: 'inventory.item.moved', reason: 'Something else has just changed this item.', remedy: 'Look at the item again.' })
-  if (!whole) unit.add(sql`UPDATE inventory_items SET updated_at = updated_at WHERE id = ${d.item_id} AND quantity >= ${peakHeldSql(d.item_id, at)}`).expect(1, BELOW_HELD)
+  if (!whole) {
+    unit.add(sql`UPDATE inventory_items SET updated_at = updated_at WHERE id = ${d.item_id} AND quantity >= ${peakHeldSql(d.item_id, at)}`).expect(1, BELOW_HELD)
+    // Another open disposal (one a method) is cut to what is left, its value in proportion, so it can still be done.
+    const left = sql`(SELECT quantity FROM inventory_items WHERE id = ${d.item_id})`
+    unit.add(sql`UPDATE inventory_disposals SET quantity = ${left}, updated_at = ${at},
+        value_at_disposal = CASE WHEN value_at_disposal IS NULL THEN NULL ELSE CAST(round(CAST(value_at_disposal AS REAL) * ${left} / quantity) AS INTEGER) END
+      WHERE item_id = ${d.item_id} AND id <> ${disposalId} AND state IN ('proposed', 'approved') AND quantity > ${left}`)
+  }
   itemEvent(unit, { itemId: d.item_id, kind: 'disposed', reason: whole ? d.method : 'part', actorId })
   if (whole) {
     // Another disposal still open for the item, such as a loss recorded meanwhile, has nothing left to dispose of.

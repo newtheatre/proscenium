@@ -54,7 +54,7 @@ Matt chose these for the first release on 24 November (question 6). A person may
 
 **R5, lapsing.** At the end of the due date, asked becomes lapsed. A lapsed person may still answer. The organiser sees who answered, who lapsed and who was withdrawn.
 
-**R6, withdrawing.** The organiser may withdraw a person; a person who leaves every chosen group is withdrawn by the daily task.
+**R6, withdrawing.** The organiser may withdraw a person; a person who leaves every chosen group is withdrawn by the daily task, and is asked again, and told, once back in a chosen group; a withdrawal by the organiser stays.
 
 **R7, closing.** A request closes by hand, by its module (`closeRequest(sourceRef)`) or at the end of its last date. Closing stops reminders only. Entry is never locked (agreed with Rehearsals, replacing its old F1 lock).
 

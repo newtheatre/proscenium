@@ -127,6 +127,21 @@ describe('a reservation with a promotion', () => {
     // Its one use is taken, so a second reservation cannot have it.
     expect((await reserve({ sale: sale(on, 1), expectedTotalMinor: total, email: 'coded2@example.org', pricing })).body.code).toBe('promotions.code.used-up')
   })
+
+  it('gives a code\'s use back when a ticket\'s type is changed, as the saving no longer comes off', async () => {
+    const on = await house(30)
+    const code = `RETYPE${on.performanceId.slice(-6).toUpperCase()}`
+    await offer({ name: code, label: code, trigger: 'code', codes: [{ code }], value: 2500, maxUses: 1 })
+    const pricing = { codes: [code] }
+    const done = await reserve({ sale: sale(on, 1), expectedTotalMinor: await shown(sale(on, 1), pricing), email: 'retyped@example.org', pricing })
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    const [line] = await rows<{ id: string, promo_redemption_id: string }>("SELECT id, promo_redemption_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", done.body.orderId)
+    const retyped = await req('POST', `/api/box-office/orders/${done.body.orderId}/amend`, { retype: [{ lineId: line!.id, ticketTypeId: on.concessionId }] }, seller)
+    expect(retyped.status, JSON.stringify(retyped.body)).toBe(200)
+    expect(await rows("SELECT discount_minor, promo_redemption_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", done.body.orderId)).toEqual([{ discount_minor: 0, promo_redemption_id: null }])
+    expect(await rows('SELECT state FROM promotions_redemptions WHERE id = ?', line!.promo_redemption_id)).toEqual([{ state: 'released' }])
+    expect((await rows<{ used: number }>('SELECT used FROM promotions_codes WHERE code = ?', code))[0]!.used).toBe(0)
+  })
 })
 
 describe('a reservation on an unpaid pass', () => {

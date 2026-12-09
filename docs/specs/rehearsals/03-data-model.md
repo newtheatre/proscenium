@@ -115,6 +115,7 @@ Indexes: (`production_id`, `starts_at`); (`state`, `starts_at`) for the sweep; (
 | `attendance` | text | nullable, one of `present`, `late`, `absent`, `excused` | personal | clear | Rule A4. Cleared, since the placeholder is not one of the values |
 | `attendance_note` | text | at most 200 characters | free text | redact |  |
 | `told_version` | integer | not null, default -1 | internal | keep | The call version this person was last told about (rule N3) |
+| `first_told_version` | integer | not null, default 0 | internal | keep | The call version the person was first told about, so a change made before they were added is not shown to them as Changed (M1) |
 | `clash` | boolean | not null, default false | internal | keep | Set when they were called against busy time (rules W2, W3), so the call shows it without a recount |
 
 Indexes: (`account_id`, `call_id`) for "my calls"; (`call_id`, `attendance`).

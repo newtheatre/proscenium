@@ -25,6 +25,8 @@ function staged(reviewers?: string[]): Definition {
   return { ...definition(question('name', { required: true })), workflow }
 }
 const told = async (responseId: string) => rows<{ type: string, account: string | null, address: string | null, payload: string }>('SELECT type_key AS type, account_id AS account, address, payload FROM core_notifications WHERE subject_id = ? ORDER BY created_at, id', responseId)
+const inboxLinks = async (responseId: string) => (await rows<{ link: string | null }>(`SELECT i.link FROM core_inbox_items i JOIN core_notification_deliveries d ON d.id = i.delivery_id
+  JOIN core_notifications n ON n.id = d.notification_id WHERE n.subject_id = ?`, responseId)).map(r => r.link)
 const move = (formId: string, id: string, key: string) => req('POST', `/api/forms/forms/${formId}/responses/${id}/move`, { move: key }, decider)
 
 describe('telling people', () => {
@@ -47,6 +49,9 @@ describe('telling people', () => {
     sent = await told(responseId)
     expect(sent.at(-1)).toMatchObject({ type: 'forms.status', account: member.accountId })
     expect(JSON.parse(sent.at(-1)!.payload)).toMatchObject({ status: 'Approved' })
+    // FORM-W1: the inbox item opens the response itself, which still opens when My forms leaves it out.
+    const links = await inboxLinks(responseId)
+    expect(new Set(links)).toEqual(new Set([`/account/forms/${responseId}`]))
   })
 
   it('tells somebody signed out at the address they gave, and nobody on an anonymous form', async () => {

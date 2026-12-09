@@ -404,6 +404,10 @@ From the third UI/UX pass's proposals. Both need the migration `training-course-
 - **Told when a session is published.** Publishing a session answers every open request for its course
   and sends each person `training.course-session-published` (email and inbox, linking to the session),
   in the publishing unit. A later session tells nobody again until someone asks again.
+- **After a merge.** Requests alias on merge, so a person who asked under two accounts before they
+  were merged keeps two open rows. The count and the message go by the survivor, not the row: K2 and
+  M7 count distinct people, and publishing answers both rows but tells the person once (9 December
+  2026). Undoing the merge leaves each account its own request.
 - **A course's length (M2, M3).** `PUT /api/training/courses/:id/steps` takes an optional
   `durationMinutes` (1 to 6,000, or null to clear; left out, it stays) for the version in preparation,
   edited on K2's step editor. A course answers `durationMinutes` from its live version; M2 adds "About

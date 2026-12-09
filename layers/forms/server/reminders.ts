@@ -105,7 +105,7 @@ async function returned(unit: UnitView, at: number): Promise<number> {
   const rows = await returnedDue(at, false)
   if (!rows.length) return 0
   await notify(unit, 'forms.returned-reminder', {
-    to: await Promise.all(rows.map(async r => ({ accountId: r.personId!, variables: { form: r.title, reference: r.reference, link: await siteUrl(`/account/forms/${r.id}`) }, dedupeKey: `returned:${r.id}:${r.returnedAt}` }))),
+    to: await Promise.all(rows.map(async r => ({ accountId: r.personId!, variables: { form: r.title, reference: r.reference, link: await siteUrl(`/account/forms/${r.id}`), response: r.id }, dedupeKey: `returned:${r.id}:${r.returnedAt}` }))),
   })
   markReturnedReminded(unit, rows.map(r => r.id), at)
   return rows.length

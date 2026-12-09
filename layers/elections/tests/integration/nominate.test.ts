@@ -37,8 +37,8 @@ describe('nominating someone else (EL-12)', () => {
   it('waits for the nominee, who alone accepts, and tells them who nominated them', async () => {
     const { id, contest } = await nominating()
     const proposer = await member('Proposer')
-    const nominee = await withAddress(await member('Nominee'), 'nominee@example.org')
-    const made = await nominate(contest, { email: ' Nominee@Example.org ', ballotName: 'Nina Nominee' }, proposer)
+    const nominee = await member('Nominee')
+    const made = await nominate(contest, { accountId: nominee.accountId, ballotName: 'Nina Nominee' }, proposer)
     expect(made.body).toEqual({ id: expect.any(String), state: 'awaiting-acceptance' })
     expect(await stateOf(made.body.id)).toMatchObject({ state: 'awaiting-acceptance', nominated_by: proposer.accountId, submitted_at: null })
     const told = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE account_id = ? AND type_key = \'elections.nomination-request\'', nominee.accountId)
@@ -52,20 +52,29 @@ describe('nominating someone else (EL-12)', () => {
     expect((await answer(made.body.id, { answer: 'decline' }, nominee)).body.code).toBe('elections.nomination.not-awaiting')
   })
 
-  it('ends a declined nomination, and refuses yourself, an unknown address, a non-member and a second live one', async () => {
+  it('ends a declined nomination, and refuses yourself, a non-member and a second live one', async () => {
     const { contest } = await nominating()
-    const proposer = await withAddress(await member('Keen proposer'), 'keen@example.org')
-    await withAddress(await member('Reluctant'), 'reluctant@example.org')
-    const first = (await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).body.id as string
-    expect((await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).body.code).toBe('elections.nomination.already-nominated')
-    expect((await answer(first, { answer: 'decline' }, await nomineeOf(first))).body).toEqual({ state: 'withdrawn' })
+    const proposer = await member('Keen proposer')
+    const reluctant = await member('Reluctant')
+    const first = (await nominate(contest, { accountId: reluctant.accountId, ballotName: 'Reluctant' }, proposer)).body.id as string
+    expect((await nominate(contest, { accountId: reluctant.accountId, ballotName: 'Reluctant' }, proposer)).body.code).toBe('elections.nomination.already-nominated')
+    expect((await answer(first, { answer: 'decline' }, reluctant)).body).toEqual({ state: 'withdrawn' })
     expect(await stateOf(first)).toMatchObject({ state: 'withdrawn', withdrawn_at: expect.any(Number) })
-    expect((await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).status).toBe(200)
-    expect((await nominate(contest, { email: 'keen@example.org', ballotName: 'Me' }, proposer)).body.code).toBe('elections.nomination.self')
-    const unknown = await nominate(contest, { email: 'nobody@example.org', ballotName: 'Nobody' }, proposer)
-    expect(unknown.body).toMatchObject({ code: 'elections.nomination.no-such-person', fields: { email: expect.any(String) } })
-    await withAddress(await member('Wanted'), 'wanted@example.org')
-    expect((await nominate(contest, { email: 'wanted@example.org', ballotName: 'Wanted' }, await someone('Not a member'))).body.code).toBe('elections.not-entitled')
+    expect((await nominate(contest, { accountId: reluctant.accountId, ballotName: 'Reluctant' }, proposer)).status).toBe(200)
+    expect((await nominate(contest, { accountId: proposer.accountId, ballotName: 'Me' }, proposer)).body.code).toBe('elections.nomination.self')
+    const wanted = await member('Wanted')
+    expect((await nominate(contest, { accountId: wanted.accountId, ballotName: 'Wanted' }, await someone('Not a member'))).body.code).toBe('elections.not-entitled')
+  })
+
+  it('takes no address: the nominee is chosen by name, so an address finds nobody and names nobody (EL-W3)', async () => {
+    const { contest } = await nominating()
+    const proposer = await member('Address proposer')
+    const outsider = await withAddress(await someone('Address outsider'), 'outsider@example.org')
+    const byAddress = await nominate(contest, { email: 'outsider@example.org', ballotName: 'Outsider' }, proposer)
+    expect(byAddress.status).toBe(422)
+    expect(byAddress.body.code).not.toBe('elections.nomination.no-such-person')
+    expect((await nominate(contest, { email: 'nobody@example.org', ballotName: 'Nobody' }, proposer)).body.code).not.toBe('elections.nomination.no-such-person')
+    expect(await rows('SELECT id FROM elections_nominations WHERE account_id = ?', outsider.accountId)).toEqual([])
   })
 })
 
@@ -89,6 +98,25 @@ describe('nominating by name (EL-12, N3 amended 6 December 2026)', () => {
     expect(refused.body).toMatchObject({ code: 'elections.nomination.not-in-electorate', fields: { accountId: expect.any(String) } })
     expect((await nominate(contest, { accountId: proposer.accountId, ballotName: 'Me' }, proposer)).body.code).toBe('elections.nomination.self')
     expect((await nominate(contest, { ballotName: 'Nobody' }, proposer)).status).toBe(422)
+  })
+
+  it('searches within the electorate before the list is cut, so many outsiders of the same name do not hide a member (EL-W1)', async () => {
+    const { id } = await nominating()
+    const proposer = await member('Crowded Proposer')
+    for (let i = 10; i < 32; i++) await someone(`Sam Abbot ${i}`)
+    const sam = await member('Sam Patel')
+    const found = await req('GET', `/api/elections/${id}/nominees?q=Sam`, undefined, proposer)
+    expect(found.body.people).toEqual([{ id: sam.accountId, label: 'Sam Patel', name: 'Sam Patel' }])
+  })
+
+  it('never answers to an address, so a member cannot learn whose address it is (EL-W2)', async () => {
+    const { id } = await nominating()
+    const proposer = await member('Curious Proposer')
+    await withAddress(await member('Quentin Quietmember'), 'treasurer-hopeful@example.org')
+    const found = await req('GET', `/api/elections/${id}/nominees?q=${encodeURIComponent('treasurer-hopeful@example.org')}`, undefined, proposer)
+    expect(found.status).toBe(200)
+    expect(found.body.people).toEqual([])
+    expect((await req('GET', `/api/elections/${id}/nominees?q=Quentin`, undefined, proposer)).body.people).toHaveLength(1)
   })
 })
 

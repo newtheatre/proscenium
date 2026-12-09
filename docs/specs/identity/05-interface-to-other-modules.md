@@ -30,7 +30,7 @@ Each is a named export other modules import. A service that writes adds its stat
 
 - `can` and `authorise` are the only way any module checks permission. The route declaration names an ability; the guard calls `authorise` with it.
 - `findOrCreateAccount` is what guest checkout, the desk, a sign-off by address and an invitation all use. Its caller decides what to send the person.
-- `searchAccounts` is the person picker. It returns unclaimed accounts too, so a guest can be chosen as the holder of a booking.
+- `searchAccounts` is the person picker. It returns unclaimed accounts too, so a guest can be chosen as the holder of a booking. A narrow picker may pass `byAddress: false` to search names only, and `among`, a list of account ids, to keep to those people (enabled only) before the twenty are taken; Elections' nominee picker uses both.
 
 ### Three services the core domain asked for
 

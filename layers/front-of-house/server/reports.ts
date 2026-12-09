@@ -2,7 +2,7 @@
 // shift window of the performance and is a live view: nothing is copied until sign-off. Sign-off
 // resolves who worked, compiles the snapshot (no names, no free text), and tells those who read
 // reports. After it the row cannot change; a correction is an addendum.
-import { all, first, newId, nowMs, refuse, siteUrl, theatreTimeZone, usePoint, useSetting, type UnitView } from '#kit'
+import { all, first, localDate, newId, nowMs, refuse, siteUrl, theatreTimeZone, usePoint, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { getPerformance, holdersOf, notify, type NotifyRecipient } from '#modules/core'
 import { AUTHORITY_STATES, type NOTE_TOPICS } from './db/schema'
@@ -264,7 +264,7 @@ export async function setOutcome(unit: UnitView, assignmentId: string, input: { 
 export async function chaseReports(unit: UnitView): Promise<number> {
   const after = await useSetting('front-of-house.night-report.sign-off-by') as number
   const drafts = await all<{ performance_id: string }>('SELECT performance_id FROM front_of_house_night_reports WHERE state = \'draft\'')
-  const day = new Date(nowMs()).toISOString().slice(0, 10) // not-policy: the length of a date
+  const day = await localDate()
   const to: NotifyRecipient[] = []
   let sent = 0
   for (const d of drafts) {

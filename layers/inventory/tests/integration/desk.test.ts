@@ -132,7 +132,10 @@ describe('the item page while it is out (S2)', () => {
     const loanId = await lend(s, [lantern])
     expect(ok(await req('GET', `/api/inventory/items/${lantern}`))).toMatchObject({ loan: null, issuing: true, lending: true })
     ok(await outAll(loanId))
-    expect(ok(await req('GET', `/api/inventory/items/${lantern}`)).loan).toEqual({ id: loanId, borrower: 'Albany Players', dueBackOn: day(5), dueBackAt: expect.any(Number) })
+    expect(ok(await req('GET', `/api/inventory/items/${lantern}`)).loan).toEqual({ id: loanId, borrower: 'Albany Players', dueBackOn: day(5), dueBackAt: expect.any(Number), overdue: false })
+    // Whether it is overdue is the server's answer, so the page draws the same on the server and in the browser.
+    await rows('UPDATE inventory_loans SET starts_at = 1, due_back_at = 2 WHERE id = ?', loanId)
+    expect(ok(await req('GET', `/api/inventory/items/${lantern}`)).loan).toMatchObject({ id: loanId, overdue: true })
     const looker = person([], { grants: [{ ability: 'inventory.item.view', via: 'role', record: { type: 'inventory.department', id: s.departmentId } }] } as any)
     expect(ok(await req('GET', `/api/inventory/items/${lantern}`, undefined, looker))).toMatchObject({ loan: null, issuing: false, lending: false, item: { onLoan: true } })
   })

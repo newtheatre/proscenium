@@ -440,13 +440,11 @@ describe('useBarTillSale', () => {
     expect(sale.total.value).toBe(200)
   })
 
-  it('takes up a sale from elsewhere, and tells it from its own', () => {
+  it('takes up a sale from elsewhere, and says it as its own', () => {
     const { sale, values } = saleOf()
     sale.adopt({ outletId: 'bar', clientKey: 'k1', lines: [{ variantId: 'ale-pint', quantity: 2 }], ageCheck: 'not_needed' })
     expect([sale.clientKey.value, sale.answer.value, sale.lines.value.length]).toEqual(['k1', 'not_needed', 1])
-    expect(sale.told(values[values.length - 1])).toBe(false)
-    expect(sale.told({ outletId: 'bar' })).toBe(true)
-    expect(sale.told(null)).toBe(false)
+    expect(values[values.length - 1]).toMatchObject({ outletId: 'bar', clientKey: 'k1' })
     sale.adopt({ outletId: 'kiosk', clientKey: 'k2', lines: [] })
     expect(sale.clientKey.value).toBe('k1')
   })

@@ -364,9 +364,10 @@ Where the build differs from the parts above:
   what the theatre supplies, and a `none` line never counts as a standard sale in the VAT return. A
   document raised before the ruling keeps its one netted line, which Companies still splits back by line,
   in proportion on a part credit.
-- **Credited.** A deduction line is credited whole, alongside the lines it was taken from: a credit note
-  that would come to nothing or less is refused (`invoicing.credit.deduction-alone`), and a deduction's
-  credits are held within its size as any line's are.
+- **Credited.** A deduction line is credited with the lines it was taken from, and any part of it up to
+  its size may be credited, as with any line: the rule as built is that a credit note that would come to
+  nothing or less is refused (`invoicing.credit.deduction-alone`), so a credit of part of a deduction
+  and part of another line is accepted when it comes to more than nothing.
 - **Locked.** Neither the invoice nor the bill can be edited (`invoicing.invoice.owned`), and a supplier's
   credit note cannot be logged against a raised bill (`invoicing.credit.owned`). A raised bill needs no
   supplier's file or number to submit; whoever submits it stands as its logger, so someone else approves it.
