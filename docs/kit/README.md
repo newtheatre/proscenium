@@ -672,7 +672,15 @@ record: every page that listens must still be right, only slower, without it.
   The till's linked sale (`device.payments.till`, in `usePaymentsTillLink`) is the pattern: each
   message is the whole sale with a revision number, the newest wins, and money is never passed
   this way. A till panel must take up a `modelValue` it did not emit (Bar's `adopt`, Box office's
-  `restore`).
+  `restore`); `useTillPanel` below tells it when.
+- **Till panels.** A panel (`app/till-panels/<Name>.vue`, named by a `payments.desk-basket`
+  contribution) takes `modelValue`, `locked`, `summary`, `settled` and, if it declares it,
+  `pricing`, and emits `update:modelValue`. `useTillPanel<Sale>(props, emit, { given, emptied })`
+  (Payments) is the panel's side of that: `say(sale)` states the panel's sale, or `null` for
+  nothing; `given(sale)` is called with a sale the panel did not say (a linked device, or a
+  payment picked up after a reload); `emptied({ paid, byTill })` is called when the panel holds
+  nothing, with `paid` true after a payment and `byTill` false when it is only the panel's own
+  `null` coming back. A panel does not compare values or watch `locked` to work these out.
 - **Another account's room.** A module that has decided an account may join another's room signs
   it a grant (`signGrant({ room, accountId, expires })`); the page keeps it and passes it to
   `useRealtime(channel, on, { grant })`, and the ticket route trades it for tickets to that room
