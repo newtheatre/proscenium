@@ -10,6 +10,7 @@
   "fundraising.module.name": "Fundraising",
   "fundraising.module.description": "Take gifts of money online, into funds the theatre sets up, run appeals with pages of their own, and keep the record of every gift. Gift Aid and sponsorships follow.",
   "fundraising.navigation.donations.label": "Donations",
+  "fundraising.navigation.areas.fundraising.label": "Fundraising",
   "fundraising.navigation.funds.label": "Funds",
   "fundraising.settings-sections.giving": "Giving",
   "fundraising.settings-sections.retention": "Keeping donors' details",

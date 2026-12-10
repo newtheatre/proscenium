@@ -116,12 +116,13 @@ export default defineModule({
     'core.health-check': [{ id: 'finance.unsealed-postings', file: 'unsealed-postings' }],
     'core.setup-step': [{ id: 'finance.year-and-vat', file: 'year-and-vat' }],
     // The console's Money group (Box office specification, part 5), beside Payments' screens.
+    'core.navigation-area': [{ id: 'finance.books', group: 'money', icon: 'i-lucide-book-open', order: 80 }],
     'core.navigation': [
-      { id: 'finance.ledger', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/ledger', icon: 'i-lucide-book-open', ability: 'finance.ledger.view', order: 50 },
-      { id: 'finance.periods', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/periods', icon: 'i-lucide-calendar-check', ability: 'finance.period.close', order: 60 },
-      { id: 'finance.productions', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/productions', icon: 'i-lucide-drama', ability: 'finance.ledger.view', order: 70 },
-      { id: 'finance.reconcile', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/reconcile', icon: 'i-lucide-scale', ability: 'finance.ledger.view', order: 80 },
-      { id: 'finance.vat', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/vat', icon: 'i-lucide-percent', ability: 'finance.ledger.view', order: 85 },
+      { id: 'finance.ledger', menu: 'console', group: 'money', section: 'everyday', area: 'finance.books', to: '/console/finance/ledger', icon: 'i-lucide-book-open', ability: 'finance.ledger.view', order: 50 },
+      { id: 'finance.periods', menu: 'console', group: 'money', section: 'everyday', area: 'finance.books', to: '/console/finance/periods', icon: 'i-lucide-calendar-check', ability: 'finance.period.close', order: 60 },
+      { id: 'finance.productions', menu: 'console', group: 'money', section: 'everyday', area: 'finance.books', to: '/console/finance/productions', icon: 'i-lucide-drama', ability: 'finance.ledger.view', order: 70 },
+      { id: 'finance.reconcile', menu: 'console', group: 'money', section: 'everyday', area: 'payments.payments', to: '/console/finance/reconcile', icon: 'i-lucide-scale', ability: 'finance.ledger.view', order: 80 },
+      { id: 'finance.vat', menu: 'console', group: 'money', section: 'everyday', area: 'finance.books', to: '/console/finance/vat', icon: 'i-lucide-percent', ability: 'finance.ledger.view', order: 85 },
       { id: 'finance.accounts', menu: 'admin', group: 'modules', to: '/admin/modules/finance/accounts', icon: 'i-lucide-list-tree', ability: 'finance.account.manage', order: 20 },
       { id: 'finance.tax-codes', menu: 'admin', group: 'modules', to: '/admin/modules/finance/tax-codes', icon: 'i-lucide-percent', ability: 'finance.settings.manage', order: 25 },
     ],
