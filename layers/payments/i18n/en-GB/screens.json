@@ -1,5 +1,6 @@
 {
   "payments.navigation.attention.label": "Needs attention",
+  "payments.navigation.areas.payments.label": "Payments",
   "payments.navigation.refunds.label": "Refunds",
   "payments.navigation.sessions.label": "Till sessions",
   "payments.navigation.providers.label": "Providers and readers",

@@ -68,6 +68,20 @@ for (const [path, title] of SCREENS) {
   })
 }
 
+test('the Money group lists areas, and their screens are tabs (UI-42)', async ({ page }) => {
+  await visit(page, '/console/payments/refunds')
+  const sidebar = page.getByRole('navigation', { name: 'Console' })
+  await expect(sidebar.getByRole('link', { name: 'Payments', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(sidebar.getByRole('link', { name: 'Books', exact: true })).toHaveAttribute('href', '/console/finance/ledger')
+  for (const folded of ['Refunds', 'Needs attention', 'Ledger', 'Periods']) await expect(sidebar.getByRole('link', { name: folded, exact: true })).toHaveCount(0)
+  // Finance's reconciliation is a tab of Payments, beside the takings it checks.
+  const tabs = page.getByRole('navigation', { name: 'Payments', exact: true })
+  await expect(tabs.getByRole('link')).toHaveText([/^Needs attention/, /^Refunds/, 'Till sessions', 'Reconciliation'])
+  await tabs.getByRole('link', { name: 'Reconciliation' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Reconciliation' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Payments', exact: true })).toHaveAttribute('aria-current', 'page')
+})
+
 for (const [path, module, title] of [['/admin/modules/payments/providers', 'Payments', 'Providers and readers'], ['/admin/modules/finance/accounts', 'Finance', 'Ledger accounts']] as const) {
   test(`${title}, a set-up screen, opens for console staff in the console's settings window and has no violations`, async ({ browser }) => {
     // Someone who may set up payments and the ledger but has no business in Admin.

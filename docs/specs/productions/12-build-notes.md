@@ -8,7 +8,7 @@ with the code; a story listed here as not built is not built.
 Built: positions (`productions_positions`, seeded with part 2's fifteen when the module is switched
 on, keyed by `seed_key` so switching it on again adds nothing), the team (`productions_team_members`),
 the three facts, `listTeam` and `teamPositionsOf`, the Team tab on the production record and the
-Positions page at `/console/programme/positions`.
+Positions page at `/admin/modules/productions/positions`.
 
 - **The credit is written first, in the same unit.** `addMember` calls core's `addCredit` and then
   inserts the team row; core's guarded insert refusing (a retired credit section) refuses the whole
@@ -82,7 +82,7 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   modules. A task closed by a reference reopens if it stops holding (the last holder leaves, the
   production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
   given a new reference, whose reference already holds closes at once, as a template's does.
-- **Screens.** Production templates are under Programme (`/console/programme/templates`); a
+- **Screens.** Production templates are under Programme (`/admin/modules/productions/templates`, behind the cog on Productions); a
   template's items reorder by drag or with the handle and the arrow keys, and Rename on its page
   changes its name (`PATCH /api/productions/templates/<id>` with `name`). A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
@@ -114,7 +114,7 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## Rights holders and licences (PD-20 to PD-22)
 
-- **Rights holders** (`/console/programme/rights-holders`) take `productions.licence.manage` held
+- **Rights holders** (`/admin/modules/productions/rights-holders`) take `productions.licence.manage` held
   across the site or the module: the kit answers an ability on `core.production` with no record only
   from such a grant, so a lead whose licence.manage comes from one production does not see the list.
   The table's subject is its licensing address (`{ email: 'licensing_email' }`), so staff find it

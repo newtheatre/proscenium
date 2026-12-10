@@ -2,7 +2,7 @@
      the default for each kind of production. Archived ones sit below a divider. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { TemplateRow } from '../../../../../shared/productions'
+import type { TemplateRow } from '../../../../../../shared/productions'
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -20,7 +20,7 @@ const describe = (x: TemplateRow) => [
 const open = ref(false)
 async function create(name: string, idempotency: string) {
   const { id } = await $api<{ id: string }>('/api/productions/templates', { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { name } })
-  await navigateTo(`/console/programme/templates/${id}`)
+  await navigateTo(`/admin/modules/productions/templates/${id}`)
 }
 async function setArchived(x: TemplateRow, value: boolean) {
   await $api(`/api/productions/templates/${x.id}` as string, { method: 'PATCH', body: { archived: value } })
@@ -37,7 +37,7 @@ async function archive(x: TemplateRow, value: boolean) {
   }
 }
 const actions = (x: TemplateRow): DropdownMenuItem[] => [
-  { label: t('productions.templates.open'), icon: 'i-lucide-arrow-right', to: `/console/programme/templates/${x.id}` },
+  { label: t('productions.templates.open'), icon: 'i-lucide-arrow-right', to: `/admin/modules/productions/templates/${x.id}` },
   x.archived
     ? { label: t('productions.positions.restore'), icon: 'i-lucide-archive-restore', onSelect: () => archive(x, false) }
     : { label: t('productions.positions.archive'), icon: 'i-lucide-archive', onSelect: () => archive(x, true) },
@@ -71,7 +71,7 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
           <RecordListItem
             v-for="x in live"
             :key="x.id"
-            :to="`/console/programme/templates/${x.id}`"
+            :to="`/admin/modules/productions/templates/${x.id}`"
             icon="i-lucide-list-checks"
             :name="x.name"
             :description="describe(x)"
@@ -92,7 +92,7 @@ const actions = (x: TemplateRow): DropdownMenuItem[] => [
             <RecordListItem
               v-for="x in archived"
               :key="x.id"
-              :to="`/console/programme/templates/${x.id}`"
+              :to="`/admin/modules/productions/templates/${x.id}`"
               icon="i-lucide-list-checks"
               :name="x.name"
               :description="describe(x)"
