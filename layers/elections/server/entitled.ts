@@ -45,3 +45,14 @@ export async function entitledAmong(election: Pick<ElectionRow, 'id' | 'electora
   }
   return out
 }
+
+/** Everyone the electorate includes now, each a survivor, set-wise: the holders and the register, then `entitledAmong`. */
+export async function electorateNow(election: Pick<ElectionRow, 'id' | 'electorateRefs'>): Promise<Set<string>> {
+  const named = new Set<string>()
+  for (const ref of election.electorateRefs.filter(r => r.startsWith(FACT))) for (const id of (await factHolders(ref.slice(FACT.length))) ?? []) named.add(id)
+  const added = await all<{ accountId: string }>('SELECT account_id AS accountId FROM elections_register WHERE election_id = ? AND added_by IS NOT NULL', election.id)
+  for (const row of added) named.add(row.accountId)
+  const survivors = await all<{ id: string }>(`SELECT DISTINCT coalesce(a.merged_into_id, a.id) AS id FROM json_each(?1) j
+    JOIN core_accounts a ON a.id = j.value`, JSON.stringify([...named])) // exact-account: the people named, each taken to their survivor
+  return entitledAmong(election, survivors.map(r => r.id))
+}

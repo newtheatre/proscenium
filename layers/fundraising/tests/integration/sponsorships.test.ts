@@ -155,6 +155,27 @@ describe('Part 3 by task, and S2', () => {
     expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.sponsorship-renewal-due' AND subject_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids))).toHaveLength(30)
   })
 
+  it('moves, audits and announces nothing when a term changed after the run read it', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2028-01-01', endsOn: '2028-01-31' }))).body.sponsorshipId
+    await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+    const audited = () => rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)
+    // Agreeing it is audited; the run must add nothing.
+    const before = (await audited()).length
+    setClock(Date.UTC(2028, 1, 5, 12))
+    const run = inContext(async () => {
+      const unit = createUnit()
+      await terms(unit.view())
+      // Withdrawn by a manager between the run's read and its batch.
+      await env.DB.prepare("UPDATE fundraising_sponsorships SET state = 'withdrawn' WHERE id = ?").bind(id).run()
+      await unit.commit()
+    })
+    await expect(run).rejects.toMatchObject({ code: 'fundraising.sponsorship.moved' })
+    setClock(NOV_29)
+    expect(await stateOf(id)).toBe('withdrawn')
+    expect((await audited()).length).toBe(before)
+    expect(await rows("SELECT 1 FROM core_events WHERE name = 'fundraising.sponsorship.ended' AND payload LIKE ?", `%${id}%`)).toEqual([])
+  })
+
   it('renews as a new linked row with the same length and benefits, once', async () => {
     const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2026-09-01', endsOn: '2027-08-31' }))).body.sponsorshipId
     expect((await req('POST', `/api/fundraising/sponsorships/${id}/renew`, {})).body.code).toBe('fundraising.sponsorship.wrong-state')

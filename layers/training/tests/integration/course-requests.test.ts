@@ -74,6 +74,26 @@ describe('asking for a course (M3)', () => {
     expect(sessionId).toBeTruthy()
   })
 
+  it('counts and tells a person once after their two accounts are merged, each having asked (TR-W1)', async () => {
+    const manager = await someone(MANAGER)
+    const { courseId } = await liveCourse(manager, SESSION_STEP)
+    const trainer = await trainerOf(courseId)
+    const old = await learner('Mo Merged')
+    const kept = await learner('Mo Merged')
+    await req(old, 'POST', `/api/training/courses/${courseId}/requests`, {})
+    await req(kept, 'POST', `/api/training/courses/${courseId}/requests`, {})
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', kept.accountId, old.accountId)
+    expect(await rows('SELECT 1 FROM training_course_requests WHERE course_id = ? AND answered_at IS NULL', courseId)).toHaveLength(2)
+
+    expect((await req(trainer, 'GET', '/api/training/teaching')).body.requests).toEqual([expect.objectContaining({ courseId, count: 1 })])
+    expect((await req(manager, 'GET', `/api/training/courses/${courseId}`)).body.overview.requests).toBe(1)
+
+    await publishedSession(manager, courseId)
+    const told = await rows<{ account_id: string }>('SELECT account_id FROM core_notifications WHERE type_key = \'training.course-session-published\' AND subject_id IN (SELECT id FROM training_sessions WHERE course_id = ?)', courseId)
+    expect(told.map(r => r.account_id)).toEqual([kept.accountId])
+    expect(await rows('SELECT 1 FROM training_course_requests WHERE course_id = ? AND answered_at IS NULL', courseId)).toEqual([])
+  })
+
   it('refuses a request while a session is open to book, and for a course that is not live', async () => {
     const manager = await someone(MANAGER)
     const { courseId } = await liveCourse(manager, SESSION_STEP)

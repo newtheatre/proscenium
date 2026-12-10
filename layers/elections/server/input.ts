@@ -52,12 +52,11 @@ export const standInput = z.object({
 })
 export type StandInput = z.infer<typeof standInput>
 
-// The nominee is chosen by name from the electorate (accountId); an address still works for older callers.
+// The nominee is chosen by name from the electorate (accountId), never by address.
 export const nominateInput = z.object({
-  accountId: z.string().trim().min(1).max(64).optional(), // not-policy: longer than any id
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(), // not-policy: the longest address there is
+  accountId: z.string().trim().min(1, 'Choose who you are nominating.').max(64), // not-policy: longer than any id
   ballotName: z.string().trim().min(1).max(LIMITS.ballotName),
-}).refine(v => !!v.accountId !== !!v.email, { message: 'Choose who you are nominating.', path: ['accountId'] })
+})
 export type NominateInput = z.infer<typeof nominateInput>
 export const nominationAnswerInput = z.object({ answer: z.enum(['accept', 'decline']) })
 export const supportInput = z.object({

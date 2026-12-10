@@ -551,6 +551,7 @@ One row per thing an intent pays for. An ordinary ticket order is an intent with
 | `amount_minor` | integer | CHECK > 0 | Internal | keep |
 | `refunded_minor` | integer | default 0; **CHECK (refunded\_minor >= 0 AND refunded\_minor <= amount\_minor)**; trigger-kept | Internal | keep |
 | `settled_at` | integer | set in the settle batch | Internal | keep |
+| `sold_vat` | text | JSON, set in the same statement that marks the part settled (paid, attested, received or kept): what the owner's sale posted for each tax code it named, as the gross, the VAT and the code (`none` while the theatre was not registered). Null for a part settled before ruling R2, 5 December 2026 | Internal | keep |
 
 Enforced in the database:
 
@@ -605,7 +606,7 @@ Everything that was heard about an attempt, in the order it was heard.
 
 | Column | Type | Constraints | Class | On erasure |
 | --- | --- | --- | --- | --- |
-| `attempt_id` | text | the payment being refunded; a refund always goes back the way the money came | Internal | keep |
+| `attempt_id` | text | the payment being refunded; a refund goes back the way the money came, except a refund paid another way (`paid_by`) | Internal | keep |
 | `part_id` | ref `payments_intent_parts` | not null; the part being refunded, which names the owner | Internal | keep |
 | `amount_minor` | integer | CHECK > 0 | Internal | keep |
 | `state` | text | `requested`, `approved`, `sent`, `succeeded`, `failed`, `declined` | Internal | keep |
@@ -616,10 +617,25 @@ Everything that was heard about an attempt, in the order it was heard.
 | `approved_by` | text | account; **CHECK (approved\_by IS NULL OR requested\_by IS NULL OR approved\_by <> requested\_by OR amount\_minor <= self\_approve\_limit\_minor)** | Personal | keep reference |
 | `decline_reason_term_id` | ref `core_terms` | required for `declined`; from the refund decline reasons | Internal | keep |
 | `fee_returned_minor` | integer | provider fee handed back, if any | Internal | keep |
+| `retry_of` | ref `payments_refunds` | nullable; the failed refund this one replaces (ruling 4, 1 December 2026). **Unique where not null** (`payments_refunds_retried_once`), so a failed refund is replaced once | Internal | keep |
+| `paid_by` | text | nullable; `bank-transfer`, `cheque`, `petty-cash` or `parent-body` when the refund was paid another way and recorded as succeeded | Internal | keep |
 
-One trigger keeps both counters. A refund entering `approved` adds its amount to its part's `refunded_minor` and to its attempt's `refunded_minor`; one entering `failed` subtracts it from both. Nothing else moves them: a `declined` refund was never approved, so it was never counted. The CHECKs on the part and on the attempt therefore refuse a refund that would take either total past what was paid, however two refunds race.
+One trigger keeps both counters. A refund entering `approved` adds its amount to its part's `refunded_minor` and to its attempt's `refunded_minor`, whether it is updated to `approved` or inserted already approved (a retry, or a one-step request at or under the self-approve limit); one entering `failed` subtracts it from both, and so does an approved refund withdrawn because the payment is kept (it goes to `declined`). Nothing else moves them: a `declined` refund that was never approved was never counted. The CHECKs on the part and on the attempt therefore refuse a refund that would take either total past what was paid, however two refunds race.
 
 The CHECK on `approved_by` is what makes the self-approve limit real. The requester may be the approver only when the amount is at or under the limit stored on that refund. The limit is a copy, so the database needs no setting to judge it and a later change to the setting cannot loosen a refund already requested. With the limit at zero, which is how it ships, the CHECK is the plain two-person rule.
+
+### `payments_refund_vat` (append-only)
+
+Each refund's share of its part's sold VAT per tax code (ruling R2, 5 December 2026), so the last refund of a part takes what is left. One row per refund; written with the refund's entries.
+
+| Column | Type | Constraints | Class | On erasure |
+| --- | --- | --- | --- | --- |
+| `refund_id` | ref `payments_refunds` | not null; **unique** | Internal | keep |
+| `part_id` | ref `payments_intent_parts` | not null | Internal | keep |
+| `shares` | text | not null; JSON, per tax code, the gross and VAT this refund returns | Internal | keep |
+| `created_at` | integer | not null | Internal | keep |
+
+The table holds no personal data and has no subject.
 
 ### `payments_webhook_events` (plain, with a retention sweep)
 
@@ -772,7 +788,7 @@ Rows shipped (amendment F-A2, Invoices and exports part 4): `none` (no tax), `st
 
 An entry's `tax_code` and `tax_minor` describe its net amount: `tax_minor` is the VAT on it, signed like the entry, and the VAT itself is a separate entry on Finance's own accounts `finance.vat-output` (liability) and `finance.vat-input` (asset), written with `for_module` = `finance`. Other modules read tax through `taxTotals(range)` and entry rows through `entryRows(range, { afterId, limit })`, never from these tables.
 
-VAT on sales (FIN-07, stories BO-78 and BAR-60). Till and ticket prices include VAT. An owner's settle, kept or refund entries name the tax code inside them (`OwnerEntry.taxCode`), and Payments splits them through Finance's `splitVat`: each entry becomes its net amount with the VAT as its `tax_minor`, and one entry per code goes on `finance.vat-output` (sales and refunds) or `finance.vat-input` (money paid out). A bar product or ticket type names its code, or follows `finance.tax.default-code`; a pass sold and a cheaper exchange's difference follow the usual code. While `finance.tax.registered` is off no code is recorded at all. Deferred ticket income therefore holds money without its VAT: Box office grosses it up at each code when deciding how much of a refund comes off deferred income, and its own transfers (a cancellation fee kept, an exchange carried to another performance, a ticket's money moved onto a pass) move net amounts, since the VAT was accounted for when the ticket was paid. A stopped code stays on what uses it, so postings accept any known code; only the screens stop offering it.
+VAT on sales (FIN-07, stories BO-78 and BAR-60). Till and ticket prices include VAT. An owner's settle, kept or refund entries name the tax code inside them (`OwnerEntry.taxCode`), and Payments splits them through Finance's `splitVat`: each entry becomes its net amount with the VAT as its `tax_minor`, and one entry per code goes on `finance.vat-output` (sales and refunds) or `finance.vat-input` (money paid out). A refund's entries are not split at today's registration and rates: each code's VAT is its share of the sale's own VAT to date (`sold_vat`, kept in `payments_refund_vat`), less what earlier refunds took, shared across the entries by Finance's `splitVatGiven` (ruling R2); a part settled before that, or a code the sale never had, splits afresh through `splitVat`. A bar product or ticket type names its code, or follows `finance.tax.default-code`; a pass sold and a cheaper exchange's difference follow the usual code. While `finance.tax.registered` is off no code is recorded at all. Deferred ticket income therefore holds money without its VAT: Box office grosses it up at each code when deciding how much of a refund comes off deferred income, and its own transfers (a cancellation fee kept, an exchange carried to another performance, a ticket's money moved onto a pass) move net amounts, since the VAT was accounted for when the ticket was paid. A stopped code stays on what uses it, so postings accept any known code; only the screens stop offering it.
 
 ## Where the lessons came from
 

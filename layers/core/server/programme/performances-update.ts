@@ -87,9 +87,9 @@ function announceChanges(unit: UnitView, row: PerformanceRow, next: Next, change
   if (row.state !== 'scheduled') return
   const target = { record: record(row.id) }
   if (change.retimed)
-    unit.announce('core.performance.rescheduled', { performanceId: row.id, productionId: row.production_id, oldStartsAt: row.starts_at, oldEndsAt: row.ends_at, startsAt: next.startsAt, endsAt: next.endsAt }, target)
+    unit.announce('core.performance.rescheduled', { performanceId: row.id, productionId: row.production_id, oldStartsAt: row.starts_at, oldEndsAt: row.ends_at, startsAt: next.startsAt, endsAt: next.endsAt, moved: change.moved }, target)
   if (change.moved)
-    unit.announce('core.performance.moved', { performanceId: row.id, productionId: row.production_id, oldVenueId: row.venue_id, oldSpaceId: row.space_id, venueId: next.venueId, spaceId: next.spaceId }, target)
+    unit.announce('core.performance.moved', { performanceId: row.id, productionId: row.production_id, oldVenueId: row.venue_id, oldSpaceId: row.space_id, venueId: next.venueId, spaceId: next.spaceId, rescheduled: change.retimed }, target)
   if (change.recapacitied)
     unit.announce('core.performance.capacity-changed', { performanceId: row.id, productionId: row.production_id, oldCapacity: row.capacity, capacity: next.capacity }, target)
 }

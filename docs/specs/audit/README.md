@@ -149,6 +149,7 @@ Six slices, each its own pull request:
 4. Who a change was about (`subject_account_id`) and which fields changed (`unit.audit({ change })`, values only for internal columns), with the Activity tab and the history panel.
 5. The retention sweep (5a), then refused attempts recorded and the audit in a person's data export (5b).
 6. Burning down the baseline, in four parts (6a to 6d), until `audit-baseline.json` listed nothing.
+7. What the ratchet cannot see (9 December 2026): every changing source no test reaches is listed under `unreached`, a list that only shrinks, so an untested route cannot escape the audit check unnoticed ([kit README](../../kit/README.md), "The audit ratchet").
 
 ## Tests
 

@@ -11,11 +11,18 @@ const PERFORMANCE = `(SELECT p.id FROM core_performances p
      AND p.venue_id = coalesce((SELECT c.venue_id FROM bar_outlets t JOIN core_spaces c ON c.id = t.space_id WHERE t.id = ?2), p.venue_id)
    ORDER BY p.ends_at <= ?3, CASE WHEN p.ends_at > ?3 THEN p.starts_at ELSE -p.ends_at END, p.id LIMIT 1)`
 
+// Nothing is stored until the unit runs, so a second call in one batch (as "Open and add" makes) is answered from here.
+const started = new WeakMap<UnitView, Map<string, string>>()
+
 /**
  * Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its
  * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
  */
 export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<string> {
+  const memo = started.get(unit) ?? new Map<string, string>()
+  started.set(unit, memo)
+  const known = memo.get(outletId)
+  if (known) return known
   const day = await operatingDayOf(at)
   const trading = await first<{ id: string, operatingDay: string }>("SELECT id, operating_day AS operatingDay FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
   // Ruling 14: a show night's opening never trades into the next; it closes first, or names what holds it.
@@ -27,6 +34,7 @@ export async function ensureOpening(unit: UnitView, outletId: string, by: string
           SELECT ?4, ?2, ${PERFORMANCE}, ?1, 'open', ?5, ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ?2 AND state = 'open')`,
     params: [day, outletId, at, id, by],
   })
+  memo.set(outletId, id)
   return id
 }
 
@@ -38,7 +46,9 @@ async function closeLastNight(unit: UnitView, openingId: string, by: string | nu
     const named = (await Promise.all(held.map(async t => `${t.name} ${await moneyInWords(t.totalMinor)}`))).join(', ')
     refuse('bar.opening.stale', `Settle or write off last night's tabs first: ${named}.`, { status: 409, remedy: 'Settle or write off each tab on the Tabs sheet, then sell again.' })
   }
-  await closeOpening(unit, openingId, by)
+  if (await first(WAITING_SALE, openingId)) refuse(WAITING.code, WAITING.reason, { status: 409, remedy: WAITING.remedy })
+  // Read clear just now, so a statement that changes nothing means another till closed it first.
+  await closeOpening(unit, openingId, by, RACED)
 }
 
 export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number, required: number }
@@ -61,17 +71,20 @@ export async function listOpenings(limit = 50, outletId?: string): Promise<Openi
 const WAITING = { code: 'bar.opening.payment-waiting', reason: 'A bar sale here is waiting for its payment, which may still succeed.', remedy: 'Finish or cancel that payment in the till, then close.' }
 const TABS_OPEN = { code: 'bar.opening.tabs-open', reason: 'A floating tab here is still open.', remedy: 'Settle or write off every floating tab, then close.' }
 
+const RACED = { code: 'bar.opening.started-elsewhere', reason: 'Another till has just started tonight\'s opening.', remedy: 'Try again.' }
+
 const FLOATING_OPEN = "SELECT 1 FROM bar_tabs WHERE opening_id = ? AND kind = 'floating' AND state IN ('open', 'settling')"
+const WAITING_SALE = "SELECT 1 FROM bar_sales WHERE opening_id = ? AND state = 'awaiting_payment' AND tab_id IS NULL"
 
 /** Closes an opening: its open sales are voided, in one batch, unless one is waiting for its payment or a floating tab is open. */
-export async function closeOpening(unit: UnitView, openingId: string, by: string | null): Promise<void> {
+export async function closeOpening(unit: UnitView, openingId: string, by: string | null, refusal = WAITING): Promise<void> {
   const at = nowMs()
   if (await first(FLOATING_OPEN, openingId)) refuse(TABS_OPEN.code, TABS_OPEN.reason, { status: 409, remedy: TABS_OPEN.remedy })
   unit.add({
     sql: `UPDATE bar_openings SET state = 'closed', closed_by = ?, closed_at = ?, updated_at = ?
           WHERE id = ? AND state = 'open' AND NOT EXISTS (SELECT 1 FROM bar_sales WHERE opening_id = ? AND state = 'awaiting_payment' AND tab_id IS NULL)`,
     params: [by, at, at, openingId, openingId],
-  }).expect(1, WAITING)
+  }).expect(1, refusal)
   unit.add({ sql: "UPDATE bar_sales SET state = 'void', voided_at = ?, updated_at = ? WHERE opening_id = ? AND state = 'open'", params: [at, at, openingId] })
   unit.audit({ action: 'state', record: ['bar.opening', openingId], detail: { to: 'closed' } })
 }

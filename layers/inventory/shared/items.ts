@@ -65,7 +65,7 @@ export interface ItemsList extends DueWindow {
 }
 
 /** The loan an item is out on, for a reader who may see that loan. */
-export interface ItemLoan { id: string, borrower: string, dueBackOn: string, dueBackAt: number }
+export interface ItemLoan { id: string, borrower: string, dueBackOn: string, dueBackAt: number, overdue: boolean }
 
 export interface ItemPage extends DueWindow {
   item: ItemDetail

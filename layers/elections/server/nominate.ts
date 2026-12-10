@@ -7,7 +7,7 @@ import type { ContestRow } from './contests'
 import { requireElection } from './elections'
 import type { ElectionRow } from './elections'
 import { meetsElectorate } from './electorate'
-import { entitledAmong } from './entitled'
+import { electorateNow, entitledAmong } from './entitled'
 import type { NominateInput } from './input'
 import { LIVE, mayStand, noOtherSql } from './nominations'
 import type { NominationRow } from './nominations'
@@ -37,9 +37,8 @@ async function nominatorOrRefuse(actor: Actor, election: ElectionRow): Promise<s
 /** N3: the picker's answer, names only: others the electorate includes now, for a member while nominations are open. */
 export async function nomineesFor(actor: Actor, election: ElectionRow, text: string): Promise<{ id: string, label: string, name: string | null }[]> {
   const nominator = await nominatorOrRefuse(actor, election)
-  const found = (await searchAccounts(text)).filter(p => p.id !== nominator && !p.disabled)
-  const entitled = await entitledAmong(election, found.map(p => p.id))
-  return found.filter(p => entitled.has(p.id)).map(p => ({ id: p.id, label: p.label, name: p.name }))
+  const among = [...await electorateNow(election)].filter(id => id !== nominator)
+  return (await searchAccounts(text, { byAddress: false, among })).map(p => ({ id: p.id, label: p.label, name: p.name }))
 }
 
 /** N3: a member of the electorate nominates someone else, whose nomination waits for them to accept. */
@@ -47,8 +46,8 @@ export async function nominate(unit: UnitView, actor: Actor, contest: ContestRow
   const election = await requireElection(contest.electionId)
   if (contest.kind !== 'seats' || contest.withdrawnAt !== null) refuse('elections.nomination.not-seats', 'Nobody stands for this contest.', { status: 409 })
   const nominator = await nominatorOrRefuse(actor, election)
-  const nominee = input.accountId ? await electorateMember(input.accountId, election) : await accountByAddress(input.email!)
-  if (nominee === nominator) refuse('elections.nomination.self', 'To stand yourself, use Stand for election.', { status: 422, fields: input.accountId ? { accountId: 'This is you.' } : { email: 'This is your own address.' } })
+  const nominee = await electorateMember(input.accountId, election)
+  if (nominee === nominator) refuse('elections.nomination.self', 'To stand yourself, use Stand for election.', { status: 422, fields: { accountId: 'This is you.' } })
   if (await holdsRole(nominee, 'returning-officer', election.id)) refuse('elections.official-conflict', 'The returning officer cannot stand in their own election.', { status: 409 })
   const oneContest = await useSetting('elections.nominations.one-contest') as boolean
   const id = newId('elm')

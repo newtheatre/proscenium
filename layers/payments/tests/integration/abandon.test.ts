@@ -9,6 +9,7 @@ import { addAttempt } from '../../server/answers'
 import { expireIntent } from '../../server/tasks/expire-intents'
 import cancelRoute from '../../server/api/payments/intents/[id]/cancel.post'
 import giveBackRoute from '../../server/api/payments/intents/[id]/give-back.post'
+import closeCheck from '../../server/contributions/finance.period-close-check/money-in-flight'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { call, deliver, env, inContext, person, rows, sent, server, setModule } from '../../../../tests/integration/helpers'
 
@@ -157,6 +158,19 @@ describe('giving back what was taken for a sale paid in part (BO-35)', () => {
     expect(await balance('payments.unfulfilled') - held).toBe(0)
     // Nothing was sold, so no income moved.
     expect(await rows("SELECT p.id FROM finance_postings p WHERE p.kind = 'sale' AND p.source_id = ?", intentId)).toEqual([])
+  })
+
+  it('holds up closing the period while the card\'s refund has failed, though the cash went back', async () => {
+    const FEB_3 = Date.UTC(2027, 1, 3, 19)
+    const FEBRUARY = { id: 'fp_feb', startsOn: '2027-02-01', endsOn: '2027-02-28', startsAt: Date.UTC(2027, 1, 1), endsAt: Date.UTC(2027, 2, 1) }
+    setClock(FEB_3)
+    world.refundAnswer = { state: 'failed', failureCode: 'expired_card' }
+    const { intentId } = await partPaid(3000, 1000, 1200)
+    expect((await giveBack(intentId)).status).toBe(200)
+    await deliver()
+    expect(await rows('SELECT a.method, r.state FROM payments_refunds r JOIN payments_attempts a ON a.id = r.attempt_id WHERE a.intent_id = ? ORDER BY a.method', intentId))
+      .toEqual([{ method: 'card_online', state: 'failed' }, { method: 'cash', state: 'succeeded' }])
+    expect(await inContext(() => closeCheck.blockers(FEBRUARY))).toEqual([{ sentence: 'A payment could not be completed and its money has not gone back yet.', to: '/console/payments/attention' }])
   })
 
   it('refuses when nothing was taken, and once the sale has ended', async () => {

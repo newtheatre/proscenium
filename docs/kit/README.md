@@ -672,7 +672,15 @@ record: every page that listens must still be right, only slower, without it.
   The till's linked sale (`device.payments.till`, in `usePaymentsTillLink`) is the pattern: each
   message is the whole sale with a revision number, the newest wins, and money is never passed
   this way. A till panel must take up a `modelValue` it did not emit (Bar's `adopt`, Box office's
-  `restore`).
+  `restore`); `useTillPanel` below tells it when.
+- **Till panels.** A panel (`app/till-panels/<Name>.vue`, named by a `payments.desk-basket`
+  contribution) takes `modelValue`, `locked`, `summary`, `settled` and, if it declares it,
+  `pricing`, and emits `update:modelValue`. `useTillPanel<Sale>(props, emit, { given, emptied })`
+  (Payments) is the panel's side of that: `say(sale)` states the panel's sale, or `null` for
+  nothing; `given(sale)` is called with a sale the panel did not say (a linked device, or a
+  payment picked up after a reload); `emptied({ paid, byTill })` is called when the panel holds
+  nothing, with `paid` true after a payment and `byTill` false when it is only the panel's own
+  `null` coming back. A panel does not compare values or watch `locked` to work these out.
 - **Another account's room.** A module that has decided an account may join another's room signs
   it a grant (`signGrant({ room, accountId, expires })`); the page keeps it and passes it to
   `useRealtime(channel, on, { grant })`, and the ticket route trades it for tickets to that room
@@ -853,6 +861,9 @@ duration setting, held in seconds, into milliseconds.
 `addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
 calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
 reach the next day.
+The pure formatters underneath, which read no setting, are in `#kit/formats`: `dayInWords(date)`
+("14 March 2027", in British English) and `minorFormatter(currency, language?)`. Kit code that
+cannot import the settings store, such as `formatSetting` in `#kit/settings`, uses these.
 
 ## The interface
 
@@ -953,6 +964,16 @@ otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit
 since 29 November 2026, so every change the tests run is audited. The run's summary names any listed
 source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
 run that does not see it means it can come off.
+
+The ratchet judges only what the tests run, so CI also lists what they never reach. After the shards'
+reports merge, `bun run audit:reach` reads the merged coverage (`coverage/coverage-final.json`) and
+finds every changing route (POST, PUT, PATCH, DELETE), job, listener and task whose handler (the
+function its file hands to `defineRoute`, `defineJob` and the rest) ran no statement. A route stopped
+by its ability check before its handler counts as not reached. Each one must be listed under
+`unreached` in `audit-baseline.json`; a new one fails CI naming itself (add an integration test that
+runs it), and a listed one a test now reaches fails until it is taken off. `AUDIT_BASELINE=write bun
+run audit:reach` rewrites the list after a coverage run. `bun run metrics` counts it as "Changing
+sources no test reaches".
 
 ## Measurements still owed
 

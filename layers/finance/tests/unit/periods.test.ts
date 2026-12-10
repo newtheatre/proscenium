@@ -32,12 +32,14 @@ describe('periodLabel', () => {
 })
 
 describe('periodName', () => {
-  const join = (from: string, to: string) => `${from} to ${to}`
-  it('names a period in the theatre language, for a screen', () => {
-    expect(periodName('2026-10-01', '2026-10-31', 'en-GB', join)).toBe('October 2026')
-    expect(periodName('2026-11-01', '2027-01-31', 'en-GB', join)).toBe('Nov 2026 to Jan 2027')
-    expect(periodName('2026-04-06', '2026-05-05', 'en-GB', join)).toBe('6 Apr 2026 to 5 May 2026')
-    expect(periodName('2026-10-01', '2026-10-31', 'fr-FR', join)).toBe('octobre 2026')
+  const next = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) // not-policy: a test's calendar
+  const words = { monthYear: (d: string) => `month ${d}`, monthBrief: (d: string) => `brief ${d}`, day: (d: string) => `day ${d}`, addDays: next, range: (from: string, to: string) => `${from} to ${to}` }
+  it('names one month, a run of whole months, or a span of days, in the kit\'s words', () => {
+    expect(periodName('2026-10-01', '2026-10-31', words)).toBe('month 2026-10-01')
+    expect(periodName('2028-02-01', '2028-02-29', words)).toBe('month 2028-02-01')
+    expect(periodName('2026-11-01', '2027-01-31', words)).toBe('brief 2026-11-01 to brief 2027-01-31')
+    expect(periodName('2026-04-06', '2026-05-05', words)).toBe('day 2026-04-06 to day 2026-05-05')
+    expect(periodName('2026-10-01', '2026-10-30', words)).toBe('day 2026-10-01 to day 2026-10-30')
   })
 })
 

@@ -41,7 +41,7 @@ counts per company and a renamed or merged company still reads right in history.
 | CT5 | Within the allowance an ask is issued at once; beyond it, or for a company that needs approval, it waits for `box-office.comp.approve`. The theatre-wide `box-office.comps.needs-approval` does not apply: the arrangement decides. |
 | CT6 | The allowance counts a company's requests for one production that are waiting, approved or issued. Issued asks whose booking has been cancelled do not count. The count and the insert are one statement, so two asks at once cannot both take the last ticket: the one that misses is refused, saying that asking again will wait for the box office. |
 | CT7 | `box-office.comps.per-performance` and `box-office.comps.per-request` still apply. An ask within the allowance that would pass the per-performance limit waits rather than failing. |
-| CT8 | Any performance on sale that has not started may be asked for. |
+| CT8 | Any performance on sale that has not started may be asked for. On sale means Box office's sale for it is on sale now, whatever its online on-sale time, since staff issue these; a draft, paused or closed sale is not offered, and an ask for one is refused (`box-office.comp.not-on-sale`). |
 | CT9 | A contact may withdraw a waiting ask, or cancel issued tickets, until the performance starts. Cancelled tickets go back on sale and the person named is told. |
 | CT10 | Staff with `companies.comps.manage` see a console home card for arrangements ending within `companies.comps.remind-before`. Tickets already issued stand when an arrangement ends. |
 

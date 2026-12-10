@@ -110,7 +110,7 @@ The bar declares no point for a per-person condition. Who may sell at an outlet 
 | `core.home-card` | Console home: "2 stocktakes awaiting approval", "Foyer bar has been open since yesterday", "6 items are low", "2 bar tabs are still open at the foyer bar", "The refusals register has not been signed for 9 days" |
 | `core.quick-action` | "Open the till", "Record a delivery", "Record wastage" |
 | `core.record-tab` | On a performance record: "Bar", with the opening's takings and top sellers, for a person with `bar.report.view` |
-| `core.setup-step` | Add a first outlet; add products and prices; choose income accounts; set opening stock (optional) |
+| `core.setup-step` | Add a first product (required, done once a product is on sale); add a first outlet (required, done once an outlet is active); add a price list (optional); let someone besides the Owner sell (optional, done once another person holds `bar.sale.sell`) |
 | `core.health-check` | Stock levels equal the sum of movements (expect zero differences); no bar sale awaiting payment for more than an hour; no opening open for more than a day; every active variant has a price on Standard |
 | `core.record-resolver` | Titles and links for bar sale (its reference), bar tab, opening, product, stock item, delivery, stocktake |
 | `core.search-source` | Products and stock items by name; a bar sale by reference |

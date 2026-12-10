@@ -5,6 +5,7 @@
   "typeCoverageApp": 98.88,
   "ignoreComments": 4,
   "auditGaps": 0,
+  "auditUnreached": 82,
   "workerGzipKB": 6902,
   "nitroGzipKB": 1945,
   "browserGzipKB": 3875,

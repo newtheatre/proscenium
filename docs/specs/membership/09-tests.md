@@ -178,6 +178,7 @@ The four marked never-regress guard invariants I9 and I10.
 | End to end | `member-ticket-by-student-id`: a buyer with no membership account buys a member ticket with a student ID, and a second for a friend with the friend's | MEM-58, V14, with Box office |
 | End to end | `reference-buyer-later-joins`: the same person joins, is verified at once, and the members' area appears | V9, MEM-06 |
 | Integration | `reference-answer-names-holder-account`: a reference whose membership belongs to an account answers met with holderAccountId, the surviving account after a merge; an unclaimed entry answers with evidence alone; nothing the buyer is sent contains the id | V11, X2 |
+| Integration | `setup-steps-done`: the first-scheme step is done only once a scheme is open (a draft does not count); the verification step is done once any verification list exists and not before, whatever the schemes' verifiers | MEM-45 |
 | End to end | `card-scan-at-door`: a steward scans a membership card on the door page and sees the summary; nobody is admitted by it | MEM-51, with Box office |
 
 The kit's rate limit on typed values, the limit of tickets per holder, the field itself and the door's handling of a failed check are tested by Foundations and Box office.

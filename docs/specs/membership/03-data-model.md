@@ -235,7 +235,7 @@ The uploaded file has up to three columns: the address or reference, the date th
 | length\_option\_id | ref membership\_length\_options | nullable; unique with scheme\_id, applies\_to and from\_date | internal | keep | The length this price is for: £10 for 1 year, £25 for 3 years. Null means every length. A price for the chosen length wins over a null one |
 | `amount_minor` | minor units | not null, at least 1 | internal | keep | A free scheme has no price row |
 | `currency` | currency | not null; the site's currency | internal | keep |  |
-| `tax_code_id` | ref `finance_tax_codes` | not null | internal | keep | Always the no-tax code, and settlement posts no VAT; a VAT treatment setting is later (ruling R4, 5 December 2026) |
+| `tax_code` | text | not null, default `none` | internal | keep | Always the literal `none`, and settlement posts no VAT; a VAT treatment setting is later and starts from this column (ruling R4, 5 December 2026) |
 | `applies_to` | text | one of `join-and-renew`, `join`, `renew`; not null | internal | keep | Lets a renewal cost less than joining |
 | `from_date` | local date | not null; unique with `scheme_id` and `applies_to` | internal | keep | The price in force is the latest `from_date` not after today |
 | `set_by` | account, actor | not null; on merge `alias` | internal | keep |  |
@@ -252,7 +252,7 @@ The uploaded file has up to three columns: the address or reference, the date th
 | `price_id` | ref `membership_fees_prices` | not null | internal | keep |  |
 | `amount_minor` | minor units | not null, at least 1 | internal | keep | Copied from the price when the charge is made |
 | `currency` | currency | not null | internal | keep |  |
-| `tax_code_id` | ref `finance_tax_codes` | not null | internal | keep |  |
+| `tax_code` | text | not null | internal | keep | Copied from the price when the charge is made, so `none` |
 | `state` | text | one of `open`, `paid`, `void`, `refunded`, `part-refunded`; not null | internal | keep | Part 3 |
 | `intent_id` | ref `payments_intents` | nullable | internal | keep | The open or settled intent. Payments allows one open intent per owner |
 | `channel` | text | one of `online`, `desk`; nullable | internal | keep | Of the payment that settled it |

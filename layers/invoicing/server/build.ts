@@ -4,7 +4,7 @@
 // shown to be the same file (E-09).
 import { all, first, newId, nowMs, refuse, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
 import { entryCounts, entryRows, ledgerAccounts, ledgerRangeOf, listPeriods, rangeClosed, rangeOf, ENTRY_PAGE_MAX, type EntryRow, type LedgerRange } from '#modules/finance'
-import { previousDate } from '#kit/clock'
+import { localDateOf, localParts, previousDate } from '#kit/clock'
 import { storeFile } from '#modules/core'
 import { AMOUNT_COLUMNS, type ColumnKey, type ExportColumn } from '../shared/exports'
 import { codesOf, columnsOf, fingerprint, getProfile, isMoney, mapDigest, type CodeRow, type Profile } from './profiles'
@@ -138,10 +138,13 @@ export interface BuiltFile {
 
 interface Clock { day: (at: number) => string, time: (at: number) => string }
 
+const twoDigits = (n: number) => String(n).padStart(2, '0') // not-policy: an hour or minute's width
+
 function clockIn(zone: string): Clock {
-  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const timeOf = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  return { day: at => dayOf.format(at), time: at => timeOf.format(at) }
+  return { day: at => localDateOf(at, zone), time: (at) => {
+    const p = localParts(at, zone)
+    return `${twoDigits(p.hour)}:${twoDigits(p.minute)}`
+  } }
 }
 
 /** A posting's label is its kind's, for the module or account it is for: the first entry not on Payments' or Finance's accounts. */

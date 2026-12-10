@@ -11,9 +11,13 @@ const RENEWAL_AGREED = "EXISTS (SELECT 1 FROM fundraising_sponsorships r WHERE r
 
 type Move = { id: string, companyId: string | null }
 
+// A term changed since it was read (withdrawn, edited) refuses the run, which tries again tomorrow.
+const MOVED = { code: 'fundraising.sponsorship.moved', reason: 'A sponsorship changed while its term was being moved.' }
+
 function move(unit: UnitView, rows: Move[], [from, to]: [string, string], at: number): void {
   if (!rows.length) return
   unit.add({ sql: 'UPDATE fundraising_sponsorships SET state = ?1, updated_at = ?2 WHERE id IN (SELECT value FROM json_each(?3)) AND state = ?4', params: [to, at, JSON.stringify(rows.map(s => s.id)), from] })
+    .expect(rows.length, MOVED)
   unit.audit(rows.map(s => ({ action: 'state' as const, record: ['fundraising.sponsorship', s.id] as [string, string], detail: { from, to } })))
   if (to === 'ended') for (const s of rows) unit.announce('fundraising.sponsorship.ended', { sponsorshipId: s.id, companyId: s.companyId }, { record: ['fundraising.sponsorship', s.id] })
 }

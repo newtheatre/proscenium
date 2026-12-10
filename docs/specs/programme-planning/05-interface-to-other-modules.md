@@ -1,6 +1,6 @@
 # 4. Interface
 
-Programme planning requires core, the support modules occupancy (question 1, decided (d)) and person-busy (W7), and `forms`, uses `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
+Programme planning requires core, the support modules occupancy (question 1, decided (d)) and person-busy (W7), and `forms`, uses `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the six points it declares, and it reaches them through core's points.
 
 ## The module
 
@@ -41,7 +41,7 @@ export default defineModule({
     'programme-planning.prune-entries':  task({ weeklyOn: { day: 'sunday', at: '03:00' } }),
   },
 
-  points: { /* the five below */ },
+  points: { /* the six below */ },
   contributes: { /* the table below */ },
   presets: { /* part 6 */ },
 })
@@ -79,6 +79,7 @@ Named exports of `layers/programme-planning/server/services.ts`. A module callin
 | `programme-planning.entry-contacts` | code | Given an entry id and its company id, more account ids to tell about slots | Companies: the engagement's contacts who opted into schedule messages |
 | `programme-planning.entry-source` | code | For a season, things waiting for a slot: a reference, a title, minutes, kind, company id | Companies: engagements with a season and no production |
 | `programme-planning.board-days` | code | `daysFor(seasonId)`: the season's days in order as `{ day, label }`, or null for an ordinary season, whose board runs over the plan's dates. The first contributor with days wins; a contributor that throws is passed over. The board reads its fourteen days at a time from those days, with the days either side, and the tabs show each label beside the date. Contract in `server/points/board-days.ts` | Festival: the festival's operating days inside the season, unless the festival is archived (FE-27) |
+| `programme-planning.entry-links` | code | `linksFor(entryIds, accountId)`: for those of the entries the person may follow, a link and a label key to where else they deal with the accepted entry, shown on My entries. Reads only (PP-43) | Companies: the engagement an accepted entry opened, for a live contact of its company (CO-53) |
 | `programme-planning.entry-panel` | data | A panel on the entry page, with an ability | Budgets and claims (funding asked for), later |
 | `programme-planning.import-format` | code | A file format the entry import reads | This module: spreadsheet. Later a pretalx export, shared with core's programme import (C-63) |
 
@@ -124,7 +125,9 @@ Payloads carry ids and enumerated values only. Every entry event is internal, be
 | `core.change-impact` | Core | "This production came from an entry; 2 acts have been told these times" when a told placement is moved in core |
 | `core.record-resolver` | Foundations | The four record types |
 | `core.navigation` | Foundations | Part 5 |
-| `core.home-card` | Interface | "Plans with hard clashes" and "Entries waiting for a decision" on the console home |
+| `core.home-card` | Interface | "Plans with hard clashes" and "N proposals to decide" (PP-38; for holders of `programme-planning.entry.decide`, with the date the call closes while it is open) on the console home |
+| `core.count` | Core | `programme-planning.to-decide`: the proposals waiting to be decided, behind that card (PP-38) |
+| `companies.entry-company` | Companies | The company name a festival call's proposal gave, for Companies to find or make when the entry is accepted (PP-42, CO-51) |
 | `core.notification-topic`, `core.notification-type` | Core | Topic `programme-planning.slots` (side members and audience), types below |
 | `core.account-section` | Interface | "My entries" under the account: each entry's state and, once told, its slots |
 | `core.erasure-handler`, `core.export-contributor`, `core.privacy-record` | Foundations and Identity | Part 2 |
@@ -188,7 +191,7 @@ Console pages live under `/console/programme`; the account page under `/account/
 | Module id and table prefix | `programme-planning`, `programme_planning_` |
 | Id prefixes | `pppl`, `ppsl`, `ppen`, `ppav`, `pppc`, `ppck`, `ppnt` |
 | Record types | plan, entry, offered-slot, pencil, under `programme-planning.` |
-| Points | entry-contacts, entry-source, board-days, entry-panel, import-format |
+| Points | entry-contacts, entry-source, board-days, entry-links, entry-panel, import-format |
 | Form slot, field types, outcome action | `programme-planning.call`; `programme-planning.offered-slot`, `programme-planning.time-ranges`; `programme-planning.accept-entry` |
 | Vocabulary | `programme-planning.tech-need` |
 | Refusal codes | `programme-planning.stale`, `programme-planning.publish-refused`, `programme-planning.count-changed`, `programme-planning.slot-full`, `programme-planning.not-candidate`, `programme-planning.scheduled` |

@@ -100,6 +100,7 @@ Checked free by Integration on 23 November 2026 (R3-26). All time-sorted.
 | `state` | text | one of asked, answered, lapsed, withdrawn | internal | delete row | See part 3 |
 | `answered_at` | timestamp | nullable | internal | delete row |  |
 | `reminders_sent` | integer | not null, default 0 | internal | delete row |  |
+| `left_groups` | boolean | not null, default false | internal | delete row | True when the daily task withdrew the person for leaving every chosen group, so that coming back to one asks them again (R6); false when the organiser withdrew them, which stays |
 
 ## Polls
 

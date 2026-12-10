@@ -2,6 +2,7 @@
 // live contacts an allowance per production until an end date.
 import { z } from 'zod'
 import { all, can, first, newId, nowMs, refuse, runInContext, today, useContext, usePoint, useSetting } from '#kit'
+import { addDays } from '#kit/clock'
 import type { Actor, UnitView } from '#kit'
 import { getTerm } from '#modules/core'
 import { LIMITS } from '../shared/companies'
@@ -10,8 +11,7 @@ import type { Company } from './companies'
 import type { CompIssuer } from './points/comp-issuer'
 
 const REASONS = 'box-office.comp-reason'
-const SECOND = 1000 // not-policy: durations are stored in seconds
-const DAY = 86_400_000 // not-policy: a day in milliseconds
+const DAY_SECONDS = 86_400 // not-policy: durations are stored in seconds
 
 /** CT1, as SQL on an arrangement aliased `a`, with today bound as `?`. */
 export const LIVE_ARRANGEMENT = 'a.ended_at IS NULL AND (a.ends_on IS NULL OR a.ends_on >= ?)'
@@ -94,9 +94,9 @@ export function endArrangement(unit: UnitView, companyId: string): void {
 
 /** CT10: live arrangements with an end date within `companies.comps.remind-before`, soonest first. */
 export async function arrangementsEnding(): Promise<{ companyId: string, name: string, endsOn: string }[]> {
-  const ahead = (await useSetting('companies.comps.remind-before') as number) * SECOND
+  const days = Math.floor((await useSetting('companies.comps.remind-before') as number) / DAY_SECONDS)
   const day = await today()
-  const until = new Date(Date.parse(`${day}T00:00:00Z`) + ahead + DAY).toISOString().slice(0, 10) // not-policy: the length of a date
+  const until = addDays(day, days + 1)
   return all(`SELECT c.id AS companyId, c.name, a.ends_on AS endsOn FROM companies_comp_arrangements a JOIN companies_companies c ON c.id = a.company_id
     WHERE ${LIVE_ARRANGEMENT} AND a.ends_on IS NOT NULL AND a.ends_on < ? AND c.archived_at IS NULL ORDER BY a.ends_on, c.name`, day, until)
 }

@@ -14,9 +14,9 @@ import { newReference } from './codes'
 import { confirmOrder } from './confirm'
 import { reserveBasket } from './reservations'
 import { cancellations, orderLines } from './db/schema'
-import { liveLines, ORDER, type OrderRow } from './orders'
+import { liveLines, ORDER, sayMoney, type OrderRow } from './orders'
 import { pricesFor } from './prices'
-import { moveTicketSavings } from './promotions'
+import { moveTicketSavings, releaseTicketSavings } from './promotions'
 import { dropFee, feeMinorOf } from './fees'
 
 import { CHANGED, deskItems, deskSale, forPerformance, panelInput, passHolderOf, pickedBuyer, reservation, sellingAtDesk, writeDeskOrder } from './desk-sale'
@@ -44,8 +44,7 @@ export async function prepareDeskReservation(unit: UnitView, input: { sale: unkn
   const priced = await priceAtTill(() => deskItems({ input: input.sale }), input.pricing)
   const plan = await deskSale(sale, at, priced ?? undefined)
   if (plan.totalMinor !== input.expectedTotalMinor) {
-    const say = (minor: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: plan.currency }).format(minor / 100) // not-policy: minor units to units
-    refuse('box-office.order.total-changed', `The reservation comes to ${say(plan.totalMinor)}, not the ${say(input.expectedTotalMinor)} shown.`, { status: 409, remedy: 'Check what is in the sale and reserve again.' })
+    refuse('box-office.order.total-changed', `The reservation comes to ${await sayMoney(plan.totalMinor, plan.currency)}, not the ${await sayMoney(input.expectedTotalMinor, plan.currency)} shown.`, { status: 409, remedy: 'Check what is in the sale and reserve again.' })
   }
   let accountId: string
   let madeWith: { address: string } | null = null
@@ -119,6 +118,10 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
   retyped?.guard(unit)
   const metBy = new Map(retype.map((r, i) => [r.lineId, retyped?.requirements[i] ?? null]))
 
+  // A retyped ticket goes at its new list price, so a promotion's saving on it no longer comes off and its use goes back.
+  const savings = await all<{ id: string }>(`SELECT promo_redemption_id AS id FROM box_office_order_lines
+    WHERE order_id = ? AND promo_redemption_id IS NOT NULL AND id IN (SELECT value FROM json_each(?))`, order.id, JSON.stringify(retype.map(r => r.lineId)))
+  await releaseTicketSavings(unit, order.id, savings.map(r => r.id))
   const kept: { typeId: string, amountMinor: number }[] = []
   for (const l of lines) {
     if (remove.includes(l.id)) continue
@@ -133,7 +136,7 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
     kept.push({ typeId: change.ticketTypeId, amountMinor })
     const met = metBy.get(l.id) ?? null
     const metBySql = sql`requirement_ref = ${met?.ref ?? null}, requirement_account_id = ${met?.accountId ?? null}, requirement_evidence_id = ${met?.evidence ?? null}` // exact-account: sets the column, reads nothing
-    unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${change.ticketTypeId}, price_id = ${price.id}, list_minor = ${amountMinor}, discount_minor = 0, amount_minor = ${amountMinor}, ${metBySql}, updated_at = ${at}
+    unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${change.ticketTypeId}, price_id = ${price.id}, list_minor = ${amountMinor}, discount_minor = 0, promo_redemption_id = NULL, amount_minor = ${amountMinor}, ${metBySql}, updated_at = ${at}
       WHERE id = ${l.id} AND order_id = ${order.id} AND state = 'live'`).expect(1, CHANGED)
   }
   if (add.length) await sellingAtDesk(performanceId, at)

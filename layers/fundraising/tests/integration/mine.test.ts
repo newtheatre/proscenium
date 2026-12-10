@@ -102,7 +102,20 @@ describe('adding Gift Aid from Your giving (FR-23a, ruling 12)', () => {
     expect(after.body.gifts.map((g: { giftAid: string }) => g.giftAid)).toEqual(['eligible', 'eligible'])
     expect(await rows('SELECT method, donation_id FROM fundraising_declarations WHERE account_id = ?', giver.accountId)).toEqual([{ method: 'online', donation_id: null }])
     expect((await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.declaration-confirmed' AND account_id = ?", giver.accountId)).length).toBe(1)
-    expect((await req('POST', '/api/fundraising/mine/declarations', declaring(), giver)).body.code).toBe('fundraising.gift-aid.nothing-to-cover')
+    // The declaration just made is in force, so a second is refused before looking for a gift to cover.
+    expect((await req('POST', '/api/fundraising/mine/declarations', declaring(), giver)).body.code).toBe('fundraising.gift-aid.in-force')
+  })
+
+  it('offers nothing and refuses while an enduring declaration is in force, even beside a gift it does not reach', async () => {
+    const giver = person([])
+    await give({ giftAid: { ...declaring(), firstName: 'Ada', lastName: 'Lovelace' } }, giver)
+    // As a gift kept under a merged-away account looks: received, uncovered, while the survivor's declaration stands.
+    const other = await give({ amountMinor: 2000 }, giver)
+    await rows("UPDATE fundraising_donations SET gift_aid = 'ineligible', gift_aid_reason = 'no-declaration' WHERE id = ?", other)
+    expect((await req('GET', '/api/fundraising/mine', undefined, giver)).body.declare).toBeNull()
+    const refused = await req('POST', '/api/fundraising/mine/declarations', declaring(), giver)
+    expect([refused.status, refused.body.code]).toEqual([409, 'fundraising.gift-aid.in-force'])
+    expect(await rows("SELECT kind FROM fundraising_declarations WHERE account_id = ? AND kind = 'enduring'", giver.accountId)).toEqual([{ kind: 'enduring' }])
   })
 
   it('refuses someone with no received gift for it to cover, as an online declaration needs one', async () => {

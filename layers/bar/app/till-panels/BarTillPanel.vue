@@ -60,11 +60,26 @@ const view = useBarTillView(menu, catalogue)
 const { query, searching, category, path, layout, current, folder, subFolder, sections, folders, q } = view
 const { label, groupsOf, unitOf, tops, favourites } = catalogue
 const { hasAllergens, allergensOpen, avoid, allergenSections, mark, warns, fits } = useBarTillAllergens(catalogue, view, refused)
+// A sale from a linked device or a parked one is taken up; the till empties every panel after a
+// payment or when the sale is cleared: start a new basket, with a new key. A paid sale ends the
+// customer, and with them any refusal; clearing the sale by hand does not.
+const panel = useTillPanel<Record<string, unknown>>(props, (event, value) => emit(event, value), {
+  given: value => sale.adopt(value as unknown as Said),
+  emptied: ({ paid }) => {
+    // A tab that was being settled is no longer in the sale.
+    settling.value = null
+    if (paid) refused.value = null
+    if (sale.basket.value.size) {
+      sale.clientKey.value = crypto.randomUUID()
+      sale.clear()
+    }
+  },
+})
 const sale = useBarTillSale({
   menu, catalogue, avoid, refused, money,
   locked: () => props.locked,
   reasonOf: id => discountReasons.value.terms.find(r => r.id === id)?.label ?? '',
-  tell: { value: v => emit('update:modelValue', v), receipt: r => emit('receipt', r) },
+  tell: { value: panel.say, receipt: r => emit('receipt', r) },
 })
 const { lines, total, settling, receiptTo, sentBasket, ageUnanswered, restricted, prompt, idTypes } = sale
 const { refusing, problem: refusalProblem, saving, restrictedNames, scoped, refuseFromPrompt, refuseFromPanel, backToPrompt, refuse } = useBarTillRefusal({ menu, sale, refused, reasons: reasonItems, label })
@@ -88,29 +103,12 @@ watch(outletId, async (id) => {
   }
   // A sale already here from a linked device is taken up, not cleared away.
   const given = props.modelValue as Said | null | undefined
-  if (menu.value && given && sale.told(given) && given.outletId === menu.value.outletId) {
+  if (menu.value && panel.fromElsewhere(given) && given.outletId === menu.value.outletId) {
     sale.keeper.skip()
     sale.adopt(given)
   }
   else if (sale.keeper.restore()) sale.send()
   else sale.clear()
-})
-// The till empties every panel after a payment or when the sale is cleared: start a new basket,
-// with a new key. A paid sale (the till was locked while it was taken) ends the customer, and with
-// them any refusal; clearing the sale by hand does not.
-watch(() => [props.modelValue, props.locked] as const, ([value], [, wasLocked]) => {
-  if (value !== null && value !== undefined) {
-    if (sale.told(value)) sale.adopt(value as Said)
-    return
-  }
-  if (value === undefined) return
-  // The till emptied the panel: a tab that was being settled is no longer in the sale.
-  settling.value = null
-  if (wasLocked) refused.value = null
-  if (sale.basket.value.size) {
-    sale.clientKey.value = crypto.randomUUID()
-    sale.clear()
-  }
 })
 // What the customer avoids and any refusal are kept with the basket, for a reload.
 watch([avoid, refused], sale.keeper.keep, { deep: true })

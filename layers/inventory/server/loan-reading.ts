@@ -58,5 +58,5 @@ export async function loanDetail(id: string, can: LoanDetail['can']): Promise<Lo
 // The loan an item is out on now (S2: who has it), the earliest due back first for a counted item.
 export async function itemLoan(itemId: string): Promise<ItemLoan | null> {
   const r = await first<Row>(`${LOAN_SELECT} WHERE o.id IN (SELECT l.loan_id FROM inventory_loan_lines l WHERE l.item_id = ? AND l.state = 'out') ORDER BY o.due_back_at LIMIT 1`, itemId)
-  return r ? { id: r.id, borrower: r.borrower, dueBackOn: r.due_back_on, dueBackAt: r.due_back_at } : null
+  return r ? { id: r.id, borrower: r.borrower, dueBackOn: r.due_back_on, dueBackAt: r.due_back_at, overdue: r.due_back_at < nowMs() } : null
 }
