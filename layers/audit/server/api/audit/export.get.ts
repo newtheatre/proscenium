@@ -15,7 +15,7 @@ const COLUMNS = [
   { key: 'writes', label: 'Tables written' }, { key: 'cause', label: 'Caused by' },
 ] as const
 
-export default defineRoute({ ability: 'audit.log.export', rateLimit: 'export' }, async (event) => {
+export default defineRoute({ ability: 'audit.log.export', fresh: true, rateLimit: 'export' }, async (event) => {
   const { read, where } = await readActivity(getQuery(event), { whole: true })
   const db = useDb()
   const [{ n }] = await db.select({ n: count() }).from(auditUnits).where(where) as [{ n: number }]

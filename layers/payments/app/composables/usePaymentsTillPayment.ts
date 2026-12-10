@@ -5,11 +5,10 @@ import type { ButtonProps } from '@nuxt/ui'
 import { byRank, methodKey as key, needsReader, quickNotes, type Offer } from '../../shared/till'
 import type { TillBasket } from './usePaymentsTillBasket'
 import { SAVINGS } from './usePaymentsTillBasket'
-import { TILL_TOAST, type TillMoney, type TillSale } from './usePaymentsTillSale'
+import type { TillSale } from './usePaymentsTillSale'
+import type { TillMoney } from './usePaymentsTillSaleState'
 import type { TillRefusal } from './usePaymentsTillSession'
 import type { TillSplit } from './usePaymentsTillSplit'
-
-type Next = { kind: 'redirect' | 'handoff', url: string } | { kind: 'client-secret', secret: string } | { kind: 'waiting-for-reader' | 'none' }
 
 export interface TillPaymentOptions {
   sale: TillSale
@@ -55,79 +54,21 @@ function useTillWays(o: TillPaymentOptions) {
   })
   /** Back from the way picked to the ways, or to the people of a split sale. */
   function back() {
-    o.sale.choice.value = undefined
+    o.sale.pick(undefined)
     o.split.paying.value = null
   }
   return { methods, chosen, shared, methodLabel, tendered, tenderedMinor, taken, change, quickTender, tender, otherNote, readerId, contactless, back }
 }
 type TillWays = ReturnType<typeof useTillWays>
 
-/** Paying the way picked: an attested way (cash, or one the seller vouches for) or one a provider takes. */
+/** Paying the way picked, with what the seller said of it. */
 function useTillPay(o: TillPaymentOptions, ways: TillWays) {
-  const { $api } = useNuxtApp()
-  const { toRefusal } = useRefusal()
   const route = useRoute()
-  const { sale, taking, result, changeMinor } = o.sale
-  const tapped = (m: Offer, succeeded: boolean) => (m.askContactless && succeeded && ways.contactless.value ? { contactless: true } : {})
-  async function attest(m: Offer, succeeded: boolean) {
-    const handed = m.method === 'cash' ? ways.tenderedMinor.value : undefined
-    const answer = await $api<{ settled: boolean, unfulfilled: boolean, changeMinor: number }>(`/api/payments/intents/${sale.value!.intentId}/attest` as string, {
-      method: 'POST',
-      body: { providerAccountId: m.providerAccountId, method: m.method, ...o.split.splitOf(), tenderedMinor: handed, note: m.method === 'other_attested' ? ways.otherNote.value.trim() || undefined : undefined, succeeded: m.method === 'cash' ? undefined : succeeded, ...tapped(m, succeeded) },
-      headers: { 'idempotency-key': sale.value!.key },
-    })
-    sale.value!.key = crypto.randomUUID()
-    ways.contactless.value = false
-    changeMinor.value = answer.changeMinor
-    if (answer.unfulfilled) return o.sale.undone()
-    if (!succeeded) result.value = { kind: 'declined' }
-    await o.sale.check()
-  }
-  /** Starts a provider's payment; 'settled' when it settled at once, for the caller to ask after. */
-  async function start(m: Offer): Promise<'settled' | undefined> {
-    const started = await $api<{ next: Next, state: string, settled: boolean, unfulfilled: boolean }>(`/api/payments/intents/${sale.value!.intentId}/start` as string, {
-      method: 'POST',
-      // The SumUp app sends the seller back to this screen, which picks the sale up again (resume).
-      body: { providerAccountId: m.providerAccountId, method: m.method, readerId: ways.readerId.value, ...o.split.splitOf(), returnTo: route.path, ...tapped(m, true) },
-      headers: { 'idempotency-key': sale.value!.key },
-    })
-    sale.value!.key = crypto.randomUUID()
-    ways.contactless.value = false
-    if (started.unfulfilled) {
-      o.sale.undone()
-      return
-    }
-    if (started.settled) return 'settled'
-    if (started.state === 'failed') {
-      result.value = { kind: 'declined' }
-      return
-    }
-    if (started.next.kind === 'handoff' || started.next.kind === 'redirect') {
-      result.value = { kind: 'handoff', url: started.next.url }
-      // Straight into the SumUp app; the Open button stays for a browser that holds the switch back.
-      if (started.next.kind === 'handoff') window.location.assign(started.next.url)
-    }
-    else result.value = { kind: 'waiting' }
-    o.sale.poll()
-  }
   async function pay(succeeded = true) {
     const m = ways.chosen.value
-    if (!sale.value || !m) return
-    taking.value = true
-    o.refusal.value = null
-    result.value = null
-    try {
-      if (attested(m)) await attest(m, succeeded)
-      // Asked after without waiting, so the button stops spinning while the answer comes.
-      else if (await start(m) === 'settled') return o.sale.check()
-    }
-    catch (e) {
-      sale.value!.key = crypto.randomUUID()
-      o.refusal.value = toRefusal(e)
-    }
-    finally {
-      taking.value = false
-    }
+    if (!o.sale.sale.value || !m) return
+    const sent = await o.sale.pay(m, { attested: attested(m), succeeded, tenderedMinor: ways.tenderedMinor.value, note: ways.otherNote.value.trim() || undefined, readerId: ways.readerId.value, contactless: ways.contactless.value, returnTo: route.path })
+    if (sent) ways.contactless.value = false
   }
   return { pay }
 }
@@ -136,7 +77,7 @@ function useTillPay(o: TillPaymentOptions, ways: TillWays) {
 function useTillPresses(o: TillPaymentOptions, pay: () => Promise<void>) {
   const { sale } = o.sale
   async function choose(m: Offer) {
-    o.sale.choice.value = key(m)
+    o.sale.pick(key(m))
     await nextTick()
     if (direct(m)) await pay()
   }
@@ -159,14 +100,11 @@ function useTillPresses(o: TillPaymentOptions, pay: () => Promise<void>) {
   return { choose, payWith, payPerson }
 }
 
-/** Ending a sale before it is paid: cancelled, or, once part is paid, what was taken given back. */
+/** Ending a sale before it is paid, once the seller has confirmed it. */
 function useTillStop(o: TillPaymentOptions, waiting: Ref<boolean>) {
-  const { $api } = useNuxtApp()
   const { t } = useT()
-  const toast = useToast()
-  const { toRefusal } = useRefusal()
   const { confirm, confirmTicked } = useConfirm()
-  const { sale, taking, payment } = o.sale
+  const { sale, payment } = o.sale
   const { money } = o.money
   async function cancel() {
     if (!sale.value) return
@@ -178,22 +116,8 @@ function useTillStop(o: TillPaymentOptions, waiting: Ref<boolean>) {
       button: t('payments.screens.till.cancel-button'),
       tick: { label: t('payments.screens.till.cancel-empty'), ticked: true },
     })
-    if (!ok) return
-    taking.value = true
-    try {
-      await $api(`/api/payments/intents/${sale.value.intentId}/cancel` as string, { method: 'POST', body: {} })
-      if (ok.ticked) o.basket.emptyPanels()
-      o.sale.ended()
-    }
-    catch (e) {
-      o.refusal.value = toRefusal(e)
-    }
-    finally {
-      taking.value = false
-    }
+    if (ok) await o.sale.cancel(ok.ticked)
   }
-  // Paid in part, then the customer left (BO-35): each payment goes back the way it came. The seller
-  // hands back cash and refunds on a standalone machine before confirming; a card the site took goes back by itself.
   async function giveBack() {
     if (!sale.value) return
     const ok = await confirm({
@@ -202,27 +126,7 @@ function useTillStop(o: TillPaymentOptions, waiting: Ref<boolean>) {
       consequence: t('payments.screens.till.give-back-consequence'),
       button: t('payments.screens.till.give-back-button'),
     })
-    if (!ok) return
-    taking.value = true
-    try {
-      const out = await $api<{ handedBack: { amountMinor: number }[], sent: { amountMinor: number }[], unconfirmed: number }>(`/api/payments/intents/${sale.value.intentId}/give-back` as string, { method: 'POST', body: {} })
-      const sum = (list: { amountMinor: number }[]) => list.reduce((total, l) => total + l.amountMinor, 0)
-      const said = [
-        out.handedBack.length ? t('payments.screens.till.given-back-by-hand', { amount: money(sum(out.handedBack)) }) : '',
-        out.sent.length ? t('payments.screens.till.given-back-to-card', { amount: money(sum(out.sent)) }) : '',
-        out.unconfirmed ? t('payments.screens.till.given-back-unconfirmed') : '',
-      ].filter(Boolean).join(' ')
-      o.sale.reset()
-      o.sale.afterSale()
-      o.basket.emptyPanels()
-      toast.add({ id: TILL_TOAST, title: t('payments.screens.till.given-back'), description: said || undefined, color: 'success' })
-    }
-    catch (e) {
-      o.refusal.value = toRefusal(e)
-    }
-    finally {
-      taking.value = false
-    }
+    if (ok) await o.sale.giveBack()
   }
   return { cancel, giveBack }
 }
@@ -230,12 +134,11 @@ function useTillStop(o: TillPaymentOptions, waiting: Ref<boolean>) {
 export function usePaymentsTillPayment(o: TillPaymentOptions) {
   const { t } = useT()
   const ways = useTillWays(o)
-  const { result, payment } = o.sale
+  const { waiting, handoff } = o.sale
   const { stale, summing, summary } = o.basket
-  const waiting = computed(() => result.value?.kind === 'waiting' || result.value?.kind === 'handoff' || !!payment.value?.waiting)
   // The same size: half the width each on a phone, each as wide as the wider from sm up (see its ui).
   const waitingActions = computed<ButtonProps[]>(() => [
-    ...(result.value?.kind === 'handoff' ? [{ label: t('payments.screens.test.open'), to: result.value.url, external: true, size: 'sm' as const, class: 'justify-center' }] : []),
+    ...(handoff.value ? [{ label: t('payments.screens.test.open'), to: handoff.value, external: true, size: 'sm' as const, class: 'justify-center' }] : []),
     { label: t('payments.screens.test.check'), size: 'sm', color: 'neutral', variant: 'outline', class: 'justify-center', onClick: () => o.sale.check() },
   ])
   // Payment can start once the server has agreed the total; a panel may need the receipt's email

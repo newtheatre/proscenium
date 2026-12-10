@@ -137,6 +137,21 @@ describe('linked tills', () => {
     expect(stale.stored.has('payments.till.link')).toBe(false)
   })
 
+  it('tells another tab in this browser from this one, though they share the device', async () => {
+    const { till, room } = await linkedTill()
+    room.on(theirs({ rev: 2, by: 'here', page: 'other-tab', sale: { intentId: 'int_1', by: 'here', page: 'other-tab', held: [], splitting: false } }), { from: 'here', kept: false })
+    await settle()
+    expect([till.sale.sale.value?.intentId, till.sale.saleBy.value, till.linked.nameOf(till.sale.saleBy.value)]).toEqual(['int_1', 'here', 'payments.screens.till.linked.another-tab'])
+  })
+
+  it('asks which sale to keep when another tab in this browser holds items too', async () => {
+    const { till, room } = await linkedTill()
+    till.basket.inputs.gallery = { count: 2 }
+    room.on(theirs({ by: 'here', page: 'other-tab' }), { from: null, kept: true })
+    await settle()
+    expect([till.linked.clash.value?.page, till.basket.inputs.gallery]).toEqual(['other-tab', { count: 2 }])
+  })
+
   it('says when the link is lost for a while, and carries on separately', async () => {
     const { till, room, stubs } = await linkedTill()
     room.connected.value = false

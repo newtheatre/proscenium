@@ -397,6 +397,7 @@
   "payments.screens.till.linked.help-linked": "Your devices share one sale and one payment. Disconnecting leaves the sale on the others.",
   "payments.screens.till.linked.help-solo": "This device was disconnected, so it is its own till until you link it again.",
   "payments.screens.till.linked.another-device": "another device",
+  "payments.screens.till.linked.another-tab": "another tab on this device",
   "payments.screens.till.linked.sale-elsewhere": "This payment was started on {name}. It can be taken on either device.",
   "payments.screens.till.linked.clash": "{name} already has a sale with items in it",
   "payments.screens.till.linked.clash-help": "Linked devices share one sale. Choose which one to keep.",
