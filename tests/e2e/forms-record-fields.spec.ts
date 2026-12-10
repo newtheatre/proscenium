@@ -28,7 +28,7 @@ async function axe(page: Page) {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
 
-test('custom fields are built, attached for every record and filled in on one', async ({ page }) => {
+test('custom fields are built where they belong, for every record, and filled in on one', async ({ page }) => {
   const record = `/console/gallery/productions/prod-${run}?tab=fields`
   await visit(page, record)
   const attached = page.getByRole('list', { name: 'Custom fields attached here' })
@@ -56,13 +56,11 @@ test('custom fields are built, attached for every record and filled in on one', 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await page.getByRole('button', { name: 'Publish version 1' }).click()
-  await expect(page.getByText('Attach these fields where they belong, and they appear on every record there.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Version 1 is published.', { exact: true })).toBeVisible()
+  // Started here, the set is already attached here (part 17): nothing is left to attach.
+  await expect(page.getByText('Attach these fields where they belong, and they appear on every record there.', { exact: true })).toHaveCount(0)
 
-  // ---- attached, they appear on the record and are filled in there ----
-  await visit(page, record)
-  await page.getByLabel('Attach a set of fields').click()
-  await page.getByRole('option', { name: 'Details of a show' }).last().click()
-  await expect(page.getByText('The fields are attached', { exact: true })).toBeVisible()
+  // ---- published, they appear on the record and are filled in there ----
   await visit(page, record)
   const question = page.getByLabel(`Director ${run}`)
   await expect(question).toBeVisible()
