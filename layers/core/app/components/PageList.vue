@@ -261,6 +261,16 @@ const exportHref = computed(() => {
 const exportBlocked = computed(() => total.value > props.exportCeiling)
 const toast = useToast()
 const { toRefusal } = useRefusal()
+const { download } = useDownload()
+/** A direct export: fetched through $api, so one that asks for a fresh sign-in can confirm first. */
+async function downloadExport() {
+  try {
+    await download(exportHref.value!, `${props.exportRoute!.split('/').filter(Boolean).slice(1, -1).join('-') || 'export'}.csv`)
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+  }
+}
 /** A background export: the same query, sent to be made, and the person told what follows. */
 async function queueExport() {
   try {
@@ -805,13 +815,12 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
             />
             <UButton
               v-else
-              :href="exportHref"
-              external
-              download
               color="neutral"
               variant="outline"
               icon="i-lucide-download"
+              loading-auto
               :label="t('core.list.export', { total, count: total })"
+              @click="downloadExport"
             />
             <p
               v-if="!exportBlocked"
