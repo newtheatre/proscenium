@@ -163,15 +163,24 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
               :aria-label="t('forms.screens.fields.edit-n', { name: form.title })"
               @click="build(form.formId, form.title)"
             />
-            <UButton
-              v-else
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="t('forms.screens.slot.change')"
-              :aria-label="t('forms.screens.slot.change-n', { name: form.title })"
-              @click="terms(form.formId, form.anonymous)"
-            />
+            <template v-else>
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('forms.screens.slot.edit')"
+                :aria-label="t('forms.screens.slot.edit-n', { name: form.title })"
+                @click="build(form.formId, form.title)"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('forms.screens.slot.change')"
+                :aria-label="t('forms.screens.slot.change-n', { name: form.title })"
+                @click="terms(form.formId, form.anonymous)"
+              />
+            </template>
             <UButton
               color="neutral"
               variant="outline"
