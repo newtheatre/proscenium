@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One production (C-02, C-03, C-09, C-23, C-24) as a record page (UI-12): tabs for its overview,
-// details, dates, credits, media and guidance (age, effects, content warnings), with other modules'
+// details, dates, credits (or another module's tab in their place, UI-47), media and guidance (age, effects, content warnings), with other modules'
 // Tickets under Dates and their money and paperwork grouped (UI-46), a facts strip, and a side panel that stays beside
 // every tab with the poster, managed in place, and what publishing still needs. Publishing asks
 // first, showing where it will appear, or what is still to do; once published the side panel says so.
