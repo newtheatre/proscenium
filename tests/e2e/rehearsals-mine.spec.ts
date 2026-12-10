@@ -92,11 +92,17 @@ test.describe('a cast member', () => {
     await noViolations(page)
   })
 
-  test('offers "Add to your calendar" until they have its address, then folds it to a link', async ({ page }) => {
+  test('offers "Add to your calendar" until a calendar has fetched the address, then folds it to a link', async ({ page }) => {
     await visit(page, '/account/rehearsals')
     await expect(page.getByRole('heading', { name: 'Add to your calendar' })).toBeVisible()
     await page.getByRole('button', { name: 'Get my calendar address' }).click()
-    await expect(page.getByRole('link', { name: 'Subscribe in my calendar' })).toBeVisible()
+    const subscribe = page.getByRole('link', { name: 'Subscribe in my calendar' })
+    await expect(subscribe).toBeVisible()
+    // Having the address is not subscribing: the panel stays until a calendar fetches it (CF7).
+    const feed = new URL((await subscribe.getAttribute('href'))!.replace(/^webcal:/, 'https:')).pathname
+    await visit(page, '/account/rehearsals')
+    await expect(page.getByRole('heading', { name: 'Add to your calendar' })).toBeVisible()
+    expect((await page.request.get(feed)).status()).toBe(200)
     await visit(page, '/account/rehearsals')
     await expect(page.getByRole('heading', { name: 'Add to your calendar' })).toHaveCount(0)
     await expect(page.getByText('Your calls are in your calendar feed.')).toBeVisible()

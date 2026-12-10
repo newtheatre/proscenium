@@ -3,6 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { linkTokens, setClock } from '#kit'
 import { erasurePlan } from '../../../core/server/identity/erasure'
+import { feedSubscribed } from '../../server/feed'
 import { call, inContext, rows, setModule } from '../../../../tests/integration/helpers'
 import { broken, feedCalls } from '../../../../tests/fixtures/modules/rehearse/server/contributions/core.calendar-feed/calls'
 import { duty, handle, performance, ready, req, setting, shift, volunteer, type Person } from '../../../front-of-house/tests/integration/stage'
@@ -109,6 +110,24 @@ describe('calendar-feed-token', () => {
     expect((await fetchFeed(mergedAddress)).status).toBe(404)
     expect((await fetchFeed(fresh)).status).toBe(200)
     expect(await rows('SELECT account_id FROM calendar_feed_tokens WHERE account_id IN (?, ?)', kept.accountId, merged.accountId)).toEqual([{ account_id: kept.accountId }])
+  })
+
+  it('notes the first fetch, not the address being made, and forgets it on a reset (CF7)', async () => {
+    const { eve, address } = await onAShift()
+    const fetched = async () => (await rows<{ fetched_at: number | null }>('SELECT fetched_at FROM calendar_feed_tokens WHERE account_id = ?', eve.accountId))[0]!.fetched_at
+    const subscribed = () => inContext(() => feedSubscribed(eve.accountId!))
+    expect([await fetched(), await subscribed()]).toEqual([null, false])
+    setClock(Date.UTC(2026, 11, 1, 9))
+    await fetchFeed(address)
+    expect([await fetched(), await subscribed()]).toEqual([Date.UTC(2026, 11, 1, 9), true])
+    setClock(Date.UTC(2026, 11, 2, 9))
+    await fetchFeed(address)
+    expect(await fetched()).toBe(Date.UTC(2026, 11, 1, 9))
+    expect(await rows("SELECT 1 FROM core_audit WHERE record_id = ? AND detail LIKE '%calendarFeedFetched%'", eve.accountId)).toHaveLength(1)
+    const fresh = (await req('POST', '/api/calendar-feed/me/reset', {}, eve)).body.url as string
+    expect([await fetched(), await subscribed()]).toEqual([null, false])
+    await fetchFeed(fresh)
+    expect(await subscribed()).toBe(true)
   })
 
   it('answers not found, never an empty calendar, for a token nobody holds', async () => {

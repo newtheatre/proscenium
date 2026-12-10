@@ -83,6 +83,7 @@ Named cases that must never regress, by tier: unit and integration in Vitest on 
 | Names and amounts | The names list never shows a donor who chose Anonymous, and shows an amount or band only under K3 |
 | Open and close by time | The task opens and closes campaigns at their times, across a clock change |
 | Sponsorship terms | The daily task moves agreed to active, active to ended and ended to lapsed on their dates; renewal reminder sent once |
+| Sponsorship withdrawal | Refused without a reason, with a blank one or one over 500 characters; the reason is kept on the sponsorship and read back on its page, and the audit entry holds only `from` and `to` (S5) |
 | Invoice lines | `invoicing.line-owner` returns the sponsorship's lines; entries on issue credit `sponsorship-income`; a credit note reverses them |
 
 ## Small donations (integration)

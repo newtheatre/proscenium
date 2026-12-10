@@ -104,7 +104,7 @@ A closed campaign can be reopened; an archived one leaves the public site but ke
 | `agreed` | `active` | `starts_on` arrives (task) | None |
 | `active` | `ended` | `ends_on` passes (task) | None |
 | `ended` | `lapsed` | `fundraising.sponsorship.lapse-after` passes with no renewal agreed | None |
-| `proposed` or `agreed` | `withdrawn` | Staff record that it fell through | A raised invoice must be credited first |
+| `proposed` or `agreed` | `withdrawn` | Staff record that it fell through | A reason (S5); a raised invoice must be credited first |
 | `ended` | (a new row) | Staff renew it | The new row's `renewal_of_id` is the old one |
 
 _Diagram in the source doc: sponsorship life cycle · six states and a renewal_
@@ -115,6 +115,7 @@ An ended sponsorship is renewed by a new row that points back to it, so each yea
 - **S2. Renewal reminders.** `fundraising.sponsorship.renewal-notice` before `ends_on`, the person who looks after it is told once.
 - **S3. Money.** With Invoices and exports on, agreeing a sponsorship with an amount announces `fundraising.sponsorship.agreed`; Invoices hears it and makes a draft invoice from the lines Fundraising gives through `invoicing.line-owner`, which a person checks before it goes out; income is credited when the invoice is issued and `received_minor` rises on `invoicing.invoice.paid`. Without it, a received payment is recorded with Payments' bank receipt service (M4).
 - **S4. Public acknowledgement.** An active sponsorship with `acknowledge` on appears on the supporters page and, if it covers a production, on that production's page, with its logo and link.
+- **S5. Why it was withdrawn.** Withdrawing a sponsorship needs a reason, as withdrawing a grant does (GR3), and the sponsorship's page shows it afterwards. It is written in the same change as the withdrawal and never changed after; the audit entry records the move (`from`, `to`) and never the reason, which is free text. A sponsor is not asked to be told, since a sponsorship is withdrawn before or after the sponsor agreed and the person recording it is the one talking to them.
 
 ## Small Donations Scheme
 

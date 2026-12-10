@@ -247,3 +247,9 @@ Tests: unit `legend.test.ts`.
 - **Rehearsals this week opens on rooms not yet confirmed on a Monday.** With no `show` in the address, the filter is "Rooms not yet confirmed" when today, in the theatre's zone, is a Monday, and "Every call" on other days. The filter now always writes `show` to the address (`all` included), and "Show every call" writes `show=all`.
 
 Tests: unit `rehearsals-week.test.ts` ("defaults to rooms not yet confirmed on a Monday…"); integration `mine.test.ts` ("says whether the person has a calendar address yet…"); browser `rehearsals-mine.spec.ts` (the panel folding), and `rehearsals-planner.spec.ts` now names `show=all`, so it passes on a Monday.
+
+## "Add to your calendar" folds once subscribed (10 December 2026)
+
+- **The fold now waits for a fetch.** `GET /api/rehearsals/me/calls` answers `feed` from `feedSubscribed` (`#modules/calendar-feed`), which is true once a calendar has fetched the person's current address (`calendar_feed_tokens.fetched_at`, CF7 in the festival-ready-changes spec), not once the address is made. Pressing "Get my calendar address" and leaving without subscribing keeps the full panel on the next visit; after Reset it comes back until the new address is fetched. The folded line and its link to Your calendar are unchanged.
+
+Tests: integration `mine.test.ts` ("says whether a calendar has fetched the person's address…"); Calendar feed's `feed.test.ts` ("notes the first fetch…"); browser `rehearsals-mine.spec.ts` (the panel folding after a fetch).

@@ -336,6 +336,8 @@ export const sponsorships = defineTable('fundraising_sponsorships', {
   link: col.public(text('link')),
   lookedAfterBy: col.account('looked_after_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   note: col.freeText(text('note')),
+  // Why it was withdrawn, written with the withdrawal and never changed after.
+  withdrawReason: col.freeText(text('withdraw_reason')),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
