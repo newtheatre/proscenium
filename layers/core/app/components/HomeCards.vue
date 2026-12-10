@@ -45,7 +45,7 @@ provide(HOME_ROW, props.list)
         :key="card.id"
         class="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3"
       >
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 max-sm:basis-full">
           <component
             :is="card.component"
             :count="card.count"
