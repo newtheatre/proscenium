@@ -492,6 +492,7 @@
   "training.sign-off.none.title": "No practical steps to sign off",
   "training.sign-off.none.description": "The courses you train have no practical steps. Their other steps are signed off another way.",
   "training.navigation.courses.label": "Courses",
+  "training.navigation.areas.courses.label": "Courses",
   "training.course-states.unpublished": "Not published",
   "training.course-states.live": "Live",
   "training.course-states.retired": "Retired",

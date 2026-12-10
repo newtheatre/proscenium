@@ -18,6 +18,7 @@ const describe = (i: Listed) => [i.season, t('core.imports.rows', { count: i.cou
 <template>
   <PageFrame
     :title="t('core.imports.title')"
+    :trail="[{ label: t('core.productions.title'), to: '/console/programme/productions' }]"
     :description="t('core.imports.description')"
     width="reading"
   >
