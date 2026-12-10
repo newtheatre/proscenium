@@ -363,6 +363,7 @@
   "core.performance.open-hours": "{day}, open {from} to {to}",
   "core.performance.tabs.overview": "Overview",
   "core.performance.tabs.line-up": "Line-up and credits",
+  "core.performance.tabs.reports": "Reports",
   "core.performance.facts.when": "When",
   "core.performance.facts.doors": "Doors",
   "core.performance.facts.no-doors": "No doors time",

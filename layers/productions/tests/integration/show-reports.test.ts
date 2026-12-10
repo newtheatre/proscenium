@@ -199,6 +199,11 @@ describe('the performance page (S6)', () => {
     expect(await tabs(manager)).toContain('productions.show-report')
     expect(await tabs(staff)).not.toContain('productions.show-report')
   })
+  it('is drawn in the performance\'s Reports tab (UI-48)', async () => {
+    const id = await performance(await production(), NIGHT)
+    const { body } = await req<{ tabs: { id: string, within?: string }[] }>('GET', `/api/core/record-tabs?record=core.performance&id=${id}`, undefined, manager)
+    expect(body.tabs.find(t => t.id === 'productions.show-report')).toMatchObject({ within: 'reports' })
+  })
 })
 
 describe('sending round (PD-32)', () => {

@@ -316,7 +316,7 @@ export default defineModule({
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
       { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22, within: 'paperwork' },
       { id: 'productions.show-reports', record: 'core.production', ability: 'productions.report.view', component: 'ProductionsShowReportsTab', order: 23, within: 'paperwork' },
-      { id: 'productions.show-report', record: 'core.performance', ability: 'productions.report.view', component: 'ProductionsShowReportTab', order: 20 },
+      { id: 'productions.show-report', record: 'core.performance', ability: 'productions.report.view', component: 'ProductionsShowReportTab', order: 20, within: 'reports' },
     ],
   },
 })

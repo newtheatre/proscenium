@@ -1,5 +1,6 @@
 // A performance and a season have record pages of their own (UI-12): a performance's date, place and
-// line-up, a season's productions, reached from the production's page.
+// line-up, a season's productions, reached from the production's page. The performance is the night's
+// hub (UI-48): its tickets, door list, rota and reports are tabs on it.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -13,9 +14,13 @@ let seasonId = ''
 let venueId = ''
 
 test.beforeAll(async ({ playwright }) => {
-  const owner = { kind: 'person', accountId: 'acc_recordpagesowner', name: 'Record Owner', assurance: 'strong', reassertedAt: Date.now(), grants: [grant('core.settings.manage')] }
+  const owner = { kind: 'person', accountId: 'acc_recordpagesowner', name: 'Record Owner', assurance: 'strong', reassertedAt: Date.now(), grants: [grant('core.settings.manage'), grant('core.modules.manage')] }
   const settings = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(owner) })
   expect((await settings.put('/api/core/settings', { data: { changes: [{ key: 'core.locale.time-zone', value: 'Europe/London' }], confirm: true } })).ok()).toBe(true)
+  for (const id of ['finance', 'payments', 'box-office', 'front-of-house', 'productions']) {
+    const on = await settings.put(`/api/core/modules/${id}`, { data: { on: true }, headers: { 'idempotency-key': crypto.randomUUID() } })
+    expect(on.ok(), await on.text()).toBe(true)
+  }
   await settings.dispose()
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(manager) })
   seasonId = (await (await api.post('/api/core/seasons', { data: { name: `Paged Season ${RUN}`, startsOn: '2032-03-01', endsOn: '2032-03-31' } })).json()).id
@@ -50,6 +55,34 @@ test('a performance opens from its production\'s Dates tab as a page of its own,
   await page.getByRole('tab', { name: 'Line-up and credits' }).click()
   await expect(page).toHaveURL(/tab=line-up/)
   await noViolations(page)
+})
+
+test('a performance is the night\'s hub: its tickets, door list, rota and both reports are tabs on it (UI-48)', async ({ browser }) => {
+  const lead = { kind: 'person', accountId: 'acc_recordpageslead', name: 'Nia Night', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.production.view', 'box-office.performance.manage', 'box-office.ticket.admit', 'front-of-house.shift.view', 'front-of-house.night-report.view', 'productions.report.view'].map(grant) }
+  const context = await browser.newContext(as(lead))
+  const page = await context.newPage()
+  await visit(page, `/console/programme/performances/${performanceId}`)
+  const tabs = page.getByRole('tablist')
+  await expect(tabs.getByRole('tab')).toHaveText(['Overview', 'Line-up and credits', 'Reports', 'Tickets', 'Door list', 'Rota'])
+  await tabs.getByRole('tab', { name: 'Tickets' }).click()
+  await expect(page.getByRole('link', { name: 'Open the night\'s set-up' })).toHaveAttribute('href', `/console/box-office/performances/${performanceId}`)
+  await noViolations(page)
+  await tabs.getByRole('tab', { name: 'Door list' }).click()
+  await expect(page.getByRole('link', { name: 'Open the door list' })).toHaveAttribute('href', `/console/box-office/performances/${performanceId}/door`)
+  // No shifts yet, so the rota tab says so and leads to the night's rota to set it up.
+  await tabs.getByRole('tab', { name: 'Rota' }).click()
+  await expect(page.getByRole('link', { name: 'Set up the rota' })).toHaveAttribute('href', `/console/front-of-house/rota/${performanceId}`)
+  await noViolations(page)
+  await tabs.getByRole('tab', { name: 'Reports' }).click()
+  await expect(page).toHaveURL(/tab=reports/)
+  await expect(page.getByRole('heading', { name: 'Show report', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Night report', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the night report' })).toHaveAttribute('href', `/console/front-of-house/night-reports/${performanceId}`)
+  await noViolations(page)
+  // An old link to the show report's tab opens the tab that now holds it.
+  await visit(page, `/console/programme/performances/${performanceId}?tab=productions.show-report`)
+  await expect(tabs.getByRole('tab', { name: 'Reports' })).toHaveAttribute('aria-selected', 'true')
+  await context.close()
 })
 
 test('a season opens from its production\'s facts and lists its productions', async ({ page }) => {
