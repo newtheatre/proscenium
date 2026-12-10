@@ -125,13 +125,17 @@ export async function decide(unit: UnitView, actor: Actor, request: Request, dec
   }
 }
 
-/** A request on its own page: for whoever asked, a holder of its budget or the treasurer, with its line's figures and what the viewer may do. */
+async function lineFigures(request: Request): Promise<Figures | null> {
+  const { budget } = await requireLine(request.lineId)
+  return (await budgetLines(budget)).lines.find(l => l.id === request.lineId)?.figures ?? null
+}
+
+/** A request on its own page: for whoever asked, a holder of its budget or the treasurer; the line's figures only for the last two (ruling 12). */
 export async function requestView(actor: Actor, request: Request) {
   const mine = await isMine(request, actor)
   const { holds, any } = await authority(actor, request.budgetId)
   if (!mine && !holds) refuse('core.access.denied', 'Only whoever asked, a holder of its budget or the treasurer opens this request.', { status: 403 })
-  const { budget } = await requireLine(request.lineId)
-  const figures: Figures | null = (await budgetLines(budget)).lines.find(l => l.id === request.lineId)?.figures ?? null
+  const figures = holds ? await lineFigures(request) : null
   const waiting = request.state === 'requested'
   return {
     request: { ...request, requester: request.requestedBy ? await accountLabel(request.requestedBy) : null },

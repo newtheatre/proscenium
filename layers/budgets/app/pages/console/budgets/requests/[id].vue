@@ -1,5 +1,5 @@
 <!-- A request to spend on its own page (BC-16): what it is for and the line it comes out of, with that
-     line's figures, so whoever decides it need not leave Approvals for the budget. Approve is the
+     line's figures for whoever may decide it (ruling 12), so they need not leave Approvals for the budget. Approve is the
      primary and Decline is in the menu; deciding goes back to Approvals, as a claim's review does. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
