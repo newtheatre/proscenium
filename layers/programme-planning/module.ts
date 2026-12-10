@@ -88,7 +88,7 @@ export default defineModule({
     }],
     'core.navigation': [
       { id: 'programme-planning.mine', menu: 'account', group: 'theatre', to: '/account/entries', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 46, count: 'programme-planning.mine', hideEmpty: true },
-      { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
+      { id: 'programme-planning.plans', menu: 'console', area: 'core.seasons', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 12 },
       // Screen 11, PP-23: set up from the board's cog as well as in Admin.
       { id: 'programme-planning.spaces', menu: 'admin', group: 'modules', to: '/admin/modules/programme-planning/spaces', icon: 'i-lucide-door-open', ability: 'programme-planning.plan.manage', order: 70, settingsIn: ['programme-planning.plans'] },
     ],

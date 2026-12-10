@@ -126,6 +126,8 @@
   "core.abilities.programme.configure.label": "Change the programme settings",
   "core.navigation.productions.label": "Productions",
   "core.navigation.areas.productions.label": "Productions",
+  "core.navigation.areas.seasons.label": "Seasons",
+  "core.navigation.areas.calendar.label": "Calendar",
   "core.navigation.calendar.label": "Calendar",
   "core.navigation.seasons.label": "Seasons",
   "core.abilities.venue.manage.label": "Manage venues and spaces",

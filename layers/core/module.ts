@@ -62,6 +62,8 @@ export default defineModule({
     'core.navigation-area': [
       { id: 'core.people', group: 'people', icon: 'i-lucide-users', order: 10 },
       { id: 'core.productions', group: 'programme', icon: 'i-lucide-drama', order: 10 },
+      { id: 'core.seasons', group: 'programme', icon: 'i-lucide-calendar-range', order: 11 },
+      { id: 'core.calendar', group: 'programme', icon: 'i-lucide-calendar-days', order: 15 },
     ],
     'core.navigation': [
       // The one inbox (C-30, AC-2), with every side the person has: in My account, and in the members' area for a member.
@@ -87,8 +89,8 @@ export default defineModule({
       { id: 'core.productions', menu: 'console', area: 'core.productions', group: 'programme', section: 'everyday', to: '/console/programme/productions', icon: 'i-lucide-drama', ability: 'core.production.view', order: 10 },
       // A performance's own page (UI-12), reached from a production; without this the Programme entry would claim it.
       { id: 'core.performance-page', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', match: '/console/programme/performances/', icon: 'i-lucide-calendar', ability: 'core.production.view', unlisted: true },
-      { id: 'core.seasons', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/seasons', icon: 'i-lucide-calendar-range', ability: 'core.production.view', order: 11 },
-      { id: 'core.calendar', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/calendar', icon: 'i-lucide-calendar-days', ability: 'core.production.view', order: 15 },
+      { id: 'core.seasons', menu: 'console', area: 'core.seasons', group: 'programme', section: 'everyday', to: '/console/programme/seasons', icon: 'i-lucide-calendar-range', ability: 'core.production.view', order: 11 },
+      { id: 'core.calendar', menu: 'console', area: 'core.calendar', group: 'programme', section: 'everyday', to: '/console/programme/calendar', icon: 'i-lucide-calendar-days', ability: 'core.production.view', order: 15 },
       { id: 'core.collections', menu: 'console', area: 'core.productions', group: 'programme', section: 'everyday', to: '/console/programme/collections', icon: 'i-lucide-library', ability: 'core.production.view', order: 12 },
       { id: 'core.programme-import', menu: 'console', area: 'core.productions', group: 'programme', section: 'everyday', unlisted: true, to: '/console/programme/import', icon: 'i-lucide-file-up', ability: 'core.programme.import', order: 60 },
       { id: 'core.run-presets', menu: 'admin', group: 'modules', to: '/admin/modules/core/run-presets', icon: 'i-lucide-calendar-clock', ability: 'core.programme.configure', order: 25, settingsIn: ['core.productions'] },
