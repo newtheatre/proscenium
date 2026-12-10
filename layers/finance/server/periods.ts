@@ -80,6 +80,15 @@ export async function missingPeriods(date: string): Promise<{ id: string, label:
   return out
 }
 
+/** Whether `from` to `to` is whole periods, as the periods stand or as the settings will make them once a posting adds them. */
+export async function isWholePeriods(from: string, to: string): Promise<boolean> {
+  const months = await lengthInMonths()
+  const starts = await useSetting('finance.year.starts') as string
+  if (periodContaining(from, months, starts).startsOn === from && periodContaining(to, months, starts).endsOn === to) return true
+  const bounds = await first<{ n: number }>('SELECT (SELECT count(*) FROM finance_periods WHERE starts_on = ?) + (SELECT count(*) FROM finance_periods WHERE ends_on = ?) AS n', from, to)
+  return bounds?.n === 2
+}
+
 /** Adds the missing periods to the unit, ignoring any another unit has added meanwhile. */
 export function addPeriods(unit: UnitView, periods: { id: string, label: string, startsOn: string, endsOn: string }[]): void {
   if (!periods.length) return

@@ -339,6 +339,13 @@ Where the build differs from the parts above:
   already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
   minute before a run is left to the next one, so one still committing is never missed (the run's
   `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
+- A whole-period range always waits for its close (week review ruling 22, 10 December 2026; INV-W3).
+  Sent open, it would be read by the periods filed in at the run, and anything filed into them later
+  would reach no file. So making a schedule with `only_closed` off is refused
+  (`invoicing.schedule.whole-periods`, its words in the module's catalogue) when its first range is whole
+  periods, judged by the periods as they stand or as `finance.year.starts` and the period length will
+  make them (Finance's `isWholePeriods`), and a schedule made earlier with it off waits for the close
+  anyway. A week, or a month on quarterly or mid-month periods, may still be sent open.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring

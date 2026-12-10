@@ -7,7 +7,7 @@ import { all, can, createUnit, dayInLanguage, first, log, newId, nowMs, refuse, 
 import { lastPeriod, nextSlot, weekStart, type Slot } from '#kit/cadence'
 import { localDateOf } from '#kit/clock'
 import { fileUrl, notifyAddress } from '#modules/core'
-import { rangeClosed } from '#modules/finance'
+import { isWholePeriods, rangeClosed } from '#modules/finance'
 import { takeExport } from './build'
 import { getProfile } from './profiles'
 
@@ -41,6 +41,11 @@ export interface ScheduleRow {
 const slotOf = (row: Pick<ScheduleRow, 'cadence' | 'on_day' | 'send_at'>): Slot => ({ cadence: row.cadence, onDay: row.on_day, sendAt: row.send_at })
 const nextAfter = async (row: Pick<ScheduleRow, 'cadence' | 'on_day' | 'send_at'>, after: number) => nextSlot(slotOf(row), after, { timeZone: await theatreTimeZone(), yearEnd: '', seasonEnds: [] })
 
+const WHOLE_PERIODS = 'invoicing.refusals.schedule.whole-periods'
+
+/** Ruling 22 (INV-W3): a range of whole periods sent open could miss a posting filed into it later, so it always waits. */
+const mustWait = (range: { from: string, to: string }) => isWholePeriods(range.from, range.to)
+
 async function scheduleById(id: string): Promise<ScheduleRow> {
   return await first<ScheduleRow>('SELECT * FROM invoicing_export_schedules WHERE id = ?', id) ?? refuse('invoicing.schedule.not-found', 'There is no such schedule.', { status: 404 })
 }
@@ -52,10 +57,13 @@ export async function createSchedule(unit: UnitView, actor: Actor, input: z.infe
   const id = newId('ivh')
   const at = nowMs()
   const row = { cadence: input.cadence, on_day: input.onDay, send_at: input.sendAt }
+  const firstDue = await nextAfter(row, at)
+  if (!input.onlyClosed && await mustWait(lastPeriod(input.periodRule, localDateOf(firstDue ?? at, await theatreTimeZone()), await weekStart())))
+    refuse('invoicing.schedule.whole-periods', WHOLE_PERIODS, { status: 422, fields: { onlyClosed: WHOLE_PERIODS }, remedy: 'invoicing.refusals.schedule.whole-periods-remedy' })
   unit.add({
     sql: `INSERT INTO invoicing_export_schedules (id, profile_id, cadence, on_day, send_at, period_rule, next_due_at, send_to, only_closed, created_by, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [id, profile.id, input.cadence, input.onDay, input.sendAt, input.periodRule, await nextAfter(row, at), input.sendTo, input.onlyClosed ? 1 : 0, actor.accountId ?? null, at, at],
+    params: [id, profile.id, input.cadence, input.onDay, input.sendAt, input.periodRule, firstDue, input.sendTo, input.onlyClosed ? 1 : 0, actor.accountId ?? null, at, at],
   })
   unit.audit({ action: 'create', record: [RECORD, id], detail: { profileId: profile.id, cadence: input.cadence, periodRule: input.periodRule, onlyClosed: input.onlyClosed } })
   return { id }
@@ -104,7 +112,7 @@ export async function sendDue(row: ScheduleRow): Promise<'sent' | 'waiting' | 'p
   const dueAt = row.next_due_at!
   const { from, to } = lastPeriod(row.period_rule, localDateOf(dueAt, await theatreTimeZone()), await weekStart())
   const closed = await rangeClosed(from, to)
-  if (row.only_closed && !closed) return 'waiting'
+  if (!closed && (row.only_closed || await mustWait({ from, to }))) return 'waiting'
   const unit = createUnit()
   const view = unit.view()
   const at = nowMs()
