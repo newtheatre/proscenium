@@ -416,7 +416,7 @@ export default defineModule({
       { id: 'training.sessions', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/sessions', match: '/console/training/sessions', icon: 'i-lucide-calendar-days', ability: ['training.session.manage', 'training.place.manage'], order: 20, count: 'training.sessions-unmarked' },
       { id: 'training.people', menu: 'console', area: 'training.people', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
       { id: 'training.evidence', menu: 'console', area: 'training.people', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
-      { id: 'training.competencies', menu: 'console', group: 'training', section: 'setup', to: '/console/training/competencies', match: '/console/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
+      { id: 'training.competencies', menu: 'admin', group: 'modules', to: '/admin/modules/training/competencies', match: '/admin/modules/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
       { id: 'training.videos', menu: 'admin', group: 'modules', to: '/admin/modules/training/videos', icon: 'i-lucide-clapperboard', ability: 'training.settings.manage', order: 20 },
     ],
     'core.record-resolver': [

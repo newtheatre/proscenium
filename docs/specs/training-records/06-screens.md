@@ -14,7 +14,7 @@ Contributions to `core.navigation`. A fact never shows an entry; it does so by b
 | `training.sessions` | console | `/console/training/sessions` | `training.session.manage` or `training.place.manage` | Training, everyday | `training.sessions-unmarked` |
 | `training.people` | console | `/console/training/people` | `training.record.view` | Training, everyday |  |
 | `training.evidence` | console | `/console/training/evidence` | `training.evidence.verify` | Training, everyday | `training.evidence-waiting` |
-| `training.competencies` | console | `/console/training/competencies` | `training.competency.manage` | Training, setup |  |
+| `training.competencies` | admin | `/admin/modules/training/competencies` | `training.competency.manage` | Training, behind the cog |  |
 | `training.settings` | console | `/console/training/settings` | `training.settings.manage` | Training, setup |  |
 
 ## Members' area: learning
@@ -63,7 +63,7 @@ These show layout and wording, not visual design; colours and type come from the
 | K5 People | `/console/training/people` | List | One row per person and course: status, awarded, expires. Filters: competency, course, status, lapsing within. Exports | None |
 | K6 A person's training | Training section of the console's account page | Record tab | Competencies held, training records, progress, evidence | "Award directly" |
 | K7 Matrix | `/console/training/matrix` | List, full width | People down, competencies across; each cell a word and a shape. K5 is its list equivalent | "Export" |
-| K8 Competencies | `/console/training/competencies` and `/<id>` | List, Record | Title, courses, how many hold it now | "New competency" |
+| K8 Competencies | `/admin/modules/training/competencies` and `/<id>` | List, Record | Title, courses, how many hold it now | "New competency" |
 | K9 Evidence | `/console/training/evidence` | List | Evidence waiting, oldest first; a row opens a panel with the file beside the fields | "Verify" in the panel |
 
 Settings at `/console/training/settings` is the generated Settings page and is not designed here.

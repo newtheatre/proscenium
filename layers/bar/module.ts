@@ -421,7 +421,7 @@ export default defineModule({
       { id: 'bar.stock-levels', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/stock', match: '/console/bar/stock', icon: 'i-lucide-package', ability: 'bar.stock.view', order: 25 },
       // Products holds the choices that products share, as a section at its foot.
       { id: 'bar.products', menu: 'admin', group: 'modules', to: '/admin/modules/bar/products', match: '/admin/modules/bar/products', icon: 'i-lucide-wine', ability: 'bar.product.manage', order: 10 },
-      { id: 'bar.age-checks', menu: 'console', group: 'bar', section: 'setup', to: '/console/bar/age-checks', icon: 'i-lucide-id-card', ability: 'bar.age-check.view', order: 40 },
+      { id: 'bar.age-checks', menu: 'console', area: 'bar.sales', group: 'bar', section: 'everyday', to: '/console/bar/age-checks', icon: 'i-lucide-id-card', ability: 'bar.age-check.view', order: 40 },
       // Outlets holds the price lists they sell from, so whoever sets up either finds the tab.
       { id: 'bar.outlets', menu: 'admin', group: 'modules', to: '/admin/modules/bar/outlets', match: '/admin/modules/bar/outlets', icon: 'i-lucide-store', ability: ['bar.outlet.manage', 'bar.price.manage'], order: 30 },
       { id: 'bar.stock', menu: 'admin', group: 'modules', to: '/admin/modules/bar/stock', icon: 'i-lucide-package', ability: 'bar.stock.manage', order: 35 },

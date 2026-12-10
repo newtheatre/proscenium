@@ -2,7 +2,7 @@
      with sample values; the variables the message fills, each insertable; a draft, publishing, a test
      to the writer, going back to the shipped words, and the past versions. Needs core.template.edit. -->
 <script setup lang="ts">
-import type { TemplateView } from '../../../../../server/notifications/templates'
+import type { TemplateView } from '../../../../../../server/notifications/templates'
 
 const { t } = useT()
 const { nameOf } = useModuleWords()
@@ -10,7 +10,7 @@ const { confirm } = useConfirm()
 const route = useRoute()
 const type = computed(() => String(route.params.type))
 const { data, status, error, refresh } = await useAPI<TemplateView>(() => `/api/core/messages/${type.value}`, { key: `core:message:${type.value}` })
-const trail = computed(() => [{ label: t('core.navigation.messages.label'), to: '/console/communications/messages' }])
+const trail = computed(() => [{ label: t('core.navigation.messages.label'), to: '/admin/modules/core/messages' }])
 const { words, dirty, preview, busy, refusal, save, publish, revert, discard, sendTest, insert, load } = useMessageEditor(data, refresh)
 useLeaveGuard(dirty)
 const variables = computed(() => Object.keys(data.value?.variables ?? {}))

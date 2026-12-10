@@ -46,6 +46,6 @@ export function useCompetencyRecord(id: Ref<string>, data: Ref<CompetencyView | 
     ]
   })
   const recordStatus = computed(() => data.value ? { label: t(`training.competency-states.${data.value.competency.status}`), tone: active.value ? 'success' as const : 'neutral' as const } : undefined)
-  const onPrimary = () => navigateTo(`/console/training/competencies/${encodeURIComponent(id.value)}/routes`)
+  const onPrimary = () => navigateTo(`/admin/modules/training/competencies/${encodeURIComponent(id.value)}/routes`)
   return { refusal, editing, primary, onPrimary, actions, summary, recordStatus }
 }

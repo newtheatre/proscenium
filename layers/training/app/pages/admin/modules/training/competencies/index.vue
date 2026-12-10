@@ -1,7 +1,7 @@
 <!-- K8 Competencies (training-records part 5, "Console"): each competency with the courses its routes
      name and how many hold it now. Retired ones are a view away. -->
 <script setup lang="ts">
-import { competenciesList } from '../../../../../shared/lists'
+import { competenciesList } from '../../../../../../shared/lists'
 
 definePageMeta({ layout: 'console' })
 
@@ -28,7 +28,7 @@ const list = computed(() => ({
     route="/api/training/console/competencies"
     :list="list"
     :row-label="(row: Row) => row.title"
-    :row-to="(row: Row) => `/console/training/competencies/${encodeURIComponent(row.id)}`"
+    :row-to="(row: Row) => `/admin/modules/training/competencies/${encodeURIComponent(row.id)}`"
     :empty="{ title: t('training.competencies-list.empty.title'), description: t('training.competencies-list.empty.description'), icon: 'i-lucide-badge-check' }"
   >
     <template #primary>
@@ -49,7 +49,7 @@ const list = computed(() => ({
     </template>
     <TrainingCompetencyDialog
       v-model:open="creating"
-      @saved="(id: string) => navigateTo(`/console/training/competencies/${encodeURIComponent(id)}`)"
+      @saved="(id: string) => navigateTo(`/admin/modules/training/competencies/${encodeURIComponent(id)}`)"
     />
   </PageList>
 </template>

@@ -1,7 +1,7 @@
 <!-- Message types (C-31): every message a module on sends in words it ships, grouped by module, with
      whether the theatre's own wording is in use. Needs core.template.edit. -->
 <script setup lang="ts">
-import type { MessageTypeView } from '../../../../../server/notifications/templates'
+import type { MessageTypeView } from '../../../../../../server/notifications/templates'
 
 const { t } = useT()
 const { nameOf } = useModuleWords()
@@ -47,7 +47,7 @@ function describe(type: MessageTypeView): string {
             v-for="type in group.types"
             :key="type.id"
             :name="type.subject"
-            :to="`/console/communications/messages/${type.id}`"
+            :to="`/admin/modules/core/messages/${type.id}`"
             :description="describe(type)"
           >
             <StatusBadge
