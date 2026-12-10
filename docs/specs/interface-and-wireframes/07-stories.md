@@ -91,6 +91,8 @@ The interface backlog is 41 stories: 27 in the first release (roadmap phases 1 t
 
 **UI-43, added 10 December 2026 with the console simplification plan.** As an officer I see everything waiting for me in one list on the console home. Criteria: the console home draws modules' home cards as rows of one list headed "Waiting for you", with the sum of their counts; rows are ordered overdue, needs doing, good to know; an overdue row and a row to know about carry that word; a row links to the page where the work is done; a card with a zero count is absent, and with nothing waiting the list is not drawn. The other homes keep their bands.
 
+**UI-44, added 10 December 2026 with the wording review (Matt, the same day).** As a person reading help on a screen I see it formatted where formatting helps: a list of choices as a list, a link to a guide as a link, and syntax I am to type set apart from the words about it. Criteria: help text, descriptions and empty-state explanations in a module's catalogue may be written in the small Markdown that public text fields take (paragraphs, lists, **bold**, *italic*, links) and drawn through `MarkdownText`; labels, buttons, titles, toasts, options and accessible names never carry Markdown; a code span (`` `{{ theatre }}` ``) shows its contents literally in a fixed-width face, so syntax a person types can be shown inside Markdown; a link to another site opens in a new tab and says so to a screen reader, so a half-written form is not lost; the conformance check refuses a catalogue string written in Markdown that a template draws as plain text.
+
 ## Not stories here
 
 - Branding controls, the content components and the public pages themselves: workstream 3.

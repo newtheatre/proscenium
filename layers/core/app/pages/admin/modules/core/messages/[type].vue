@@ -72,9 +72,14 @@ function loadVersion(version: TemplateView['versions'][number]) {
             <UFormField
               name="body"
               :label="t('core.messages.editor.body')"
-              :help="t('core.messages.editor.body-help')"
               required
             >
+              <template #help>
+                <MarkdownText
+                  :text="t('core.messages.editor.body-help')"
+                  inline
+                />
+              </template>
               <UTextarea
                 id="message-body"
                 v-model="words.body"

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { publicComponentProblems } from '../../scripts/checks/site'
+import { markdownKeyProblems, writtenInMarkdown } from '../../scripts/checks/markdown'
 import { deployButtonProblems, exampleNames } from '../../scripts/checks/deploy'
 import { parseRoute, RESERVED_PREFIXES } from '../../scripts/checks/routes'
 import { checkAccountComparisons, checkTranslations } from '../../scripts/checks/source'
@@ -423,5 +424,28 @@ describe('links taken with url()', () => {
       'ref: z.string().url().regex(/^https?:\\/\\//i, \'Paste a web address.\'),',
       '// a comment about z.string().url()',
     ].join('\n'))).toEqual([1])
+  })
+})
+
+describe('catalogue Markdown (UI-44)', () => {
+  it('knows Markdown by bold, a link, a code span or a list of several lines', () => {
+    for (const text of ['Use **bold**', 'See [the guide](https://example.org)', 'Type `{{ theatre }}`', 'Either:\n- one\n- two']) expect(writtenInMarkdown(text), text).toBe(true)
+    for (const text of ['1. Register this site', '- {title}, {date}', 'Two * stars', 'Plain help']) expect(writtenInMarkdown(text), text).toBe(false)
+  })
+
+  it('accepts Markdown drawn by MarkdownText and refuses it drawn as plain text', () => {
+    const markdown = (key: string) => key.startsWith('m.')
+    const source = [
+      '<script setup lang="ts">',
+      'const help = t(\'m.script\')',
+      '</script>',
+      '<template>',
+      '  <MarkdownText :text="t(\'m.drawn\')" inline />',
+      '  <UFormField :help="t(\'m.prop\')" />',
+      '  <p>{{ t(\'m.text\') }}</p>',
+      '  <p>{{ t(\'plain.text\') }}</p>',
+      '</template>',
+    ].join('\n')
+    expect(markdownKeyProblems(source, markdown)).toEqual([{ line: 6, key: 'm.prop' }, { line: 7, key: 'm.text' }])
   })
 })

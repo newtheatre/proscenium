@@ -66,9 +66,14 @@ async function next() {
         <UFormField
           name="body"
           :label="t('communications.editor.body')"
-          :help="t('communications.editor.body-help')"
           required
         >
+          <template #help>
+            <MarkdownText
+              :text="t('communications.editor.body-help')"
+              inline
+            />
+          </template>
           <UTextarea
             id="notice-body"
             v-model="words.body"

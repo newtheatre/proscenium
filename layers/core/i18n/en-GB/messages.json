@@ -16,7 +16,7 @@
   "core.messages.editor.title": "Wording",
   "core.messages.editor.subject": "Subject",
   "core.messages.editor.body": "Message",
-  "core.messages.editor.body-help": "A blank line starts a new paragraph. [Words](address) makes a link.",
+  "core.messages.editor.body-help": "A blank line starts a new paragraph. `[Words](address)` makes a link.",
   "core.messages.editor.variables": "Fill-ins",
   "core.messages.editor.variables-help": "Choose one to put it where the cursor is in the message.",
   "core.messages.editor.action": "Button words",

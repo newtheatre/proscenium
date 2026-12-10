@@ -398,7 +398,7 @@
   "governance.handover-record.note-heading": "Heading",
   "governance.handover-record.note-heading-help": "Such as \"Suppliers\" or \"What I would do differently\".",
   "governance.handover-record.note-body": "Note",
-  "governance.handover-record.note-body-help": "You can use **bold**, lists and links.",
+  "governance.handover-record.note-body-help": "You can use `**bold**`, lists and links.",
   "governance.handover-record.save-note": "Save note",
   "governance.handover-record.note-added": "Note added",
   "governance.handover-record.note-saved": "Note saved",

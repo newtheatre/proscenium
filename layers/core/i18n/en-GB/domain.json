@@ -277,7 +277,7 @@
   "core.production.fields.summary": "Summary",
   "core.production.fields.summary-help": "One or two sentences for lists and search results. Needed to publish.",
   "core.production.fields.description": "About the production",
-  "core.production.fields.description-help": "Shown on its public page. You can use **bold**, *italic*, lists, headings and links that start with https.",
+  "core.production.fields.description-help": "Shown on its public page. You can use `**bold**`, `*italic*`, lists, headings and links that start with https.",
   "core.production.fields.category": "Category",
   "core.production.fields.category-choose": "Choose a category",
   "core.production.fields.category-help": "What kind of show it is, such as a play or a musical. Needed to publish.",
