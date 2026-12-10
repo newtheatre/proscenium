@@ -98,12 +98,15 @@ test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
     const dialog = page.getByRole('dialog', { name: 'Arrange pinned entries' })
     await dialog.getByRole('button', { name: 'Actions for Sample forms' }).click()
     await page.getByRole('menuitem', { name: 'Move up' }).click()
-    await expect(pinned.getByRole('link')).toHaveText(['Sample forms', 'Sample list'])
+    // The sidebar is behind the dialog, out of reach until it closes; the dialog's list shows the order.
+    await expect(dialog.getByRole('listitem')).toHaveText([/Sample forms/, /Sample list/])
     await noViolations(page)
     await dialog.getByRole('button', { name: 'Actions for Sample list' }).click()
     await page.getByRole('menuitem', { name: 'Unpin' }).click()
-    await expect(pinned.getByRole('link')).toHaveText(['Sample forms'])
+    await expect(dialog.getByRole('listitem')).toHaveText([/Sample forms/])
     await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(pinned.getByRole('link')).toHaveText(['Sample forms'])
 
     await page.getByRole('button', { name: 'Unpin Sample forms' }).click()
     await expect(pinned).toHaveCount(0)
