@@ -74,17 +74,20 @@ test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
     expect((await page.request.put('/api/core/navigation/pins', { data: { pins: [] } })).ok()).toBe(true)
   })
 
+  // A change shows at once and saves after: a step that then leaves the page waits for the save.
+  const saved = (page: Page, press: () => Promise<void>) => Promise.all([page.waitForResponse(r => r.url().endsWith('/api/core/navigation/pins') && r.request().method() === 'PUT'), press()])
+
   test('a page is pinned from its header, drawn under Pinned in the person\'s order, arranged and unpinned', async ({ page }) => {
     await visit(page, '/console/gallery/list')
     const pinned = page.getByRole('navigation', { name: 'Pinned' })
     await expect(pinned).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Pin Sample list' }).click()
+    await saved(page, () => page.getByRole('button', { name: 'Pin Sample list' }).click())
     await expect(pinned.getByRole('link', { name: 'Sample list' })).toHaveAttribute('href', '/console/gallery/list')
     await expect(page.getByRole('button', { name: 'Unpin Sample list' })).toBeVisible()
     // An area is pinned as its one row, from any of its tabs.
     await visit(page, '/console/gallery/hand-form')
-    await page.getByRole('button', { name: 'Pin Sample forms' }).click()
+    await saved(page, () => page.getByRole('button', { name: 'Pin Sample forms' }).click())
     await expect(pinned.getByRole('link')).toHaveText(['Sample list', 'Sample forms'])
     // The row stays in its group too.
     await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Sample forms' })).toBeVisible()
@@ -108,7 +111,7 @@ test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
     await expect(dialog).toHaveCount(0)
     await expect(pinned.getByRole('link')).toHaveText(['Sample forms'])
 
-    await page.getByRole('button', { name: 'Unpin Sample forms' }).click()
+    await saved(page, () => page.getByRole('button', { name: 'Unpin Sample forms' }).click())
     await expect(pinned).toHaveCount(0)
     await visit(page, '/console/gallery/hand-form')
     await expect(pinned).toHaveCount(0)
