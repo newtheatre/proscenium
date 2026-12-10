@@ -20,12 +20,6 @@ function report(name: string, problems: string[]) {
   failed += problems.length
 }
 
-/** A rule not yet enforced: what it finds is printed and counted, and fails nothing. */
-function note(name: string, problems: string[]) {
-  console.log(`${problems.length ? '○' : '✓'} ${name}${problems.length ? ` (${problems.length} to clear before this is enforced)` : ''}`)
-  for (const p of problems) console.log(`    ${p}`)
-}
-
 let loaded: Awaited<ReturnType<typeof loadRegistry>>
 try {
   loaded = await loadRegistry()
@@ -55,7 +49,7 @@ report('Counts of changed rows are tested against nought, and SQL never reads ch
 report('Stored links are web addresses', checkWebAddresses(modules))
 report('Translations', [...checkTranslations(modules, registry), ...checkLiteralKeys(modules)])
 report('Navigation coverage', [...checkNavigation(modules, registry), ...checkAreas(modules)])
-note('The console sidebar lists places, not tables', checkSidebar(modules))
+report('The console sidebar lists places, not tables', checkSidebar(modules))
 report('Every live page can be practised', checkPracticeCoverage(modules))
 report('Screens are built from the kit', checkInterface(modules))
 report('Migrations', await checkMigrations(modules, registry))
