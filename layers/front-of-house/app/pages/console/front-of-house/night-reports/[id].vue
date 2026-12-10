@@ -3,6 +3,8 @@
      a draft it is "Sign off", which first asks who did not come; after, "Add addendum". The address
      names the performance. -->
 <script setup lang="ts">
+import { nightTimings } from '../../../../utils/night-report'
+
 type Topic = 'audience' | 'building' | 'show' | 'staffing' | 'other'
 interface Snapshot {
   timings: { kind: string, at: number }[]
@@ -65,16 +67,8 @@ const summary = computed(() => {
     ...(d.signedOffAt ? [{ label: t('front-of-house.report.signed-off-at'), value: dateTime(d.signedOffAt) }] : []),
   ]
 })
-// Every timing: the four that bound the night always, the interval's two when it had one.
-const timings = computed(() => {
-  const d = data.value
-  if (!d) return []
-  const at = (kind: string) => d.report.timings.find(x => x.kind === kind)?.at
-  const interval = at('interval_start') !== undefined || at('interval_end') !== undefined
-  return (['house_open', 'curtain_up', 'interval_start', 'interval_end', 'curtain_down', 'house_clear'] as const)
-    .filter(kind => interval || !kind.startsWith('interval'))
-    .map(kind => ({ label: t(`front-of-house.timings.${kind}`), value: at(kind) !== undefined ? time(at(kind)!) : t('front-of-house.report.not-recorded') }))
-})
+const timings = computed(() => nightTimings(data.value?.report.timings ?? [])
+  .map(x => ({ label: t(`front-of-house.timings.${x.kind}`), value: x.at !== undefined ? time(x.at) : t('front-of-house.report.not-recorded') })))
 function problem(checklistId: string, x: { item: string, reasonCode: string | null }): string {
   const found = data.value?.problems?.[`${checklistId}:${x.item}`]
   const reason = found?.reason ?? t('front-of-house.report.no-reason')

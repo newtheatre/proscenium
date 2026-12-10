@@ -208,8 +208,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **The chase** (daily 10:00) tells a report's writer, or the production's stage management when no one
   has started it, once, on the day it falls due after `productions.reports.due-after`. The console list
   keeps showing it as late.
-- **Screens.** S6 is the Show report tab on core's performance page
-  (`/console/programme/performances/<performance>`), and also its own page,
+- **Screens.** S6 is the show report in the Reports tab of core's performance page
+  (`/console/programme/performances/<performance>`), drawn above Front of house's night report (UI-48;
+  an old `?tab=productions.show-report` link opens Reports), and also its own page,
   `/console/programme/show-reports/<performance>`, reached from the production's Show reports tab
   (S5) and from Show reports (S8, outstanding and late). The workspace has a Show reports tab (S18)
   that opens a report in place. The facts reach a production's performances, so stage management

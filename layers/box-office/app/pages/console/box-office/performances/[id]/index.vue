@@ -49,7 +49,7 @@ const activeTypes = computed(() => (types.value?.ticketTypes ?? []).filter(type 
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const base = computed(() => `/api/box-office/performances/${encodeURIComponent(id.value)}/sales`)
-const runUrl = computed(() => `/console/box-office/performances/run/${encodeURIComponent(data.value?.performance.productionId ?? '')}`)
+const runUrl = computed(() => runSetUpUrl(data.value?.performance.productionId ?? ''))
 const pricesUrl = computed(() => `/api/box-office/productions/${encodeURIComponent(data.value?.performance.productionId ?? '')}/prices`)
 // Does one act at once, then says so, with an Undo that does its reverse where there is one.
 async function act(run: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>): Promise<boolean> {
@@ -210,8 +210,7 @@ async function pause() {
   await act(pausing, t('box-office.setup.paused'), opening)
 }
 
-// Seats and prices are the run's, set on its Tickets tab; a missing way to pay is fixed under Payments.
-const checks = computed(() => (data.value?.checklist ?? []).map(c => ({ id: c.code, done: c.done, sentence: t(`box-office.setup.check.${c.code}`), link: c.code === 'payment' ? '/admin/modules/payments/providers' : c.code === 'capacity' || c.code === 'prices' ? runUrl.value : undefined })))
+const checks = computed(() => nightChecks(data.value?.checklist ?? [], runUrl.value, t))
 const trail = computed(() => [{ label: t('box-office.navigation.performances.label'), to: '/console/box-office/performances' }, ...(data.value ? [{ label: data.value.performance.title, to: runUrl.value }] : [])])
 // Once a performance has gone on sale and nothing is missing, the checklist folds to one line.
 const folded = computed(() => !!data.value?.sales && data.value.sales.state !== 'draft' && checks.value.every(c => c.done))

@@ -418,6 +418,9 @@ export default defineModule({
     'core.record-tab': [
       { id: 'box-office.production', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTickets', order: 10, within: 'dates' },
       { id: 'box-office.account', record: 'core.account', ability: 'box-office.order.view', component: 'BoxOfficeAccountTab', order: 20 },
+      // UI-48: the night's sales and its door, as tabs on the performance's own page.
+      { id: 'box-office.performance', record: 'core.performance', ability: 'box-office.performance.manage', onRecord: true, component: 'BoxOfficePerformanceTickets', order: 10 },
+      { id: 'box-office.door', record: 'core.performance', ability: 'box-office.ticket.admit', onRecord: true, component: 'BoxOfficePerformanceDoor', order: 15 },
     ],
     'core.record-fact': [{ id: 'box-office.production-tickets', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTicketsFact', order: 10 }],
     // Comps requests waiting for a decision, on the console home of whoever may decide them.

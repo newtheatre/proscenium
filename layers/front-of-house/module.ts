@@ -253,6 +253,11 @@ export default defineModule({
         { slug: 'other', label: 'Other' },
       ],
     }],
+    // UI-48: the night's rota, and its night report in the Reports tab, on the performance's own page.
+    'core.record-tab': [
+      { id: 'front-of-house.rota', record: 'core.performance', ability: 'front-of-house.shift.view', onRecord: true, component: 'FrontOfHousePerformanceRota', order: 30 },
+      { id: 'front-of-house.night-report', record: 'core.performance', ability: ['front-of-house.night-report.view', 'front-of-house.night-report.write'], onRecord: true, component: 'FrontOfHousePerformanceNightReport', order: 40, within: 'reports' },
+    ],
     'core.navigation-area': [{ id: 'front-of-house.rota', group: 'front-of-house', icon: 'i-lucide-calendar-range', order: 10 }],
     'core.navigation': [
       { id: 'front-of-house.shifts', menu: 'members', to: '/members/front-of-house', icon: 'i-lucide-calendar-clock', ability: 'front-of-house.shift.sign-up', order: 30 },

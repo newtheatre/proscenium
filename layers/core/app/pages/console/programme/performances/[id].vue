@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One performance as a record page (UI-12): when and where it is, its line-up and credits (C-61), then
-// the tabs other modules add on core.performance. Changing the date itself stays on its production's
-// Dates tab, where runs, clashes and the change confirmation live.
+// One performance as a record page (UI-12) and the night's hub (UI-48): when and where it is, its line-up
+// and credits (C-61), Reports for other modules' sections, then the tabs they add on core.performance.
+// Changing the date stays on its production's Dates tab, where runs, clashes and the confirmation live.
 type State = 'draft' | 'scheduled' | 'cancelled' | 'completed'
 interface Performance {
   id: string
@@ -46,7 +46,7 @@ const summary = computed(() => {
     { label: t('core.performance.facts.capacity'), value: p.houseCapacity === null ? t('core.performance.facts.no-capacity') : String(p.houseCapacity) },
   ]
 })
-const tabs = computed(() => (['overview', 'line-up'] as const).map(tab => ({ id: tab, label: t(`core.performance.tabs.${tab}`) })))
+const tabs = computed(() => (['overview', 'line-up', 'reports'] as const).map(tab => ({ id: tab, label: t(`core.performance.tabs.${tab}`), sectionsOnly: tab === 'reports' })))
 const primary = computed(() => ({ label: t('core.performance.change-on-dates'), to: `${productionTo.value}?tab=dates`, icon: 'i-lucide-calendar' }))
 </script>
 
