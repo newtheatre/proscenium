@@ -6,8 +6,8 @@ import { answered, contentOf, reconcile, type LinkedTill, type SharedSale } from
 const sale = (over: Partial<SharedSale> = {}): SharedSale => ({ rev: 1, by: 'tablet', inputs: { gallery: { count: 3 } }, pricing: { codes: [], staff: [] }, sale: null, ...over })
 const empty = (over: Partial<SharedSale> = {}) => sale({ inputs: {}, ...over })
 const paying = (intentId: string, over: Partial<SharedSale> = {}) => sale({ sale: { intentId, by: 'tablet', held: [], splitting: false }, ...over })
-const here = (over: Partial<LinkedTill> = {}): LinkedTill => ({ id: 'here', solo: false, rev: 1, mine: empty({ by: 'here' }), finished: null, ...over })
-const items = sale({ by: 'here', inputs: { gallery: { count: 2 } } })
+const here = (over: Partial<LinkedTill> = {}): LinkedTill => ({ id: 'here', page: 'p1', solo: false, rev: 1, mine: empty({ by: 'here' }), finished: null, ...over })
+const items = sale({ by: 'here', page: 'p1', inputs: { gallery: { count: 2 } } })
 
 describe('what the room kept for a device that has just arrived', () => {
   const cases: [string, SharedSale | null, Partial<LinkedTill>, ReturnType<typeof reconcile>][] = [
@@ -16,6 +16,7 @@ describe('what the room kept for a device that has just arrived', () => {
     ['a newer place of this device\'s own is kept', sale({ rev: 2 }), { rev: 7, mine: sale({ by: 'here' }) }, { act: 'ignore', mark: { rev: 7, shared: contentOf(sale()) } }],
     ['nothing of note: this device\'s sale is passed on', empty({ rev: 6 }), { mine: items }, { act: 'share', mark: { rev: 6, shared: '' } }],
     ['both hold items: the seller chooses', sale({ rev: 3 }), { mine: items }, { act: 'ask' }],
+    ['another tab of this device holds items too: the seller chooses', sale({ rev: 3, by: 'here', page: 'p2' }), { mine: items }, { act: 'ask' }],
     ['what this device said itself before is taken back up', sale({ rev: 3, by: 'here' }), { mine: items }, { act: 'take', mark: { rev: 3, shared: contentOf(sale()) }, settles: true }],
     ['the room holds a payment and this device only items: the payment is taken up', paying('int_1', { rev: 3 }), { mine: items }, { act: 'take', mark: { rev: 3, shared: contentOf(paying('int_1')) }, settles: true }],
     ['this device is taking a payment: it is not set aside', sale({ rev: 3 }), { mine: paying('int_2', { by: 'here' }) }, { act: 'ignore' }],
@@ -34,6 +35,7 @@ describe('what another device passes on', () => {
     ['a newer sale is taken up, whatever this device holds', sale({ rev: 3 }), { rev: 2, mine: items }, { act: 'take', mark: { rev: 3, shared: contentOf(sale()) }, settles: true }],
     ['at the same place, the device named later wins', sale({ rev: 2, by: 'tablet' }), { rev: 2 }, { act: 'take', mark: { rev: 2, shared: contentOf(sale()) }, settles: true }],
     ['at the same place, the device named earlier loses', sale({ rev: 2, by: 'desk' }), { rev: 2 }, { act: 'ignore' }],
+    ['at the same place, a later tab of this device wins', sale({ rev: 2, by: 'here', page: 'p2' }), { rev: 2 }, { act: 'take', mark: { rev: 2, shared: contentOf(sale()) }, settles: true }],
     ['this device\'s own words come back: ignored', sale({ rev: 2, by: 'here' }), { rev: 2 }, { act: 'ignore' }],
     ['a newer sale this device has finished: its own is passed on', paying('int_1', { rev: 6 }), { rev: 5, finished: 'int_1' }, { act: 'share', mark: { rev: 6, shared: '' }, settles: true }],
   ]

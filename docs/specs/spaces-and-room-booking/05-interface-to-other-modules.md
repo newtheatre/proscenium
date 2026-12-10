@@ -131,7 +131,7 @@ Otherwise none. A check that belongs to another module, such as "this room needs
 | `core.record-resolver` | Foundations | `spaces.bookable`, `spaces.booking`, `spaces.purpose`: label, address and parent |
 | `core.erasure-handler` | Foundations | Cancels the erased person's future bookings and open requests (part 2) |
 | `core.privacy-record` | Foundations | "Room bookings: who booked which room and when, what for, and any note they wrote. Kept for the retention period" |
-| `core.setup-step` | Foundations | "Choose which spaces can be booked", not required, and "Check the purposes list" |
+| `core.setup-step` | Foundations | "Choose which spaces can be booked" and "Check the purposes list", neither required (confirmed by week review ruling 17, 10 December 2026: a theatre that switches Spaces on and books nothing yet has no steps left to do) |
 | `core.health-check` | Foundations | A bookable has no approver; a request has waited more than three times the reminder period; a bookable is open at no time |
 | `core.navigation` | Foundations | The entries in part 5 |
 | `core.notification-topic`, `core.notification-type` | Core domain | The topic and types below |

@@ -28,7 +28,8 @@ one row per change, newest first:
 Filters: person (a lookup), module, done by (someone on the site, background job, follow-on job,
 scheduled task) and date, with views By people (the one it opens on, since background work echoes each
 person's change several times), Everything, In the background and Refused. Search matches the
-route, job or ability behind a change. Export is offered to holders of `audit.log.export`.
+route, job or ability behind a change. Export is offered to holders of `audit.log.export`, and asks for a
+fresh sign-in first, although it only reads (Matt, 10 December 2026: a file of the log leaves the site).
 
 **One change** (`/admin/audit/<id>`, the record type `core.change`). Who, when, module, what did it,
 the ability and what allowed it; each audit entry with its record (a link where the record's module
@@ -65,14 +66,14 @@ audited on read.
 | `GET /api/audit/people` | `core.audit.view` | The person filter's lookup: `?q=` searches, `?ids=` names |
 | `GET /api/audit/options` | `core.audit.view` | The modules to filter by, and whether the viewer may export |
 | `GET /api/audit/accounts/<id>` | `core.audit.view`, record `core.account` | `{ entries }`: the person's Activity, at most 50 |
-| `GET /api/audit/export` | `audit.log.export` | CSV of the rows the address selects, one line per audit entry, times in UTC; refused above 10,000 changes |
+| `GET /api/audit/export` | `audit.log.export`, fresh sign-in | CSV of the rows the address selects, one line per audit entry, times in UTC; refused above 10,000 changes |
 
 ## Abilities
 
 | Ability | Risk | Notes |
 | --- | --- | --- |
 | `core.audit.view` | privileged, `audit: 'read'` | Core's; shared with the settings history |
-| `audit.log.export` | privileged, `fresh: false`, `audit: 'read'` | This module's; replaces the `core.audit.export` foundations first named. The holder also needs `core.audit.view` to reach the screen |
+| `audit.log.export` | privileged, `fresh: false`, `audit: 'read'` | This module's; its route declares `fresh: true`, so exporting asks for a fresh sign-in; replaces the `core.audit.export` foundations first named. The holder also needs `core.audit.view` to reach the screen |
 
 ## What the kit records
 

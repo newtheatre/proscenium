@@ -71,6 +71,10 @@ describe('money held for a cancelled performance', () => {
     const notFinance = await act(h, 'keep', 2400, manager)
     expect(notFinance.status).toBe(403)
     expect(await ledger(h, 'box-office.deferred-ticket-income')).toBe(-2400)
+    // Nor finance's alone: whoever keeps it must see the bookings too (ruling 5).
+    const financeOnly = await act(h, 'keep', 2400, person(['finance.period.close']))
+    expect(financeOnly.status).toBe(403)
+    expect(await ledger(h, 'box-office.deferred-ticket-income')).toBe(-2400)
 
     const stale = await act(h, 'keep', 1200)
     expect(stale.status).toBe(409)

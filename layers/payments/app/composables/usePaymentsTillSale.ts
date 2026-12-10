@@ -314,9 +314,15 @@ export function usePaymentsTillSale(o: TillSaleOptions) {
   useTillPickUp(o, resume)
   const paidInPart = computed(() => (o.state.payment.value?.paidMinor ?? 0) > 0)
   const { afterTo, nextCustomer, settledFor } = ends
-  const state: Shown<TillSaleState> = o.state
+  const { sale, saleBy, taking, payment, offered, choice, finished }: Shown<TillSaleState> = o.state
+  // How the last attempt to pay stands: waiting on a reader or another app (`handoff` is that app's
+  // address, to open it again), or declined, so another way is offered.
+  const { result } = o.state
+  const waiting = computed(() => result.value?.kind === 'waiting' || result.value?.kind === 'handoff' || !!payment.value?.waiting)
+  const declined = computed(() => result.value?.kind === 'declined')
+  const handoff = computed(() => (result.value?.kind === 'handoff' ? result.value.url ?? null : null))
   // Only these verbs move the sale on; its state is for reading.
-  return { ...state, afterTo, nextCustomer, settledFor, ...useTillSendAfter(o, afterTo), ...useTillPaying(o, { ends, check, poll: polling.poll }), ...useTillStopping(o, ends), ...useTillShared(o, ends, resume), takePayment, due, check, resume, paidInPart }
+  return { sale, saleBy, taking, payment, offered, choice, finished, waiting, declined, handoff, afterTo, nextCustomer, settledFor, ...useTillSendAfter(o, afterTo), ...useTillPaying(o, { ends, check, poll: polling.poll }), ...useTillStopping(o, ends), ...useTillShared(o, ends, resume), takePayment, due, check, resume, paidInPart }
 }
 
 export type TillSale = ReturnType<typeof usePaymentsTillSale>
