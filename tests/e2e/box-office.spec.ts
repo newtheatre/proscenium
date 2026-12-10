@@ -408,8 +408,8 @@ test.describe('the box office console', () => {
 
     await visit(page, '/console/box-office/performances')
     await expect(page.getByRole('heading', { level: 1, name: 'Ticket set-up' })).toBeVisible()
-    // Someone who may open Productions sets tickets up from the show, so the sidebar does not list this too (UI-45).
-    await expect(page.getByRole('link', { name: 'Ticket set-up', exact: true })).toHaveCount(0)
+    // Box office staff who cannot open Productions keep Ticket set-up in the sidebar (UI-45).
+    await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Ticket set-up', exact: true })).toBeVisible()
     await noViolations(page)
 
     await visit(page, `/console/box-office/performances/${performanceId}`)
