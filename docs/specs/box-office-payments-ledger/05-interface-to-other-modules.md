@@ -30,6 +30,7 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `settlementsIn(range, account, purpose)` | read | Debits less credits on one of a module's accounts, posting by posting, for postings with the purpose: what dates a payment under cash accounting by its posting (ruling R8). Budgets reads a claim's input VAT this way |
 | `ledgerRangeOf(from, to)` | read | The range an export or VAT return reads: over whole periods, by the period each posting was filed in, so a posting dated into a closed period goes out once, in the next (ruling R1) |
 | `filedWithinSql(dateSql, atSql)` | read | SQL true when a fact was filed in one of the whole periods in the range, repeating the posting's choice of period, for a module that gives its own VAT figures (ruling R1) |
+| `isWholePeriods(from, to)` | read | Whether a range is whole accounting periods, as the periods stand or as the settings will make them; Invoices uses it to keep a whole-period schedule waiting for its close (ruling 22) |
 | `accountsOf(module, kind?)`, `incomeSources()`, `accountCodes(ids)` | read | Accounts given to a module; the system-keyed income accounts a budget line may read; account codes by id. Other modules read no `finance_` table |
 
 ### `#modules/payments`

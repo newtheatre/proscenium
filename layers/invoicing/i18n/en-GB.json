@@ -72,5 +72,7 @@
   "invoicing.records.export-profile": "Export profile",
   "invoicing.records.export-schedule": "Export schedule",
   "invoicing.records.party": "Customer or supplier",
-  "invoicing.records.series": "Number series"
+  "invoicing.records.series": "Number series",
+  "invoicing.refusals.schedule.whole-periods": "Last month is a whole accounting period here, so this schedule must wait until it is closed: anything filed into the period after an open file went out would never be sent.",
+  "invoicing.refusals.schedule.whole-periods-remedy": "Tick \"Wait until the period is closed\", or send last week's file instead."
 }

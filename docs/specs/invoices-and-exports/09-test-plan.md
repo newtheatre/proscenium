@@ -25,6 +25,7 @@ Sixty named cases that must never regress: one proof on real D1, then integratio
 | E-union-fixture | IE-04 | The union preset over a fixture equals a file the old system made for the same lines, column for column |
 | E-closed-flag | E-08 | A range with one open day reads Open; reopening a closed period flips it |
 | E-schedule-waits | E-12 | A monthly schedule with `only_closed` sends nothing until the close event, then exactly once |
+| E-schedule-whole-periods | E-12 | Turning `only_closed` off on a monthly schedule over whole periods is refused with `invoicing.schedule.whole-periods`; an older schedule with it off waits for the close anyway; a weekly one may still send open |
 | E-schedule-link | E-13 | The schedule's email carries a link, no attachment, and the link needs sign-in with `export.take` |
 | E-xero-shape | IE-21 | Each package format's header row equals the stored template copy; blank narration rows continue a journal |
 | E-tax-map | E-16 | A Xero file writes each line's mapped rate name; a code with no entry is written as UNMAPPED and counted on the screen |

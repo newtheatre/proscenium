@@ -120,7 +120,7 @@ VAT is in the first release. These rules apply only while Finance's `finance.tax
 
 _Diagram in the source doc: export run · by hand and scheduled, rules E-05, E-08, E-09, E-12, E-13_
 
-A schedule with `only_closed` off skips the question and marks the file `-open`.
+A schedule with `only_closed` off skips the question and marks the file `-open`; that is refused when its range is whole periods (E-12).
 
 | Id | Rule |
 | --- | --- |
@@ -135,7 +135,7 @@ A schedule with `only_closed` off skips the question and marks the file `-open`.
 | E-09 | Every download writes an export run with the profile's map digest and the file's SHA-256; taking the same closed range again with the same map gives the same bytes, and the screen says so by matching an earlier run |
 | E-10 | Cells that start with `=`, `+`, `-`, `@`, tab or return are prefixed with an apostrophe, except amount columns, which are written as plain numbers so a spreadsheet adds them |
 | E-11 | Amounts are written in major units with the currency's decimals, a dot as decimal point and no thousands separator, whatever the date format |
-| E-12 | A scheduled export with `only_closed` waits until every day of its range is closed, then sends once; it never sends a range that is still open unless `only_closed` is off, and then marks the file name with `-open` |
+| E-12 | A scheduled export with `only_closed` waits until every day of its range is closed, then sends once; it never sends a range that is still open unless `only_closed` is off, and then marks the file name with `-open`. `only_closed` cannot be turned off on a schedule whose range is whole accounting periods (refused as `invoicing.schedule.whole-periods`), and such a schedule made before that rule waits for the close all the same: a whole-period range is read by the period each posting was filed in, so anything filed into it after an open file went out would never be sent (week review ruling 22, INV-W3). A weekly range, or a month that is not a whole period, may still go open |
 | E-13 | A scheduled export emails a link to the kept file, not the file, because the file may hold names of productions not yet announced; the link is a T1 token for `invoicing.export.take` holders only after sign-in |
 | E-14 | Changing a code is audited with the old and new code; it never changes a past run's file, and the next run's map digest differs |
 | E-15 | Exports never contain a person's name, email, address or any free text; descriptions are the posting's source title from `core.record-resolver` and the account's name |

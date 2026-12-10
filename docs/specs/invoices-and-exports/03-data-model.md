@@ -210,7 +210,7 @@ Unique (`profile_id`, `account_id`, coalesce(`posting_kind`, '')).
 | `profile_id` | ref `invoicing_export_profiles` | not null | internal | keep |  |
 | cadence columns | as Reports | as Reports | internal | keep | Usually monthly, a few days after the month ends |
 | `send_to` | email | not null | personal | clear | Usually a role address (the union's finance office). Retention: none needed, the row is staff-managed and its address is cleared if the person asks |
-| `only_closed` | boolean | not null, default true | internal | keep | Wait for the period's close before sending (rule E-12) |
+| `only_closed` | boolean | not null, default true | internal | keep | Wait for the period's close before sending (rule E-12); always on in effect for a range of whole periods (ruling 22) |
 | `paused_at` | timestamp | nullable | internal | keep |  |
 | `created_by` | account, actor | nullable | internal | keep | On merge: alias |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
