@@ -1,10 +1,11 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { resolveEntry } from '../../shared/navigation'
 import { pinnedRows, sidebarRows, type SidebarRow } from '../../shared/navigation-pins'
+import { bySection, type ConsoleSection } from '../../shared/navigation-sections'
 
 interface Entry { id: string, label: string, to: string, icon: string, match?: string, count?: number, unlisted?: boolean, order?: number, area?: string }
 interface Area { id: string, label: string, icon: string, order: number }
-interface Group { id: string, label: string, icon: string, everyday: Entry[], setup: Entry[], areas?: Area[] }
+interface Group { id: string, label: string, icon: string, everyday: Entry[], setup: Entry[], areas?: Area[], section?: ConsoleSection }
 interface Options { t: (key: string) => string, path: string, onSelect: () => void }
 type Row = SidebarRow<Entry, Area>
 
@@ -34,8 +35,13 @@ function rowDrawing(groups: Group[], options: Options) {
  * area and leading to its first tab (UI-42).
  */
 export function sidebarGroups(groups: Group[], options: Options): NavigationMenuItem[] {
+  const drawGroup = groupDrawing(groups, options)
+  return groups.flatMap(drawGroup)
+}
+
+function groupDrawing(groups: Group[], options: Options) {
   const { active, count, draw } = rowDrawing(groups, options)
-  return groups.flatMap((g): NavigationMenuItem[] => {
+  return (g: Group): NavigationMenuItem[] => {
     const rows = sidebarRows(g)
     if (!rows.length) return []
     if (rows.length === 1) return [draw(rows[0]!, g.icon)]
@@ -47,7 +53,24 @@ export function sidebarGroups(groups: Group[], options: Options): NavigationMenu
       badge: rows.reduce((n, r) => n + count(r), 0) || undefined,
       children: rows.map(r => draw(r)),
     }]
-  })
+  }
+}
+
+/**
+ * The console's menu (UI-50): one list per section, each headed by the section's name, when the
+ * viewer's groups fall in two or more sections; otherwise one list with no heading.
+ */
+export function consoleSidebar(groups: Group[], options: Options): NavigationMenuItem[] | NavigationMenuItem[][] {
+  const drawGroup = groupDrawing(groups, options)
+  const drawn = groups.map(g => ({ id: g.id, section: g.section, items: drawGroup(g) })).filter(g => g.items.length)
+  const sections = bySection(drawn)
+  if (sections.length < 2) return drawn.flatMap(g => g.items)
+  return sections.map(s => [{ type: 'label' as const, label: options.t(`core.console.sections.${s.section}`) }, ...s.groups.flatMap(g => g.items)])
+}
+
+/** The menu as the sidebar collapsed to icons draws it: the sections' lists, without their headings. */
+export function withoutHeadings(items: NavigationMenuItem[] | NavigationMenuItem[][]): NavigationMenuItem[] | NavigationMenuItem[][] {
+  return items.map(i => Array.isArray(i) ? i.filter(x => x.type !== 'label') : i) as NavigationMenuItem[] | NavigationMenuItem[][]
 }
 
 /** The pinned block (UI-49): each pinned row as its group draws it, in the person's order. */

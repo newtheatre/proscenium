@@ -128,7 +128,8 @@ test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
 })
 
 test.describe('the console sidebar\'s section headings (UI-50)', () => {
-  const headings = (page: Page) => page.getByRole('navigation', { name: 'Console' }).locator('[data-slot="label"]')
+  // A heading is a list item holding no link; a badge's text has the same slot name, deeper down.
+  const headings = (page: Page) => page.getByRole('navigation', { name: 'Console' }).locator('li > [data-slot="label"]')
 
   test.describe('someone whose groups fall in two sections', () => {
     test.use(as(person('Hal Headings', [grant('gallery.sample.view'), grant('core.account.read')])))
