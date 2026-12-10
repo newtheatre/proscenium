@@ -64,6 +64,12 @@ What the code does, area by area, where it adds to or differs from parts 1 to 11
 - **The banner.** `PracticeFrame.vue`, drawn by `app.vue` round every practice page so no page can omit it: a sticky warning-coloured bar that says the data is not real (`core.practice.banner`), cannot be dismissed, and holds the tasks count and the panel button round a live page, with a 4-pixel border round the viewport and "Practice: not valid" on printed pages. The tab title starts "Practice ·". `--practice-banner` offsets `PageLive`'s sticky strip.
 - **The fence.** `middleware/00.practice.global.ts` opens a live link inside the frame and refuses a page outside the scenario's routes, with `PracticeFenced` saying why. `useLiveData` and `useLiveQueue` key their device copies apart in practice. The mode's own behaviour is the practice specification's.
 
+## Markdown in catalogue text (UI-44; part 5-2 "Words"), 10 December 2026
+
+- A catalogue string written in Markdown is drawn with `<MarkdownText :text="t('…')" />`, or with `inline` inside a line of other text such as a field's help slot. The small Markdown (`layers/core/shared/markdown.ts`) gained code spans: text between backticks shows as written, in a fixed-width face, and nothing inside it is read as Markdown or linked.
+- `MarkdownText` opens a link to another site in a new tab and adds "opens in a new tab" for a screen reader; a path on this site opens in place.
+- `scripts/checks/markdown.ts` ("Catalogue Markdown is drawn as Markdown") refuses a template that draws a catalogue string with bold, a link, a code span or a list of more than one line through plain `t()`. Only templates are read: a key handed on from a script is not followed.
+
 ## Wireframes (part 5-4)
 
 W1 to W9 are drawings of the shells above and are met except where the sections above say otherwise: W9 is drawn with a strip, and the build has the navbar badge. The seating plan, the form editor and the editor layout are not here.
@@ -76,6 +82,7 @@ W1 to W9 are drawings of the shells above and are met except where the sections 
 - **Forms:** `tests/e2e/form-fields.spec.ts`, `tests/e2e/form-validation.spec.ts`, `tests/e2e/date-fields.spec.ts`, and the `scripts/checks/interface.ts` rules through `tests/unit/checks.test.ts`.
 - **Live mode:** `tests/e2e/live.spec.ts` and `tests/e2e/productions-show-report-offline.spec.ts` (writes made offline sent once, in order).
 - **Appearance:** `layers/core/tests/unit/appearance.test.ts` and `tests/e2e/navigation-and-appearance.spec.ts`.
+- **Markdown in catalogue text:** code spans and links in `layers/core/tests/unit/markdown.test.ts`; the check in `tests/unit/checks.test.ts`.
 - **Practice banner:** `layers/core/tests/integration/practice.test.ts`, `tests/e2e/practice.spec.ts`.
 - **Money and dates:** `tests/e2e/money.spec.ts` (the till's money), `tests/e2e/date-fields.spec.ts`; `layers/core/tests/unit/dates-and-clock.test.ts` covers every part of `useDates` and `useClock`; `useMoneyText` has no test of its own.
 

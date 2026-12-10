@@ -212,6 +212,7 @@ One `LiveKeypad` component serves any live screen that takes a number: the bar t
 ### Words
 
 - British English is the source language. Every string goes through translation, in one catalogue per language per module.
+- Help text, descriptions and empty-state explanations may use the small Markdown of public text fields (lists, bold, links, code spans for syntax a person types); labels, buttons, titles, toasts and accessible names are plain text (UI-44).
 - Sentence case everywhere. Buttons are verbs. No jargon in the public shell: "performance", not "instance"; "ticket", not "allocation".
 - The audience experience and the members' experience keep separate vocabularies. "Shift", "rota", "training" and "member" never appear on an audience screen unless the theatre's own content puts them there.
 - Dates and times show in the theatre's time zone, in the reader's language. A time after midnight on a show night is shown as part of that night ("Thursday, 00:30"), following the operating-day setting.

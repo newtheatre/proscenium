@@ -18,6 +18,8 @@ How copy renders, including `text-transform`, truncation and smart punctuation, 
 
 These come first; the rules below fill the gaps they leave.
 
+- **Markdown in help text.** Help text, descriptions and empty-state explanations may use the small Markdown (lists, **bold**, links, `code` for syntax a person types) and are then drawn with `<MarkdownText :text="t('…')" />` (`inline` in a field's `#help` slot). Labels, buttons, titles, toasts and accessible names stay plain. Link to a good outside guide rather than re-explaining a syntax (UI-44).
+
 - **Where the copy lives.** Every string goes through `t()`, keyed `<module>.<area>.<name>` in the module's `i18n/en-GB.json` (or the parts under `i18n/en-GB/`). Read the catalogue, not only the component. Validation messages come from `core.form.invalid.*`, and a server's refusal text arrives as a key too.
 - **House style.** British English, sentence case, and no em dashes anywhere: use a comma, colon, semicolon, brackets or two sentences.
 - **Plurals.** Not ICU. A key with a `count` parameter reads `<key>.one` when the count is 1 and `<key>` (or `<key>.other`) otherwise, as in `core.counts.records` and `core.counts.records.one`. Placeholders are `{name}`.
