@@ -4,6 +4,7 @@ import { loadRegistry, LoadError } from './lib/load.ts'
 import { checkPageAddresses, checkRoutes } from './checks/routes.ts'
 import { checkMigrations } from './checks/migrations.ts'
 import { checkAbilities, checkAccountComparisons, checkChangeCounts, checkWebAddresses, checkContentTokens, checkEventsAndJobs, checkImports, checkNavigation, checkPolicyNumbers, checkLiteralKeys, checkSealSpecial, checkTranslations } from './checks/source.ts'
+import { checkAreas, checkSidebar } from './checks/sidebar.ts'
 import { checkSite } from './checks/site.ts'
 import { checkPolicies } from './checks/policies.ts'
 import { checkInterface } from './checks/interface.ts'
@@ -17,6 +18,12 @@ function report(name: string, problems: string[]) {
   console.log(`${problems.length ? '✗' : '✓'} ${name}`)
   for (const p of problems) console.log(`    ${p}`)
   failed += problems.length
+}
+
+/** A rule not yet enforced: what it finds is printed and counted, and fails nothing. */
+function note(name: string, problems: string[]) {
+  console.log(`${problems.length ? '○' : '✓'} ${name}${problems.length ? ` (${problems.length} to clear before this is enforced)` : ''}`)
+  for (const p of problems) console.log(`    ${p}`)
 }
 
 let loaded: Awaited<ReturnType<typeof loadRegistry>>
@@ -47,7 +54,8 @@ report('Changes under an ability that writes no audit entry', checkQuietAbilitie
 report('Counts of changed rows are tested against nought, and SQL never reads changes()', checkChangeCounts(modules))
 report('Stored links are web addresses', checkWebAddresses(modules))
 report('Translations', [...checkTranslations(modules, registry), ...checkLiteralKeys(modules)])
-report('Navigation coverage', checkNavigation(modules, registry))
+report('Navigation coverage', [...checkNavigation(modules, registry), ...checkAreas(modules)])
+note('The console sidebar lists places, not tables', checkSidebar(modules))
 report('Every live page can be practised', checkPracticeCoverage(modules))
 report('Screens are built from the kit', checkInterface(modules))
 report('Migrations', await checkMigrations(modules, registry))

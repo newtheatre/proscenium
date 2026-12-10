@@ -49,6 +49,8 @@ export interface NavigationEntry {
   unlisted?: boolean
   /** A tab of a module's page in Admin: the console entries or groups whose settings window shows it. */
   settingsIn?: string[]
+  /** A console entry drawn as a tab of this area (a `core.navigation-area` id), not as a sidebar entry of its own. */
+  area?: string
   /**
    * An account entry where someone who is not a member finds out how to become one (Membership's
    * My membership). The members' area sends a signed-in non-member there, with ?from=members,
@@ -65,6 +67,16 @@ export interface NavigationGroupDecl {
   icon: string
   before?: string
   after?: string
+}
+
+/** Several console entries under one sidebar entry: the sidebar shows the area, its pages show the entries as tabs (UI-42). */
+export interface NavigationAreaDecl {
+  id: string
+  /** The console group the area sits in; its entries name the same group. */
+  group: string
+  icon: string
+  /** Where it sits among the group's entries; its first tab's place when left out. */
+  order?: number
 }
 
 /** What a shell draws: one entry, labelled by a translation key derived from its id. */
@@ -85,6 +97,15 @@ export interface NavItem {
   order: number
   /** The module the entry belongs to: the console's cog opens that module's settings. */
   module?: string
+  /** The area the entry is a tab of, when that area is declared by a module that is on. */
+  area?: string
+}
+
+export interface NavArea {
+  id: string
+  label: string
+  icon: string
+  order: number
 }
 
 export interface NavGroup {
@@ -93,6 +114,8 @@ export interface NavGroup {
   icon: string
   everyday: NavItem[]
   setup: NavItem[]
+  /** The areas some entry of the group is a tab of. */
+  areas?: NavArea[]
 }
 
 /** The address of a module's page in Admin; its settings, set-up screens and About are tabs below it. */
@@ -145,6 +168,38 @@ export function resolveEntry<E extends { to: string, match?: string }>(entries: 
 export function entryLabelKey(id: string): string {
   const dot = id.indexOf('.')
   return `${id.slice(0, dot)}.navigation.${id.slice(dot + 1)}.label`
+}
+
+export function areaLabelKey(id: string): string {
+  const dot = id.indexOf('.')
+  return `${id.slice(0, dot)}.navigation.areas.${id.slice(dot + 1)}.label`
+}
+
+/** The areas of one group that its entries name, each placed by its own order or its first tab's. */
+export function areasOf(group: string, entries: readonly { area?: string, order?: number }[], declared: readonly NavigationAreaDecl[]): NavArea[] {
+  const out: NavArea[] = []
+  for (const area of declared) {
+    if (area.group !== group) continue
+    const tabs = entries.filter(e => e.area === area.id)
+    if (!tabs.length) continue
+    out.push({ id: area.id, label: areaLabelKey(area.id), icon: area.icon, order: area.order ?? Math.min(...tabs.map(e => e.order ?? 0)) })
+  }
+  return out
+}
+
+/**
+ * The area the page at `path` belongs to, with its tabs for this viewer and the one that is open.
+ * A page below a tab (a record) keeps that tab open. Undefined outside any area.
+ */
+export function areaTabs(groups: readonly NavGroup[], path: string): { area: NavArea, tabs: NavItem[], current: string | undefined, onTab: boolean } | undefined {
+  const here = resolveEntry(groups.flatMap(g => [...g.everyday, ...g.setup]), path)
+  if (!here?.area) return undefined
+  const group = groups.find(g => g.areas?.some(a => a.id === here.area))
+  const area = group?.areas?.find(a => a.id === here.area)
+  if (!group || !area) return undefined
+  const tabs = group.everyday.filter(e => e.area === area.id && !e.unlisted)
+  const at = path.replace(/\/+$/, '')
+  return { area, tabs, current: resolveEntry(tabs, path)?.id, onTab: tabs.some(tab => tab.to === at) }
 }
 
 export function groupLabelKey(module: string, id: string): string {

@@ -123,6 +123,15 @@ describe('navigation and the viewer', () => {
     expect(gallery.setup.map(e => e.id)).not.toContain('gallery.denied')
   })
 
+  it('carries an area with its group, and each of its tabs names it (UI-42)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: staff() })).json() as { groups: { id: string, areas?: { id: string, label: string, order: number }[], everyday: { id: string, area?: string }[] }[] }
+    const gallery = body.groups.find(g => g.id === 'gallery')!
+    // The area has no order of its own, so it sits where its first tab would.
+    expect(gallery.areas).toEqual([{ id: 'gallery.forms', label: 'gallery.navigation.areas.forms.label', icon: 'i-lucide-square-pen', order: 20 }])
+    expect(gallery.everyday.filter(e => e.area).map(e => [e.id, e.area])).toEqual([['gallery.form', 'gallery.forms'], ['gallery.hand-form', 'gallery.forms']])
+    expect(body.groups.filter(g => g.id !== 'gallery').flatMap(g => g.areas ?? [])).toEqual([])
+  })
+
   it('answers a shell the viewer has no business in exactly as a missing page', async () => {
     expect((await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: audience() })).status).toBe(404)
     expect((await call(handle, 'GET', '/api/core/navigation?shell=console')).status).toBe(404)

@@ -26,6 +26,8 @@ export const points = {
       unlisted: z.boolean().optional(),
       // A tab of a module's page in Admin: the console entries or groups whose settings window shows it.
       settingsIn: z.array(z.string()).min(1).optional(),
+      // A console entry drawn as a tab of an area (core.navigation-area) instead of a sidebar entry (UI-42).
+      area: z.string().optional(),
       // An account entry where somebody who is not a member learns how to become one: the members' area sends them there.
       forNonMembers: z.boolean().optional(),
     }).strict()
@@ -35,6 +37,7 @@ export const points = {
       .refine(e => e.menu !== 'admin' || e.group !== undefined || e.to === '/admin', { message: 'an admin entry names one of the admin groups; only the Overview, /admin, has none', path: ['group'] })
       .refine(e => e.menu !== 'account' || e.group === undefined || e.group === 'theatre' || e.group === 'account', { message: "an account entry's group is 'theatre' or 'account'", path: ['group'] })
       .refine(e => e.attention === undefined || e.menu === 'account', { message: 'only an account entry marks things that need the person', path: ['attention'] })
+      .refine(e => e.area === undefined || (e.menu === 'console' && e.section !== 'setup'), { message: 'only an everyday console entry may be a tab of an area', path: ['area'] })
       .refine(e => e.settingsIn === undefined || (e.menu === 'admin' && e.to.startsWith('/admin/modules/')), { message: "only a tab of a module's page in Admin names where the settings window shows it", path: ['settingsIn'] }),
   }),
   // A console group is declared once, by the module that owns it. A theatre's own module places its
@@ -49,6 +52,17 @@ export const points = {
       order: z.number().int().optional(),
       before: z.string().optional(),
       after: z.string().optional(),
+    }).strict(),
+  }),
+  // Several console entries under one sidebar entry (UI-42): the area is declared once, by the module
+  // that owns it, in one console group; entries of any module name it with `area`.
+  'core.navigation-area': point({
+    kind: 'data',
+    schema: z.object({
+      id: z.string(),
+      group: z.string(),
+      icon: z.string(),
+      order: z.number().int().optional(),
     }).strict(),
   }),
   // A record type the command palette can search: the module's own search route takes `q` and
