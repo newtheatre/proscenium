@@ -36,6 +36,7 @@ Fifty-four named cases that must never regress, filed by the tier that runs them
 | video-player-a11y | end-to-end | The Play notice is reached and pressed by keyboard, has an accessible name, never autoplays; the Watch on link is present with and without the frame |
 | calendar-feed-merge | integration | C-70: two contributors' events appear in one feed with UIDs ending in the site marker; a failing contributor leaves the other's events; a switched-off one adds nothing (CF3, CF6) |
 | calendar-feed-token | integration | CF1, CF2: only the hash is stored; Reset kills the old address; an unknown token answers not found; the response is private and no-store |
+| calendar-feed-fetched | integration | CF7: making the address notes nothing; the first fetch notes the time and a later one keeps it; Reset clears it until the new address is fetched |
 | calendar-feed-foh-carryover | integration | CF5: a Front of house feed address made before the migration still answers, now with the merged feed |
 | calendar-feed-public-safe | unit | CF4: the kit's check refuses a contribution whose title or location field is declared from a personal or free-text column |
 | `person-busy-no-strangers` | integration | A contributor's answer names only the accounts asked about; a switched-off module answers nothing |

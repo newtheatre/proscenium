@@ -223,5 +223,6 @@ One new table, the same shape as Front of house's feed table, which it replaces 
 | token\_hash | text | unique; keyed hash of the token | internal | keep | Finds the person from the address |
 | generation | integer | default 1; raised by Reset | internal | keep | Makes the old address stop working |
 | created\_at | timestamp |  | internal | keep |  |
+| fetched\_at | timestamp | nullable; set on the first fetch, cleared by Reset | internal | erased with the account | Whether a calendar has subscribed (CF7) |
 
 Table calendar\_feed\_tokens, realm members, subject account\_id. Keyed by account, so it needs no id prefix. The site marker is a core configuration value, not a column.

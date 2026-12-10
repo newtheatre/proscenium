@@ -16,7 +16,7 @@ Rehearsals has thirteen screens: four for anyone called (My conflicts went to Av
 | M1 | My rehearsals | `/members/account/rehearsals` | Anyone with a published call | Their calls by day: own call time, place, running order. Seen, Can't make it, Add to calendar, a link to core's calendar feed |
 | M2 | A call | side panel from M1, or `/members/rehearsals/calls/<id>` | The person called | Full call: notes, map link for the venue, running order, who else is called (when the team sees full) |
 | M4 | Your rehearsals this week | home card | Anyone called this week | Next three calls, with "See all" |
-| M5 | Calendar feed | panel in M1 | Signed in | A link to core's one personal calendar feed, which includes these calls. Once the person has their address, the panel folds to one line with a link to Your calendar |
+| M5 | Calendar feed | panel in M1 | Signed in | A link to core's one personal calendar feed, which includes these calls. Once a calendar has fetched the person's address (CF7), the panel folds to one line with a link to Your calendar |
 | P1 | Planner | `…/rehearsals` | `rehearsals.schedule.view` | Week grid of calls, a strip of who is unavailable each day, the room's other uses. Make, move and copy calls |
 | P2 | Call editor | side panel over P1 | `rehearsals.schedule.manage` | Kind, time, room or place with live room state, running order, people with warnings, own times, notes. Publish this call |
 | P3 | Breakdown | `…/rehearsals/breakdown` | view; manage to edit | Units down, team across, a tick where a person is in a unit. Import units by pasting lines |

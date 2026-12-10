@@ -24,7 +24,7 @@ Twenty-seven screens and one till panel, in the shells and page types Interface 
 | C9 | Declarations | `/console/fundraising/gift-aid/declarations` | Console, list | `fundraising.declaration.view`, audited read. Donor, kind, made, method, in force or ended. Search by name or postcode |
 | C10 | Declaration | `/console/fundraising/gift-aid/declarations/<id>` | Console, record | As C9. The fields, the wording version, the gifts it covers, End (with reason), Supersede (new address) |
 | C11 | Sponsorships | `/console/fundraising/sponsorships` | Console, list | `fundraising.sponsorship.view`. Sponsor, level, covers, amount, term, state, benefits delivered of due |
-| C12 | Sponsorship | `/console/fundraising/sponsorships/<id>` | Console, record with edit | `fundraising.sponsorship.manage`. Terms, benefits checklist, invoice status (from Invoices), renewal, Renew |
+| C12 | Sponsorship | `/console/fundraising/sponsorships/<id>` | Console, record with edit | `fundraising.sponsorship.manage`. Terms, benefits checklist, invoice status (from Invoices), renewal, Renew. Withdraw opens a window asking why (S5); a withdrawn sponsorship's Details tab shows the reason |
 | T1 | Account record tab | Giving, on a person's record | Console, record tab | `fundraising.donation.view`. Their gifts and declarations |
 | T2 | Company record tab | Sponsorships, on a Companies company | Console, record tab | `fundraising.sponsorship.view` |
 | T3 | Production record tab | Fundraising, on a production | Console, record tab | `fundraising.campaign.manage`. Campaigns and sponsors for the show |

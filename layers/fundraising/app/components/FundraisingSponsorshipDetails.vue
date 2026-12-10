@@ -1,5 +1,5 @@
 <!-- A sponsorship's details beyond its summary: the contact, who looks after it, how the sponsor is
-     thanked, and the terms before and after this one. -->
+     thanked, why it was withdrawn, and the terms before and after this one. -->
 <script setup lang="ts">
 import type { Sponsorship } from '../composables/useSponsorshipText'
 
@@ -22,6 +22,13 @@ const facts = computed(() => {
 <template>
   <div class="space-y-6">
     <FactStrip :facts="facts" />
+    <UAlert
+      v-if="sponsorship.withdrawReason"
+      variant="subtle"
+      icon="i-lucide-message-square"
+      :title="t('fundraising.sponsorship.withdraw-reason')"
+      :description="sponsorship.withdrawReason"
+    />
     <p
       v-if="sponsorship.note"
       class="whitespace-pre-line text-sm"

@@ -13,7 +13,6 @@ const { money } = useMoneyText()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const { confirm } = useConfirm()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean, logo: { url: string, alt: string | null } | null } & Money>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
@@ -35,10 +34,8 @@ async function act(run: () => Promise<unknown>, done: string) {
     refusal.value = toRefusal(e)
   }
 }
-const step = (to: 'agree' | 'withdraw') => act(() => $api(`/api/fundraising/sponsorships/${id.value}` as string, { method: 'PATCH', body: { step: to } }), `fundraising.sponsorship.moved.${to}`)
-async function withdraw() {
-  if (await confirm({ verb: t('fundraising.sponsorship.step.withdraw'), thing: t('fundraising.sponsorship.withdraw-thing', { sponsor: s.value!.sponsorName }), consequence: t('fundraising.sponsorship.withdraw-consequence'), button: t('fundraising.sponsorship.withdraw-button') })) await step('withdraw')
-}
+const agree = () => act(() => $api(`/api/fundraising/sponsorships/${id.value}` as string, { method: 'PATCH', body: { step: 'agree' } }), 'fundraising.sponsorship.moved.agree')
+const withdrawing = ref(false)
 async function renew() {
   refusal.value = null
   try {
@@ -56,7 +53,7 @@ const renewable = computed(() => !!s.value && !!data.value?.canManage && RENEWAB
 // While the sponsor still owes money banked here, recording it is the next step; renewing waits in the menu.
 const primary = computed(() => {
   if (!s.value || !data.value?.canManage) return undefined
-  if (s.value.state === 'proposed') return { label: t('fundraising.sponsorship.step.agree'), run: () => step('agree') }
+  if (s.value.state === 'proposed') return { label: t('fundraising.sponsorship.step.agree'), run: agree }
   if (takesPayment.value) return { label: t('fundraising.grant.record-payment'), run: () => { paying.value = true } }
   if (renewable.value) return { label: t('fundraising.sponsorship.step.renew'), run: renew }
   return undefined
@@ -66,7 +63,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
   const groups: DropdownMenuItem[][] = []
   if (s.value.state !== 'withdrawn' && s.value.state !== 'lapsed') groups.push([{ label: t('fundraising.sponsorship.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = s.value } }])
   if (takesPayment.value && renewable.value) groups.push([{ label: t('fundraising.sponsorship.step.renew'), icon: 'i-lucide-refresh-ccw', onSelect: () => { void renew() } }])
-  if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { void withdraw() } }])
+  if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { withdrawing.value = true } }])
   return groups
 })
 const summary = computed(() => s.value
@@ -158,6 +155,12 @@ const tabs = computed(() => [
       :owed-minor="owed"
       :currency="s.currency"
       :accounts="data?.accounts ?? []"
+      @saved="refresh()"
+    />
+    <FundraisingSponsorshipWithdrawDialog
+      v-if="s"
+      v-model:open="withdrawing"
+      :sponsorship="s"
       @saved="refresh()"
     />
     <FundraisingSponsorshipDialog

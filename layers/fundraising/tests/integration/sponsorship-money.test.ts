@@ -120,7 +120,7 @@ describe('IE-26: an agreed sponsorship is invoiced', () => {
     expect(await raised(inKind)).toBeUndefined()
     const later = await agreed({ sponsorName: 'Bright Lights' })
     const draft = (await raised(later))!
-    expect((await req('PATCH', `/api/fundraising/sponsorships/${later}`, { step: 'withdraw' })).status).toBe(200)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${later}`, { step: 'withdraw', reason: 'The sponsor pulled out.' })).status).toBe(200)
     const { invoice } = (await req('GET', `/api/invoicing/invoices/${draft}`)).body
     expect((await req('POST', `/api/invoicing/invoices/${draft}/issue`, { version: invoice.version, expectedTotalMinor: invoice.totalMinor, send: false })).body.code).toBe('invoicing.owner.withdrawn')
   })

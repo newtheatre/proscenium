@@ -17,14 +17,14 @@ const tokenOf = (accountId: string, generation: number) => linkTokens.hash(`fron
 const addressOf = async (accountId: string, generation: number) => siteUrl(`/calendar/${await tokenOf(accountId, generation)}.ics`)
 
 // After a merge both accounts may hold an address; the survivor's is the one shown.
-const held = (accountId: string) => first<{ account_id: string, generation: number }>(`SELECT account_id, generation FROM calendar_feed_tokens WHERE account_id IN (${accountScopeSql('?1')})
+const held = (accountId: string) => first<{ account_id: string, generation: number, fetched_at: number | null }>(`SELECT account_id, generation, fetched_at FROM calendar_feed_tokens WHERE account_id IN (${accountScopeSql('?1')})
   ORDER BY account_id = (SELECT coalesce(merged_into_id, id) FROM core_accounts WHERE id = ?1) DESC, created_at DESC LIMIT 1`, accountId)
 
 async function write(unit: UnitView, accountId: string, generation: number): Promise<string> {
   const hash = await linkTokens.hash(await tokenOf(accountId, generation))
   unit.add({
     sql: `INSERT INTO calendar_feed_tokens (account_id, token_hash, generation, created_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT (account_id) DO UPDATE SET token_hash = excluded.token_hash, generation = excluded.generation, created_at = excluded.created_at`,
+      ON CONFLICT (account_id) DO UPDATE SET token_hash = excluded.token_hash, generation = excluded.generation, created_at = excluded.created_at, fetched_at = NULL`,
     params: [accountId, hash, generation, nowMs()],
   })
   unit.audit({ action: generation > 1 ? 'update' : 'create', record: ['core.account', accountId], detail: { calendarFeed: generation } })
@@ -39,8 +39,8 @@ export async function feedAddress(unit: UnitView, accountId: string): Promise<st
   return existing ? addressOf(existing.account_id, existing.generation) : write(unit, accountId, 1)
 }
 
-/** Whether the person has an address yet, so a page can fold its panel to a link (no fetch is recorded). */
-export const hasFeed = async (accountId: string): Promise<boolean> => !!(await held(accountId))
+/** Whether a calendar has fetched the person's current address, so a page can fold its panel to a link. */
+export const feedSubscribed = async (accountId: string): Promise<boolean> => (await held(accountId))?.fetched_at != null
 
 /** A new address; the old one, and any a merged account brought, stop working at once. */
 export async function resetFeed(unit: UnitView, accountId: string): Promise<string> {
@@ -50,9 +50,14 @@ export async function resetFeed(unit: UnitView, accountId: string): Promise<stri
   return write(unit, kept, (existing?.generation ?? 0) + 1)
 }
 
-/** The account a presented token opens, or null for an unknown or reset one. */
-export async function accountOfFeed(token: string): Promise<string | null> {
-  const row = await first<{ account_id: string }>('SELECT account_id FROM calendar_feed_tokens WHERE token_hash = ?', await linkTokens.hash(token))
+/** The account a presented token opens, or null for an unknown or reset one; the first fetch is noted. */
+async function accountOfFeed(unit: UnitView, token: string): Promise<string | null> {
+  const hash = await linkTokens.hash(token)
+  const row = await first<{ account_id: string, fetched_at: number | null }>('SELECT account_id, fetched_at FROM calendar_feed_tokens WHERE token_hash = ?', hash)
+  if (row?.fetched_at === null) {
+    unit.add({ sql: 'UPDATE calendar_feed_tokens SET fetched_at = ? WHERE token_hash = ? AND fetched_at IS NULL', params: [nowMs(), hash] })
+    unit.audit({ action: 'update', record: ['core.account', row.account_id], detail: { calendarFeedFetched: true } })
+  }
   return row?.account_id ?? null
 }
 
@@ -73,7 +78,7 @@ export async function feedEvents(accountId: string, marker: string): Promise<Ics
 
 /** The calendar file a token opens, or null when the token opens nothing. */
 export async function feedFile(unit: UnitView, token: string): Promise<string | null> {
-  const accountId = await accountOfFeed(token)
+  const accountId = await accountOfFeed(unit, token)
   if (!accountId) return null
   return icsFile(say('calendar-feed.file.name'), await feedEvents(accountId, await siteMarker(unit)))
 }

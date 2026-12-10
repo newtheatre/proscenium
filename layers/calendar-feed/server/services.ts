@@ -2,4 +2,4 @@
 // itself for Front of house's older address (CF5).
 export { escape, icsFile } from './ics'
 export type { IcsEvent } from './ics'
-export { feedAddress, feedFile, hasFeed, resetFeed } from './feed'
+export { feedAddress, feedFile, feedSubscribed, resetFeed } from './feed'

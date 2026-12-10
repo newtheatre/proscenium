@@ -100,9 +100,33 @@ describe('FR-30: recording a sponsorship', () => {
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields({ amountMinor: 100000 }))).body.code).toBe('fundraising.sponsorship.terms-fixed')
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields({ contactName: 'Jo Acme' }))).status).toBe(200)
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })).body.code).toBe('fundraising.sponsorship.wrong-state')
-    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw' })).status).toBe(200)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: 'The sponsor\'s budget was cut.' })).status).toBe(200)
     expect(await stateOf(id)).toBe('withdrawn')
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields())).body.code).toBe('fundraising.sponsorship.closed')
+  })
+
+  it('withdraws only with a reason, keeps it on the record and leaves it out of the audit', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields())).body.sponsorshipId
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw' })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: '   ' })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: 'x'.repeat(501) })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree', reason: 'Not asked for' })).status).toBe(422)
+    expect(await stateOf(id)).toBe('proposed')
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: '  They chose another venue.  ' })).status).toBe(200)
+    const read = await req('GET', `/api/fundraising/sponsorships/${id}`, undefined, committee)
+    expect(read.body.sponsorship).toMatchObject({ state: 'withdrawn', withdrawReason: 'They chose another venue.' })
+    const audit = await rows<{ detail: string }>("SELECT detail FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)
+    expect(audit).toHaveLength(1)
+    expect(JSON.parse(audit[0]!.detail)).toEqual({ from: 'proposed', to: 'withdrawn' })
+  })
+
+  it('has no withdrawal reason until it is withdrawn, and none on its renewal', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields())).body.sponsorshipId
+    expect((await req('GET', `/api/fundraising/sponsorships/${id}`)).body.sponsorship.withdrawReason).toBeNull()
+    await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+    const renewal = (await req('POST', `/api/fundraising/sponsorships/${id}/renew`, {})).body.sponsorshipId
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${renewal}`, { step: 'withdraw', reason: 'Renewed too early.' })).status).toBe(200)
+    expect((await req('GET', `/api/fundraising/sponsorships/${id}`)).body.sponsorship.withdrawReason).toBeNull()
   })
 })
 
