@@ -27,4 +27,4 @@ The till (`PaymentsTill.vue`) is split into parts that share one composable, `us
 - **Splitting by item** is `usePaymentsTillSplit`, shown by `PaymentsTillSplitPlan` and `PaymentsTillPeople`.
 - **The sale** is `usePaymentsTillSale`: making it, keeping it on this device, asking how it stands, picking it up again and ending it.
 - **Taking a payment** is `usePaymentsTillPayment`: the ways to pay, cash tendered, a reader, cancelling and giving back. The step is `PaymentsTillPayment`.
-- **Linked tills** are `usePaymentsTillLink`: the device room, the shared sale, joining another person's till and noticing the link was lost. Its warnings are `PaymentsTillAlerts`.
+- **Linked tills** are `usePaymentsTillLink`: the device room, the shared sale, joining another person's till and noticing the link was lost. Its warnings are `PaymentsTillAlerts`. Tabs of one browser share its device id, so each tab also names itself (`page`) on the shared sale: another tab's sale is a clash like another device's, and a payment started in another tab is shown as taken elsewhere.
