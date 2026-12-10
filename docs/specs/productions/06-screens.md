@@ -14,9 +14,9 @@ Productions has two homes. Staff work on core's production record in the console
 | S6 | Show report tab on a performance | performance record, tab Show report | console | `productions.report.view`; writing `productions.report.write` | First |
 | S7 | Licences: every licence across productions, filtered by state and return due | /console/programme/licences | console | `productions.licence.view` on any production | First |
 | S8 | Show reports: outstanding and late across productions | /console/programme/show-reports | console | `productions.report.view` on any production | First |
-| S9 | Production templates and the template editor (drag to reorder) | /console/programme/production-templates | console | `productions.template.manage` | First |
-| S10 | Positions, by department, each with its training requirements | /console/programme/positions | console | `productions.position.manage` | First |
-| S11 | Rights holders | /console/programme/rights-holders | console | `productions.licence.manage` on any production | First |
+| S9 | Production templates and the template editor (drag to reorder) | /admin/modules/productions/templates | Admin, behind the cog on Productions | `productions.template.manage` | First |
+| S10 | Positions, by department, each with its training requirements | /admin/modules/productions/positions | Admin, behind the cog on Productions | `productions.position.manage` | First |
+| S11 | Rights holders | /admin/modules/productions/rights-holders | Admin, behind the cog on Productions | `productions.licence.manage` on any production | First |
 | S12 | Productions settings | Admin > Modules > Productions, and the cog on S7 to S11 | admin | `productions.settings.manage` | First |
 | S13 | My productions: the productions I am on and my tasks across them | /members/productions | members | fact `productions.team-member` on any production | First |
 | S14 | Workspace overview: next milestones, my tasks, latest show report, who to ask | /members/productions/<slug> | members | `productions.team.view` | First |
