@@ -404,9 +404,7 @@ export default defineModule({
     'core.public-component': [
       { id: 'allergen-chart', component: 'BarAllergenChartLink', alias: 'allergen-chart', description: 'A link to the public allergen chart, shown only while the chart is published (label, to change its words).' },
     ],
-    'core.navigation-area': [
-      { id: 'bar.sales', group: 'bar', icon: 'i-lucide-receipt', order: 15 },
-    ],
+    'core.navigation-area': [{ id: 'bar.sales', group: 'bar', icon: 'i-lucide-receipt', order: 15 }],
     'core.navigation': [
       // Bar > Sell: Payments' till narrowed to the bar's panel. The combined till is /live/till.
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },

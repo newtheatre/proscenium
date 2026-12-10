@@ -98,9 +98,7 @@ export default defineModule({
   },
 
   contributes: {
-    'core.navigation-area': [
-      { id: 'reports.reports', group: 'reports', icon: 'i-lucide-chart-column', order: 10 },
-    ],
+    'core.navigation-area': [{ id: 'reports.reports', group: 'reports', icon: 'i-lucide-chart-column', order: 10 }],
     'core.navigation': [
       { id: 'reports.reports', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports', icon: 'i-lucide-chart-column', ability: 'reports.report.view', order: 10 },
       { id: 'reports.schedules', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports/schedules', match: '/console/reports/schedules', icon: 'i-lucide-calendar-clock', ability: 'reports.report.view', order: 25 },

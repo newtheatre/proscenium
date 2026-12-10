@@ -144,9 +144,7 @@ export default defineModule({
     'spaces.booking-link': [{ id: 'companies.hires', file: 'hires' }],
     // A space's calls on a festival venue-day sheet (Festival part 4).
     'festival.sheet-section': [{ id: 'companies.calls', file: 'calls' }],
-    'core.navigation-area': [
-      { id: 'companies.companies', group: 'programme', icon: 'i-lucide-building-2', order: 30 },
-    ],
+    'core.navigation-area': [{ id: 'companies.companies', group: 'programme', icon: 'i-lucide-building-2', order: 30 }],
     'core.navigation': [
       { id: 'companies.mine', menu: 'account', group: 'theatre', to: '/account/companies', match: '/account/companies', icon: 'i-lucide-building-2', ability: 'signed-in', order: 38, count: 'companies.mine', hideEmpty: true },
       { id: 'companies.companies', menu: 'console', area: 'companies.companies', group: 'programme', section: 'everyday', to: '/console/companies', match: '/console/companies', icon: 'i-lucide-building-2', ability: 'companies.company.view', order: 30 },

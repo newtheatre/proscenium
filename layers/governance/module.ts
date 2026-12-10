@@ -173,9 +173,7 @@ export default defineModule({
     ],
     'core.file-access': [{ id: 'governance.document', file: 'document' }, { id: 'governance.handover-pack', file: 'handover-pack' }],
     'core.setup-step': [{ id: 'governance.bodies', file: 'bodies' }],
-    'core.navigation-area': [
-      { id: 'governance.meetings', group: 'governance', icon: 'i-lucide-calendar-days', order: 22 },
-    ],
+    'core.navigation-area': [{ id: 'governance.meetings', group: 'governance', icon: 'i-lucide-calendar-days', order: 22 }],
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },

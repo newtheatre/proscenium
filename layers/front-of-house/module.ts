@@ -253,9 +253,7 @@ export default defineModule({
         { slug: 'other', label: 'Other' },
       ],
     }],
-    'core.navigation-area': [
-      { id: 'front-of-house.rota', group: 'front-of-house', icon: 'i-lucide-calendar-range', order: 10 },
-    ],
+    'core.navigation-area': [{ id: 'front-of-house.rota', group: 'front-of-house', icon: 'i-lucide-calendar-range', order: 10 }],
     'core.navigation': [
       { id: 'front-of-house.shifts', menu: 'members', to: '/members/front-of-house', icon: 'i-lucide-calendar-clock', ability: 'front-of-house.shift.sign-up', order: 30 },
       // The reporter's own incidents (FH-8): shown once they have reported one.

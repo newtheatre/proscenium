@@ -410,9 +410,7 @@ export default defineModule({
     ],
     // Part 5, "Navigation entries": each is added with its screens.
     'core.setup-step': [{ id: 'training.first-course', file: 'first-course' }],
-    'core.navigation-area': [
-      { id: 'training.people', group: 'training', icon: 'i-lucide-users', order: 30 },
-    ],
+    'core.navigation-area': [{ id: 'training.people', group: 'training', icon: 'i-lucide-users', order: 30 }],
     'core.navigation': [
       { id: 'training.home', menu: 'members', to: '/members/training', icon: 'i-lucide-graduation-cap', ability: 'training.course.view', order: 50 },
       { id: 'training.teach', menu: 'members', to: '/members/training/teaching', icon: 'i-lucide-presentation', ability: 'training.teaching.view', order: 51 },
