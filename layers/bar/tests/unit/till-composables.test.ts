@@ -3,6 +3,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
+import { deviceKept } from '../../../core/app/utils/device-kept'
 import type { Group, Item, Menu, Option } from '../../app/composables/useBarTillCatalogue'
 import { useBarTillAllergens } from '../../app/composables/useBarTillAllergens'
 import { useBarTillBasket, useBarTillKeep, type Refused } from '../../app/composables/useBarTillBasket'
@@ -46,6 +47,7 @@ function menuOf(over: Partial<Menu> = {}): Menu {
 function stubTill() {
   const app = stubApp(null)
   vi.stubGlobal('watch', watch)
+  vi.stubGlobal('deviceKept', deviceKept)
   const stored = new Map<string, string>()
   vi.stubGlobal('sessionStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) })
   return { ...app, stored }

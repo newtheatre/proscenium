@@ -3,7 +3,7 @@
 import type { Ref } from 'vue'
 import type { ReceiptTo } from '../components/PaymentsReceiptTo.vue'
 import type { Offer } from '../../shared/till'
-import { forget, kept, keptSale, plain, SALE_KEY, TILL_TOAST, type Kept, type TillSaleOptions, type TillSaleState, type TillStatus } from './usePaymentsTillSaleState'
+import { forget, keepSale, kept, keptSale, plain, TILL_TOAST, type TillSaleOptions, type TillSaleState, type TillStatus } from './usePaymentsTillSaleState'
 import { useTillPaying, useTillShared, useTillStopping } from './usePaymentsTillSaleSteps'
 import { destination, type TillSplit } from './usePaymentsTillSplit'
 
@@ -11,14 +11,12 @@ function useTillKeep(o: TillSaleOptions) {
   const { panels, inputs, held } = o.basket
   function keep() {
     if (!o.state.sale.value) return
-    const kept: Kept = {
+    keepSale({
       intentId: o.state.sale.value.intentId,
       inputs: Object.fromEntries(panels.value.flatMap(p => (inputs[p.id] === null || inputs[p.id] === undefined ? [] : [[p.id, inputs[p.id]]]))),
       held: held.value ?? [],
       splitting: o.split.splitting.value,
-    }
-    try { localStorage.setItem(SALE_KEY, JSON.stringify(kept)) }
-    catch { /* storage refused: a reload shows the payment without its lines */ }
+    })
   }
   watch(o.split.splitting, () => keep())
   return { keep }

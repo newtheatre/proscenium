@@ -63,7 +63,7 @@ describe('usePaymentsTillSession', () => {
     // With no session open, a move is only remembered.
     session.value = sessionOf()
     await p.move(null)
-    expect(stubs.stored.get('payments.till.space')).toBe('')
+    expect(stubs.stored.has('payments.till.space')).toBe(false)
   })
 })
 
