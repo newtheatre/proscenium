@@ -20,12 +20,15 @@ export const issueFields = z.object({
   send: z.boolean().default(true),
 }).strict()
 
+/** More than nothing, or nothing on an invoice an owner raised, whose lines cancel out (ruling 23). */
+const issuable = (invoice: Invoice) => invoice.totalMinor > 0 || (invoice.totalMinor === 0 && !!invoice.sourceModule)
+
 /** Checks what issue needs before any statement is written. */
 async function checkIssue(actor: Actor, invoice: Invoice, input: z.infer<typeof issueFields>): Promise<string> {
   if (invoice.state !== 'draft') refuse('invoicing.invoice.issued', 'This invoice has already been issued.', { status: 409 })
   const lines = await linesOf(invoice.id)
   if (!invoice.billToName || !lines.length) refuse('invoicing.invoice.incomplete', 'An invoice needs who it is to and at least one line before it is issued.', { status: 422 })
-  if (invoice.totalMinor <= 0) refuse('invoicing.invoice.zero', 'An invoice for nothing cannot be issued.', { status: 422 })
+  if (!issuable(invoice)) refuse('invoicing.invoice.zero', 'An invoice for nothing cannot be issued.', { status: 422 })
   if (input.expectedTotalMinor !== invoice.totalMinor)
     refuse('invoicing.invoice.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, invoice.currency)} but the invoice comes to ${await moneyInWords(invoice.totalMinor, invoice.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const over = await useSetting('invoicing.issue.second-person-over') as number | null
@@ -48,7 +51,9 @@ export async function issue(unit: UnitView, actor: Actor, invoice: Invoice, inpu
   const lines = await linesOf(invoice.id)
   const number = await takeNumber(unit, invoice.seriesId!)
   const at = nowMs()
-  const entries: EntryInput[] = [{ account: { key: 'invoicing.receivable' }, amountMinor: invoice.totalMinor }]
+  // A raised invoice for nothing (ruling 23) owes nothing, so it is closed as it is issued.
+  const nothing = invoice.totalMinor === 0
+  const entries: EntryInput[] = nothing ? [] : [{ account: { key: 'invoicing.receivable' }, amountMinor: invoice.totalMinor }]
   for (const line of lines) {
     if (!line.netMinor || line.ownerKey) continue
     entries.push({ account: line.accountId!, amountMinor: -line.netMinor, taxCode: line.taxCode, taxMinor: -line.taxMinor, productionId: line.productionId })
@@ -66,12 +71,13 @@ export async function issue(unit: UnitView, actor: Actor, invoice: Invoice, inpu
   })
   const registered = await useSetting('finance.tax.registered') === true
   unit.add({
-    sql: `UPDATE invoicing_invoices SET state = 'open', number = ?, issue_on = ?, due_on = ?, seller_tax_number = ?, posting_id = ?, issued_by = ?, issued_at = ?,
+    sql: `UPDATE invoicing_invoices SET state = ${nothing ? "'closed'" : "'open'"}, number = ?, issue_on = ?, due_on = ?, seller_tax_number = ?, posting_id = ?, issued_by = ?, issued_at = ?,
       version = version + 1, updated_at = ? WHERE id = ? AND state = 'draft' AND version = ? AND total_minor = ?`,
     params: [number, issueOn, await dueFrom(invoice, issueOn), registered ? await useSetting('finance.tax.number') : null, postingId, actor.accountId ?? null, at, at, invoice.id, input.version, input.expectedTotalMinor],
   }).expect(1, { code: 'invoicing.invoice.changed', reason: 'Someone else changed this invoice a moment ago.', remedy: 'Reload it and try again.' })
-  unit.audit({ action: 'state', record: ['invoicing.invoice', invoice.id], detail: { from: 'draft', to: 'open', number, totalMinor: invoice.totalMinor } })
+  unit.audit({ action: 'state', record: ['invoicing.invoice', invoice.id], detail: { from: 'draft', to: nothing ? 'closed' : 'open', number, totalMinor: invoice.totalMinor } })
   unit.enqueue('invoicing.after-issue', { invoiceId: invoice.id, send: input.send, byId: actor.accountId ?? null })
   unit.announce('invoicing.invoice.issued', { invoiceId: invoice.id, kind: 'invoice', totalMinor: invoice.totalMinor, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
+  if (nothing) unit.announce('invoicing.invoice.paid', { invoiceId: invoice.id, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
   return { number }
 }

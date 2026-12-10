@@ -326,4 +326,34 @@ describe('a settlement with lines both ways, on a VAT-registered theatre (ruling
       await set('finance.tax.registered', false)
     }
   })
+
+  it.skipIf(keptOff('companies'))('raises a 0.00 invoice for a settlement whose gross comes to nothing, which closes on issue and settles it (ruling 23)', async () => {
+    const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
+    await set('finance.tax.number', 'GB123456789')
+    await set('finance.tax.registered', true)
+    try {
+      // Owed 200.00 before VAT; the hire's 200.00 VAT brings it to nothing either way.
+      const id = await settlement([{ kind: 'company-share', label: 'Company share', amountMinor: 120_000 }, { kind: 'hire-fee', label: 'Hire fee', amountMinor: -100_000 }])
+      const doc = (await raised(id))!
+      expect(doc.direction).toBe('out')
+      const { invoice, lines } = (await req('GET', `/api/invoicing/invoices/${doc.id}`)).body
+      expect(lines).toMatchObject([
+        { description: 'Company share', netMinor: -120_000, taxCode: 'none', taxMinor: 0 },
+        { description: 'Hire fee', netMinor: 100_000, taxCode: 'standard', taxMinor: 20_000 },
+      ])
+      expect(invoice).toMatchObject({ netMinor: -20_000, taxMinor: 20_000, totalMinor: 0, state: 'draft' })
+      const keys = ['companies.company-share', 'companies.hire-income', 'finance.vat-output', 'invoicing.receivable']
+      const before = await Promise.all(keys.map(balance))
+      const issued = await req('POST', `/api/invoicing/invoices/${doc.id}/issue`, { version: invoice.version, expectedTotalMinor: 0, send: false })
+      expect(issued.status, JSON.stringify(issued.body)).toBe(200)
+      expect((await req('GET', `/api/invoicing/invoices/${doc.id}`)).body.invoice).toMatchObject({ state: 'closed', totalMinor: 0, number: expect.any(String) })
+      const after = await Promise.all(keys.map(balance))
+      expect(after.map((v, i) => v - before[i]!)).toEqual([120_000, -100_000, -20_000, 0])
+      await deliver()
+      expect(await settlementOf(id)).toMatchObject({ state: 'paid', invoice_ref: doc.id, engagement: 'settled' })
+    }
+    finally {
+      await set('finance.tax.registered', false)
+    }
+  })
 })

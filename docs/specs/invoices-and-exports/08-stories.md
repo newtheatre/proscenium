@@ -363,7 +363,12 @@ Where the build differs from the parts above:
   VAT included (week review ruling 11, 10 December 2026, INV-W2): when the VAT on the lines turns a
   balance owed to the company into one it owes, or the other way, the other document is raised with every
   line turned, so its total is always more than nothing. A company share of 1,000.00 less a hire of 950.00
-  with 190.00 VAT is an invoice for 140.00, its net -50.00. A raised bill has no
+  with 190.00 VAT is an invoice for 140.00, its net -50.00. A gross of exactly nothing, net not nothing,
+  is raised as an invoice, the theatre's VAT invoice for its supply, so the company can reclaim the VAT:
+  a person issues it as any other; it totals 0.00, posts its lines and VAT as an issued invoice does with
+  nothing to Debtors, is closed at once with nothing to pay, and `invoicing.invoice.paid` settles the
+  settlement (Week review ruling 23 (Matt, 10 Dec 2026 09:16Z)). A share of 1,200.00 less a hire of 1,000.00 with 200.00 VAT
+  is such an invoice. A raised bill has no
   series and no reminders, is dated the day it is raised, and takes the settlement's reference
   ("Medea, settlement 1") as its supplier's number.
 - **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2), each with its
