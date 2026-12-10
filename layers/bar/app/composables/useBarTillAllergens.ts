@@ -43,12 +43,12 @@ function useAllergenWords(avoid: Ref<string[]>) {
   return { noteOf, said }
 }
 
-export function useBarTillAllergens(catalogue: BarTillCatalogue, view: BarTillView, refused: Ref<unknown>) {
+export function useBarTillAllergens(catalogue: BarTillCatalogue, view: BarTillView, customer: { avoid: Ref<string[]>, refused: Ref<unknown> }) {
   const { cats, groupsOf, tiles, tops, sectionsOf } = catalogue
   const { layout, current, folder, subFolder } = view
   const hasAllergens = computed(() => cats.value.some(c => c.items.some(i => i.allergens)))
   const allergensOpen = ref(false)
-  const avoid = ref<string[]>([])
+  const { avoid, refused } = customer
   const { noteOf, said } = useAllergenWords(avoid)
   // The matrix's rows: the products in view, or all of them from the front of the till, under their
   // categories. While nothing is avoided a row's note says only what the squares cannot.
