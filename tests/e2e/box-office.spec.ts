@@ -435,6 +435,8 @@ test.describe('the box office console', () => {
       if (/hydrat/i.test(message.text())) mismatches.push(message.text())
     }
     page.on('console', listen)
+    await visit(page, '/console/box-office/orders')
+    await expect(page.getByRole('link', { name: 'Sales report' })).toHaveAttribute('href', /\/console\/(reports\/box-office\.sales-and-attendance|box-office\/reports\/sales)$/)
     await visit(page, '/console/box-office/reports/sales')
     await expect(page.getByRole('heading', { level: 1, name: 'Sales report' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Download as CSV' })).toBeVisible()

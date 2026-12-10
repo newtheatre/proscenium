@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { STAGE_KINDS } from './shared/engine/types'
+import { SLOT_PATH } from './shared/slot-paths'
 import { tables } from './server/db/schema'
 
 const change = 'forms.settings.manage'
@@ -95,11 +96,15 @@ export default defineModule({
         limit: z.number().int().min(1).optional(),
         // A forms.source that names the subject's records.
         source: z.string().optional(),
+        // With no source, the record is named by the title its type's core.record-resolver gives; only where answerers may read it.
+        named: z.boolean().optional(),
         // Custom fields: a form attached for every record of the type, filled in on each record's page by whoever holds `edit` on it.
         mode: z.enum(['submission', 'record']).optional(),
         edit: z.string().optional(),
         // The host lists a response itself once an outcome action has made a record from it; My forms leaves it out.
         listedByHost: z.boolean().optional(),
+        // The host's page for a record, as a console or Admin address with {subject} for the record, so a place links back.
+        to: z.string().regex(SLOT_PATH, 'a console or Admin address, with nothing to fill in but {subject}').optional(),
       }),
     }),
     // Something a module does once a response has taken a move, such as issuing the award.

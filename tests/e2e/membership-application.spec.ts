@@ -9,6 +9,7 @@ const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
 const admin = { kind: 'person', accountId: 'acc_applyadmin', name: 'Ada Admin', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'membership.scheme.view', 'membership.scheme.manage', 'forms.form.create', 'forms.form.edit', 'forms.form.publish', 'core.account.create'].map(grant) }
 const secretary = { kind: 'person', accountId: 'acc_applysecretary', name: 'Sec Retary', assurance: 'strong', reassertedAt: stamp, grants: ['membership.membership.view'].map(grant) }
+const reviewer = { kind: 'person', accountId: 'acc_applyreviewer', name: 'Rev Iewer', assurance: 'strong', reassertedAt: stamp, grants: ['membership.membership.view', 'forms.response.read', 'forms.response.move'].map(grant) }
 const member = { kind: 'person', accountId: `acc_apply_${stamp}`, name: 'Ap Plicant', assurance: 'strong', reassertedAt: stamp, grants: [] }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const key = () => ({ 'idempotency-key': crypto.randomUUID() })
@@ -112,7 +113,22 @@ test('Members counts what waits in its header and lists it in the Waiting view',
   await page.waitForURL('**/console/membership/waiting')
   await expect(page.getByRole('heading', { level: 1, name: 'Waiting applications' })).toBeVisible()
   await expect(page.getByText('Wyn Waiting')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Read and decide' }).first()).toBeVisible()
   await shot(page, 'members-waiting')
   await axe(page)
+})
+
+test('an application\'s answers are read beside the queue, without leaving it', async ({ page }) => {
+  await page.setExtraHTTPHeaders(as(reviewer))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await visit(page, '/console/membership/waiting')
+  const read = page.getByRole('button', { name: 'Read and decide Wyn Waiting\'s application' })
+  await read.click()
+  const answers = page.getByRole('dialog', { name: /^Response / })
+  await expect(answers.getByText('I want to work the lighting desk.')).toBeVisible()
+  await expect(answers.getByRole('button', { name: 'Start review' })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/console/membership/waiting')
+  await axe(page)
+  await page.keyboard.press('Escape')
+  await expect(answers).toHaveCount(0)
+  await expect(read).toBeFocused()
 })

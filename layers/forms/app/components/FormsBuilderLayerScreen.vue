@@ -13,7 +13,7 @@ defineExpose({ leave })
 </script>
 
 <template>
-  <FormsBuilderLayerBar
+  <FormsLayerBar
     :title="form.title"
     :closing="leaving"
     @close="emit('close')"
@@ -31,7 +31,7 @@ defineExpose({ leave })
     <template #primary>
       <PageActions :actions="actions" />
     </template>
-  </FormsBuilderLayerBar>
+  </FormsLayerBar>
   <div class="shrink-0 border-b border-default px-4 py-2 sm:px-6">
     <FormsBuilderToolbar />
   </div>
