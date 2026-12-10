@@ -1,5 +1,6 @@
 {
   "invoicing.navigation.invoices.label": "Invoices",
+  "invoicing.navigation.areas.invoicing.label": "Invoices and bills",
   "invoicing.navigation.series.label": "Invoice numbering",
   "invoicing.navigation.exports.label": "Exports",
   "invoicing.navigation.export-profiles.label": "Export profiles",
