@@ -6,7 +6,7 @@ import { moneyInWords, nowMs, refuse, theatreTimeZone, today, useSetting, type A
 import { instantOfLocal, previousDate } from '#kit/clock'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { dueFrom, linesOf, type Invoice } from './invoices'
-import { ownerEntries, refuseWithdrawn } from './owners'
+import { ownerEntries, refuseWithdrawn, vatEntries } from './owners'
 import { takeNumber } from './series'
 
 const DAY = 86_400 // not-policy: seconds in a day
@@ -54,7 +54,7 @@ export async function issue(unit: UnitView, actor: Actor, invoice: Invoice, inpu
     entries.push({ account: line.accountId!, amountMinor: -line.netMinor, taxCode: line.taxCode, taxMinor: -line.taxMinor, productionId: line.productionId })
   }
   entries.push(...await ownerEntries(unit, invoice, lines, 'issue'))
-  if (invoice.taxMinor) entries.push({ account: { key: 'finance.vat-output' }, amountMinor: -invoice.taxMinor, forModule: 'finance' })
+  entries.push(...vatEntries('out', lines, -1))
   const postingId = await postEntries(unit, {
     key: `invoicing:invoice:${invoice.id}:issue`,
     source: { module: 'invoicing', type: 'invoicing.invoice', id: invoice.id },

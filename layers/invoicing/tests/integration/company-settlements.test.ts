@@ -228,6 +228,41 @@ describe('a settlement with lines both ways, on a VAT-registered theatre (ruling
     }
   })
 
+  it.skipIf(keptOff('companies'))('posts the VAT on a bill\'s deduction as output VAT and reports it as a sale, the theatre\'s supply', async () => {
+    const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
+    await set('finance.tax.number', 'GB123456789')
+    await set('finance.tax.registered', true)
+    try {
+      const id = await settlement([{ kind: 'company-share', label: 'Company share', amountMinor: 10000 }, { kind: 'adjustment', label: 'Bar tab', amountMinor: -1200 }])
+      const doc = (await raised(id))!
+      expect(doc.direction).toBe('in')
+      const shown = (await req('GET', `/api/invoicing/bills/${doc.id}`, undefined, second)).body
+      let bill = shown.bill
+      expect(shown.lines).toMatchObject([
+        { description: 'Company share', netMinor: 10000, taxCode: 'none', taxMinor: 0 },
+        { description: 'Bar tab', netMinor: -1200, taxCode: 'standard', taxMinor: -240 },
+      ])
+      expect(bill).toMatchObject({ netMinor: 8800, taxMinor: -240, totalMinor: 8560 })
+      expect((await req('POST', `/api/invoicing/bills/${doc.id}/submit`, { version: bill.version })).status).toBe(200)
+      bill = (await req('GET', `/api/invoicing/bills/${doc.id}`, undefined, second)).body.bill
+      const keys = ['companies.company-share', 'companies.other-income', 'finance.vat-output', 'finance.vat-input', 'invoicing.payable']
+      const before = await Promise.all(keys.map(balance))
+      const reportBefore = await inContext(() => vatReport('2026-11-30', '2026-11-30'))
+      const approved = await req('POST', `/api/invoicing/bills/${doc.id}/approve`, { version: bill.version, expectedTotalMinor: 8560 }, second)
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200)
+      const after = await Promise.all(keys.map(balance))
+      expect(after.map((v, i) => v - before[i]!)).toEqual([10000, -1200, -240, 0, -8560])
+      const report = await inContext(() => vatReport('2026-11-30', '2026-11-30'))
+      const standard = (rows: { code: string, netMinor: number, taxMinor: number }[]) => rows.find(r => r.code === 'standard') ?? { netMinor: 0, taxMinor: 0 }
+      expect([standard(report.sales).netMinor - standard(reportBefore.sales).netMinor, standard(report.sales).taxMinor - standard(reportBefore.sales).taxMinor]).toEqual([1200, 240])
+      expect([standard(report.purchases).netMinor, standard(report.purchases).taxMinor]).toEqual([standard(reportBefore.purchases).netMinor, standard(reportBefore.purchases).taxMinor])
+      expect([report.outputMinor - reportBefore.outputMinor, report.inputMinor - reportBefore.inputMinor]).toEqual([240, 0])
+    }
+    finally {
+      await set('finance.tax.registered', false)
+    }
+  })
+
   it.skipIf(keptOff('companies'))('takes the usual code on an adjustment in the company\'s favour: only the share and its top-up are outside VAT (ruling 7)', async () => {
     const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
     await set('finance.tax.number', 'GB123456789')
