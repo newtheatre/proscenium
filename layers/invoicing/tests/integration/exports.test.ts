@@ -40,8 +40,8 @@ async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>
   })
 }
 
-// Payments posts a sale: the money to the bank, the income to the owner's account.
-const sale = (key: string, at: number, amount: number, productionId: string, kind: 'sale' | 'refund' = 'sale') => commit(unit => postEntries(unit.view(), {
+// Payments posts a sale when it is made: the money to the bank, the income to the owner's account.
+const sale = (key: string, at: number, amount: number, productionId: string, kind: 'sale' | 'refund' = 'sale') => (setClock(at), commit(unit => postEntries(unit.view(), {
   key,
   source: { module: 'payments', type: 'payments.intent', id: key },
   kind,
@@ -50,7 +50,7 @@ const sale = (key: string, at: number, amount: number, productionId: string, kin
     { account: { key: 'payments.bank' }, amountMinor: amount },
     { account: { key: 'tickets.income' }, amountMinor: -amount, forModule: 'tickets', productionId },
   ],
-}))
+})).finally(() => setClock(NOV_24)))
 
 const send = async (method: string, path: string, body?: unknown, actor = treasurer) => {
   const response = await call(handle, method, path, { actor, body })

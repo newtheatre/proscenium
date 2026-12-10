@@ -89,12 +89,12 @@ export async function rangeOf(from: string, to: string): Promise<{ startsAt: num
 
 /**
  * The range a ledger export or VAT return reads: when `from` to `to` is whole periods, by the period
- * each posting was filed in, so a posting dated into a closed period goes out once, in the next.
+ * each posting was filed in; otherwise by when it was known. Either way a late posting goes out once.
  */
 export async function ledgerRangeOf(from: string, to: string): Promise<LedgerRange> {
   const range = await rangeOf(from, to)
   const bounds = await first<{ n: number }>('SELECT (SELECT count(*) FROM finance_periods WHERE starts_on = ?) + (SELECT count(*) FROM finance_periods WHERE ends_on = ?) AS n', from, to)
-  return bounds?.n === 2 ? { ...range, periods: { from, to } } : range
+  return bounds?.n === 2 ? { ...range, periods: { from, to } } : { ...range, asKnown: true }
 }
 
 export const EXPORT_COLUMNS = [

@@ -1,5 +1,5 @@
 // A posting dated into a period already closed is filed in the next open one (ruling 1): a range of
-// whole periods selects by the period each posting was filed in, so it goes out once, with its true date.
+// whole periods selects by the period each posting was filed in, any other range by when it was recorded.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
 import { ensureSystemAccounts, entryCounts, entryRows, ledgerRangeOf, postEntries, taxTotals } from '../../server/services'
@@ -40,7 +40,7 @@ const countIn = async (from: string, to: string) => (await inContext(async () =>
 const outputIn = async (from: string, to: string) => (await inContext(() => vatReport(from, to))).outputMinor
 
 beforeAll(async () => {
-  setClock(DEC_10)
+  setClock(OCT_15)
   for (const id of ['finance', 'payments', 'tickets']) await setModule(id, true)
   await set('core.locale.time-zone', 'Europe/London')
   await commit(async (unit) => {
@@ -49,6 +49,7 @@ beforeAll(async () => {
   await set('finance.tax.number', 'GB123456789')
   await set('finance.tax.registered', true)
   await sale('on-time', 1000, 200, OCT_15)
+  setClock(DEC_10)
   for (const p of await rows<{ id: string }>("SELECT id FROM finance_periods WHERE ends_on < '2026-11-01' ORDER BY starts_on")) await commit(unit => closePeriod(unit.view(), p.id))
   await sale('late', 500, 100, OCT_20)
 })
@@ -66,8 +67,11 @@ describe('a posting dated into a closed period (ruling 1)', () => {
     expect(await countIn('2026-11-01', '2026-11-30')).toBe(3)
   })
 
-  it('selects by date when the range is not whole periods', async () => {
-    expect(await keysIn('2026-10-10', '2026-10-25')).toEqual(['on-time 2026-10-15', 'late 2026-10-20'])
+  it('selects by when it was recorded when the range is not whole periods (FIN-W1)', async () => {
+    expect(await keysIn('2026-10-10', '2026-10-25')).toEqual(['on-time 2026-10-15'])
+    expect(await keysIn('2026-12-06', '2026-12-20')).toEqual(['late 2026-10-20'])
+    expect(await outputIn('2026-10-10', '2026-10-25')).toBe(200)
+    expect(await outputIn('2026-12-06', '2026-12-20')).toBe(100)
   })
 
   it('counts its VAT in the return for the period it was filed in, not the closed one', async () => {

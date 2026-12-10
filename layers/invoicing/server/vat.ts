@@ -10,9 +10,11 @@ export type VatReport = TheatreVat & { relief: Relief[] }
 const RELIEF_MONTHS = 6 // not-policy: HMRC's six months for bad debt relief (rule I-45)
 const MONTHS = 12 // not-policy: months in a year
 
-/** Ruling R1: whole periods select by the period each fact was filed in, as the ledger does; other ranges by date. */
-async function datedWithin(dateSql: string, atSql: string, from: string, to: string): Promise<string> {
-  return (await ledgerRangeOf(from, to)).periods ? filedWithinSql(dateSql, atSql) : `${dateSql} BETWEEN ? AND ?`
+/** As the ledger reads (R1, FIN-W1): whole periods by the period filed in, other ranges by the later of date and recording. */
+async function datedWithin(dateSql: string, atSql: string, from: string, to: string): Promise<{ sql: string, params: (string | number)[] }> {
+  const range = await ledgerRangeOf(from, to)
+  if (range.periods) return { sql: filedWithinSql(dateSql, atSql), params: [from, to] }
+  return { sql: `(${dateSql} >= ? OR ${atSql} >= ?) AND ${dateSql} <= ? AND ${atSql} < ?`, params: [from, range.startsAt, to, range.endsAt] }
 }
 
 // Ruling R6: an owner's deduction line is the other side's supply (a bar tab on a bill is a sale), counted there turned positive.
@@ -27,8 +29,8 @@ export async function ownBySupply(side: 'out' | 'in', from: string, to: string) 
   return all<{ code: string, net: number, tax: number }>(
     `SELECT l.tax_code AS code, sum(${SIGN} * l.net_minor) AS net, sum(${SIGN} * l.tax_minor) AS tax
      FROM invoicing_lines l JOIN invoicing_invoices i ON i.id = l.invoice_id
-     WHERE ${SIDE} = ? AND i.state IN ('open', 'closed') AND l.tax_code <> 'none' AND ${within}
-     GROUP BY l.tax_code`, side, from, to)
+     WHERE ${SIDE} = ? AND i.state IN ('open', 'closed') AND l.tax_code <> 'none' AND ${within.sql}
+     GROUP BY l.tax_code`, side, ...within.params)
 }
 
 /** Under cash accounting: each payment's share of its invoice's lines, on the day it was allocated (I-30). */
@@ -37,8 +39,8 @@ export async function ownByPayment(side: 'out' | 'in', from: string, to: string)
   return all<{ code: string, net: number, tax: number }>(
     `SELECT l.tax_code AS code, round(sum(${SIGN} * l.net_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS net, round(sum(${SIGN} * l.tax_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS tax
      FROM invoicing_allocations a JOIN invoicing_invoices i ON i.id = a.invoice_id JOIN invoicing_lines l ON l.invoice_id = i.id
-     WHERE ${SIDE} = ? AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND ${within}
-     GROUP BY l.tax_code`, side, from, to)
+     WHERE ${SIDE} = ? AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND ${within.sql}
+     GROUP BY l.tax_code`, side, ...within.params)
 }
 
 function addMonths(date: string, months: number): string {
