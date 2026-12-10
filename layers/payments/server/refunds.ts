@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm'
 import { all, createUnit, first, isRefusal, moneyFormatter, moneyInWords, newId, nowMs, Refusal, SECOND, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { assertTerm } from '#modules/core'
-import { postEntries, type EntryInput } from '#modules/finance'
+import { postEntries, unpostedKeys, type EntryInput } from '#modules/finance'
 import { asPart, getIntent, settlements, type IntentRow, type PartRow } from './intents'
 import { clearingFor, forProvider, providerAccount, providers } from './providers'
 import { describeOwners, type DescribedOwner } from './owners'
@@ -22,7 +22,7 @@ import { FROM } from './disbursements'
 import type { DisbursementMethod } from './points/disbursement'
 
 export type RefundState = 'requested' | 'approved' | 'sent' | 'succeeded' | 'failed' | 'declined'
-export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, paid_by?: DisbursementMethod | null, created_at: number }
+export interface RefundRow { id: string, attempt_id: string, part_id: string, amount_minor: number, state: RefundState, idempotency_key: string, provider_ref: string | null, requested_by: string | null, self_approve_limit_minor: number, approved_by: string | null, decline_reason_term_id: string | null, session_id: string | null, paid_by?: DisbursementMethod | null, created_at: number, updated_at: number }
 
 export async function getRefund(id: string): Promise<RefundRow | null> {
   return first<RefundRow>('SELECT * FROM payments_refunds WHERE id = ?', id)
@@ -160,12 +160,13 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   await tellPayer(unit, { refund, part, currency: intent.currency, method: refund.paid_by ?? attempt.method })
   // The provider has already refunded, so an owner switched off only delays its entries.
   if (part.settled_at !== null && !(await settlements()).has(part.owner_module)) unit.enqueue('payments.settle-refund', { refundId: refund.id })
-  else await postRefund(unit, { refund, part, intent, attempt })
+  else await postRefund(unit, { refund, part, intent, attempt, succeededAt: at })
 }
 
-interface Refunded { refund: RefundRow, part: PartRow, intent: IntentRow, attempt: AttemptRow }
+// Dated when the money went back, so one posted late lands where the late-fact rule files it (ruling R1).
+interface Refunded { refund: RefundRow, part: PartRow, intent: IntentRow, attempt: AttemptRow, succeededAt: number }
 
-async function postRefund(unit: UnitView, { refund, part, intent, attempt }: Refunded): Promise<void> {
+async function postRefund(unit: UnitView, { refund, part, intent, attempt, succeededAt }: Refunded): Promise<void> {
   let back: EntryInput[]
   if (part.settled_at === null) {
     // An unfulfilled payment: the money was held in payments.unfulfilled, never the owner's.
@@ -184,6 +185,7 @@ async function postRefund(unit: UnitView, { refund, part, intent, attempt }: Ref
     kind: 'refund',
     currency: intent.currency,
     postedBy: null,
+    occurredAt: succeededAt,
     entries: [{ account: refund.paid_by ? { key: FROM[refund.paid_by] } : clearingFor(attempt.method, attempt.provider_account_id), amountMinor: -refund.amount_minor }, ...back],
   })
 }
@@ -196,8 +198,21 @@ export async function settleRefund(unit: UnitView, refundId: string): Promise<'w
   if (!(await settlements()).has(part.owner_module)) return 'waiting'
   const intent = (await getIntent(part.intent_id))! as IntentRow
   const attempt = (await first<AttemptRow>('SELECT * FROM payments_attempts WHERE id = ?', refund.attempt_id))!
-  await postRefund(unit, { refund, part, intent, attempt })
+  // Nothing changes a refund once it has succeeded, so its last change is when the money went back.
+  await postRefund(unit, { refund, part, intent, attempt, succeededAt: refund.updated_at })
   return 'done'
+}
+
+/** Refunds that succeeded between two instants whose entries still wait for the module that sold them. */
+export async function refundsAwaitingOwner(startsAt: number, endsAt: number): Promise<number> {
+  const on = [...(await settlements()).keys()]
+  const rows = await all<{ id: string, intent_id: string }>(
+    `SELECT r.id, p.intent_id FROM payments_refunds r JOIN payments_intent_parts p ON p.id = r.part_id
+      WHERE r.state = 'succeeded' AND r.updated_at >= ? AND r.updated_at < ? AND p.settled_at IS NOT NULL
+        AND p.owner_module NOT IN (SELECT value FROM json_each(?))`, startsAt, endsAt, JSON.stringify(on))
+  const live = []
+  for (const r of rows) if (!await isTestMoney(r.intent_id)) live.push(r.id)
+  return (await unpostedKeys(live.map(id => `payments:refund:${id}`))).length
 }
 
 /** Records a provider's answer to a refund, in its own unit. */

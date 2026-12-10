@@ -1,6 +1,6 @@
 // What other modules may import as #modules/finance (Box office specification, part 4). Writes take
 // the caller's unit of work and never commit; reads are plain functions.
-export { postEntries, reversePosting, accountCodes, accountFor, accountsOf, incomeSources, ledgerAccounts, balances, performanceBalances, budgetLineTotals, ensureSystemAccounts, ensureScopedAccount } from './ledger'
+export { postEntries, reversePosting, unpostedKeys, accountCodes, accountFor, accountsOf, incomeSources, ledgerAccounts, balances, performanceBalances, budgetLineTotals, ensureSystemAccounts, ensureScopedAccount } from './ledger'
 export type { PostingInput, EntryInput, PostingKind, PostingPurpose, AccountRef, AccountSummary, Balance, BalanceFilter } from './ledger'
 export { entryRows, entryCounts, settlementsIn, taxTotals, listTaxCodes, splitVat, splitVatGiven, defaultTaxCode, vatRates, vatIn, ENTRY_PAGE_MAX } from './tax'
 export type { LedgerRange, EntryRow, EntryCount, TaxTotal, TaxCode, InclusiveEntry } from './tax'
