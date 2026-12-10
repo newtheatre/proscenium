@@ -22,7 +22,9 @@ export function personWords<C extends Shown>(t: ReturnType<typeof useT>['t'], da
     const m = row.member
     if (!m) return [creditedAs(row), linked(row.credit!)].join(' · ')
     const dates = m.leftOn ? t('productions.team.joined-left', { joined: day(m.joinedOn), left: day(m.leftOn) }) : t('productions.team.joined-on', { date: day(m.joinedOn) })
-    return [position(m), creditedAs(row) ?? t('productions.team.credit-none'), dates].join(' · ')
+    // A credit that only repeats the position and the person's name says nothing more.
+    const same = row.credit?.role === m.positionName && row.credit.creditedName === m.name
+    return [position(m), ...(same ? [] : [creditedAs(row) ?? t('productions.team.credit-none')]), dates].join(' · ')
   }
   function marks(row: PersonRow<C>): PersonMark[] {
     const m = row.member
