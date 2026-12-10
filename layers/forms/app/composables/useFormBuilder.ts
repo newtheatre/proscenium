@@ -119,6 +119,8 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
         const refusal = toRefusal(e)
         failure.value = [refusal.reason, refusal.remedy].filter(Boolean).join(' ')
         state.value = refusal.code === 'forms.draft.stale' ? 'stale' : 'failed'
+        // Still unsaved, so Try again and closing the layer send it again.
+        dirty = state.value === 'failed'
         return
       }
     }
