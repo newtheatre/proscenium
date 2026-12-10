@@ -2,13 +2,13 @@
      always carries a word; one primary action for the likeliest next step and the rest in a menu
      (destructive last); a strip of four to six facts above the tabs that stays put as they change;
      the owner's own tabs first, then tabs other modules add through `core.record-tab` (absent when
-     the viewer may not open them or the module is off); and a history panel from the audit trail. -->
+     the viewer may not open them or the module is off), or sections of an owner's tab they name
+     with `within` (UI-46); and a history panel from the audit trail. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { StatusTone } from '../utils/state-tone'
 import type { Fact } from './FactStrip.vue'
-
-export interface RecordTab { id: string, label: string }
+import type { OwnTab } from '../../shared/record-tabs'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -25,8 +25,8 @@ const props = withDefaults(defineProps<{
   /** The record's type, such as `core.production`, and its id: what other modules' tabs and the history attach to. */
   recordType: string
   recordId: string
-  /** The owner's own tabs; each one's contents go in the slot `tab-<id>`. With only one tab in all, no tab bar is drawn. */
-  tabs: RecordTab[]
+  /** The owner's own tabs; each one's contents go in the slot `tab-<id>`, above any sections other modules draw in it. With only one tab in all, no tab bar is drawn. */
+  tabs: OwnTab[]
   /** Where this record sits below a navigation entry, nearest parent last. */
   trail?: { label: string, to: string }[]
   /** What the readiness checklist is called, when other modules or the owner contribute checks. */
@@ -48,26 +48,7 @@ defineSlots<{
 }>()
 
 const { t } = useT()
-const route = useRoute()
-const router = useRouter()
-
-interface Contributed { id: string, labelKey: string, component: string, count?: number }
-const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType, id: props.recordId }, key: `core:record-tabs:${props.recordType}:${props.recordId}`, default: () => ({ tabs: [] }) })
-
-// A component no one answers to is left out rather than breaking the page.
-const others = computed(() => (contributed.value?.tabs ?? []).flatMap((c) => {
-  const component = resolveComponent(c.component)
-  return typeof component === 'string' ? [] : [{ ...c, component }]
-}))
-const items = computed(() => [
-  ...props.tabs.map(tab => ({ label: tab.label, value: tab.id })),
-  ...others.value.map(o => ({ label: t(o.labelKey), value: o.id, badge: o.count })),
-])
-const current = computed({
-  get: () => (items.value.some(i => i.value === route.query.tab) ? String(route.query.tab) : items.value[0]?.value),
-  set: (value) => { void router.replace({ query: { ...route.query, tab: value } }) },
-})
-const contributedNow = computed(() => others.value.find(o => o.id === current.value))
+const { items, current, open } = await useRecordTabs({ recordType: props.recordType, recordId: props.recordId, own: () => props.tabs })
 
 // Facts and checklist lines other modules add (R-35): read-only, gated by ability, absent when their module is off.
 const { data: factList } = await useAPI<{ facts: { id: string, component: string }[] }>('/api/core/record-facts', { query: { record: props.recordType }, key: `core:record-facts:${props.recordType}`, default: () => ({ facts: [] }) })
@@ -241,16 +222,30 @@ const historyOpen = ref(false)
                until it is ready, and never unsettles the page around it. Suspensible, so the page
                counts as loaded (and hydrated) only once the first tab is: a press before then is lost. -->
           <Suspense suspensible>
-            <div :key="current">
+            <div
+              :key="current"
+              class="space-y-4"
+            >
               <component
-                :is="contributedNow.component"
-                v-if="contributedNow"
+                :is="open.contributed.component"
+                v-if="open?.contributed"
                 :record-id="recordId"
               />
               <slot
                 v-else
                 :name="`tab-${current}`"
               />
+              <PageSection
+                v-for="section in open?.sections"
+                :key="section.id"
+                :title="section.label"
+                bare
+              >
+                <component
+                  :is="section.component"
+                  :record-id="recordId"
+                />
+              </PageSection>
             </div>
           </Suspense>
         </div>

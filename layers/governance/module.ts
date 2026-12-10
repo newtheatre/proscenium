@@ -220,7 +220,7 @@ export default defineModule({
     'communications.audience-source': [{ id: 'governance.body-members', file: 'body-members' }, { id: 'governance.post-holders', file: 'post-holders' }],
     'core.health-check': ['minutes-unwritten', 'committee-out-of-date', 'posts-vacant', 'documents-lapsed', 'holders-unmet'].map(file => ({ id: `governance.${file}`, file })),
     // GV-15, GV-16: a production's documents of other modules' kinds, and its required ones on readiness.
-    'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50 }],
+    'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50, within: 'paperwork' }],
     'core.record-check': [{ id: 'governance.production-documents', file: 'production-documents' }],
     'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).

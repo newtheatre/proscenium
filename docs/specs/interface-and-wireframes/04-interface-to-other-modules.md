@@ -81,7 +81,8 @@ A card on the Tonight hub is a tile that opens a live screen. It may name a `gat
 | `ability` | Who sees the tab: anyone who holds it, on any record (F-38) |
 | `onRecord` | Optional. When true, the tab shows only where the ability holds on this very record, so a grant on one production shows it on that production alone (REP-18) |
 | `component` | The tab's contents |
-| `order` | Position after the owner's own tabs |
+| `order` | Position after the owner's own tabs, or among the sections of the tab it is drawn within |
+| `within` | Optional. The id of one of the owner's tabs (`dates`, `money`, `paperwork` on a production): the contribution is drawn there as a section headed by its label, not as a tab of its own (UI-46) |
 | `count` | Optional count on the tab |
 
 The owning module's tabs always come first. A contributed tab receives the record's id and nothing else; it fetches its own data through its own module's routes.
