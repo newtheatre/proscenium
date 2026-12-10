@@ -124,7 +124,9 @@ tests/e2e/                             Browser tests (the gallery build)
 - `.mcp.json`: the Nuxt, Nuxt UI and Cloudflare documentation servers, and Playwright for driving
   the built site. Prefer them to memory for any framework question.
 - `.claude/skills/`: Nuxt 4.7 and Nuxt UI 4.13 skills that load by path, and `ui-review` for auditing
-  a screen; and engineering skills for test-first work (`tdd`), hard bugs (`diagnosing-bugs`),
+  a screen; interface-quality skills for accessibility (`better-accessibility`), copy
+  (`better-writing`) and phones (`mobile-native`), with `/break` and `/viewport-audit` for what only
+  rendering shows; and engineering skills for test-first work (`tdd`), hard bugs (`diagnosing-bugs`),
   two-axis review (`review-branch`), refactor passes (`/improve-codebase-architecture`), planning
   (`grilling`, `domain-modeling`), prototypes and research. They follow this file where they differ;
   see `.claude/skills/README.md`.
