@@ -109,6 +109,7 @@
   "box-office.screens.panel.exchange.description.other": "The difference for {count} tickets exchanged for dearer ones. The exchange is made when it is paid.",
   "box-office.screens.panel.exchange.cancel": "Not now",
   "box-office.navigation.orders.label": "Orders",
+  "box-office.navigation.areas.orders.label": "Orders",
   "box-office.orders.row": "Order {reference}",
   "box-office.orders.no-buyer": "No details given",
   "box-office.orders.empty.title": "No orders yet",
