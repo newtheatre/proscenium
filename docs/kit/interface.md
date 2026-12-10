@@ -479,8 +479,8 @@ the server for actions and sources when it is first opened, not on every page.
   draws them. `shellsSetting` names a list setting that narrows `shells` on a site. Governance's Send
   feedback is one. `useRecentFailures()` keeps the last ten requests `$api` saw fail (method, path
   without its query, status, time) in the page's state, for a tool such as feedback to send on.
-- **`ConsoleHome`** (UI-16): the console's home. Top to bottom: the queue (`HomeCards`, only when
-  something is waiting, with no empty panel otherwise); up to six of the viewer's quick actions
+- **`ConsoleHome`** (UI-16): the console's home. Top to bottom: the queue (`HomeCards` with `list`: one list headed
+  "Waiting for you" whose rows are the cards, only when something is waiting, with no empty panel otherwise); up to six of the viewer's quick actions
   (`core.quick-action`, by `order`); then a grid of headline figures from `core.home-figure`. A figure
   is code (`server/points/home-figure.ts`): a `label`, an `ability` held anywhere on the site, an
   `order`, a `size` (`small` one cell, `wide` two side by side, `tall` two stacked) and a `read(actor)`

@@ -639,6 +639,7 @@
   "core.settings.appearance.live-dark.label": "Dark screens in live mode",
   "core.settings.appearance.live-dark.help": "Live mode screens are dark in a dark auditorium. Off keeps them light.",
   "core.settings-sections.appearance": "Light and dark",
+  "core.home.waiting": "Waiting for you",
   "core.home.overdue": "Overdue",
   "core.home.today": "Needs doing",
   "core.home.info": "Good to know",

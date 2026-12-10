@@ -38,6 +38,7 @@ const nothing = computed(() => !cards.value.length && !actions.value.length && !
       <HomeCards
         v-if="cards.length"
         :cards="cards"
+        list
       />
 
       <nav
