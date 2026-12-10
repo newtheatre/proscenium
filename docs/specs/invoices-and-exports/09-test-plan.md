@@ -71,6 +71,7 @@ Sixty named cases that must never regress: one proof on real D1, then integratio
 | V-rate-frozen | I-42, F-A2 | Changing a used code's rate is refused by Finance's trigger; a draft saved before a new code keeps its copied rate |
 | V-report-agrees | I-46 | Over a fixture quarter, S15's output and input VAT equal the movement this module posted on Finance's two VAT accounts; the cash basis counts a part-paid invoice's VAT in proportion to the money received |
 | V-deduction-side | I-44, I-46, ruling R6 | A raised bill with a company share (`none`) and a standard-rated bar tab deducted posts the bar tab's VAT to output VAT, not input VAT, and the VAT report counts it as a standard sale, leaving purchases unchanged |
+| V-direction-gross | I-19, ruling 11 | A settlement owed to the company before VAT but owing once the hire's VAT is on (share 1,000.00, hire 950.00 standard) raises an invoice for 140.00 with its lines turned, and issuing it posts the share, the hire and the output VAT as the bill would have; one still owed after VAT raises a bill |
 | V-bad-debt-relief | I-45 | A written-off VAT invoice appears under bad debt relief only once six months have passed since the later of due date and time of supply, never under cash accounting, and never again after its claim is recorded |
 
 ## Bills and line owners
