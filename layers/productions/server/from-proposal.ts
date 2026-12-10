@@ -1,7 +1,8 @@
-// PD-50: a show the proposal said needs no performing rights does not carry the default template's rights items
-// as things to do. They are made at acceptance already marked not needed, so the template skips them later.
-import { all, newId, nowMs } from '#kit'
+// PD-50 and rule 87 (PD-21): what an accepted entry's proposal said about the rights. The licence it implies is made
+// at acceptance, and a show needing none does not carry the default template's rights items as things to do.
+import { all, first, newId, nowMs, useSetting } from '#kit'
 import type { UnitView } from '#kit'
+import { RIGHTS_LIMITS } from '../shared/rights'
 
 /** The reason as the theatre reads it on the task; stored like any reason a person gives. */
 export const NO_RIGHTS_REASON = 'new writing, per the proposal'
@@ -33,4 +34,31 @@ export async function rightsNotNeeded(unit: UnitView, accepted: { productionId: 
   })
   unit.audit({ action: 'update', record: ['core.production', accepted.productionId], detail: { tasks: 'rights-not-needed', entryId: accepted.entryId } })
   return items.length
+}
+
+/** The licence each answer makes; unknown makes none, and the readiness line asks. */
+const FROM_RIGHTS: Record<string, { state: string, reason: string | null }> = {
+  'needed': { state: 'to-apply', reason: null },
+  'none-needed': { state: 'not-needed', reason: 'original-work' },
+  'held-by-company': { state: 'held-by-company', reason: null },
+}
+
+/** Rule 87: one licence titled after the production, if it has none. Held-by-company only on a visiting or hire production, as on Add. */
+export async function licenceFromEntry(unit: UnitView, accepted: { productionId: string, entryId: string, rightsStatus: string }): Promise<void> {
+  const made = FROM_RIGHTS[accepted.rightsStatus]
+  const production = made && await first<{ kind: string, licensed: number }>(
+    'SELECT kind, EXISTS (SELECT 1 FROM productions_licences WHERE production_id = p.id) AS licensed FROM core_productions p WHERE id = ?', accepted.productionId)
+  if (!made || !production || production.licensed) return
+  if (made.state === 'held-by-company' && !['visiting', 'hire'].includes(production.kind)) return
+  const id = newId('plic')
+  const at = nowMs()
+  // Guarded on the statement too, so acceptance heard twice in one batch adds one.
+  unit.add({
+    sql: `INSERT INTO productions_licences (id, production_id, work_title, kind, state, not_needed_reason, currency, sort, created_at, updated_at)
+          SELECT ?1, p.id, substr(p.title, 1, ?7), 'performance', ?2, ?3, ?4, 1, ?5, ?5 FROM core_productions p
+           WHERE p.id = ?6 AND NOT EXISTS (SELECT 1 FROM productions_licences x WHERE x.production_id = p.id)`,
+    params: [id, made.state, made.reason, await useSetting('core.locale.currency') as string, at, accepted.productionId, RIGHTS_LIMITS.workTitle],
+  })
+  unit.audit({ action: 'create', record: ['productions.licence', id], detail: { state: made.state, entryId: accepted.entryId } })
+  unit.announce('productions.licence.state-changed', { licenceId: id, productionId: accepted.productionId, state: made.state })
 }

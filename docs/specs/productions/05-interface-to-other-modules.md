@@ -106,7 +106,7 @@ Payloads hold ids and internal values only. Internal events never reach webhooks
 | `front-of-house.timing.recorded` | Front of house | Prefill show report timings |
 | `rehearsals.call.published`, `.cancelled` | Rehearsals | Close or reopen `call:<kind>` |
 | `governance.document.signed-off`, `.filed`, `.lapsed` | Governance | Close or reopen `document:<kind>` |
-| `programme-planning.entry.accepted` | Programme planning | With `rightsStatus` none-needed, make the default template's rights items already not needed (PD-50). Built so far: only that; the default template applies on the first scheduled performance, and a licence from `rightsStatus` and offering credited people are not built |
+| `programme-planning.entry.accepted` | Programme planning | Make one licence from `rightsStatus` as part 3's Add says (rule 87, PD-21); with none-needed, also make the default template's rights items already not needed (PD-50). Built so far: those two; the default template applies on the first scheduled performance, and offering credited people is not built |
 | `training.record.awarded`, `.lapsed`, `.cut-short`, `.revoked` | Training | Re-run the training check for that account's current team rows on positions with requirements; the event is never the answer |
 
 ## Jobs
