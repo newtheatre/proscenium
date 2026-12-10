@@ -153,7 +153,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page).toHaveURL(/status=draft/)
       await expect(page.getByText('20 in all').first()).toBeVisible()
       await expect(page.getByRole('button', { name: /Remove the filter Status: Draft/ })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Export 20 rows as CSV' })).toHaveAttribute('href', /status=draft&format=csv/)
+      // The export is fetched through $api, so a route that asks for a fresh sign-in can confirm first.
+      const [exported] = await Promise.all([page.waitForRequest(/format=csv/), page.getByRole('button', { name: 'Export 20 rows as CSV' }).click()])
+      expect(exported.url()).toMatch(/status=draft&format=csv/)
       await page.goBack()
       await expect(page).not.toHaveURL(/status=draft/)
       await expect(page.getByText('60 in all').first()).toBeVisible()
