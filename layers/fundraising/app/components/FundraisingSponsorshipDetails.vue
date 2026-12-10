@@ -24,6 +24,7 @@ const facts = computed(() => {
     <FactStrip :facts="facts" />
     <UAlert
       v-if="sponsorship.withdrawReason"
+      color="neutral"
       variant="subtle"
       icon="i-lucide-message-square"
       :title="t('fundraising.sponsorship.withdraw-reason')"
