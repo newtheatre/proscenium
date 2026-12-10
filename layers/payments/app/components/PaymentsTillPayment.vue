@@ -8,7 +8,7 @@ const { t } = useT()
 const { split, sale: s, payment: p, money: m } = injectPaymentsTill()
 const { money, currency } = m
 const { isSplit, persons, receiptTo, paying, payingFor } = split
-const { paidInPart, due, payment, result, taking } = s
+const { paidInPart, due, payment, declined, taking } = s
 const { methods, waiting, waitingActions, chosen, shared, methodLabel, tendered, otherNote, readerId, contactless, taken, change, quickTender, choose, payPerson, pay, tender, back, cancel, giveBack } = p
 </script>
 
@@ -24,7 +24,7 @@ const { methods, waiting, waitingActions, chosen, shared, methodLabel, tendered,
     </template>
 
     <UAlert
-      v-if="result?.kind === 'declined'"
+      v-if="declined"
       color="warning"
       icon="i-lucide-circle-x"
       :title="t('payments.screens.till.declined')"
