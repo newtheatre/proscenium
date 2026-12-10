@@ -10,7 +10,7 @@ interface NightSales {
 export async function usePerformanceTickets(performanceId: () => string) {
   const { t } = useT()
   const { dateTime } = useDates()
-  const { opens } = useViewer()
+  const opens = useConsoleOpens()
   const { data, status, error, refresh } = await useAPI<NightSales>(() => `/api/box-office/performances/${encodeURIComponent(performanceId())}/sales`, { key: `box-office:setup:${performanceId()}` })
 
   const seats = computed(() => seatsTaken(data.value?.pools ?? []))

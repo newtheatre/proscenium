@@ -15,7 +15,7 @@ interface NightReport {
 export async function usePerformanceNightReport(performanceId: () => string) {
   const { t } = useT()
   const { dateTime, time } = useDates()
-  const { opens } = useViewer()
+  const opens = useConsoleOpens()
   const { data, status, error, refresh } = await useAPI<NightReport>(() => `/api/front-of-house/performances/${encodeURIComponent(performanceId())}/report`, { key: `front-of-house:report:${performanceId()}` })
 
   const standing = computed(() => {
@@ -39,7 +39,10 @@ export async function usePerformanceNightReport(performanceId: () => string) {
     : { tone: 'warning' as const, label: t('core.states.draft') })
   const reportTo = computed(() => {
     const id = encodeURIComponent(performanceId())
-    return [`/console/front-of-house/night-reports/${id}`, `/live/front-of-house/${id}/report`].find(opens)
+    const inConsole = `/console/front-of-house/night-reports/${id}`
+    if (opens(inConsole)) return inConsole
+    // Someone who writes it without the console's list is the night's lead: theirs is the live report.
+    return data.value?.can.write ? `/live/front-of-house/${id}/report` : undefined
   })
   // Waiting to be signed off by this viewer: opening it is the next thing to do.
   const leads = computed(() => data.value?.state === 'draft' && !!data.value.can.signOff)

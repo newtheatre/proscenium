@@ -8,7 +8,7 @@ const GONE = ['released', 'removed']
 export async function usePerformanceRota(performanceId: () => string) {
   const { t } = useT()
   const { time } = useDates()
-  const { opens } = useViewer()
+  const opens = useConsoleOpens()
   const { data, status, error, refresh } = await useAPI<{ shifts: RotaShift[] }>(() => `/api/front-of-house/performances/${encodeURIComponent(performanceId())}/rota`, { key: `front-of-house:rota:${performanceId()}` })
 
   const summary = computed(() => {
