@@ -4,7 +4,6 @@
 // All as views. "New production" starts a draft in a season, the one on now or the next to come by
 // default, with its usual space, and opens it.
 import { defineList } from '../../../../../shared/list'
-import type { ShellNavigation } from '../../../../composables/useNavigation'
 import { productionInput } from '../../../../../server/programme/input'
 
 interface Row {
@@ -94,8 +93,8 @@ onMounted(() => {
   void navigateTo({ query: rest }, { replace: true })
 })
 // Importing is offered to whoever the console's menu gives the imports page to.
-const { data: menu } = useNuxtData<ShellNavigation>('core:navigation:console')
-const mayImport = computed(() => (menu.value?.groups ?? []).some(g => g.everyday.some(e => e.id === 'core.programme-import')))
+const entries = useConsoleEntries()
+const mayImport = computed(() => entries.value.has('core.programme-import'))
 const rowTo = (row: Row) => choosingForRun.value ? `/console/programme/productions/${row.id}?tab=dates&run=1` : `/console/programme/productions/${row.id}`
 </script>
 
