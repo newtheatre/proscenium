@@ -811,7 +811,7 @@
   "forms.screens.slot.go-to-forms": "Go to Forms",
   "forms.screens.slot.edit": "Edit the questions",
   "forms.screens.slot.edit-n": "Edit the questions of {name}",
-  "forms.screens.slot.change": "Who and when",
+  "forms.screens.slot.change": "Change",
   "forms.screens.slot.change-n": "Change how {name} is offered here",
   "forms.screens.slot.detach": "Take away",
   "forms.screens.slot.detach-n": "Take away {name}",
