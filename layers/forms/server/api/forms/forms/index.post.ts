@@ -23,8 +23,8 @@ type Input = z.infer<typeof input>
 /** What the form starts from: a template's copy, an imported definition checked against the format, or one empty page. */
 async function startingPoint(input: Input) {
   const from = input.definition === undefined && input.template ? await startFrom(input.template) : null
-  if (from) return { from, definition: from.definition }
-  return { from, definition: input.definition === undefined ? blankDefinition() : await parseOrRefuse(input.definition) }
+  const imported = input.definition === undefined ? blankDefinition() : await parseOrRefuse(input.definition)
+  return [from, from ? from.definition : imported] as const
 }
 
 /** The slot the form is for, once this person may attach there and the template suits it. */
@@ -37,7 +37,7 @@ async function slotFor(input: Input, actor: Actor, templateMode: 'submission' | 
 }
 
 export default defineRoute({ ability: 'forms.form.create', rateLimit: 'write', idempotent: true, input }, async (_event, { input, actor, unit }) => {
-  const { from, definition } = await startingPoint(input)
+  const [from, definition] = await startingPoint(input)
   const slot = await slotFor(input, actor, from?.mode)
   // A form for a place takes its slot's mode; a template made for custom fields makes a set of fields.
   const mode = slot ? modeOf(slot) : from?.mode ?? input.mode

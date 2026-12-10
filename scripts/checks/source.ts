@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { ROOT, rel } from '../lib/paths.ts'
 import type { Loaded } from '../lib/load.ts'
 import { allRoutes } from './routes.ts'
-import { abilityList, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
+import { abilityList, areaLabelKey, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
 import { impliedAbility } from '../../layers/core/kit/abilities.ts'
 
 export function walk(dir: string, extensions = ['.ts', '.vue']): string[] {
@@ -149,6 +149,7 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     const contributed = (point: string) => ((m.manifest.contributes ?? {}) as Record<string, any[]>)[point] ?? []
     for (const entry of contributed('core.navigation')) if (!entry.label) need(entryLabelKey(entry.id), 'the navigation entry\'s label')
     for (const group of contributed('core.navigation-group')) need(groupLabelKey(id, group.id), 'the navigation group\'s label')
+    for (const area of contributed('core.navigation-area')) need(areaLabelKey(area.id), 'the navigation area\'s label')
     // A module with settings and no group of its own gets one named for it, which needs a label.
     for (const action of contributed('core.quick-action')) {
       const name = String(action.id).slice(id.length + 1)

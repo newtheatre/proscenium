@@ -6,8 +6,8 @@ import { countOf, shows } from './counts'
 import { enabledModules } from '#kit/modules-store'
 import { useRegistry } from '#kit/registry'
 import {
-  ADMIN_GROUP_ORDER, abilityList, entryLabelKey, groupLabelKey, moduleHome, moduleTabOf, orderGroups,
-  type NavGroup, type NavItem, type NavigationEntry, type NavigationGroupDecl, type ShellName,
+  ADMIN_GROUP_ORDER, abilityList, areasOf, entryLabelKey, groupLabelKey, moduleHome, moduleTabOf, orderGroups,
+  type NavGroup, type NavItem, type NavigationAreaDecl, type NavigationEntry, type NavigationGroupDecl, type ShellName,
 } from '../../shared/navigation'
 
 export interface DeclaredEntry extends NavigationEntry {
@@ -112,6 +112,7 @@ function item(entry: DeclaredEntry): NavItem {
     id: entry.id, label: entry.label ?? entryLabelKey(entry.id), to: entry.to, icon: entry.icon, match: entry.match, count: entry.countValue, order: entry.order ?? 0, module: entry.module,
     ...(entry.attentionValue ? { attention: entry.attentionValue } : {}),
     ...(entry.unlisted ? { unlisted: true } : {}),
+    ...(entry.area ? { area: entry.area } : {}),
     // My account is drawn in groups; an entry that names none sits at the theatre.
     ...(entry.menu === 'account' ? { group: entry.group ?? 'theatre' } : {}),
   }
@@ -137,6 +138,7 @@ export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ i
   // The console and Admin are grouped; the others are flat lists.
   if (shell !== 'console' && shell !== 'admin') return { items: entries.map(item).sort(byOrder), groups: [], tools }
   const declared = (await declaredGroups()).filter(g => (g.menu ?? 'console') === shell)
+  const areas = shell === 'console' ? (await usePoint<NavigationAreaDecl>('core.navigation-area')).map(a => a.value) : []
   // Admin's Overview is the shell's home and sits in no group; a module's tabs are on its page.
   const grouped = shell === 'admin' ? entries.filter(e => e.group && !moduleTabOf(e)) : entries
   const used = [...new Set(grouped.map(e => e.group ?? e.module))]
@@ -147,13 +149,16 @@ export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ i
   }), shell === 'admin' ? ADMIN_GROUP_ORDER : undefined)
   for (const { id } of placed) {
     const decl = declared.find(g => g.id === id)
-    const members = grouped.filter(e => (e.group ?? e.module) === id)
+    // An entry whose area is not declared here (its module is off) is a sidebar entry again.
+    const members = grouped.filter(e => (e.group ?? e.module) === id).map(e => e.area && !areas.some(a => a.id === e.area && a.group === id) ? { ...e, area: undefined } : e)
+    const carried = areasOf(id, members, areas)
     groups.push({
       id,
       label: groupLabelKey(decl?.module ?? members[0]?.module ?? 'core', id),
       icon: decl?.icon ?? 'i-lucide-folder',
       everyday: members.filter(e => (e.section ?? 'everyday') === 'everyday').map(item).sort(byOrder),
       setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
+      ...(carried.length ? { areas: carried } : {}),
     })
   }
   return { items: [], groups, tools }

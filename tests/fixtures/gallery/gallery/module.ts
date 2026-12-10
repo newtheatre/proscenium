@@ -57,14 +57,16 @@ export default defineModule({
     // Practice mode's browser test practises the sample door.
     'core.practice-scenario': [{ id: 'gallery.door', version: 1, label: 'gallery.practice.door', summary: 'gallery.practice.door-summary', minutes: 5, needs: ['gallery'], samples: [], start: '/live/gallery', routes: ['/live/gallery'], abilities: ['gallery.sample.manage'], tasks: [{ id: 'admit', label: 'gallery.practice.admit' }] }],
     'core.navigation-group': [{ id: 'gallery', icon: 'i-lucide-layout-grid', after: 'box-office' }],
+    // The two sample forms share one sidebar entry and show as tabs on each other's page (UI-42).
+    'core.navigation-area': [{ id: 'gallery.forms', group: 'gallery', icon: 'i-lucide-square-pen' }],
     'core.search-source': [{ id: 'gallery.production-search', record: 'gallery.production', ability: 'gallery.sample.view', route: '/api/gallery/search', shells: ['console'] }],
     'core.record-resolver': [{ id: 'gallery.production', file: 'gallery.production' }],
     'core.home-figure': [{ id: 'gallery.drafts', file: 'drafts' }, { id: 'gallery.broken', file: 'broken' }],
     'core.quick-action': [{ id: 'gallery.new-booking', to: '/console/gallery/form', icon: 'i-lucide-plus', ability: 'gallery.sample.view', keywords: 'gallery.quick-actions.new-booking.keywords' }],
     'core.navigation': [
       { id: 'gallery.list', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/list', icon: 'i-lucide-list', ability: 'gallery.sample.view', order: 10 },
-      { id: 'gallery.form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/form', icon: 'i-lucide-square-pen', ability: 'gallery.sample.view', order: 20 },
-      { id: 'gallery.hand-form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/hand-form', icon: 'i-lucide-pencil-ruler', ability: 'gallery.sample.view', order: 22 },
+      { id: 'gallery.form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/form', icon: 'i-lucide-square-pen', ability: 'gallery.sample.view', order: 20, area: 'gallery.forms' },
+      { id: 'gallery.hand-form', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/hand-form', icon: 'i-lucide-pencil-ruler', ability: 'gallery.sample.view', order: 22, area: 'gallery.forms' },
       { id: 'gallery.record', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/productions/prod-1', match: '/console/gallery/productions', icon: 'i-lucide-theater', ability: 'gallery.sample.view', order: 27 },
       { id: 'gallery.choices', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/choices', icon: 'i-lucide-list-checks', ability: 'gallery.sample.view', order: 25 },
       { id: 'gallery.shows', menu: 'console', group: 'gallery', section: 'everyday', to: '/console/gallery/shows', icon: 'i-lucide-drama', ability: 'gallery.sample.view', order: 12 },
