@@ -98,11 +98,14 @@ export default defineModule({
   },
 
   contributes: {
+    'core.navigation-area': [
+      { id: 'reports.reports', group: 'reports', icon: 'i-lucide-chart-column', order: 10 },
+    ],
     'core.navigation': [
-      { id: 'reports.reports', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports', icon: 'i-lucide-chart-column', ability: 'reports.report.view', order: 10 },
-      { id: 'reports.schedules', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/schedules', match: '/console/reports/schedules', icon: 'i-lucide-calendar-clock', ability: 'reports.report.view', order: 25 },
-      { id: 'reports.runs', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/runs', match: '/console/reports/runs', icon: 'i-lucide-files', ability: 'reports.report.view', order: 20 },
-      { id: 'reports.figures', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/figures', match: '/console/reports/figures', icon: 'i-lucide-sigma', ability: 'reports.report.view', order: 30 },
+      { id: 'reports.reports', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports', icon: 'i-lucide-chart-column', ability: 'reports.report.view', order: 10 },
+      { id: 'reports.schedules', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports/schedules', match: '/console/reports/schedules', icon: 'i-lucide-calendar-clock', ability: 'reports.report.view', order: 25 },
+      { id: 'reports.runs', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports/runs', match: '/console/reports/runs', icon: 'i-lucide-files', ability: 'reports.report.view', order: 20 },
+      { id: 'reports.figures', menu: 'console', area: 'reports.reports', group: 'reports', section: 'everyday', to: '/console/reports/figures', match: '/console/reports/figures', icon: 'i-lucide-sigma', ability: 'reports.report.view', order: 30 },
     ],
     'core.file-slot': [
       { id: 'reports.run-csv', owner: 'reports.run', ability: 'reports.run.view', accepts: ['csv' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },

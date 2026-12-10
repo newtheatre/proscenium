@@ -42,6 +42,7 @@
   "companies.abilities.allocation.manage.label": "Change guest places and name guests for a company",
   "companies.abilities.guest.name.label": "Name and withdraw their company's guests",
   "companies.navigation.companies.label": "Companies",
+  "companies.navigation.areas.companies.label": "Companies",
   "companies.description": "Visiting companies, acts and hirers, and the people who act for them.",
   "companies.search": "Search companies",
   "companies.new": "New company",

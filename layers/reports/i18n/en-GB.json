@@ -2,6 +2,7 @@
   "reports.module.name": "Reports",
   "reports.module.description": "Ready-made reports that read every module's figures live: tickets, takings and attendance by performance, production or season.",
   "reports.navigation.reports.label": "Reports",
+  "reports.navigation.areas.reports.label": "Reports",
   "reports.title": "Reports",
   "reports.description": "Figures from across the theatre, read as you open them. Each figure shows only if you may see it in its own module.",
   "reports.search": "Search reports",

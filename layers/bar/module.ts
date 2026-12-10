@@ -404,11 +404,14 @@ export default defineModule({
     'core.public-component': [
       { id: 'allergen-chart', component: 'BarAllergenChartLink', alias: 'allergen-chart', description: 'A link to the public allergen chart, shown only while the chart is published (label, to change its words).' },
     ],
+    'core.navigation-area': [
+      { id: 'bar.sales', group: 'bar', icon: 'i-lucide-receipt', order: 15 },
+    ],
     'core.navigation': [
       // Bar > Sell: Payments' till narrowed to the bar's panel. The combined till is /live/till.
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
-      { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
+      { id: 'bar.sales', menu: 'console', area: 'bar.sales', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
       // Ruling 17: someone whose bar.tab.hold has ended still reaches their open tab to see what they owe.
       // Declared first, so the address resolves here; the route itself asks for the fact.
       { id: 'bar.my-tab-owed', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', order: 60, count: 'bar.my-tab-owed', hideEmpty: true },
@@ -416,7 +419,7 @@ export default defineModule({
       { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
       // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
-      { id: 'bar.takings', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
+      { id: 'bar.takings', menu: 'console', area: 'bar.sales', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
       { id: 'bar.stock-levels', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/stock', match: '/console/bar/stock', icon: 'i-lucide-package', ability: 'bar.stock.view', order: 25 },
       // Products holds the choices that products share, as a section at its foot.
       { id: 'bar.products', menu: 'admin', group: 'modules', to: '/admin/modules/bar/products', match: '/admin/modules/bar/products', icon: 'i-lucide-wine', ability: 'bar.product.manage', order: 10 },

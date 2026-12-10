@@ -432,6 +432,7 @@
   "governance.handover-sections.actions": "Open actions",
   "governance.settings-sections.actions": "Actions",
   "governance.navigation.meetings.label": "Meetings",
+  "governance.navigation.areas.meetings.label": "Meetings",
   "governance.meeting-kinds.ordinary": "Ordinary meeting",
   "governance.meeting-kinds.annual": "Annual general meeting",
   "governance.meeting-kinds.extraordinary": "Extraordinary general meeting",
