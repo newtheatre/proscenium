@@ -47,9 +47,9 @@ const nearest = computed(() => parents.value.at(-1))
 provide('core:page-parent', nearest)
 const dashboard = inject(DASHBOARD_SHELL, false)
 const admin = inject(ADMIN_SHELL, false)
-// An area's tabs sit on its own pages; a page below one (it has a trail) shows the way back instead.
+// An area's tabs sit on each tab's own address; a page below one shows the way back instead.
 const consoleArea = inject(CONSOLE_AREA, undefined)
-const area = computed(() => !nearest.value && (consoleArea?.value?.tabs.length ?? 0) > 1 ? consoleArea!.value : undefined)
+const area = computed(() => consoleArea?.value?.onTab && consoleArea.value.tabs.length > 1 ? consoleArea.value : undefined)
 const widths = { reading: 'width-reading', standard: 'width-standard', full: 'width-full' } as const
 const route = useRoute()
 const account = computed(() => shellOf(route.path) === 'account')

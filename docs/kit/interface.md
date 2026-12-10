@@ -78,8 +78,8 @@ contributes: {
 
   The sidebar draws the area once, at its `order` (its first tab's without one), leading to the
   first tab the viewer may open, with its tabs' counts added up. `PageFrame` draws the tabs
-  (`AreaTabs`) under the navbar of each of the area's own pages; a page with a `trail` (a record
-  below a tab) draws none, and neither does an area with one tab for this viewer. Another module
+  (`AreaTabs`) under the navbar at each tab's own address; a page below a tab (a record)
+  draws none, and neither does an area with one tab for this viewer. Another module
   adds a tab by naming the area and its group on its own entry. Pages, addresses and abilities
   stay as they are. The area's label is `<module>.navigation.areas.<name>.label`. `areaTabs` and
   `areasOf` in `shared/navigation.ts` are the two rules; `bun run check:conformance` reports a

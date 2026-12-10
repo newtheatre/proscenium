@@ -76,6 +76,12 @@ describe('an area\'s tabs on a page (UI-42)', () => {
     expect(areaTabs([money()], '/console/payments/refunds/ref_1')!.current).toBe('payments.refunds')
   })
 
+  it('says whether the page is a tab\'s own address, which is where the bar is drawn', () => {
+    expect(areaTabs([money()], '/console/payments/refunds')!.onTab).toBe(true)
+    expect(areaTabs([money()], '/console/payments/refunds/')!.onTab).toBe(true)
+    expect(areaTabs([money()], '/console/payments/refunds/ref_1')!.onTab).toBe(false)
+  })
+
   it('answers nothing for a page outside any area', () => {
     expect(areaTabs([money()], '/console/finance/ledger')).toBeUndefined()
     expect(areaTabs([money()], '/console')).toBeUndefined()

@@ -191,14 +191,15 @@ export function areasOf(group: string, entries: readonly { area?: string, order?
  * The area the page at `path` belongs to, with its tabs for this viewer and the one that is open.
  * A page below a tab (a record) keeps that tab open. Undefined outside any area.
  */
-export function areaTabs(groups: readonly NavGroup[], path: string): { area: NavArea, tabs: NavItem[], current: string | undefined } | undefined {
+export function areaTabs(groups: readonly NavGroup[], path: string): { area: NavArea, tabs: NavItem[], current: string | undefined, onTab: boolean } | undefined {
   const here = resolveEntry(groups.flatMap(g => [...g.everyday, ...g.setup]), path)
   if (!here?.area) return undefined
   const group = groups.find(g => g.areas?.some(a => a.id === here.area))
   const area = group?.areas?.find(a => a.id === here.area)
   if (!group || !area) return undefined
   const tabs = group.everyday.filter(e => e.area === area.id && !e.unlisted)
-  return { area, tabs, current: resolveEntry(tabs, path)?.id }
+  const at = path.replace(/\/+$/, '')
+  return { area, tabs, current: resolveEntry(tabs, path)?.id, onTab: tabs.some(tab => tab.to === at) }
 }
 
 export function groupLabelKey(module: string, id: string): string {
