@@ -83,6 +83,7 @@ A card on the Tonight hub is a tile that opens a live screen. It may name a `gat
 | `component` | The tab's contents |
 | `order` | Position after the owner's own tabs, or among the sections of the tab it is drawn within |
 | `within` | Optional. The id of one of the owner's tabs (`dates`, `money`, `paperwork` on a production): the contribution is drawn there as a section headed by its label, not as a tab of its own (UI-46) |
+| `replaces` | Optional. The id of one of the owner's tabs (`credits` on a production): the contribution is drawn in that tab's place, under its own label, and a link to that tab opens it; the owner's tab returns when the contribution is absent (UI-47) |
 | `count` | Optional count on the tab |
 
 The owning module's tabs always come first. A contributed tab receives the record's id and nothing else; it fetches its own data through its own module's routes.

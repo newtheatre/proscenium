@@ -1,5 +1,6 @@
-<!-- The Team tab on a production (S1, PD-02): who holds which position, by department in the vocabulary's
-     order, with each credit's visibility. Leads add, change and see people leave; those who left sit below a divider. -->
+<!-- A production's team for a lead in the members' workspace (S15, PD-02): who holds which position, by
+     department in the vocabulary's order, with each credit's visibility. Leads add, change and see people
+     leave; those who left sit below a divider. The console's production shows the People tab instead (UI-47). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CreditedRow, TeamPage, TeamRow } from '../../shared/productions'

@@ -312,7 +312,7 @@ export default defineModule({
       { id: 'productions.position', file: 'position' },
     ],
     'core.record-tab': [
-      { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
+      { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsPeopleTab', order: 20, replaces: 'credits' },
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
       { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22, within: 'paperwork' },
       { id: 'productions.show-reports', record: 'core.production', ability: 'productions.report.view', component: 'ProductionsShowReportsTab', order: 23, within: 'paperwork' },

@@ -232,7 +232,7 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## The team's extras (PD-07 to PD-10)
 
-- **Credited people (PD-07).** The Team tab lists accounts with a core credit on the production and no
+- **Credited people (PD-07).** The People tab (UI-47) and the workspace's team offer accounts with a core credit on the production and no
   current team row, matching a position whose credit words or name equal the credit's role (never a
   per-character one). Add opens the team dialog with that position; the add sends `creditId`, and the
   team row adopts that credit rather than writing a second. A credit another current row holds, or one

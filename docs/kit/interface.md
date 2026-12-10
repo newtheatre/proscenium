@@ -438,7 +438,7 @@ the server for actions and sources when it is first opened, not on every page.
   `loading` while its press is worked on), an `actions` menu (destructive last), a `summary` strip of four to six facts
   (a fact that needs someone takes FactStrip's `tone`), the record's `record-type`
   and `record-id`, and the owner's own `tabs` with their contents in the slots `tab-<id>`. Other modules'
-  tabs come from `core.record-tab` (`{ id, record, ability, component, order, count?, within? }`): a component in
+  tabs come from `core.record-tab` (`{ id, record, ability, component, order, count?, within?, replaces? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
   absent. A contribution with `within: '<owner tab id>'` is not a tab of its own but a section of that
@@ -446,7 +446,12 @@ the server for actions and sources when it is first opened, not on every page.
   tab may take `sectionsOnly` (it holds nothing of its own and is absent when no section in it is open
   to the viewer) and `labelWithSections` (its label while it holds one, "Dates and tickets"). A
   `within` naming a tab the page lacks leaves the contribution a tab, and `?tab=` naming a contribution
-  now drawn as a section opens the tab holding it. The rule is `arrangeRecordTabs` and `tabHolding` in
+  now drawn as a section opens the tab holding it. A contribution with `replaces: '<owner tab id>'` is
+  drawn in that tab's place under its own id and label, and the owner's slot for it is not drawn (UI-47):
+  Productions' People tab stands in for a production's Credits this way, so the owner's tab is back
+  whenever the contribution is absent. Only the first contribution to name a tab takes it, sections
+  `within` the tab are drawn beneath the one that replaced it, and `?tab=` naming the replaced tab opens
+  the contribution. The rule is `arrangeRecordTabs` and `tabHolding` in
   `layers/core/shared/record-tabs.ts`. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
   with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`; while it loads the panel shows the timeline's shape, and a
