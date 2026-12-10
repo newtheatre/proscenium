@@ -163,7 +163,8 @@ describe('useBarTillAllergens', () => {
     const view = useBarTillView(menu, catalogue)
     const refused = ref<unknown>(null)
     const tileNamed = (name: string) => catalogue.cats.value.flatMap(c => catalogue.tiles(c)).find(t => t.name === name)!
-    return { view, refused, tileNamed, allergens: useBarTillAllergens(catalogue, view, refused) }
+    const avoid = ref<string[]>([])
+    return { view, refused, tileNamed, allergens: { ...useBarTillAllergens(catalogue, view, { avoid, refused }), avoid } }
   }
 
   it('marks a tile by the worst of its sizes against what is avoided', () => {
@@ -355,20 +356,16 @@ function saleOf(over: Partial<Menu> = {}) {
   const values: unknown[] = []
   const receipts: Receipt[] = []
   const locked = ref(false)
-  const avoid = ref<string[]>([])
-  const refused = ref<Refused | null>(null)
   const sale = useBarTillSale({
     menu,
     catalogue,
     locked: () => locked.value,
-    avoid,
-    refused,
     money: minor => `£${(minor / 100).toFixed(2)}`,
     reasonOf: id => `reason ${id}`,
     tell: { value: v => values.push(v), receipt: r => receipts.push(r) },
   })
   const lastReceipt = () => receipts[receipts.length - 1]!
-  return { ...app, menu, catalogue, sale, values, receipts, lastReceipt, locked, avoid, refused }
+  return { ...app, menu, catalogue, sale, values, receipts, lastReceipt, locked, avoid: sale.avoid, refused: sale.refused }
 }
 
 describe('useBarTillSale', () => {
@@ -403,8 +400,8 @@ describe('useBarTillSale', () => {
     expect(lastReceipt().note?.text).toBe('bar.desk.answer.id {"id":"bar.desk.id-types.passport"}')
     sale.add(ale)
     expect(sale.lines.value[0]?.quantity).toBe(2)
-    sale.idType.value = null
-    sale.send()
+    lastReceipt().note!.action.run()
+    sale.answerPrompt('id_checked')
     expect(lastReceipt().note?.text).toBe('bar.desk.answer.checked')
     lastReceipt().note!.action.run()
     expect(sale.prompt.value).toEqual({ entry: null, quantity: 0 })
@@ -464,6 +461,27 @@ describe('useBarTillSale', () => {
     expect(refused.value).toBeNull()
   })
 
+  it('opens with a sale given from elsewhere, or an empty basket', () => {
+    const { sale, values } = saleOf()
+    sale.open({ outletId: 'bar', clientKey: 'k9', lines: [{ variantId: 'cola', quantity: 3 }] })
+    expect([sale.clientKey.value, sale.lines.value[0]?.quantity]).toEqual(['k9', 3])
+    sale.open({ outletId: 'kiosk', clientKey: 'k2', lines: [] })
+    expect(sale.lines.value).toEqual([])
+    expect(values[values.length - 1]).toBeNull()
+  })
+
+  it('starts again when the till empties it, ending a refusal only after a payment', () => {
+    const { sale, refused } = saleOf()
+    sale.add(cola)
+    refused.value = { at: 1, reason: 'No ID' }
+    const key = sale.clientKey.value
+    sale.emptied(false)
+    expect([sale.lines.value.length, refused.value?.reason, sale.clientKey.value === key]).toEqual([0, 'No ID', false])
+    sale.settleTab({ id: 'tab1', kind: 'staff', name: 'Sam', totalMinor: 500 })
+    sale.emptied(true)
+    expect([sale.settling.value, refused.value]).toEqual([null, null])
+  })
+
   it('settles a tab instead of a basket, with a receipt address once it is valid', async () => {
     vi.useFakeTimers()
     const { sale, values, lastReceipt, toasts } = saleOf()
@@ -491,7 +509,7 @@ describe('useBarTillRefusal', () => {
     vi.stubGlobal('watch', watch)
     vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {} })
     const reasons = ref([{ value: 'no-id', label: 'No ID' }])
-    const refusal = useBarTillRefusal({ menu: parts.menu, sale: parts.sale, refused: parts.refused, reasons, label: parts.catalogue.label })
+    const refusal = useBarTillRefusal({ menu: parts.menu, sale: parts.sale, reasons, label: parts.catalogue.label })
     return { ...parts, calls: app.calls, toasts: app.toasts, refusal }
   }
 

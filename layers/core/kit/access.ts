@@ -124,8 +124,9 @@ const refuse = (code: string, reason: string, status: number, remedy?: string): 
 export interface CanOptions {
   /**
    * Overrides the ability's own freshness (and the rule that a read request asks for none): true
-   * asks for a sign-in re-asserted within core.access.fresh-within, false asks for none. Only settings saves use it (Matt, 16 November:
-   * re-authentication only for a setting that asks for confirmation or a reason).
+   * asks for a sign-in re-asserted within core.access.fresh-within, false asks for none. Settings saves use it (Matt, 16 November:
+   * re-authentication only for a setting that asks for confirmation or a reason), and so do routes
+   * declared `fresh: true`, downloads that take data off the site (Matt, 10 December 2026).
    */
   fresh?: boolean
   /** With no record, a grant or fact held on any record counts. For showing the way only (a menu entry, a card), never an action (F-38). */

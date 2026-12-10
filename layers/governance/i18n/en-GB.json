@@ -38,6 +38,7 @@
   "governance.committee.seats-free.one": "1 seat free",
   "governance.committee.nobody": "Nobody holds it now",
   "governance.committee.name-hidden": "Name hidden",
+  "governance.committee.not-listed": "Not listed",
   "governance.committee.then": "Then: {names}",
   "governance.committee.then-from": "{name} from {date}",
   "governance.committee.archived": "Archived",

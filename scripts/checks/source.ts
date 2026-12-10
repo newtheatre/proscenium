@@ -237,11 +237,11 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
-  // Overriding an ability's freshness is for the kit's own settings saves alone (Foundations, 17 November).
+  // Overriding an ability's freshness is the kit's alone: settings saves (17 November) and `fresh: true` routes (10 December).
   for (const m of modules) {
     for (const file of moduleFiles(m)) {
       if (FRESH_OVERRIDE_HOMES.some(home => rel(file).startsWith(home))) continue
-      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit's settings saves may do`)
+      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit may do (settings saves, and routes declared fresh: true)`)
     }
   }
   for (const route of allRoutes(modules)) {

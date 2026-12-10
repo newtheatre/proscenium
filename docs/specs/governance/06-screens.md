@@ -31,7 +31,7 @@ The screen a secretary opens in August: who holds what, what is empty, whose han
 
 *Drawing: wireframe · Committee console screen, desktop*
 
-Right-click on a row: Record a term, End a term, Open handover, Edit post. A vacant row shows "Record a term" inline. "Name hidden" means the holder has chosen not to be listed (a holder who has not yet answered is not marked); the role address still shows publicly. A post whose next holder is recorded says so under the holder: "Then: Ellie Marsh from 1 Jan 2027". Each body's "Settings" opens its side panel (posts, free seats, whether public, Edit body, Archive or Restore); archived bodies fold below a divider.
+Right-click on a row: Record a term, End a term, Open handover, Edit post. A vacant row shows "Record a term" inline. "Name hidden" means the holder has chosen not to be listed (a holder who has not yet answered is not marked). "Not listed" marks a holder who has not answered while the theatre's listing default is "hidden" ("Not named unless they say yes"), since the public page leaves them out (week review ruling 16, 10 December 2026); the role address still shows publicly. A post whose next holder is recorded says so under the holder: "Then: Ellie Marsh from 1 Jan 2027". Each body's "Settings" opens its side panel (posts, free seats, whether public, Edit body, Archive or Restore); archived bodies fold below a divider.
 
 ### Post
 

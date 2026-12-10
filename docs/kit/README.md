@@ -795,7 +795,12 @@ is the override, and only the kit's settings code may pass it (the conformance r
 changes freshness alone: a privileged ability still needs a strong sign-in. Reads never ask for a
 fresh sign-in (Matt, 17 November): a route answering a GET or HEAD sets `reads` on the context and
 `can` then skips freshness, so a screen loads, and flags such as `canChange` hold, however long ago
-the person confirmed; the save or action asks. A setting that a table's
+the person confirmed; the save or action asks. The one exception is a download that takes data off
+the site (Matt, 10 December 2026): a route declared `fresh: true` asks for a fresh sign-in although it
+only reads (the audit log's export and a list's subscriber export). It needs an ability, and the kit
+passes `{ fresh: true }` to `can` for it. `PageList` fetches its export through `$api`
+(`useDownload`), so the confirm dialogue opens over the list and the file then saves; a plain link
+would save the refusal as the file. A setting that a table's
 `retention`, or a column's `retain until`, names is a retention period and always confirms: the
 registry makes it `onChange: 'confirm'` unless it asks for a reason. A section is reset by saving it with
 `reset: true` on each of its settings.

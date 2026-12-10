@@ -5,7 +5,7 @@
 import { compsInput } from '../../server/input'
 import type { CompOffer } from '../composables/useComps'
 
-const props = defineProps<{ performances: CompOffer[], direct: boolean }>()
+const props = defineProps<{ performances: CompOffer[], direct: boolean, preset?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
@@ -27,7 +27,8 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const words = (key: string) => t(`box-office.comps.ask.${key}${props.direct ? '-direct' : ''}`)
 watch(open, (now) => {
   if (!now) return
-  form.value = blank()
+  // Asked from a performance's own section, that performance is chosen already.
+  form.value = { ...blank(), performanceId: props.preset ?? '' }
   refusal.value = null
 })
 
