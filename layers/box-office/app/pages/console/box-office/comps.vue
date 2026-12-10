@@ -1,20 +1,26 @@
-<!-- Complimentary tickets (Box office specification, part 6; BO-62, BO-63): what waits for a decision,
-     your own requests, and every comp given that you may see, including tickets made free on a
-     booking at the desk. Approving issues the tickets at once; nobody decides their own request. -->
+<!-- Complimentary tickets (Box office specification, part 6; BO-62, BO-63): every comp in view under the
+     performance it is for, with how much of that performance's limit is given and what is asked. Requests
+     waiting for this person, their own and every comp given, desk ones included, sit together by night. -->
 <script setup lang="ts">
 definePageMeta({ layout: 'console' })
 
 const { t } = useT()
 const { data, status, error, refresh, yours, closed, busy, act } = await useComps()
-const { ticketsFor, allowanceLine, when, seats, how } = useCompWords()
 
 // With box-office.comps.needs-approval off, asking issues the tickets at once.
 const direct = computed(() => data.value?.needsApproval === false)
 const asking = ref(false)
+const preset = ref<string>()
+const showEarlier = ref(false)
 const showClosed = ref(false)
-const describe = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
-const capLine = (given: number) => data.value?.cap == null ? null : t('box-office.comps.cap-line', { given, cap: data.value.cap })
-const empty = computed(() => !!data.value && !data.value.waiting.length && !yours.value.length && !data.value.given.length && !closed.value.length)
+const nights = computed(() => compNights({ waiting: data.value?.waiting ?? [], yours: yours.value, given: data.value?.given ?? [], cap: data.value?.cap ?? null, now: data.value?.now ?? 0 }))
+const offered = computed(() => new Set((data.value?.performances ?? []).map(p => p.id)))
+const empty = computed(() => !!data.value && !nights.value.coming.length && !nights.value.earlier.length && !closed.value.length)
+const { ticketsFor, when, how } = useCompWords()
+function ask(performanceId?: string) {
+  preset.value = performanceId
+  asking.value = true
+}
 </script>
 
 <template>
@@ -29,7 +35,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
       <UButton
         icon="i-lucide-gift"
         :label="t(`box-office.comps.ask.title${direct ? '-direct' : ''}`)"
-        @click="asking = true"
+        @click="ask()"
       />
     </template>
     <DataBoundary
@@ -49,86 +55,37 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
           v-else
           class="space-y-6"
         >
-          <PageSection
-            v-if="d.waiting.length"
-            :title="t('box-office.comps.waiting')"
-            :description="t('box-office.comps.waiting-description')"
-          >
-            <RecordList
-              :label="t('box-office.comps.waiting')"
-            >
-              <RecordListItem
-                v-for="r in d.waiting"
-                :key="r.id"
-                icon="i-lucide-gift"
-                :name="ticketsFor(r)"
-                :description="describe(when(r), seats(r), r.reason, how(r), allowanceLine(r), capLine(r.givenSoFar ?? 0))"
-                align="start"
-              >
-                <span class="inline-flex flex-wrap gap-2">
-                  <UButton
-                    size="sm"
-                    variant="outline"
-                    loading-auto
-                    :disabled="busy === r.id"
-                    :label="t('box-office.comps.approve.button')"
-                    @click="act(r, 'approve')"
-                  />
-                  <UButton
-                    size="sm"
-                    variant="outline"
-                    color="neutral"
-                    loading-auto
-                    :disabled="busy === r.id"
-                    :label="t('box-office.comps.decline.button')"
-                    @click="act(r, 'decline')"
-                  />
-                </span>
-              </RecordListItem>
-            </RecordList>
-          </PageSection>
-
-          <PageSection
-            v-if="yours.length"
-            :title="t('box-office.comps.mine')"
-            :description="t('box-office.comps.mine-description')"
-          >
-            <RecordList
-              :label="t('box-office.comps.mine')"
-            >
-              <RecordListItem
-                v-for="r in yours"
-                :key="r.id"
-                icon="i-lucide-hourglass"
-                :name="ticketsFor(r)"
-                :description="describe(when(r), seats(r), r.reason)"
-                align="start"
-              >
-                <span class="inline-flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    :tone="COMP_TONES[r.state]"
-                    :label="t(`box-office.comps.state.${r.state}`)"
-                  />
-                  <UButton
-                    v-if="r.state === 'requested'"
-                    size="sm"
-                    variant="outline"
-                    color="neutral"
-                    loading-auto
-                    :label="t('box-office.comps.withdraw.button')"
-                    @click="act(r, 'withdraw')"
-                  />
-                </span>
-              </RecordListItem>
-            </RecordList>
-          </PageSection>
-
-          <BoxOfficeCompsGiven
-            v-if="d.given.length"
-            :given="d.given"
+          <BoxOfficeCompsNight
+            v-for="night in nights.coming"
+            :key="night.performanceId"
+            :night="night"
             :cap="d.cap"
-            :now="d.now"
+            :busy="busy"
+            :direct="direct"
+            :can-ask="offered.has(night.performanceId)"
+            @act="act"
+            @ask="ask"
           />
+
+          <CollapsibleDivider
+            v-if="nights.earlier.length"
+            v-model:open="showEarlier"
+            :label="t('box-office.comps.earlier')"
+            :count="nights.earlier.length"
+          >
+            <div class="space-y-6">
+              <BoxOfficeCompsNight
+                v-for="night in nights.earlier"
+                :key="night.performanceId"
+                :night="night"
+                :cap="d.cap"
+                :busy="busy"
+                :direct="direct"
+                :can-ask="false"
+                @act="act"
+              />
+            </div>
+          </CollapsibleDivider>
 
           <CollapsibleDivider
             v-if="closed.length"
@@ -142,7 +99,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
                 :key="r.id"
                 icon="i-lucide-gift"
                 :name="ticketsFor(r)"
-                :description="describe(when(r), r.reason, how(r))"
+                :description="[when(r), r.reason, how(r)].join(' · ')"
                 muted
               >
                 <StatusBadge
@@ -160,6 +117,7 @@ const empty = computed(() => !!data.value && !data.value.waiting.length && !your
       v-model:open="asking"
       :performances="data.performances"
       :direct="direct"
+      :preset="preset"
       @changed="refresh()"
     />
   </PageFrame>
