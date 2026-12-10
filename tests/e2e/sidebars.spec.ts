@@ -127,6 +127,39 @@ test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
   })
 })
 
+test.describe('the console sidebar\'s section headings (UI-50)', () => {
+  const headings = (page: Page) => page.getByRole('navigation', { name: 'Console' }).locator('[data-slot="label"]')
+
+  test.describe('someone whose groups fall in two sections', () => {
+    test.use(as(person('Hal Headings', [grant('gallery.sample.view'), grant('core.account.read')])))
+
+    test('sees a heading above each section, and none once the sidebar is collapsed to icons', async ({ page }) => {
+      await visit(page, '/console/gallery/list')
+      const sidebar = page.getByRole('navigation', { name: 'Console' })
+      await expect(headings(page)).toHaveText(['Shows', 'People'])
+      // Each section is a list of its own, its heading first.
+      await expect(sidebar.getByRole('list').first().getByRole('listitem').first()).toHaveText('Shows')
+      await expect(sidebar.getByRole('link', { name: 'Sample list' })).toBeVisible()
+      await noViolations(page)
+
+      await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+      await expect(headings(page)).toHaveCount(0)
+      await expect(sidebar.getByRole('list')).toHaveCount(2)
+    })
+  })
+
+  test.describe('someone whose groups are all in one section', () => {
+    test.use(as(person('Una Onesection', [grant('gallery.sample.view')])))
+
+    test('sees no heading', async ({ page }) => {
+      await visit(page, '/console/gallery/list')
+      await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Sample list' })).toBeVisible()
+      await expect(headings(page)).toHaveCount(0)
+      await noViolations(page)
+    })
+  })
+})
+
 test.describe('a site owner who runs the console', () => {
   test.use(as({ ...person('Ola Owner', [grant('gallery.sample.view'), grant('core.settings.manage')]), assurance: 'strong', reassertedAt: Date.now() }))
 
