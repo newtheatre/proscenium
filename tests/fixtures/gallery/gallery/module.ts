@@ -29,7 +29,7 @@ export default defineModule({
   contributes: {
     // Slots and an outcome action for the forms browser tests.
     'forms.slot': [
-      { id: 'gallery.show-feedback', subject: 'gallery.production', attach: 'gallery.sample.manage', label: 'gallery.forms.feedback.label', to: '/console/gallery/productions/{subject}?tab=forms' },
+      { id: 'gallery.show-feedback', subject: 'gallery.production', attach: 'gallery.sample.manage', label: 'gallery.forms.feedback.label', named: true, to: '/console/gallery/productions/{subject}?tab=forms' },
       // Custom fields on every sample production, filled in on each one's page.
       { id: 'gallery.show-fields', subject: 'gallery.production', attach: 'gallery.sample.manage', edit: 'gallery.sample.view', mode: 'record' as const, label: 'gallery.forms.fields.label', limit: 3, to: '/console/gallery/productions/{subject}?tab=fields' },
     ],

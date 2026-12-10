@@ -96,6 +96,8 @@ export default defineModule({
         limit: z.number().int().min(1).optional(),
         // A forms.source that names the subject's records.
         source: z.string().optional(),
+        // With no source, the record is named by the title its type's core.record-resolver gives; only where answerers may read it.
+        named: z.boolean().optional(),
         // Custom fields: a form attached for every record of the type, filled in on each record's page by whoever holds `edit` on it.
         mode: z.enum(['submission', 'record']).optional(),
         edit: z.string().optional(),

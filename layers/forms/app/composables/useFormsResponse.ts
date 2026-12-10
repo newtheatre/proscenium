@@ -14,6 +14,8 @@ export interface FormsResponse {
   definition: Definition
   answers: ShownAnswer[]
   restricted: boolean
+  /** Whether this person may open the restricted answers. */
+  canReadSpecial: boolean
   calculated?: Record<string, Figure> | null
   marking: { score: number, outOf: number, passed: boolean | null, perQuestion: { questionId: string, correct: boolean, points: number, outOf: number }[] } | null
   revision: number

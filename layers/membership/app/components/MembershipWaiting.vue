@@ -1,11 +1,11 @@
 <!-- Applications waiting on staff, the Waiting view under Members (tab 5; V2, V3, AP2): who applied,
      for which scheme and what it waits for. A check is passed or declined here; approval is
-     decided on the application form's response, which its row opens. Passing may choose another of
+     decided on the application form's response, which its row opens beside the queue. Passing may choose another of
      the scheme's lengths (D10), or an end date, never both. With nothing waiting it says so. -->
 <script setup lang="ts">
 import { addDays } from '../../shared/dates'
 
-interface Application { id: string, accountId: string, accountName: string | null, schemeId: string, schemeName: string, appliedAt: number, reason: string | null, reference: string | null, listName: string | null, claimedBy: { membershipId: string, name: string | null } | null, startsNow: boolean, endsOn: string | null, waitsFor: 'check' | 'approval', responseTo: string | null, lengthOptionId: string | null, lengths: { id: string, name: string }[] }
+interface Application { id: string, accountId: string, accountName: string | null, schemeId: string, schemeName: string, appliedAt: number, reason: string | null, reference: string | null, listName: string | null, claimedBy: { membershipId: string, name: string | null } | null, startsNow: boolean, endsOn: string | null, waitsFor: 'check' | 'approval', response: { formId: string, id: string } | null, lengthOptionId: string | null, lengths: { id: string, name: string }[] }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -63,6 +63,18 @@ const waitsFor = (a: Application) => a.waitsFor === 'approval'
       ...(a.claimedBy ? [t('membership.screens.applications.claimed-by', { name: a.claimedBy.name ?? t('membership.screens.applications.no-name') })] : []),
     ].join(' · ')
 const membershipDecideForm = useFormRef('membershipDecideForm')
+
+// The application's response, read and decided beside the queue with forms' own panel; once decided it leaves the queue.
+const reading = ref<{ formId: string, from: string | undefined }>()
+const readingId = ref<string>()
+function read(a: Application) {
+  if (!a.response) return
+  reading.value = { formId: a.response.formId, from: a.accountName ?? undefined }
+  readingId.value = a.response.id
+}
+async function decided() {
+  await Promise.all([refresh(), refreshNuxtData(['core:navigation:console', 'core:home:console', 'core:list:/api/membership/members'])])
+}
 </script>
 
 <template>
@@ -113,15 +125,25 @@ const membershipDecideForm = useFormRef('membershipDecideForm')
             />
           </div>
           <UButton
-            v-else-if="a.responseTo"
+            v-else-if="a.response"
             size="sm"
             color="neutral"
             variant="outline"
-            :to="a.responseTo"
             :label="t('membership.screens.applications.read')"
+            :aria-label="t('membership.screens.applications.read-n', { name: a.accountName ?? t('membership.screens.applications.no-name') })"
+            @click="read(a)"
           />
         </RecordListItem>
       </RecordList>
+      <!-- Forms' panel, loaded when an application is first read, so the queue does not carry it. -->
+      <LazyFormsResponsePanel
+        v-if="reading"
+        :form-id="reading.formId"
+        :open-id="readingId"
+        :from="reading.from"
+        @close="readingId = undefined"
+        @moved="decided"
+      />
       <UModal
         :open="!!deciding"
         :title="deciding ? t(`membership.screens.applications.title-${deciding.outcome}`, { name: deciding.application.accountName ?? '', scheme: deciding.application.schemeName }) : ''"

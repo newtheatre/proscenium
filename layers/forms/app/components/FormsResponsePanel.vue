@@ -1,9 +1,17 @@
 <!-- One response beside the responses table (FB-402): its stage and moves, its reviewing, what other
-     modules were asked to do, its revisions, its marks, its answers and its history. -->
+     modules were asked to do, its revisions, its marks, its answers and its history. A host module can
+     open one over its own page too (Membership's queue does), by the form and the response.
+     The props are part of forms' interface to other modules. -->
 <script setup lang="ts">
 import type { FormsMove } from '../composables/useFormsResponse'
 
-const props = defineProps<{ formId: string, openId: string | undefined, from: string | undefined, canReadSpecial: boolean }>()
+const props = defineProps<{
+  formId: string
+  /** The response shown; the panel is shut without one. */
+  openId: string | undefined
+  /** Who sent it, as the host names them; the address it came with otherwise. */
+  from?: string
+}>()
 const emit = defineEmits<{ close: [], moved: [] }>()
 const { t } = useT()
 const { dateTime } = useDates()
@@ -44,8 +52,8 @@ async function moved() {
           variant="subtle"
           icon="i-lucide-lock"
           :title="t('forms.screens.responses.restricted-title')"
-          :description="canReadSpecial ? t('forms.screens.responses.restricted-open') : t('forms.screens.responses.restricted-shut')"
-          :actions="canReadSpecial ? [{ label: t('forms.screens.responses.reveal'), color: 'neutral', variant: 'outline', loading: opening, onClick: () => { load(true) } }] : undefined"
+          :description="one.canReadSpecial ? t('forms.screens.responses.restricted-open') : t('forms.screens.responses.restricted-shut')"
+          :actions="one.canReadSpecial ? [{ label: t('forms.screens.responses.reveal'), color: 'neutral', variant: 'outline', loading: opening, onClick: () => { load(true) } }] : undefined"
         />
         <p
           v-if="openFrom"

@@ -80,6 +80,26 @@ describe('useFormsResponsesView', () => {
     clear()
     expect(replaced.at(-1)).toEqual({})
   })
+
+  it('keeps the view to itself over another page, leaving that page\'s address alone', () => {
+    const { route, replaced } = stubRoute({ tab: 'forms' })
+    const { open, openTo, openId, close, stage, page, query, filterCount, clear } = useFormsResponsesView({ local: true })
+    stage.value = 'new'
+    page.value = 2
+    expect(query.value).toEqual({ stage: 'new', page: 2 })
+    expect(filterCount.value).toBe(1)
+    open('r1')
+    expect(openId.value).toBe('r1')
+    // A row opens with a button there, never a link that would change the address.
+    expect(openTo('r1')).toBeUndefined()
+    close()
+    expect(openId.value).toBeUndefined()
+    expect(query.value).toEqual({ stage: 'new', page: 2 })
+    clear()
+    expect(query.value).toEqual({})
+    expect(replaced).toEqual([])
+    expect(route.query).toEqual({ tab: 'forms' })
+  })
 })
 
 describe('useFormsResponsesChoice', () => {
