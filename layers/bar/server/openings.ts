@@ -15,10 +15,18 @@ const PERFORMANCE = `(SELECT p.id FROM core_performances p
 const started = new WeakMap<UnitView, Map<string, string>>()
 
 /**
+ * What happens when last night's opening is held (week review ruling 1): a sale or tab is refused naming what
+ * holds it; a self-served one is told the bar is closed, since the holder can settle nothing; a refusal is
+ * recorded on last night's opening, so the register is never short.
+ */
+export type WhenHeld = 'refuse' | 'self' | 'record'
+
+/**
  * Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its
  * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
  */
-export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<string> {
+export async function ensureOpening(unit: UnitView, outletId: string, how: { by: string | null, at: number, whenHeld?: WhenHeld }): Promise<string> {
+  const { by, at, whenHeld = 'refuse' } = how
   const memo = started.get(unit) ?? new Map<string, string>()
   started.set(unit, memo)
   const known = memo.get(outletId)
@@ -27,7 +35,11 @@ export async function ensureOpening(unit: UnitView, outletId: string, by: string
   const trading = await first<{ id: string, operatingDay: string }>("SELECT id, operating_day AS operatingDay FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
   // Ruling 14: a show night's opening never trades into the next; it closes first, or names what holds it.
   const stale = trading && trading.operatingDay < day
-  if (stale) await closeLastNight(unit, trading.id, by)
+  if (stale && whenHeld === 'record' && await heldBy(trading.id)) {
+    memo.set(outletId, trading.id)
+    return trading.id
+  }
+  if (stale) await closeLastNight(unit, trading.id, by, whenHeld)
   const id = trading && !stale ? trading.id : newId('bopn')
   unit.add({
     sql: `INSERT INTO bar_openings (id, outlet_id, performance_id, operating_day, state, opened_by, opened_at, created_at, updated_at)
@@ -38,10 +50,25 @@ export async function ensureOpening(unit: UnitView, outletId: string, by: string
   return id
 }
 
+const LAST_NIGHT = { code: 'bar.sale.last-night', reason: 'This sale was started on an earlier show night, so it cannot be paid tonight.', remedy: 'Start a new sale; last night\'s opening voids this one when it closes.' }
+
+/** Ruling 14 for a sale already started (week review ruling 2): one from an earlier show night is not recalled or paid. */
+export async function refuseLastNight(operatingDay: string, at: number): Promise<void> {
+  if (operatingDay < await operatingDayOf(at)) refuse(LAST_NIGHT.code, LAST_NIGHT.reason, { status: 409, remedy: LAST_NIGHT.remedy })
+}
+
+const HELD_TABS = "SELECT holder_name AS name, total_minor AS totalMinor FROM bar_tabs WHERE opening_id = ? AND kind = 'floating' AND state IN ('open', 'settling') ORDER BY opened_at, id"
+const CLOSED_TO_SELF = { code: 'bar.opening.stale', reason: 'The bar is closed until last night\'s tabs are settled.', remedy: 'Ask at the bar, or try again later.' }
+
+/** Whether a floating tab or a payment in hand keeps an opening from closing. */
+async function heldBy(openingId: string): Promise<boolean> {
+  return !!(await first(HELD_TABS, openingId)) || !!(await first(WAITING_SALE, openingId))
+}
+
 /** Closes an opening from an earlier show night, unless floating tabs hold it: then names them. */
-async function closeLastNight(unit: UnitView, openingId: string, by: string | null): Promise<void> {
-  const held = await all<{ name: string, totalMinor: number }>(
-    "SELECT holder_name AS name, total_minor AS totalMinor FROM bar_tabs WHERE opening_id = ? AND kind = 'floating' AND state IN ('open', 'settling') ORDER BY opened_at, id", openingId)
+async function closeLastNight(unit: UnitView, openingId: string, by: string | null, whenHeld: WhenHeld): Promise<void> {
+  const held = await all<{ name: string, totalMinor: number }>(HELD_TABS, openingId)
+  if (held.length && whenHeld === 'self') refuse(CLOSED_TO_SELF.code, CLOSED_TO_SELF.reason, { status: 409, remedy: CLOSED_TO_SELF.remedy })
   if (held.length) {
     const named = (await Promise.all(held.map(async t => `${t.name} ${await moneyInWords(t.totalMinor)}`))).join(', ')
     refuse('bar.opening.stale', `Settle or write off last night's tabs first: ${named}.`, { status: 409, remedy: 'Settle or write off each tab on the Tabs sheet, then sell again.' })
