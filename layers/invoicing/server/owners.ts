@@ -28,35 +28,51 @@ async function ownerAnswer(module: string, sourceType: string, sourceId: string)
   if (await first("SELECT 1 FROM invoicing_invoices WHERE kind = 'invoice' AND source_module = ? AND source_type = ? AND source_id = ?", module, sourceType, sourceId)) return null
   const answer = await (await contributed<LineOwner>('invoicing.line-owner', module))?.lines(sourceType, sourceId) ?? null
   if (!answer?.lines.length) return null
-  const series = answer.direction === 'out' ? await defaultSeries('invoice') : null
-  if (answer.direction === 'out' && !series) return null
   const party = await (await contributed<Counterparty>('invoicing.counterparty', answer.counterparty.module))?.details(answer.counterparty.id) ?? null
-  return party ? { answer, series, party } : null
+  return party ? { answer, party } : null
+}
+
+type Drafted = Awaited<ReturnType<typeof ownedLines>>[number]
+
+/** Ruling 11 (INV-W2): bill or invoice on the gross, so VAT that turns what is owed round raises the other document, its lines turned too. */
+function onGross(direction: 'in' | 'out', lines: Drafted[]): { direction: 'in' | 'out', lines: Drafted[] } {
+  if (lines.reduce((n, l) => n + l.netMinor + l.taxMinor, 0) >= 0) return { direction, lines }
+  const turned = lines.map(l => ({ ...l, unitMinor: -l.unitMinor, netMinor: -l.netMinor, taxMinor: -l.taxMinor }))
+  return { direction: direction === 'in' ? 'out' : 'in', lines: turned }
+}
+
+/** An invoice takes the default series, and is not raised without one; a bill takes none. */
+async function placedIn(drafted: { direction: 'in' | 'out', lines: Drafted[] }) {
+  if (drafted.direction === 'in') return { ...drafted, series: null }
+  const series = await defaultSeries('invoice')
+  return series ? { ...drafted, series } : null
 }
 
 /** I-19: a draft invoice, or bill, for the owner's record, once; nothing when the owner has nothing to invoice. */
 export async function raiseFrom(unit: UnitView, module: string, sourceType: string, sourceId: string): Promise<string | null> {
   const found = await ownerAnswer(module, sourceType, sourceId)
   if (!found) return null
-  const { answer, series, party } = found
+  const { answer, party } = found
   const terms = await partyTerms(answer.counterparty.module, answer.counterparty.id)
-  const lines = await ownedLines(answer, terms.defaultTaxCode)
+  const placed = await placedIn(onGross(answer.direction, await ownedLines(answer, terms.defaultTaxCode)))
+  if (!placed) return null
+  const { direction, lines, series } = placed
   const net = lines.reduce((n, l) => n + l.netMinor, 0)
   const tax = lines.reduce((n, l) => n + l.taxMinor, 0)
   const id = newId('ivc')
   const at = nowMs()
   // A bill takes no series or reminders, and is dated the day it is raised; its supplier's number is the owner's reference.
-  const bill = answer.direction === 'in'
+  const bill = direction === 'in'
   const reference = (bill ? '' : terms.standingReference) || answer.reference || ''
   unit.add({
     sql: `INSERT INTO invoicing_invoices (id, direction, kind, series_id, party_module, party_id, bill_to_name, bill_to_address, bill_to_email, tax_number, reference, number, issue_on,
       currency, net_minor, tax_minor, total_minor, state, reminders_on, source_module, source_type, source_id, owner_module, created_at, updated_at)
       VALUES (?, ?, 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
-    params: [id, answer.direction, series?.id ?? null, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', reference,
+    params: [id, direction, series?.id ?? null, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', reference,
       bill ? answer.reference || null : null, bill ? await today() : null, await useSetting('core.locale.currency'), net, tax, net + tax, !bill && terms.sendReminders ? 1 : 0, module, sourceType, sourceId, module, at, at],
   })
   unit.insertSet(lineTable, lines.map(l => ({ invoiceId: id, ...l, accountId: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
-  unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, direction: answer.direction, totalMinor: net + tax } })
+  unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, direction, totalMinor: net + tax } })
   return id
 }
 
