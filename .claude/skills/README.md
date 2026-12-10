@@ -1,7 +1,8 @@
 # Project skills
 
-Two sets: the Nuxt and Nuxt UI skills, and a set of engineering skills for testing, debugging,
-reviewing, design and planning. The repository's own rules in `CLAUDE.md`, `CONTRIBUTING.md` and
+Three sets: the Nuxt and Nuxt UI skills, a set of interface-quality skills for accessibility, copy
+and phone screens, and a set of engineering skills for testing, debugging, reviewing, design and
+planning. The repository's own rules in `CLAUDE.md`, `CONTRIBUTING.md` and
 `docs/kit/` win wherever any skill says something different.
 
 ## Nuxt 4.7 and Nuxt UI 4.13
@@ -22,8 +23,10 @@ says something different.
 | `ui-review` | `/ui-review [file, folder or route]` | Audits a screen against all of the above and the kit rules, and reports prioritised findings with fixes. |
 
 How they fit: `design-judgment` decides what to build and the flow, `scannable-ui` decides where things
-go and how loud they are, `nuxt-ui`, `nuxt-app` and `nuxt-server` decide how to implement it, and
-`ui-review` checks the result.
+go and how loud they are, `better-accessibility` and `better-writing` (below) hold the screen to WCAG
+2.2 AA and to plain, useful copy, `nuxt-ui`, `nuxt-app` and `nuxt-server` decide how to implement it,
+and `ui-review` checks the result against all of them. `/break` and `/viewport-audit` then check what
+only rendering shows.
 
 ### Sources
 
@@ -36,6 +39,56 @@ go and how loud they are, `nuxt-ui`, `nuxt-app` and `nuxt-server` decide how to 
 When Nuxt or Nuxt UI moves a minor version, check the version notes in each skill's `metadata`. To
 refresh `nuxt-ui`, take the skill from the `nuxt/ui` repository at the new tag and put this
 repository's `paths` line back.
+
+## Interface quality
+
+Five skills taken on 10 December 2026: four from [jakubkrehel/skills](https://github.com/jakubkrehel/skills)
+at commit `d845f35` and one from [emilkowalski/skills](https://github.com/emilkowalski/skills) at commit
+`5feb474` (both MIT, see each skill's `LICENSE.md`). Skills marked *by name* never load on their own.
+
+| Skill | Use it for |
+| --- | --- |
+| `better-accessibility` | Keyboard, focus, accessible names, forms, announcements, motion and zoom against WCAG 2.2 AA. Loads on pages, components and layouts. |
+| `better-writing` | Labels, errors, empty states and confirmations: verb-first buttons, errors that say what to do next, one word per thing. Loads on catalogues and screens. |
+| `viewport-audit` (by name) | Sweeps every route from 320px to 1920px in the gallery build with Playwright, repairs overflow without hacks, and leaves an overflow test in `tests/e2e/`. |
+| `break` (by name) | Renders one component under worst-case content (long names, huge counts, nothing at all, a phone-width box) on a throwaway gallery page and reports what broke. |
+| `mobile-native` | The platform fixes for phones: hover on touch, tap highlight, `dvh`/`svh`, input zoom, overscroll, safe areas. Loads on layouts and the theme. |
+
+### What changed from upstream
+
+- Each skill gained an "In this repository" section that comes first: Nuxt UI and the kit already do
+  much of the widget, form and theme work; catalogues, plurals (`<key>.one`), `useDates` and
+  `useMoneyText`; the gallery build and its `X-Test-Actor` sign-in for anything that renders;
+  browser tests on CI only.
+- Sibling skills from the same collections that are not installed here are mapped to the ones that are
+  (`better-layout` and `better-typography` to `scannable-ui`, `better-interface` and `interface-review`
+  to `ui-review`, `variant` and `state-machine` to `prototype`).
+- American spellings in prose were changed to British, em dashes were removed, Codex
+  `agents/openai.yaml` files were left out, and `mobile-native` lost its canned greeting.
+
+### Folded into the Nuxt skills instead of installed
+
+- `scannable-ui` rules 13 and 14, from `better-layout`: space between groups at least twice the space
+  inside them; `min-w-0` on text, `shrink-0` on icons and controls, `minmax(0,1fr)` tracks, logical
+  spacing utilities.
+- `ui-review`: Accessibility and Copy sections pointing at the two skills above, and from
+  `interface-review` the Introduced, Regression and Pre-existing tags for a diff and the habit of
+  reading removed lines.
+- `design-judgment`: a second list of generated-UI tells, summarised from Impeccable's catalogue
+  (impeccable.style/slop). Nothing from Impeccable was copied or installed.
+
+### Not taken, and why
+
+- Emil Kowalski's animation skills (`animate`, `choreograph`, `review-animations` and the rest), his
+  `prototype` and `break-ui`: built around React and Motion, and a console needs little motion; the
+  engineering set's `prototype` and Krehel's `break` cover the rest.
+- Krehel's `better-colors`, `better-typography`, `better-ui` and `better-motion`: Nuxt UI's theme and the
+  brand settings own colour, type and motion here, and `better-typography` asks for em dashes.
+  `better-layout` and `interface-review` were folded in (above). `variant`, `state-machine`,
+  `explain-interface`, `build-design`, `upskill` and `afk`: covered by `prototype`, not needed, or at odds
+  with how branches and pull requests work here.
+- Impeccable: its installer adds hooks to `.claude/settings.json`, downloads a binary on first use and
+  sends telemetry by default, and its 24 commands overlap everything above.
 
 ## Engineering skills
 

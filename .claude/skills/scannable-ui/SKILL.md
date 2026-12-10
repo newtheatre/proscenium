@@ -13,7 +13,7 @@ People rarely read a screen top to bottom. They arrive with a question ("which i
 
 Implementation rules come from the `nuxt-ui` skill (semantic colors, `ui` prop, one solid primary per view). This skill decides *where things go and how loud they are*.
 
-## The 12 rules
+## The 14 rules
 
 ### Structure
 
@@ -52,6 +52,12 @@ Implementation rules come from the `nuxt-ui` skill (semantic colors, `ui` prop, 
 
 12. **Tags and highlights organise.** Category `UBadge`s, colored links and filter chips give hierarchy *and* replace hidden menus: a visible `UToggleGroup` or row of toggleable badges beats a "Filter ▾" dropdown for 2–6 options.
 
+### Real content
+
+13. **Space says what belongs together.** The gap between groups is at least twice the gap inside a group (`gap-2` inside, `gap-4` or more between). Reach for space first, then a background, and a dividing line last.
+
+14. **Text shrinks; icons and controls don't.** A text child of a flex row takes `min-w-0` (with `truncate` or `line-clamp-*` where one line is meant); icons, avatars and buttons beside it take `shrink-0`; grid tracks that hold text are `minmax(0,1fr)` (`grid-cols-[minmax(0,1fr)_auto]`). Use the logical utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `text-start`) rather than left and right. Long names, titles and amounts are normal here: `/break` shows what a component does with them, and `/viewport-audit` what a page does at every width.
+
 ## Workflow when building a screen
 
 1. Write the user's main question for this screen in one line (as a comment in the PR/summary, not in the UI).
@@ -75,4 +81,6 @@ Code patterns (receipt summary, list rows, grouped feed, settings panel, aligned
 - [ ] Defaults muted, non-defaults colored; current values visible
 - [ ] Unchecked states look unchecked
 - [ ] Icons/badges/charts replace text where meaning is universal; no redundant helper text or tooltips
+- [ ] Gaps between groups at least twice the gaps inside them
+- [ ] Text children `min-w-0`, icons and controls `shrink-0`; logical (`ms-`, `ps-`, `start`) spacing
 - [ ] Only semantic color classes (`text-muted`, `bg-elevated`, `border-default`…), no raw palette colors
