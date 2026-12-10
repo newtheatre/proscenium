@@ -1,5 +1,6 @@
-<!-- The bar across the top of the builder's layer: the form's name and what it is for on the left,
-     Publish and Close on the right. On a phone the name takes a line of its own. -->
+<!-- The bar across the top of a layer over a host's page (the builder's, the responses'): the title and
+     what the form is for on the left, the layer's own actions and Close on the right. On a phone the
+     title takes a line of its own, and up to two. -->
 <script setup lang="ts">
 defineProps<{ title: string, closing?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -12,7 +13,7 @@ const { t } = useT()
     <div class="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
       <!-- The window's own title is its heading for assistive technology; this is what the eye reads. -->
       <p
-        class="min-w-0 truncate text-lg font-semibold text-highlighted"
+        class="min-w-0 text-lg font-semibold text-highlighted max-sm:line-clamp-2 sm:truncate"
         aria-hidden="true"
       >
         {{ title }}

@@ -28,6 +28,7 @@ const choices = computed<StepChoices>(() => ({
   quizForms: (quiz.data.value?.attached ?? []).map(a => ({ id: a.formId, title: a.title })),
   declarationForms: (declaration.data.value?.attached ?? []).map(a => ({ id: a.formId, title: a.title })),
   sources: sources.data.value?.sources ?? [],
+  reload: () => Promise.all([quiz.refresh(), declaration.refresh()]),
 }))
 const steps = computed(() => data.value?.preparing?.steps ?? [])
 const minutes = computed(() => data.value?.preparing?.version.durationMinutes ?? null)

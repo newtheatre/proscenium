@@ -11,6 +11,8 @@ export interface StepChoices {
   sources: { id: string, label: string, picker: string | null }[]
   /** Starts a quiz from Training's template and attaches it to the course; its form id, or null. */
   createQuiz?: () => Promise<string | null>
+  /** Reads the forms to choose from again, once one has been edited in the builder's layer. */
+  reload?: () => Promise<unknown>
 }
 
 const props = defineProps<{ step: StepDraft | null, choices: StepChoices }>()

@@ -91,7 +91,7 @@ const final = computed(() => [403, 404, 410].includes(failed.value?.status ?? 0)
         @close="close"
       />
       <template v-else>
-        <FormsBuilderLayerBar
+        <FormsLayerBar
           :title="name"
           @close="close"
         />

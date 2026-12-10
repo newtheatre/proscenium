@@ -112,7 +112,7 @@ Payloads carry ids and enumerated values only. Every entry event is internal, be
 
 | Point | Owner | Contribution |
 | --- | --- | --- |
-| `forms.slot` | Forms | `programme-planning.call`: subject `core.season`, submission mode, respondent the acting person, limit 1, no payment. Replaces the forms-declared `forms.season-call`, which never had a host |
+| `forms.slot` | Forms | `programme-planning.call`: subject `core.season`, submission mode, respondent the acting person, limit 1, no payment, page (`to`) `/console/programme/{subject}/call`, named by the season's name (`named`, form builder part 17). Replaces the forms-declared `forms.season-call`, which never had a host |
 | `forms.bindable` | Forms | Entry attributes a call question may write: title, kind, category, running time, get-in, get-out, performances wanted, shape, rights status, entry windows, tech needs, slot choices, people, collections asked for |
 | `forms.field-type` | Forms | `programme-planning.offered-slot`, a picker of the plan's offered slots; `programme-planning.time-ranges`, can and cannot times inside the plan's range |
 | `forms.outcome-action` | Forms | `programme-planning.accept-entry` (rule E4), safe to run twice by its guard |
