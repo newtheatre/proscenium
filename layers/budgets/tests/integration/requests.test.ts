@@ -199,7 +199,16 @@ describe('a request on its own page (BC-16)', () => {
     expect(seen.figures).toMatchObject({ budgetedMinor: 10_000 })
     expect(seen).toMatchObject({ overMinor: 2_500, mayDecide: true, approvesAny: false, mayWithdraw: true })
     expect(await ok('GET', `/api/budgets/requests/${requestId}`, undefined, asker)).toMatchObject({ mayDecide: false, mayWithdraw: true })
-    expect((await ok('GET', `/api/budgets/requests/${requestId}`, undefined, treasurer)).approvesAny).toBe(true)
+    expect((await ok('GET', `/api/budgets/requests/${requestId}`, undefined, treasurer))).toMatchObject({ approvesAny: true, overMinor: 2_500, figures: { budgetedMinor: 10_000 } })
+  })
+
+  it('keeps the line\'s figures and how far over from whoever asked, unless they hold the budget (ruling 12, BC-W1)', async () => {
+    const { lineId } = await approvedBudget()
+    const asker = await member()
+    const { requestId } = (await ask(lineId, 12_500, asker)).body
+    const seen = await ok('GET', `/api/budgets/requests/${requestId}`, undefined, asker)
+    expect(seen.request).toMatchObject({ id: requestId, amountMinor: 12_500 })
+    expect(seen).toMatchObject({ figures: null, overMinor: 0 })
   })
 
   it('is refused to anyone else, and a decided request is not offered to decide', async () => {
