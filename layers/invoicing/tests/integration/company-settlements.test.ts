@@ -262,4 +262,28 @@ describe('a settlement with lines both ways, on a VAT-registered theatre (ruling
       await set('finance.tax.registered', false)
     }
   })
+
+  it.skipIf(keptOff('companies'))('takes the usual code on an adjustment in the company\'s favour: only the share and its top-up are outside VAT (ruling 7)', async () => {
+    const set = (key: string, value: unknown) => commit(unit => changeSetting(unit, key, value, { reason: 'test', confirm: true }))
+    await set('finance.tax.number', 'GB123456789')
+    await set('finance.tax.registered', true)
+    try {
+      const id = await settlement([
+        { kind: 'company-share', label: 'Company share', amountMinor: 2000 },
+        { kind: 'guarantee-top-up', label: 'Guarantee top-up', amountMinor: 500 },
+        { kind: 'adjustment', label: 'Programme sales', amountMinor: 300 },
+        { kind: 'hire-fee', label: 'Hire fee', amountMinor: -5000 },
+      ])
+      const { lines } = (await req('GET', `/api/invoicing/invoices/${(await raised(id))!.id}`)).body
+      expect(lines.map((l: { description: string, taxCode: string }) => [l.description, l.taxCode])).toEqual([
+        ['Company share', 'none'],
+        ['Guarantee top-up', 'none'],
+        ['Programme sales', 'standard'],
+        ['Hire fee', 'standard'],
+      ])
+    }
+    finally {
+      await set('finance.tax.registered', false)
+    }
+  })
 })

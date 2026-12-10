@@ -333,6 +333,21 @@ describe('the console\'s Committee screen (part 5)', () => {
     expect((await req('PUT', `/api/governance/terms/${term}/listing`, { showName: false }, shy)).status).toBe(200)
     const after = (await req('GET', '/api/governance/committee')).body
     expect(rowOf(after, b, asked).holders).toMatchObject([{ showName: false, hidden: true }])
+    expect(rowOf(after, b, asked).holders[0].notListed).toBe(false)
+  })
+
+  it('marks an unanswered holder "Not listed" while new terms start unnamed, but not under "ask" (ruling 16, GOV-W1)', async () => {
+    const b = await body()
+    const p = await post(b)
+    await record(p, await account('Unasked Holder'))
+    expect(rowOf((await req('GET', '/api/governance/committee')).body, b, p).holders).toMatchObject([{ hidden: false, notListed: false }])
+    await setting('governance.committee.listing-default', 'hidden')
+    try {
+      expect(rowOf((await req('GET', '/api/governance/committee')).body, b, p).holders).toMatchObject([{ showName: false, hidden: false, notListed: true }])
+    }
+    finally {
+      await setting('governance.committee.listing-default', null)
+    }
   })
 
   it('lets a body\'s members read it but not change it', async () => {

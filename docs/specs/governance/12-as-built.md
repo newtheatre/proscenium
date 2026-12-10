@@ -626,6 +626,10 @@ From the documentation correctness pass; parts 5 and 6 were corrected to match.
 - **"Name hidden" only by choice.** A holder carries `hidden`, true only where the holder answered
   and chose not to be named. Under the default listing choice ("ask"), a holder who has not answered
   is no longer marked. `currentTerms` (services) gains `answered`.
+- **"Not listed" under the "hidden" default (ruling 16, 10 December 2026).** A holder also carries
+  `notListed`, true where they have not answered and `governance.committee.listing-default` is
+  "hidden", so they are never asked and the public page names nobody. Committee marks such a post
+  "Not listed" (after Vacant and Name hidden), so the badge still tells staff what the public sees.
 - **A body's settings are a side panel on Committee.** "Settings" on a body's section opens it (for
   `governance.body.manage`): posts, free seats, whether the public page shows it, Edit body, and
   Archive or Restore (archiving offers Undo). The committee route answers `archived` (archived

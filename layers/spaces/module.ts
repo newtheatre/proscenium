@@ -111,7 +111,7 @@ export default defineModule({
       { id: 'spaces.booking-page', menu: 'console', group: 'spaces', section: 'everyday', to: '/console/spaces/requests', match: '/console/spaces/bookings', icon: 'i-lucide-calendar-check', ability: ['spaces.booking.view', 'spaces.booking.decide'], unlisted: true },
       { id: 'spaces.purposes', menu: 'admin', group: 'modules', to: '/admin/modules/spaces/purposes', icon: 'i-lucide-list-ordered', ability: 'spaces.purpose.manage', order: 70 },
     ],
-    // Nothing can be booked until a room is bookable and there is something to book it for.
+    // Optional (05-interface, ruling 17): a theatre may switch Spaces on and book nothing yet.
     'core.setup-step': [{ id: 'spaces.bookables', file: 'bookables' }, { id: 'spaces.purposes', file: 'purposes' }],
     'core.notification-topic': [{ id: 'spaces.reminders', side: 'members' as const, order: 70 }],
     'core.notification-type': [{

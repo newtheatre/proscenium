@@ -1,6 +1,5 @@
 // A refusal at the bar till: from the age question (the product that raised it) or from the toolbar,
 // with or without anything in the sale. The reason pressed records it at once (BarTillRefusal).
-import type { Refused } from './useBarTillBasket'
 import type { Entry, Item, Menu } from './useBarTillCatalogue'
 import type { BarTillSale } from './useBarTillSale'
 
@@ -9,14 +8,11 @@ export interface Refusing { entry: Entry | null, scope: 'restricted' | 'all', de
 interface RefusalOptions {
   menu: Ref<Menu | null>
   sale: BarTillSale
-  // A refusal stands for the customer until the seller starts a new one (or their sale is paid): while it
-  // does, nothing age-restricted can be added, so the question cannot be answered the other way a moment later.
-  refused: Ref<Refused | null>
   reasons: Ref<{ value: string, label: string }[]>
   label: (i: Item) => string
 }
 
-export function useBarTillRefusal({ menu, sale, refused, reasons, label }: RefusalOptions) {
+export function useBarTillRefusal({ menu, sale, reasons, label }: RefusalOptions) {
   const { t } = useT()
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
@@ -48,20 +44,6 @@ export function useBarTillRefusal({ menu, sale, refused, reasons, label }: Refus
     refusing.value = null
     if (r?.pending) prompt.value = r.pending
   }
-  // Only the restricted lines: the rest of the sale carries on, and the register ties the refusal to
-  // it by the basket's key. The whole sale: nothing carries on, so there is nothing to tie it to.
-  function recorded(carriesOn: boolean) {
-    if (carriesOn) {
-      sale.basket.value = new Map([...sale.basket.value].filter(([, e]) => !e.restricted))
-      sale.forgetAnswer()
-      sale.send()
-    }
-    else if (lines.value.length) {
-      // Refusing the whole sale empties it, and the next basket is a new one.
-      sale.clear()
-      sale.clientKey.value = crypto.randomUUID()
-    }
-  }
   async function refuse(reasonTermId: string) {
     const r = refusing.value
     if (!r || !menu.value) return
@@ -81,9 +63,7 @@ export function useBarTillRefusal({ menu, sale, refused, reasons, label }: Refus
         },
       })
       refusing.value = null
-      sale.last.value = null
-      refused.value = { at: Date.now(), reason: reasons.value.find(x => x.value === reasonTermId)?.label ?? '' }
-      recorded(carriesOn)
+      sale.recordRefusal(reasons.value.find(x => x.value === reasonTermId)?.label ?? '', carriesOn)
       toast.add({ id: 'bar-till', title: t('bar.desk.refusal-recorded'), description: carriesOn ? t('bar.desk.refusal-carries-on') : undefined, color: 'success' })
     }
     catch (e) {

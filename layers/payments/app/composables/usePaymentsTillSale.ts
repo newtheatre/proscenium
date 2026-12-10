@@ -2,75 +2,10 @@
 // it settles, kept on the device so a reload picks it up, and the sale just paid for until the next customer.
 import type { Ref } from 'vue'
 import type { ReceiptTo } from '../components/PaymentsReceiptTo.vue'
-import type { Offer, ReceiptGroup, Share } from '../../shared/till'
-import type { TillBasket } from './usePaymentsTillBasket'
-import type { TillPlace, TillRefusal } from './usePaymentsTillSession'
+import type { Offer } from '../../shared/till'
+import { forget, kept, keptSale, plain, SALE_KEY, TILL_TOAST, type Kept, type TillSaleOptions, type TillSaleState, type TillStatus } from './usePaymentsTillSaleState'
+import { useTillPaying, useTillShared, useTillStopping } from './usePaymentsTillSaleSteps'
 import { destination, type TillSplit } from './usePaymentsTillSplit'
-
-// The till's toasts replace one another rather than stacking up.
-export const TILL_TOAST = 'payments-till'
-export interface TillStatus { state: string, amountMinor: number, currency: string, paidMinor: number, waiting: boolean, splits?: Share[] }
-export interface TillSaleRef { intentId: string, amountMinor: number, key: string }
-export interface TillResult { kind: 'declined' | 'waiting' | 'handoff', url?: string }
-export interface TillFinished { intentId: string, amountMinor: number, changeMinor: number, panels: string[], split: boolean, receiptSent: boolean }
-export interface TillMoney { currency: Readonly<Ref<string>>, money: (minor: number) => string, toMinor: (major: number) => number, toMajor: (minor: number) => number }
-
-/** The sale's own state, made first so the basket and the split can ask whether one is being taken. */
-export function tillSaleState() {
-  return {
-    sale: ref<TillSaleRef | null>(null),
-    /** The device that started the payment being taken, where it was not this one. */
-    saleBy: ref<string | null>(null),
-    saleKey: ref(crypto.randomUUID()),
-    taking: ref(false),
-    payment: ref<TillStatus | null>(null),
-    result: ref<TillResult | null>(null),
-    changeMinor: ref(0),
-    offered: ref<{ methods: Offer[] } | null>(null),
-    /** The way to pay picked, by its key. */
-    choice: ref<string | undefined>(undefined),
-    /** The sale just paid for, shown until the next customer. */
-    finished: ref<TillFinished | null>(null),
-  }
-}
-export type TillSaleState = ReturnType<typeof tillSaleState>
-
-export interface TillSaleOptions {
-  state: TillSaleState
-  basket: TillBasket
-  split: TillSplit
-  place: TillPlace
-  refreshSession: () => Promise<unknown>
-  refusal: Ref<TillRefusal | null>
-  money: TillMoney
-  /** Whether the receipt sits beside the panels rather than in a sheet. */
-  beside: () => boolean
-  settled: (paid: { intentId: string, amountMinor: number }) => void
-}
-
-// What a payment being taken is for, kept on this device so a reload (or a tablet that went to sleep)
-// picks it up as it was: the receipt's lines, what was in the panels, and whether it is split.
-const SALE_KEY = 'payments.till.sale'
-interface Kept { intentId: string, inputs: Record<string, unknown>, held: ReceiptGroup[], splitting: boolean }
-const readKept = () => JSON.parse(localStorage.getItem(SALE_KEY) ?? 'null') as Kept | null
-export function kept(intentId: string): Kept | null {
-  try {
-    const found = readKept()
-    return found?.intentId === intentId ? found : null
-  }
-  catch { return null }
-}
-/** The sale this device is taking: its id, null for none, or undefined where storage cannot say. */
-export function keptSale(): string | null | undefined {
-  try { return readKept()?.intentId ?? null }
-  catch { return undefined }
-}
-export function forget() {
-  try { localStorage.removeItem(SALE_KEY) }
-  catch { /* nothing kept */ }
-}
-/** A plain copy of the receipt's lines, without the steppers. */
-export const plain = (list: ReceiptGroup[]): ReceiptGroup[] => list.map(g => ({ ...g, note: g.note ? { text: g.note.text, icon: g.note.icon } : null, lines: g.lines.map(l => ({ key: l.key, label: l.label, detail: l.detail, quantity: l.quantity, amountMinor: l.amountMinor })) }))
 
 function useTillKeep(o: TillSaleOptions) {
   const { panels, inputs, held } = o.basket
@@ -364,6 +299,9 @@ function useTillSendAfter(o: TillSaleOptions, afterTo: Ref<ReceiptTo | undefined
   return { sending, sendAfter }
 }
 
+/** The sale's state as everything outside this file sees it: read, never written. */
+type Shown<T> = { readonly [K in keyof T]: T[K] extends Ref<infer V> ? Readonly<Ref<V>> : T[K] }
+
 export function usePaymentsTillSale(o: TillSaleOptions) {
   const { keep } = useTillKeep(o)
   const { takePayment } = useTillTake(o, keep)
@@ -375,7 +313,16 @@ export function usePaymentsTillSale(o: TillSaleOptions) {
   const { resume } = useTillResume(o, { ends, poll: polling.poll, pickedUp })
   useTillPickUp(o, resume)
   const paidInPart = computed(() => (o.state.payment.value?.paidMinor ?? 0) > 0)
-  return { ...o.state, ...ends, ...useTillSendAfter(o, ends.afterTo), keep, takePayment, due, check, poll: polling.poll, stopPolling: polling.stop, resume, paidInPart }
+  const { afterTo, nextCustomer, settledFor } = ends
+  const { sale, saleBy, taking, payment, offered, choice, finished }: Shown<TillSaleState> = o.state
+  // How the last attempt to pay stands: waiting on a reader or another app (`handoff` is that app's
+  // address, to open it again), or declined, so another way is offered.
+  const { result } = o.state
+  const waiting = computed(() => result.value?.kind === 'waiting' || result.value?.kind === 'handoff' || !!payment.value?.waiting)
+  const declined = computed(() => result.value?.kind === 'declined')
+  const handoff = computed(() => (result.value?.kind === 'handoff' ? result.value.url ?? null : null))
+  // Only these verbs move the sale on; its state is for reading.
+  return { sale, saleBy, taking, payment, offered, choice, finished, waiting, declined, handoff, afterTo, nextCustomer, settledFor, ...useTillSendAfter(o, afterTo), ...useTillPaying(o, { ends, check, poll: polling.poll }), ...useTillStopping(o, ends), ...useTillShared(o, ends, resume), takePayment, due, check, resume, paidInPart }
 }
 
 export type TillSale = ReturnType<typeof usePaymentsTillSale>
