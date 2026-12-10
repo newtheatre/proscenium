@@ -1,5 +1,6 @@
 // The bar till's sale (S2, BarTillPanel): what is added goes on the till's receipt (the `receipt`
 // event), and the basket as the server takes it is the panel's value; the bar sale is written only when payment starts.
+import { ref, watch } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import { receiptEmail } from '../../server/input'
 import { useBarTillBasket, useBarTillKeep, type AgeAnswer, type BarTillBasket, type Refused, type Said } from './useBarTillBasket'
@@ -15,8 +16,6 @@ export interface SaleOptions {
   menu: Ref<Menu | null>
   catalogue: BarTillCatalogue
   locked: () => boolean
-  avoid: Ref<string[]>
-  refused: Ref<Refused | null>
   money: (minor: number) => string
   reasonOf: (id: string) => string
   tell: { value: (value: Record<string, unknown> | null) => void, receipt: (receipt: Receipt) => void }
@@ -103,7 +102,12 @@ export function useBarTillSale(o: SaleOptions) {
   const { t } = useT()
   const toast = useToast()
   const state = useBarTillBasket(o.menu, o.catalogue)
-  const keeper = useBarTillKeep(o.menu, state, { avoid: o.avoid, refused: o.refused })
+  // The customer being served: what they avoid, and a refusal, which stands until the seller starts a
+  // new customer or their sale is paid. While it does, nothing age-restricted can be added.
+  const avoid = ref<string[]>([])
+  const refused = ref<Refused | null>(null)
+  const keeper = useBarTillKeep(o.menu, state, { avoid, refused })
+  watch([avoid, refused], keeper.keep, { deep: true })
   const { prompt, ask, needsPrompt } = useBarTillPrompt(o.menu, state)
   const receipt = useBarTillReceipt(o, state, ask, undoLast)
   const said = (value: Record<string, unknown> | null) => o.tell.value(value)
@@ -120,7 +124,7 @@ export function useBarTillSale(o: SaleOptions) {
   function set(entry: Entry, quantity: number) {
     if (o.locked()) return
     const had = state.basket.value.get(entry.key)?.quantity ?? 0
-    if (quantity > had && entry.restricted && o.refused.value) {
+    if (quantity > had && entry.restricted && refused.value) {
       toast.add({ id: 'bar-till', title: t('bar.desk.refused.blocked'), description: t('bar.desk.refused.help'), color: 'error', icon: 'i-lucide-ban' })
       return
     }
@@ -152,7 +156,7 @@ export function useBarTillSale(o: SaleOptions) {
     state.idType.value = null
   }
   function clear() {
-    o.avoid.value = []
+    avoid.value = []
     state.basket.value = new Map()
     forgetAnswer()
     state.last.value = null
@@ -163,12 +167,56 @@ export function useBarTillSale(o: SaleOptions) {
     state.last.value = null
     if (entry) set(entry, entry.quantity - 1)
   }
-  return { ...state, ...tab, keeper, prompt, ask, sentBasket, send, set, add, clear, forgetAnswer, ...useBarTillSaleEnds(o, state, { prompt, set, send, clear, settling: tab.settling }) }
+  const ends = useBarTillSaleEnds(o, state, { prompt, set, send, clear, settling: tab.settling, refused })
+  const customer = useBarTillCustomer(o, state, { keeper, send, clear, forgetAnswer, settling: tab.settling, refused, adopt: ends.adopt })
+  return { ...state, ...tab, avoid, refused, prompt, ask, sentBasket, set, add, ...customer, ...ends }
+}
+
+interface CustomerParts { keeper: ReturnType<typeof useBarTillKeep>, send: () => void, clear: () => void, forgetAnswer: () => void, settling: Ref<Tab | null>, refused: Ref<Refused | null>, adopt: (value: Said) => void }
+
+/** The customer's sale from the menu arriving to the till emptying the panel, and a refusal recorded on the way. */
+function useBarTillCustomer(o: SaleOptions, state: BarTillBasket, sale: CustomerParts) {
+  /** The outlet's menu has arrived: a sale given from elsewhere is taken up, else one a reload left, else an empty basket. */
+  function open(given: Said | null) {
+    if (given && given.outletId === o.menu.value?.outletId) {
+      sale.keeper.skip()
+      sale.adopt(given)
+    }
+    else if (sale.keeper.restore()) sale.send()
+    else sale.clear()
+  }
+  /** The till emptied the panel. A paid sale ends the customer, and with them any refusal; clearing by hand does not. */
+  function emptied(paid: boolean) {
+    // A tab that was being settled is no longer in the sale.
+    sale.settling.value = null
+    if (paid) sale.refused.value = null
+    if (state.basket.value.size) {
+      state.clientKey.value = crypto.randomUUID()
+      sale.clear()
+    }
+  }
+  // Only the restricted lines: the rest of the sale carries on, and the register ties the refusal to
+  // it by the basket's key. The whole sale: nothing carries on, so there is nothing to tie it to.
+  function recordRefusal(reason: string, carriesOn: boolean) {
+    state.last.value = null
+    sale.refused.value = { at: Date.now(), reason }
+    if (carriesOn) {
+      state.basket.value = new Map([...state.basket.value].filter(([, e]) => !e.restricted))
+      sale.forgetAnswer()
+      sale.send()
+    }
+    else if (state.lines.value.length) {
+      // Refusing the whole sale empties it, and the next basket is a new one.
+      sale.clear()
+      state.clientKey.value = crypto.randomUUID()
+    }
+  }
+  return { open, emptied, recordRefusal }
 }
 
 export type BarTillSale = ReturnType<typeof useBarTillSale>
 
-interface SaleParts { prompt: Ref<{ entry: Entry | null, quantity: number } | null>, set: (entry: Entry, quantity: number) => void, send: () => void, clear: () => void, settling: Ref<Tab | null> }
+interface SaleParts { prompt: Ref<{ entry: Entry | null, quantity: number } | null>, set: (entry: Entry, quantity: number) => void, send: () => void, clear: () => void, settling: Ref<Tab | null>, refused: Ref<Refused | null> }
 
 /** Answering the age question, a discount, a sale taken up from elsewhere, and starting the next basket. */
 function useBarTillSaleEnds(o: SaleOptions, state: BarTillBasket, sale: SaleParts) {
@@ -204,7 +252,7 @@ function useBarTillSaleEnds(o: SaleOptions, state: BarTillBasket, sale: SalePart
   }
   /** The seller says the refused customer has gone: the refusal stops standing and a new basket starts. */
   function newCustomer() {
-    o.refused.value = null
+    sale.refused.value = null
     newSale()
   }
   return { answerPrompt, applyDiscount, adopt, newSale, newCustomer }
