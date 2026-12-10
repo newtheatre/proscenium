@@ -159,8 +159,13 @@ async function saveDetails() {
       <UFormField
         name="description"
         :label="t('core.production.fields.description')"
-        :help="t('core.production.fields.description-help')"
       >
+        <template #help>
+          <MarkdownText
+            :text="t('core.production.fields.description-help')"
+            inline
+          />
+        </template>
         <UTextarea
           v-model="details.description"
           :rows="6"

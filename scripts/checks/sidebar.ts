@@ -12,7 +12,7 @@ const ENTRIES_PER_MODULE = 5 // not-policy: the console's own rule, not a theatr
 type Entry = NavigationEntry & { label?: string }
 interface Declared { root: string, id: string, entries: Entry[], areas: NavigationAreaDecl[], text: Record<string, string> }
 
-function catalogue(root: string): Record<string, string> {
+export function catalogue(root: string): Record<string, string> {
   const file = join(ROOT, root, 'i18n/en-GB.json')
   if (!existsSync(file)) return {}
   const partsDir = join(ROOT, root, 'i18n/en-GB')
