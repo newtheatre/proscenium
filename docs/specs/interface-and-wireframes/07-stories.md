@@ -93,6 +93,8 @@ The interface backlog is 41 stories: 27 in the first release (roadmap phases 1 t
 
 **UI-44, added 10 December 2026 with the wording review (Matt, the same day).** As a person reading help on a screen I see it formatted where formatting helps: a list of choices as a list, a link to a guide as a link, and syntax I am to type set apart from the words about it. Criteria: help text, descriptions and empty-state explanations in a module's catalogue may be written in the small Markdown that public text fields take (paragraphs, lists, **bold**, *italic*, links) and drawn through `MarkdownText`; labels, buttons, titles, toasts, options and accessible names never carry Markdown; a code span (`` `{{ theatre }}` ``) shows its contents literally in a fixed-width face, so syntax a person types can be shown inside Markdown; a link to another site opens in a new tab and says so to a screen reader, so a half-written form is not lost; the conformance check refuses a catalogue string written in Markdown that a template draws as plain text.
 
+**UI-45, added 10 December 2026 with the console simplification plan.** As someone who sets up a show from its own page I am not also shown a second list that leads to the same work. Criteria: a console entry may name another entry that stands in for it (`unlistedFor`); a viewer who may open that other entry is sent this one unlisted, so its address, its ability and search still work and the sidebar does not draw it; a viewer who cannot open the other entry sees it as before. First use: Box office's Ticket set-up, which a viewer who may open Productions reaches from a production's Tickets tab.
+
 ## Not stories here
 
 - Branding controls, the content components and the public pages themselves: workstream 3.
