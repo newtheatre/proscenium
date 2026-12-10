@@ -5,6 +5,8 @@ import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tabsPost from '../../server/api/bar/tabs/index.post'
 import closeTabPost from '../../server/api/bar/tabs/[id]/close.post'
+import tabGet from '../../server/api/bar/tabs/[id]/index.get'
+import listGet from '../../server/api/bar/tabs/list.get'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
@@ -12,6 +14,8 @@ const NOW = Date.UTC(2026, 10, 30, 21) // not-policy: a test's moment
 const handle = server({
   'POST /api/bar/tabs': tabsPost,
   'POST /api/bar/tabs/:id/close': closeTabPost,
+  'GET /api/bar/tabs/list': listGet,
+  'GET /api/bar/tabs/:id': tabGet,
 })
 const seller = person(['bar.sale.sell', 'bar.tab.open'], { reassertedAt: NOW })
 
@@ -75,5 +79,15 @@ describe('closing an empty tab (ruling 16)', () => {
 
     const owing = (await send('/api/bar/tabs', { outletId: s.outlet, name: 'Owing Olu', basket: basket(1) })).body.id
     expect((await send(`/api/bar/tabs/${owing}/close`, {})).body.code).toBe('bar.tab.not-empty')
+  })
+
+  it('says a tab closed empty was closed with nothing owed, not paid (ruling 4)', async () => {
+    const empty = (await send('/api/bar/tabs', { outletId: s.outlet, name: 'Empty Ezra' })).body.id
+    expect((await send(`/api/bar/tabs/${empty}/close`, {})).status).toBe(200)
+    const viewer = person(['bar.tab.view'])
+    const page = await call(handle, 'GET', `/api/bar/tabs/${empty}`, { actor: viewer })
+    expect((await page.json() as any).tab).toMatchObject({ state: 'settled', closedEmpty: true })
+    const listed = await call(handle, 'GET', '/api/bar/tabs/list?name=Ezra', { actor: viewer })
+    expect((await listed.json() as any).rows).toEqual([expect.objectContaining({ id: empty, closedEmpty: true })])
   })
 })
