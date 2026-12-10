@@ -1,7 +1,7 @@
 // Areas (UI-42): several console entries drawn as the tabs of one sidebar entry. The sidebar shows
 // the area once; the page shows its tabs. Pure, so both are tested without a browser.
 import { describe, expect, it } from 'vitest'
-import { areaLabelKey, areaTabs, areasOf, type NavGroup, type NavItem } from '../../shared/navigation'
+import { areaLabelKey, areaTabs, areasOf, stoodInFor, type NavGroup, type NavItem } from '../../shared/navigation'
 import { sidebarGroups } from '../../app/utils/sidebar'
 
 const item = (id: string, order: number, extra: Partial<NavItem> = {}): NavItem => ({ id, label: `label:${id}`, to: `/console/${id.replace('.', '/')}`, icon: 'i-lucide-circle', order, ...extra })
@@ -107,5 +107,17 @@ describe('which areas a group carries (UI-42)', () => {
 
   it('derives the label key as an entry\'s is derived', () => {
     expect(areaLabelKey('finance.books')).toBe('finance.navigation.areas.books.label')
+  })
+})
+
+describe('an entry another entry stands in for (UI-45)', () => {
+  const setUp = { id: 'box-office.performances', unlistedFor: 'core.productions' }
+
+  it('is listed for someone who cannot open the other entry', () => {
+    expect(stoodInFor([setUp, { id: 'box-office.orders' }])).toEqual([setUp, { id: 'box-office.orders' }])
+  })
+
+  it('is kept but not listed for someone who can', () => {
+    expect(stoodInFor([setUp, { id: 'core.productions' }])).toEqual([{ ...setUp, unlisted: true }, { id: 'core.productions' }])
   })
 })

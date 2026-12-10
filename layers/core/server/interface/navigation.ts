@@ -8,6 +8,7 @@ import { useRegistry } from '#kit/registry'
 import {
   ADMIN_GROUP_ORDER, abilityList, areasOf, entryLabelKey, groupLabelKey, moduleHome, moduleTabOf, orderGroups,
   type NavGroup, type NavItem, type NavigationAreaDecl, type NavigationEntry, type NavigationGroupDecl, type ShellName,
+  stoodInFor,
 } from '../../shared/navigation'
 
 export interface DeclaredEntry extends NavigationEntry {
@@ -102,7 +103,7 @@ export async function allowedEntries(actor: Actor, shell: ShellName): Promise<De
     if (!show) return null
     return { ...entry, countValue: value, ...(entry.attention ? { attentionValue: await countOf(entry.attention, actor) } : {}) }
   }))
-  return rows.filter(r => r !== null)
+  return stoodInFor(rows.filter(r => r !== null))
 }
 
 const byOrder = (a: NavItem, b: NavItem) => a.order - b.order || a.id.localeCompare(b.id)
