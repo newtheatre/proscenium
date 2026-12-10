@@ -39,8 +39,9 @@ const stop = router.beforeEach((to, from) => {
 })
 onBeforeUnmount(stop)
 
-// One menu for the whole sidebar: a collapsible section for each module's group.
-const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, path: route.path, onSelect: () => { open.value = false } }))
+// One menu for the whole sidebar: a collapsible section for each module's group, in headed sections (UI-50).
+const items = computed(() => consoleSidebar(navigation.value?.groups ?? [], { t, path: route.path, onSelect: () => { open.value = false } }))
+const rail = computed(() => withoutHeadings(items.value))
 </script>
 
 <template>
@@ -79,13 +80,15 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
           :collapsed="collapsed"
           @select="open = false"
         />
+        <!-- Expanded, a section's heading divides it from the last; collapsed, the line between lists does. -->
         <UNavigationMenu
-          :items="items"
+          :items="collapsed ? rail : items"
           orientation="vertical"
           :collapsed="collapsed"
           tooltip
           popover
           :aria-label="t('core.console.navigation')"
+          :ui="{ label: 'pt-3 text-xs font-medium uppercase tracking-wide text-muted', separator: collapsed ? undefined : 'hidden' }"
         />
       </template>
       <template #footer="{ collapsed }">
