@@ -1,7 +1,7 @@
 {
   "programme-planning.module.name": "Programme planning",
   "programme-planning.module.description": "Work out a season's programme on a board before it is scheduled: what might be programmed, where and when it goes, and what would stop it publishing.",
-  "programme-planning.navigation.plans.label": "Programme",
+  "programme-planning.navigation.plans.label": "Plans",
   "programme-planning.settings-sections.board": "Board",
   "programme-planning.settings-sections.publish": "Publishing",
   "programme-planning.settings-sections.notices": "Telling acts",

@@ -44,6 +44,11 @@ const noViolations = async (page: Page) => {
 
 test('a programmer starts a plan, adds an entry and brings a draft production onto the board', async ({ page }) => {
   await visit(page, '/console/programme')
+  // Plans is a tab of Seasons, not a sidebar entry of its own (UI-42).
+  const tabs = page.getByRole('navigation', { name: 'Seasons', exact: true })
+  await expect(tabs.getByRole('link', { name: 'Seasons', exact: true })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'Plans', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Plans', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: `Start a plan for ${seasonName}` }).click()
   await expect(page.getByRole('heading', { name: seasonName })).toBeVisible()
   await expect(page.getByText('Nothing waiting')).toBeVisible()
