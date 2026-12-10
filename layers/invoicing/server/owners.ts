@@ -34,9 +34,13 @@ async function ownerAnswer(module: string, sourceType: string, sourceId: string)
 
 type Drafted = Awaited<ReturnType<typeof ownedLines>>[number]
 
-/** Ruling 11 (INV-W2): bill or invoice on the gross, so VAT that turns what is owed round raises the other document, its lines turned too. */
+/**
+ * Bill or invoice on the gross (ruling 11): VAT that turns what is owed round raises the other document, its
+ * lines turned too; a gross of nothing is an invoice, the theatre's VAT invoice, closed on issue (ruling 23).
+ */
 function onGross(direction: 'in' | 'out', lines: Drafted[]): { direction: 'in' | 'out', lines: Drafted[] } {
-  if (lines.reduce((n, l) => n + l.netMinor + l.taxMinor, 0) >= 0) return { direction, lines }
+  const gross = lines.reduce((n, l) => n + l.netMinor + l.taxMinor, 0)
+  if (gross > 0 || (gross === 0 && direction === 'out')) return { direction, lines }
   const turned = lines.map(l => ({ ...l, unitMinor: -l.unitMinor, netMinor: -l.netMinor, taxMinor: -l.taxMinor }))
   return { direction: direction === 'in' ? 'out' : 'in', lines: turned }
 }
