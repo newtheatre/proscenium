@@ -84,7 +84,7 @@ _Diagram in the [planning doc](https://claude.ai/artifact/TaJ813JJiX2RWRyUKn64iF
 
 | Change | Who | Rule |
 | --- | --- | --- |
-| Add | `productions.licence.manage` | Starts at to-apply, or not-needed with a reason, or held-by-company (only on a production of kind visiting or hire). An accepted entry with `rightsStatus` needed makes one to-apply licence titled after the production; none-needed makes one not-needed; held-by-company makes one held-by-company; unknown makes nothing and the readiness line asks |
+| Add | `productions.licence.manage` | Starts at to-apply, or not-needed with a reason, or held-by-company (only on a production of kind visiting or hire). An accepted entry with `rightsStatus` needed makes one to-apply licence titled after the production; none-needed makes one not-needed, reason "An original work"; held-by-company makes one held-by-company on a visiting or hire production, and nothing on any other kind; unknown makes nothing and the readiness line asks. A production that has a licence already gets none (week review ruling 8, Matt, 10 December 2026) |
 | Apply | Same | Needs `applied_on` |
 | Grant | Same | Needs `decided_on`; the fee columns must match the basis |
 | Refuse | Same | Needs `decided_on`. A refused licence may be applied for again (back to applied) |

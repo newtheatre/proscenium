@@ -15,6 +15,7 @@ import followProduction from '../../server/listeners/follow-production'
 import followDocuments from '../../server/listeners/follow-documents'
 import followCalls from '../../server/listeners/follow-calls'
 import followEntries from '../../server/listeners/follow-entries'
+import { rightsSecuredCheck } from '../../server/publish-guard'
 import overdueGet from '../../server/api/productions/overdue.get'
 import teamPost from '../../server/api/productions/[id]/team/index.post'
 import leavePost from '../../server/api/productions/[id]/team/[member]/leave.post'
@@ -338,6 +339,26 @@ describe('UI/UX pass 3 (PD-47, PD-48, PD-50)', () => {
     expect(made.filter(x => x.title === 'Apply for the rights')).toEqual([{ title: 'Apply for the rights', state: 'open' }])
   })
 
+  it('makes a licence from what the accepted entry said about the rights (rule 87, PD-21)', async () => {
+    const made = async (kind: string, rightsStatus: string) => {
+      const title = `Entry ${++n}`
+      const id = (await req('POST', '/api/core/productions', { title, kind })).body.id as string
+      await listen(followEntries, 'programme-planning.entry.accepted', { entryId: `ppen_${n}`, productionId: id, rightsStatus })
+      return { id, title, licences: await rows('SELECT work_title, kind, state, not_needed_reason FROM productions_licences WHERE production_id = ?', id) }
+    }
+    const needed = await made('own', 'needed')
+    expect(needed.licences).toEqual([{ work_title: needed.title, kind: 'performance', state: 'to-apply', not_needed_reason: null }])
+    const none = await made('own', 'none-needed')
+    expect(none.licences).toEqual([{ work_title: none.title, kind: 'performance', state: 'not-needed', not_needed_reason: 'original-work' }])
+    const visiting = await made('visiting', 'held-by-company')
+    expect(visiting.licences).toEqual([{ work_title: visiting.title, kind: 'performance', state: 'held-by-company', not_needed_reason: null }])
+    // Held-by-company is only for a visiting company or a hire, as on Add; unknown makes nothing, and the readiness line asks.
+    expect((await made('own', 'held-by-company')).licences).toEqual([])
+    const unknown = await made('own', 'unknown')
+    expect(unknown.licences).toEqual([])
+    expect(await inContext(() => rightsSecuredCheck.check(unknown.id))).toMatchObject({ done: false, sentence: 'Rights not secured', needed: true })
+  })
+
   it('makes the rights tasks once when acceptance is heard twice in one batch', async () => {
     const twice = (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
     await inContext(async () => {
@@ -348,5 +369,6 @@ describe('UI/UX pass 3 (PD-47, PD-48, PD-50)', () => {
       await unit.commit()
     })
     expect(await rows('SELECT title FROM productions_tasks WHERE production_id = ? ORDER BY sort', twice)).toEqual([{ title: 'Apply for the rights' }, { title: 'Rights secured' }])
+    expect(await rows('SELECT state FROM productions_licences WHERE production_id = ?', twice)).toEqual([{ state: 'not-needed' }])
   })
 })
