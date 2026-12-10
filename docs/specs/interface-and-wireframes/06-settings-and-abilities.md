@@ -51,6 +51,14 @@ Brand colour, logo, fonts and name are workstream 3's settings; they are not rep
 | `core.lists.export-max-rows` | Whole number, 100 to 50,000 | 10,000 | Site owner | No |
 | `core.lists.shared-views` | On or off | On | Site owner | No |
 
+### Navigation
+
+Added 10 December 2026 with UI-49; the group `navigation` is on Advanced with `lists`.
+
+| Key | Type | Default | Who changes it | Quoted publicly |
+| --- | --- | --- | --- | --- |
+| `core.navigation.pin-limit` | Whole number, 1 to 20 | 6 | Site owner | No |
+
 ### Live mode
 
 | Key | Type | Default | Who changes it | Quoted publicly |

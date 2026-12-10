@@ -65,6 +65,19 @@ An override can hide, reorder and rename. It has no column that could widen who 
 
 This table has no account column, so an account merge does not touch it. The audit of a change to it is foundations', whose actor column is alias.
 
+### `core_navigation_pins`
+
+Added 10 December 2026 with UI-49. The rows a person has pinned to the top of their console sidebar, one row per pin. Realm operational, subject the account, not append-only, kept until the person unpins or the account is erased (`onErasure: 'delete-row'`), no id prefix: keyed by (`account_id`, `entry_id`).
+
+| Column | Type | Constraints | Data class | On erasure |
+| --- | --- | --- | --- | --- |
+| `account_id` | text | Primary key with `entry_id`; `col.account`, role subject, `onMerge: 'handler'` | Internal | Row deleted |
+| `entry_id` | text | Primary key with `account_id`; a console navigation entry's id, or a navigation area's id for an area's one row | Internal | Row deleted |
+| `position` | integer | Not null; the pin's place, from 0 | Internal | Row deleted |
+
+- **Merge.** Core's merge settles the table in stage one, as it does notification choices (`merge-once.ts`, a row per account and entry): the survivor keeps its own pins and takes the merged account's pins it lacks; a pin both accounts hold stays the survivor's, and the other is set aside on the merged account, so the primary key holds and an undo gives it back. A moved pin keeps its position, so two pins may share one; they are drawn in the order of their ids.
+- **Not deleted when it cannot be drawn.** A pin names an entry the person could once open. While they cannot (an ability lapsed, a module is off, a count-hidden entry is empty) the row stays and is not drawn. Saving pins replaces only the rows the person can open now.
+
 ## On the device
 
 These live in the browser's own storage (IndexedDB), never in D1. They hold copies, so they are cleared on sign-out and expire on their own.

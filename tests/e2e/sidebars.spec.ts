@@ -68,6 +68,59 @@ test.describe('an area: several screens under one sidebar entry (UI-42)', () => 
   })
 })
 
+test.describe('pinned rows at the top of the console sidebar (UI-49)', () => {
+  test.use(as(person('Pia Pinner', [grant('gallery.sample.view')])))
+  test.beforeEach(async ({ page }) => {
+    expect((await page.request.put('/api/core/navigation/pins', { data: { pins: [] } })).ok()).toBe(true)
+  })
+
+  test('a page is pinned from its header, drawn under Pinned in the person\'s order, arranged and unpinned', async ({ page }) => {
+    await visit(page, '/console/gallery/list')
+    const pinned = page.getByRole('navigation', { name: 'Pinned' })
+    await expect(pinned).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Pin Sample list' }).click()
+    await expect(pinned.getByRole('link', { name: 'Sample list' })).toHaveAttribute('href', '/console/gallery/list')
+    await expect(page.getByRole('button', { name: 'Unpin Sample list' })).toBeVisible()
+    // An area is pinned as its one row, from any of its tabs.
+    await visit(page, '/console/gallery/hand-form')
+    await page.getByRole('button', { name: 'Pin Sample forms' }).click()
+    await expect(pinned.getByRole('link')).toHaveText(['Sample list', 'Sample forms'])
+    // The row stays in its group too.
+    await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Sample forms' })).toBeVisible()
+
+    // Kept on the server: a fresh load draws them again.
+    await visit(page, '/console/gallery/hand-form')
+    await expect(pinned.getByRole('link')).toHaveText(['Sample list', 'Sample forms'])
+    await noViolations(page)
+
+    await page.getByRole('button', { name: 'Arrange pinned entries' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Arrange pinned entries' })
+    await dialog.getByRole('button', { name: 'Actions for Sample forms' }).click()
+    await page.getByRole('menuitem', { name: 'Move up' }).click()
+    await expect(pinned.getByRole('link')).toHaveText(['Sample forms', 'Sample list'])
+    await noViolations(page)
+    await dialog.getByRole('button', { name: 'Actions for Sample list' }).click()
+    await page.getByRole('menuitem', { name: 'Unpin' }).click()
+    await expect(pinned.getByRole('link')).toHaveText(['Sample forms'])
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Unpin Sample forms' }).click()
+    await expect(pinned).toHaveCount(0)
+    await visit(page, '/console/gallery/hand-form')
+    await expect(pinned).toHaveCount(0)
+  })
+
+  test('on a phone the page header still offers the pin, and the drawer shows the pinned block', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 }) // not-policy: a phone's screen
+    await visit(page, '/console/gallery/list')
+    await page.getByRole('button', { name: 'Pin Sample list' }).click()
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    await expect(page.getByRole('navigation', { name: 'Pinned' }).getByRole('link', { name: 'Sample list' })).toBeVisible()
+    await noViolations(page)
+  })
+})
+
 test.describe('a site owner who runs the console', () => {
   test.use(as({ ...person('Ola Owner', [grant('gallery.sample.view'), grant('core.settings.manage')]), assurance: 'strong', reassertedAt: Date.now() }))
 
