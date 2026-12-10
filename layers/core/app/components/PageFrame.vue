@@ -47,6 +47,9 @@ const nearest = computed(() => parents.value.at(-1))
 provide('core:page-parent', nearest)
 const dashboard = inject(DASHBOARD_SHELL, false)
 const admin = inject(ADMIN_SHELL, false)
+// An area's tabs sit on its own pages; a page below one (it has a trail) shows the way back instead.
+const consoleArea = inject(CONSOLE_AREA, undefined)
+const area = computed(() => !nearest.value && (consoleArea?.value?.tabs.length ?? 0) > 1 ? consoleArea!.value : undefined)
 const widths = { reading: 'width-reading', standard: 'width-standard', full: 'width-full' } as const
 const route = useRoute()
 const account = computed(() => shellOf(route.path) === 'account')
@@ -151,6 +154,12 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
         <ShellTools />
       </template>
     </UDashboardNavbar>
+    <AreaTabs
+      v-if="area"
+      :area="area.area"
+      :tabs="area.tabs"
+      :current="area.current"
+    />
     <UDashboardToolbar
       v-if="$slots.toolbar"
       :ui="{ root: 'max-sm:py-2' }"

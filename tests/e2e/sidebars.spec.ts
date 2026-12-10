@@ -36,6 +36,38 @@ test.describe('console staff who are not administrators', () => {
   })
 })
 
+test.describe('an area: several screens under one sidebar entry (UI-42)', () => {
+  test.use(as(person('Tab Tabitha', [grant('gallery.sample.view')])))
+
+  test('the sidebar shows the area once, and its pages show each other as tabs', async ({ page }) => {
+    await visit(page, '/console/gallery/list')
+    const sidebar = page.getByRole('navigation', { name: 'Console' })
+    await expect(sidebar.getByRole('link', { name: 'Sample forms' })).toHaveAttribute('href', '/console/gallery/form')
+    await expect(sidebar.getByRole('link', { name: 'Sample hand-built form' })).toHaveCount(0)
+    // A page outside the area draws no tabs.
+    await expect(page.getByRole('navigation', { name: 'Sample forms' })).toHaveCount(0)
+
+    await sidebar.getByRole('link', { name: 'Sample forms' }).click()
+    const tabs = page.getByRole('navigation', { name: 'Sample forms' })
+    await expect(tabs.getByRole('link', { name: 'Sample form', exact: true })).toHaveAttribute('aria-current', 'page')
+    await tabs.getByRole('link', { name: 'Sample hand-built form' }).click()
+    await expect(page).toHaveURL(/\/console\/gallery\/hand-form/)
+    await expect(page.getByRole('navigation', { name: 'Sample forms' }).getByRole('link', { name: 'Sample hand-built form' })).toHaveAttribute('aria-current', 'page')
+    // The area stays the current sidebar entry on either tab.
+    await expect(sidebar.getByRole('link', { name: 'Sample forms' })).toHaveAttribute('aria-current', 'page')
+    await noViolations(page)
+  })
+
+  test('on a phone the tabs stay on one line and scroll sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 }) // not-policy: a phone's screen
+    await visit(page, '/console/gallery/form')
+    const tabs = page.getByRole('navigation', { name: 'Sample forms' })
+    const first = (await tabs.getByRole('link', { name: 'Sample form', exact: true }).boundingBox())!
+    const second = (await tabs.getByRole('link', { name: 'Sample hand-built form' }).boundingBox())!
+    expect(Math.abs(first.y - second.y)).toBeLessThan(2)
+  })
+})
+
 test.describe('a site owner who runs the console', () => {
   test.use(as({ ...person('Ola Owner', [grant('gallery.sample.view'), grant('core.settings.manage')]), assurance: 'strong', reassertedAt: Date.now() }))
 

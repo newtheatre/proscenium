@@ -64,6 +64,26 @@ contributes: {
   connections, upkeep. Every admin entry names one of them; only the shell's Overview, `/admin`
   itself, has none.
 - `section` is `everyday` or `setup`; everyday entries come first in a group.
+- **Areas.** A sidebar entry is a place to work, not a table. When a module has more than five
+  everyday entries in a group, or several modules' entries are one job (the books, fundraising),
+  declare an area and make the entries its tabs:
+
+  ```ts
+  'core.navigation-area': [{ id: 'gallery.forms', group: 'gallery', icon: 'i-lucide-square-pen' }],
+  'core.navigation': [
+    { id: 'gallery.form', menu: 'console', group: 'gallery', area: 'gallery.forms', to: '/console/gallery/form', ... },
+    { id: 'gallery.hand-form', menu: 'console', group: 'gallery', area: 'gallery.forms', to: '/console/gallery/hand-form', ... },
+  ]
+  ```
+
+  The sidebar draws the area once, at its `order` (its first tab's without one), leading to the
+  first tab the viewer may open, with its tabs' counts added up. `PageFrame` draws the tabs
+  (`AreaTabs`) under the navbar of each of the area's own pages; a page with a `trail` (a record
+  below a tab) draws none, and neither does an area with one tab for this viewer. Another module
+  adds a tab by naming the area and its group on its own entry. Pages, addresses and abilities
+  stay as they are. The area's label is `<module>.navigation.areas.<name>.label`. `areaTabs` and
+  `areasOf` in `shared/navigation.ts` are the two rules; `bun run check:conformance` reports a
+  module over five entries, a set-up screen in the console sidebar and a label used twice.
 - An entry shows only to someone holding one of its abilities (or any signed-in person, for an
   account entry with none). `match` widens the addresses an entry covers; a `match` ending in a slash covers only the pages beneath it, so an `unlisted` entry can give a record's own pages wider abilities than its list.
 - Every page of settings gets an entry without declaring one (see "Pages of settings" in the kit
