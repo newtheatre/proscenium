@@ -1,12 +1,13 @@
 // CO-13, rule E2: an entry accepted on the programme board opens a confirmed engagement for its new
-// production, with its company (the one the proposal named, the applicant's own, or one found or made by name) and the applicant as primary.
+// production, with its company (the one the proposal named, the applicant's own, or one found or made by name). The applicant
+// becomes a contact only of a company made for them or one with no contacts yet (week review ruling 6).
 import { all, first, isEnabled, newId, nowMs, useContext, usePoint, useSetting } from '#kit'
 import type { UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { setProductionCompanyName } from '#modules/core'
 import { createCompany, type Company } from './companies'
 import type { EntryCompany } from './points/entry-company'
-import { addContact, isLiveContact } from './contacts'
+import { addContact, isLiveContact, liveContacts } from './contacts'
 import { LIMITS, RECEIVES } from '../shared/companies'
 
 export interface AcceptedEntry { entryId: string, seasonId: string, productionId: string, applicantAccountId: string | null, companyId: string | null }
@@ -79,8 +80,9 @@ export async function openFromEntry(unit: UnitView, entry: AcceptedEntry): Promi
     params: [newId('cpev'), id, at, at],
   })
   await setProductionCompanyName(unit, entry.productionId, company.publicName ?? company.name)
-  if (entry.applicantAccountId && (made || !(await isLiveContact(company.id, entry.applicantAccountId))))
-    // A company found by the name an applicant typed keeps its primary contact; the applicant is primary only if it has none.
+  // Anyone may type a company's name on an application, so a company that already has contacts is linked but not
+  // joined: its own contacts or staff add the applicant if they should be one (week review ruling 6).
+  if (entry.applicantAccountId && (made || (!(await liveContacts(company.id)).length && !(await isLiveContact(company.id, entry.applicantAccountId)))))
     await addContact(unit, actor, company, { accountId: entry.applicantAccountId, primary: typed && !made ? undefined : true, receives: [...RECEIVES], known: { accountId: entry.applicantAccountId } })
   unit.audit({ action: 'create', record: ['companies.engagement', id], detail: { companyId: company.id, entryId: entry.entryId, made } })
   unit.announce('companies.engagement.changed', { engagementId: id, from: null, to: 'confirmed' }, { record: ['companies.engagement', id] })

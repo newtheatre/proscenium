@@ -45,7 +45,7 @@ describe('the company an act applies for (PP-42, CO-51)', () => {
       WHERE g.id = ? AND k.account_id = ?`, engagement.id, proposer.accountId)).toEqual([{ is_primary: 1 }])
   })
 
-  it.skipIf(keptOff('companies'))('finds a company of that name, keeping its primary contact, and uses the applicant\'s name only when left blank', async () => {
+  it.skipIf(keptOff('companies'))('finds a company of that name without making the applicant its contact, and uses the applicant\'s name only when left blank', async () => {
     const companyId = newId('cpy')
     const contact = person([], { name: 'Prue Primary' })
     await account(contact)
@@ -55,8 +55,16 @@ describe('the company an act applies for (PP-42, CO-51)', () => {
     await account(applicant)
     const found = await acceptedFor('freshblood new writing', applicant)
     expect(found.engagement.company).toBe('Freshblood New Writing')
+    // A company with contacts is linked, never joined by whoever typed its name (week review ruling 6).
     expect(await rows('SELECT account_id, is_primary FROM companies_contacts WHERE company_id = ? AND ended_at IS NULL ORDER BY is_primary DESC', companyId))
-      .toEqual([{ account_id: contact.accountId, is_primary: 1 }, { account_id: applicant.accountId, is_primary: 0 }])
+      .toEqual([{ account_id: contact.accountId, is_primary: 1 }])
+
+    const empty = newId('cpy')
+    await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, \'Quiet Hours Collective\', 0, 0)', empty)
+    const founder = person([], { name: 'Fay Founder' })
+    await account(founder)
+    expect((await acceptedFor('Quiet Hours Collective', founder)).engagement.company).toBe('Quiet Hours Collective')
+    expect(await rows('SELECT account_id, is_primary FROM companies_contacts WHERE company_id = ? AND ended_at IS NULL', empty)).toEqual([{ account_id: founder.accountId, is_primary: 1 }])
 
     const solo = person([], { name: 'Jo Solo' })
     await account(solo)
