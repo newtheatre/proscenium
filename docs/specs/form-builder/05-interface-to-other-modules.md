@@ -8,7 +8,7 @@ This tab follows the formats in the foundations draft ([Module manifest](https:/
 
 | Point | Kind | A contribution is | Example contributor |
 | --- | --- | --- | --- |
-| `forms.slot` | data | A place a form can be attached: id, the record type it is about, mode (`submission` or `record`), who answers, how many forms it takes, and the abilities that may attach one | Membership: an application to join a scheme. Forms itself: custom fields on a production |
+| `forms.slot` | data | A place a form can be attached: id, the record type it is about, mode (`submission` or `record`), who answers, how many forms it takes, the abilities that may attach one, and the host's page for a record (`to`: a console or Admin address with `{subject}`, part 17) | Membership: an application to join a scheme. Forms itself: custom fields on a production |
 | `forms.source` | code | A picker question type: search for candidates the respondent may see, check an id is valid, give its label | Core: person, production, performance, space. Inventory: item |
 | `forms.bindable` | code | An attribute an answer can prefill from and write to: its type, its data class, a reader, and a writer that adds statements to a unit of work | Identity: phone number, emergency contact. Membership: course and year |
 | `forms.outcome-action` | code | Something to do when a response reaches a stage: an input schema the form designer maps answers to, and a runner that is safe to call twice | Core: create a production. Membership: start a membership. Finance: raise an expense claim |
