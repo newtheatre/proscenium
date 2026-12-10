@@ -2,7 +2,7 @@
      below a divider and stay on the licences that name them. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { HolderRow } from '../../../../shared/rights'
+import type { HolderRow } from '../../../../../shared/rights'
 
 const { t } = useT()
 const { $api } = useNuxtApp()

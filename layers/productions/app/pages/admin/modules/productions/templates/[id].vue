@@ -2,8 +2,8 @@
      for, and its items in order, dragged (or moved with the handle's arrow keys) into place. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { TemplateDetail, TemplateItemRow } from '../../../../../shared/productions'
-import { PRODUCTION_KINDS } from '../../../../../shared/productions'
+import type { TemplateDetail, TemplateItemRow } from '../../../../../../shared/productions'
+import { PRODUCTION_KINDS } from '../../../../../../shared/productions'
 
 interface Named { id: string, name: string }
 const { t } = useT()
@@ -109,7 +109,7 @@ const actions = (item: TemplateItemRow, i: number): DropdownMenuItem[][] => [
     <template #default="{ data: d }">
       <PageFrame
         :title="d.template.name"
-        :trail="[{ label: t('productions.navigation.templates.label'), to: '/console/programme/templates' }]"
+        :trail="[{ label: t('productions.navigation.templates.label'), to: '/admin/modules/productions/templates' }]"
       >
         <template #primary>
           <PageActions
