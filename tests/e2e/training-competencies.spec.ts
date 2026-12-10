@@ -55,7 +55,7 @@ test.describe('as a competency manager and verifier', () => {
 
   test('makes a competency, gives it a route and makes it active', async ({ page }) => {
     await visit(page, '/admin/modules/training/competencies')
-    await expect(page.getByRole('heading', { name: 'Competencies', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Competencies', level: 2, exact: true })).toBeVisible()
     await noViolations(page)
 
     await page.getByRole('button', { name: 'New competency' }).click()
