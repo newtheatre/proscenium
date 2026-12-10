@@ -401,6 +401,24 @@ describe('an access application, notification choices and sign-in on a merge', (
     expect(await choicesOf(survivorId)).toEqual([{ topic_key: 'offers', enabled: 0 }, { topic_key: 'shows', enabled: 0 }])
   })
 
+  it('keeps the survivor\'s pins, gives it the other account\'s it lacks, and a pin both hold stays once (UI-49)', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    const pin = (accountId: string, entry: string, position: number) => env.DB.prepare('INSERT INTO core_navigation_pins (account_id, entry_id, position) VALUES (?, ?, ?)').bind(accountId, entry, position).run()
+    const pinsOf = (accountId: string) => rows('SELECT entry_id, position FROM core_navigation_pins WHERE account_id = ? ORDER BY position, entry_id', accountId)
+    await pin(survivorId, 'core.productions', 0)
+    await pin(survivorId, 'core.people', 1)
+    await pin(mergedAccountId, 'core.people', 0)
+    await pin(mergedAccountId, 'box-office.orders', 1)
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await pinsOf(survivorId)).toEqual([{ entry_id: 'core.productions', position: 0 }, { entry_id: 'box-office.orders', position: 1 }, { entry_id: 'core.people', position: 1 }])
+    // The pin both held is set aside on the merged account, not duplicated on the survivor.
+    expect(await pinsOf(mergedAccountId)).toEqual([{ entry_id: 'core.people', position: 0 }])
+
+    await undone(admin, merge.id)
+    expect(await pinsOf(survivorId)).toEqual([{ entry_id: 'core.productions', position: 0 }, { entry_id: 'core.people', position: 1 }])
+    expect(await pinsOf(mergedAccountId)).toEqual([{ entry_id: 'core.people', position: 0 }, { entry_id: 'box-office.orders', position: 1 }])
+  })
+
   it('keeps the survivor\'s authenticator and sharing choice, and an undo gives the other account its own', async () => {
     const { admin, survivorId, mergedAccountId } = await twoAccounts()
     for (const a of [survivorId, mergedAccountId]) {

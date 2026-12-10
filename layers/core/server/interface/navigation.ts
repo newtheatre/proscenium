@@ -3,6 +3,7 @@
 // has settings. The menu and the guard agree because they read the same declaration.
 import { can, usePoint, useSetting, STRONGER_SIGN_IN, type Actor, type Decision } from '#kit'
 import { countOf, shows } from './counts'
+import { pinsFor, type Pins } from './pins'
 import { enabledModules } from '#kit/modules-store'
 import { useRegistry } from '#kit/registry'
 import {
@@ -133,7 +134,7 @@ export async function shellTools(actor: Actor, shell: ShellName): Promise<{ id: 
   return out
 }
 
-export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[], tools: { id: string, component: string }[] }> {
+export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[], tools: { id: string, component: string }[] } & Partial<Pins>> {
   const entries = await allowedEntries(actor, shell)
   const tools = await shellTools(actor, shell)
   // The console and Admin are grouped; the others are flat lists.
@@ -162,7 +163,8 @@ export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ i
       ...(carried.length ? { areas: carried } : {}),
     })
   }
-  return { items: [], groups, tools }
+  // The console's pins come with its menu, so the sidebar draws them with no request of their own (UI-49).
+  return { items: [], groups, tools, ...shell === 'console' ? await pinsFor(actor, groups) : {} }
 }
 
 export interface ModuleTab {

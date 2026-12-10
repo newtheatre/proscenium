@@ -10,6 +10,7 @@ import * as identity from './module/identity'
 import { tables } from './server/db/schema'
 import * as domain from './module/domain'
 import { tables as domainTables } from './server/db/domain'
+import { navigationTables } from './server/db/navigation'
 import { practiceAbilities, practicePoints, practiceRecords, practiceSettings } from './module/practice'
 
 export default defineModule({
@@ -26,7 +27,7 @@ export default defineModule({
   abilities: { ...abilities, ...identity.identityAbilities, ...domain.abilities, ...practiceAbilities },
   records: { ...records, ...identity.identityRecords, ...domain.records, ...practiceRecords },
   facts: { ...identity.identityFacts, ...domain.facts },
-  tables: { ...tables, ...domainTables },
+  tables: { ...tables, ...domainTables, ...navigationTables },
   points: { ...points, ...identity.identityPoints, ...domain.points, ...practicePoints },
   contributes: {
     ...domain.contributes,

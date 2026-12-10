@@ -27,6 +27,7 @@ const HANDLERS: Record<string, MergeStep['action']> = {
   'core_passkey_challenges.account_id': 'delete',
   'core_sessions.account_id': 'end-sessions',
   'core_notification_preferences.account_id': 'one-stands',
+  'core_navigation_pins.account_id': 'one-stands',
   'core_access_profiles.account_id': 'one-stands',
   'core_access_shares.account_id': 'one-stands',
 }
