@@ -117,16 +117,19 @@ describe('a pin the viewer can no longer open', () => {
   })
 
   it('is not drawn while its module is off', async () => {
-    const viewer = person(['gallery.sample.view', 'core.account.read'])
-    expect((await save(viewer, ['gallery.list', 'core.people'])).status).toBe(200)
-    await setModule('gallery', false)
+    // The gallery cannot be switched off, so a module that can stands in.
+    const viewer = person(['gallery.sample.view', 'governance.document.view'])
+    await setModule('governance', true)
     try {
-      expect((await menu(viewer)).pins).toEqual(['core.people'])
+      expect((await save(viewer, ['governance.documents', 'gallery.list'])).status).toBe(200)
+      await setModule('governance', false)
+      expect((await menu(viewer)).pins).toEqual(['gallery.list'])
       expect(await rows('SELECT count(*) AS n FROM core_navigation_pins WHERE account_id = ?', viewer.accountId)).toEqual([{ n: 2 }])
+      await setModule('governance', true)
+      expect((await menu(viewer)).pins).toEqual(['governance.documents', 'gallery.list'])
     }
     finally {
-      await setModule('gallery', true)
+      await setModule('governance', false)
     }
-    expect((await menu(viewer)).pins).toEqual(['gallery.list', 'core.people'])
   })
 })

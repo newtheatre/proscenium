@@ -84,6 +84,16 @@ contributes: {
   stay as they are. The area's label is `<module>.navigation.areas.<name>.label`. `areaTabs` and
   `areasOf` in `shared/navigation.ts` are the two rules; `bun run check:conformance` reports a
   module over five entries, a set-up screen in the console sidebar and a label used twice.
+- **Pins (UI-49).** A person may pin any row of their console sidebar: an entry, or an area by the
+  area's id. The rows are `sidebarRows` in `shared/navigation-pins.ts`, which the sidebar draws from
+  too, so whatever a module declares can be pinned with nothing more. Pins are stored per account in
+  `core_navigation_pins` and come with the console's menu as `pins` (the ids, filtered to rows the
+  viewer may open now, in their order, at most `core.navigation.pin-limit`) and `pinLimit`.
+  `PUT /api/core/navigation/pins` with `{ pins: [...] }` replaces the ordered list; it refuses an id
+  that is no row of the viewer's sidebar (`core.navigation.unknown-pin`) and a list over the limit
+  (`core.navigation.too-many-pins`), and leaves alone a pin the viewer cannot open now, so it returns
+  with the ability or the module. `useConsolePins()` reads and changes them (`here` is the row the
+  page sits under, for the header's Pin button).
 - An entry shows only to someone holding one of its abilities (or any signed-in person, for an
   account entry with none). `match` widens the addresses an entry covers; a `match` ending in a slash covers only the pages beneath it, so an `unlisted` entry can give a record's own pages wider abilities than its list.
 - Every page of settings gets an entry without declaring one (see "Pages of settings" in the kit
@@ -984,6 +994,15 @@ a Documentation link (a placeholder pointing at the repository's docs until scre
 an Admin link for anyone who holds an admin entry, and the account menu. In Admin the theatre's mark
 sits where it does in the console and "Back to console" sits at the foot instead of the Admin link,
 for someone with a console; anyone else has View site. The navbar keeps only search.
+
+The console's sidebar starts with the person's pins (UI-49), drawn by `ConsolePinned` above the
+groups: a block headed "Pinned" holding each pinned row as its group draws it (`pinnedItems` in
+`utils/sidebar.ts`: the row's icon, label, address, count and current mark), absent while nothing
+is pinned. Its "Arrange pinned entries" button opens `ConsolePinsDialog`, a `SortableList` whose rows
+move by their handle or by Move up and Move down in their menu, and are unpinned there. `ShellTools`
+puts "Pin <row>" (or "Unpin <row>") in the navbar of every console page under a row, at every width,
+so a phone pins the same way. A change shows at once and saves after; a failed save says so and
+reloads the menu.
 ## Lists: defineList, filters, sort and columns
 
 A list is declared once and read by the page, the data route and the export. The declaration is

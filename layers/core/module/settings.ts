@@ -52,6 +52,7 @@ export const settingGroups: Record<string, SettingGroupDecl> = {
   // Delivery limits, not day-to-day choices: the Webhooks screen is the list alone (Matt, 21 November 2026).
   'webhooks': advanced,
   'lists': advanced,
+  'navigation': advanced,
   // Only the calendar feed's site marker, which nobody sets by hand (C-70).
   'calendar': advanced,
   'measures': advanced,
@@ -122,6 +123,8 @@ export const settings = defineSettings('core', {
   // How many rows a list shows when its address names no size (Foundations, 16 November).
   // Public so a list page knows the size an address without one means, as the server does.
   'lists.page-size': setting.choice({ default: '25', options: ['25', '50', '100'], change, audience: 'public' }),
+  // How many rows one person may pin to the top of the console sidebar (UI-49).
+  'navigation.pin-limit': setting.integer({ default: 6, min: 1, max: 20, change }),
 
   'retention.setting-changes': setting.duration({ default: '2555d', min: '365d', max: '3650d', change }),
 })

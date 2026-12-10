@@ -75,6 +75,10 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
         </NuxtLink>
       </template>
       <template #default="{ collapsed }">
+        <ConsolePinned
+          :collapsed="collapsed"
+          @select="open = false"
+        />
         <UNavigationMenu
           :items="items"
           orientation="vertical"
