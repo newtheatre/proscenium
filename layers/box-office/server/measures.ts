@@ -54,13 +54,30 @@ export async function countTickets(query: MeasureQuery, options: { where?: SQL, 
     WHERE t.state = 'valid'${options.where ? sql` AND ${options.where}` : sql``}${filter}`)
 }
 
+/**
+ * Counts live ticket lines (or what `value` says of them) on orders in `orderState`, on performances
+ * in the period and scope: what the order holds, where countTickets reads the tickets issued for it.
+ * With `money` each row carries its order's currency, never added across currencies (M7).
+ */
+export async function countLines(query: MeasureQuery, options: { orderState: 'confirmed' | 'reserved', where?: SQL, value?: SQL, money?: boolean }): Promise<{ rows: MeasureRow[] } | 'unsupported'> {
+  const performances = measuredPerformances(query, performanceKeys(query.by))
+  if (!performances) return 'unsupported'
+  const filter = query.filter ? sql` AND ${keySql(query.filter.key)} IN (SELECT value FROM json_each(${JSON.stringify(query.filter.values)}))` : sql``
+  return grouped(query, options.value ?? sql`count(*)`, sql`FROM (${performances}) mp
+    JOIN box_office_order_lines l ON l.performance_id = mp.performance_id
+    JOIN box_office_orders o ON o.id = l.order_id
+    WHERE l.kind = 'ticket' AND l.state = 'live' AND o.state = ${options.orderState}${options.where ? sql` AND ${options.where}` : sql``}${filter}`, options.money ? sql`o.currency` : undefined)
+}
+
 /** One value per group of the asked keys: `value` over the rows `from` reads. */
-async function grouped(query: MeasureQuery, value: SQL, from: SQL): Promise<{ rows: MeasureRow[] }> {
-  const columns = [...query.by.map((k, i) => sql`${keySql(k)} AS ${groupAs(i)}`), sql`${value} AS value`]
+async function grouped(query: MeasureQuery, value: SQL, from: SQL, currency?: SQL): Promise<{ rows: MeasureRow[] }> {
+  const columns = [...query.by.map((k, i) => sql`${keySql(k)} AS ${groupAs(i)}`), ...(currency ? [sql`${currency} AS currency`] : []), sql`${value} AS value`]
+  const groups = [...query.by.map((_, i) => groupAs(i)), ...(currency ? [sql.raw('currency')] : [])]
   const rows = await useDb().all<Record<string, unknown>>(sql`
     SELECT ${sql.join(columns, sql`, `)} ${from}
-    ${query.by.length ? sql`GROUP BY ${sql.join(query.by.map((_, i) => groupAs(i)), sql`, `)}` : sql``}`)
-  return { rows: rows.map(r => ({ keys: keysOf(query.by, r), value: Number(r.value ?? 0) })) }
+    ${groups.length ? sql`GROUP BY ${sql.join(groups, sql`, `)}` : sql``}`)
+  // Grouped by currency alone, nothing found is no row; a count with no keys is a row of nought.
+  return { rows: rows.filter(r => !currency || r.currency !== null).map(r => ({ keys: keysOf(query.by, r), value: Number(r.value ?? 0), ...(currency ? { currency: String(r.currency) } : {}) })) }
 }
 
 /** Seats on sale at performances in the period and scope: every band's pool, added up. */
