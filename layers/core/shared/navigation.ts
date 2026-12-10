@@ -47,6 +47,8 @@ export interface NavigationEntry {
   match?: string
   /** A page with its own ability that the menu does not list: reached from another page, and found by search. */
   unlisted?: boolean
+  /** Another entry of the same menu that leads to the same work: a viewer who may open it is not shown this one (UI-45). */
+  unlistedFor?: string
   /** A tab of a module's page in Admin: the console entries or groups whose settings window shows it. */
   settingsIn?: string[]
   /** A console entry drawn as a tab of this area (a `core.navigation-area` id), not as a sidebar entry of its own. */
@@ -232,4 +234,10 @@ export function orderGroups<G extends { id: string, order?: number, before?: str
   }
   for (const g of rest) position.set(g.id, order.length * 10 + 20) // an anchor that does not exist: last
   return [...groups].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0) || a.id.localeCompare(b.id))
+}
+
+/** The entries a viewer may open, with each one that another of them stands in for marked unlisted (UI-45). */
+export function stoodInFor<E extends { id: string, unlistedFor?: string }>(allowed: readonly E[]): (E & { unlisted?: boolean })[] {
+  const open = new Set(allowed.map(e => e.id))
+  return allowed.map(e => e.unlistedFor && open.has(e.unlistedFor) ? { ...e, unlisted: true } : e)
 }

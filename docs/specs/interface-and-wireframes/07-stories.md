@@ -91,6 +91,8 @@ The interface backlog is 41 stories: 27 in the first release (roadmap phases 1 t
 
 **UI-43, added 10 December 2026 with the console simplification plan.** As an officer I see everything waiting for me in one list on the console home. Criteria: the console home draws modules' home cards as rows of one list headed "Waiting for you", with the sum of their counts; rows are ordered overdue, needs doing, good to know; an overdue row and a row to know about carry that word; a row links to the page where the work is done; a card with a zero count is absent, and with nothing waiting the list is not drawn. The other homes keep their bands.
 
+**UI-45, added 10 December 2026 with the console simplification plan.** As someone who sets up a show from its own page I am not also shown a second list that leads to the same work. Criteria: a console entry may name another entry that stands in for it (`unlistedFor`); a viewer who may open that other entry is sent this one unlisted, so its address, its ability and search still work and the sidebar does not draw it; a viewer who cannot open the other entry sees it as before. First use: Box office's Ticket set-up, which a viewer who may open Productions reaches from a production's Tickets tab.
+
 ## Not stories here
 
 - Branding controls, the content components and the public pages themselves: workstream 3.
