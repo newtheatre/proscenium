@@ -6,6 +6,7 @@ import { withRespondent, type Definition } from '../../../../shared/engine'
 import { sources } from '../../../sources'
 import { actionList } from '../../../actions'
 import { getLink } from '../../../responses'
+import { usesOf } from '../../../slots'
 import { accountName, asksWho, authorDefinition, getDraft, getFields, listVersions, mayMark, requireForm } from '../../../forms'
 
 export default defineRoute({ ability: 'forms.form.edit', record: event => ['forms.form', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { record, actor }) => {
@@ -16,6 +17,7 @@ export default defineRoute({ ability: 'forms.form.edit', record: event => ['form
     if (isRefusal(error)) return null
     throw error
   })
+  const places = (await usesOf(form.id)).get(form.id) ?? []
   const live = versions.find(v => v.id === form.liveVersionId)
   // A draft saved before the respondent item existed shows it where it is asked from now on.
   const definition = withRespondent(JSON.parse(draft.definition) as Definition, asksWho(form))
@@ -28,7 +30,9 @@ export default defineRoute({ ability: 'forms.form.edit', record: event => ['form
     today: day,
     // Publishing waits on a retention period where the form asks for personal answers; nobody can answer until it is shared.
     requireRetention: await useSetting('forms.retention.require-choice'),
-    shared: (await getLink(form.id)) !== null,
+    shared: places.length > 0 || (await getLink(form.id)) !== null,
+    // Where the form is attached, so the builder can say what it is for (part 17).
+    places,
     form: { id: form.id, slug: form.slug, title: form.title, mode: form.mode, status: form.status, anonymous: form.anonymous, allowEdits: form.allowEdits, retentionDays: form.retentionDays, retentionDeclinedDays: form.retentionDeclinedDays, liveVersion: live?.number ?? null, createdAt: form.createdAt, archivedAt: form.archivedAt },
     draft: { definition: await authorDefinition(definition, actor, form.id), editRevision: draft.editRevision, editedBy: await accountName(draft.editedBy), updatedAt: draft.updatedAt },
     // What has been published of each question: its type is fixed and its data class only rises.
