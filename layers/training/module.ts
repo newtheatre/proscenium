@@ -189,9 +189,9 @@ export default defineModule({
     'forms.template': [{ id: 'training.quiz', file: 'quiz' }],
     // A marked form on a course, for its quiz steps (Q1).
     'forms.slot': [
-      { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label' },
+      { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label', to: '/console/training/courses/{subject}?tab=forms' },
       // Questions asked beside a declaration's statement (E5).
-      { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
+      { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label', to: '/console/training/courses/{subject}?tab=forms' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
     'core.file-slot': [

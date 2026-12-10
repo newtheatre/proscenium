@@ -87,17 +87,38 @@ describe('where a form is used', () => {
     const formId = made.body.formId as string
     const loose = (await req('POST', '/api/forms/forms', { title: 'Used nowhere' }, keeper)).body.formId as string
 
+    // Each use names the module that declares its slot, its area in the list, and the host's page for the record.
+    const use = { slot: FEEDBACK, label: 'gallery.forms.feedback.label', subject, name: null, module: 'gallery', to: `/console/gallery/productions/${subject}?tab=forms` }
     const list = (await req('GET', '/api/forms/forms', undefined, keeper)).body.forms as { id: string, uses: unknown[] }[]
-    expect(list.find(f => f.id === formId)!.uses).toEqual([{ slot: FEEDBACK, label: 'gallery.forms.feedback.label', subject, name: null }])
+    expect(list.find(f => f.id === formId)!.uses).toEqual([use])
     expect(list.find(f => f.id === loose)!.uses).toEqual([])
 
     const one = await req('GET', `/api/forms/forms/${formId}`, undefined, keeper)
-    expect(one.body.places).toEqual([{ slot: FEEDBACK, label: 'gallery.forms.feedback.label', subject, name: null }])
+    expect(one.body.places).toEqual([use])
     expect(one.body.shared).toBe(true)
     expect((await req('GET', `/api/forms/forms/${loose}`, undefined, keeper)).body).toMatchObject({ places: [], shared: false })
 
     // Taken away, it is used nowhere again.
     expect((await req('DELETE', `/api/forms/slots/${FEEDBACK}/${subject}/${formId}`, {}, keeper)).status).toBe(200)
     expect((await req('GET', `/api/forms/forms/${formId}`, undefined, keeper)).body.places).toEqual([])
+  })
+
+  it('gives no page for custom fields on every record, and one row for a form in two places', async () => {
+    const fields = (await req('POST', '/api/forms/forms', { title: 'Fields everywhere', place: { slot: FIELDS, subject: '*' } }, keeper)).body.formId as string
+    const place = (await req('GET', `/api/forms/forms/${fields}`, undefined, keeper)).body.places
+    expect(place).toEqual([{ slot: FIELDS, label: 'gallery.forms.fields.label', subject: '*', name: null, module: 'gallery', to: null }])
+
+    // A record's id is put into its page's address as a part of a path, never as more of the path.
+    const [first, second] = [`${show()}/x`, show()]
+    const twice = (await req('POST', '/api/forms/forms', { title: 'Two shows', place: { slot: FEEDBACK, subject: first } }, keeper)).body.formId as string
+    expect((await req('PATCH', `/api/forms/forms/${twice}`, { retentionDays: 365 }, keeper)).status).toBe(200)
+    expect((await publish(twice, definition(question('liked', { type: 'yesno', required: true })))).status).toBe(200)
+    expect((await req('PUT', `/api/forms/slots/${FEEDBACK}/${second}/${twice}`, OPEN, keeper)).status).toBe(200)
+    const list = (await req('GET', '/api/forms/forms', undefined, keeper)).body.forms as { id: string, uses: { subject: string, to: string | null }[] }[]
+    expect(list.filter(f => f.id === twice)).toHaveLength(1)
+    expect(list.find(f => f.id === twice)!.uses.map(u => [u.subject, u.to])).toEqual([
+      [first, `/console/gallery/productions/${encodeURIComponent(first)}?tab=forms`],
+      [second, `/console/gallery/productions/${second}?tab=forms`],
+    ])
   })
 })

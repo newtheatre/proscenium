@@ -24,7 +24,10 @@ const { form, badges, live, actions } = screen
           :tone="b.tone"
           :label="b.label"
         />
-        <FormsPlaceBadges :places="data.places" />
+        <FormsPlaceBadges
+          :places="data.places"
+          linked
+        />
       </span>
     </template>
     <template #primary>
@@ -44,6 +47,7 @@ const { form, badges, live, actions } = screen
     <FormsPlaceBadges
       class="sm:hidden"
       :places="data.places"
+      linked
     />
     <FormsBuilderWorkspace />
   </PageFrame>

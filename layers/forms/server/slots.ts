@@ -8,6 +8,7 @@ import type { FormRow } from './forms'
 import { LINK_SLOT } from './db/schema'
 import { PLACE, getLink, shut, type LinkRow, type StoredPlace } from './response-rows'
 import { sourceOf } from './sources'
+import { slotPath } from '../shared/slot-paths'
 
 export interface FormsSlot {
   /** `<module>.<name>`, such as `awards.nomination`. Never changes. */
@@ -34,6 +35,8 @@ export interface FormsSlot {
   mode?: 'submission' | 'record'
   /** Record mode: the ability needed, on the record, to fill in or change its fields. */
   edit?: string
+  /** The host's page for a record, a console or Admin address with `{subject}` for the record (`SLOT_PATH`). */
+  to?: string
 }
 
 /** Where a record-mode form is attached: to every record of the slot's type, not to one of them. */
@@ -164,17 +167,19 @@ export function holdPlace(unit: UnitView, input: { slot: FormsSlot, subjectId: s
   return id
 }
 
-export interface FormUse { slot: string, label: string, subject: string, name: string | null }
+/** A place a form holds: `module` declares the slot (its area in the Forms list), `to` is the host's page for the record. */
+export interface FormUse { slot: string, label: string, subject: string, name: string | null, module: string, to: string | null }
 
 /**
- * The places forms hold now, by form: each slot's name and, where its source can say, the record's.
- * A place whose module is switched off is left out. For one form, or for every form.
+ * The places forms hold now, by form: each slot's name and, where its source can say, the record's,
+ * with the module that declares the slot and the page for the record. A place whose module is
+ * switched off is left out. For one form, or for every form.
  */
 export async function usesOf(formId?: string): Promise<Map<string, FormUse[]>> {
   const rows = await all<{ formId: string, slotKey: string, subjectId: string }>(
     `SELECT form_id AS formId, slot_key AS slotKey, subject_id AS subjectId FROM forms_placements
      WHERE slot_key <> '${LINK_SLOT}' AND subject_id IS NOT NULL AND status <> 'ended' AND (?1 IS NULL OR form_id = ?1) ORDER BY created_at, id`, formId ?? null)
-  const declared = new Map((await slots()).map(s => [s.id, s]))
+  const declared = new Map((await usePoint<FormsSlot>('forms.slot')).map(c => [c.value.id, { ...c.value, module: c.module }]))
   const names = new Map<string, Record<string, string>>()
   for (const key of new Set(rows.map(r => r.slotKey))) {
     const source = await sourceOf(declared.get(key)?.source)
@@ -185,7 +190,8 @@ export async function usesOf(formId?: string): Promise<Map<string, FormUse[]>> {
   for (const r of rows) {
     const slot = declared.get(r.slotKey)
     if (!slot) continue
-    out.set(r.formId, [...(out.get(r.formId) ?? []), { slot: slot.id, label: slot.label, subject: r.subjectId, name: names.get(r.slotKey)?.[r.subjectId] ?? null }])
+    const use = { slot: slot.id, label: slot.label, subject: r.subjectId, name: names.get(r.slotKey)?.[r.subjectId] ?? null, module: slot.module, to: slotPath(slot.to, r.subjectId) }
+    out.set(r.formId, [...(out.get(r.formId) ?? []), use])
   }
   return out
 }

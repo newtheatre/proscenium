@@ -216,7 +216,7 @@ export default defineModule({
     'core.practice-check': [{ id: 'front-of-house.night', file: 'night' }, { id: 'front-of-house.incident', file: 'incident' }],
     'core.calendar-feed': [{ id: 'front-of-house.shifts', file: 'shifts', from: ['front_of_house_duties.name', 'front_of_house_shifts.title', 'core_productions.title', 'core_venues.name', 'core_spaces.name'] }],
     // A crew call's sign-up questions, answered once each (FH-49, CC1, CC2).
-    'forms.slot': [{ id: 'front-of-house.crew-call', subject: 'front-of-house.crew-call', attach: 'front-of-house.crew-call.manage', label: 'front-of-house.crew-calls.slot', limit: 1 }],
+    'forms.slot': [{ id: 'front-of-house.crew-call', subject: 'front-of-house.crew-call', attach: 'front-of-house.crew-call.manage', label: 'front-of-house.crew-calls.slot', limit: 1, to: '/console/front-of-house/crew-calls/{subject}?tab=questions' }],
     // Front of house's lines of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'front-of-house.assignments', holds: 'Shifts you signed up for, whether you came and the hours you gave', why: 'To run performances safely and recognise volunteers\' time', basis: 'Our legitimate interests in staffing performances', keptFor: 'front-of-house.retention.assignments', order: 200 },
