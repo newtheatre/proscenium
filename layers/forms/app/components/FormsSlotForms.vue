@@ -4,7 +4,7 @@
      start a new one, from a template that suits the slot when a module ships one.
      The props are part of forms' interface to other modules. -->
 <script setup lang="ts">
-interface Attached { anonymous: boolean, id: string, formId: string, title: string, address: string, responseCount: number, status: 'active' | 'paused', opensAt: number | null, closesAt: number | null, formStatus: string }
+interface Attached { published: boolean, anonymous: boolean, id: string, formId: string, title: string, address: string, responseCount: number, status: 'active' | 'paused', opensAt: number | null, closesAt: number | null, formStatus: string }
 interface There { slot: { id: string, label: string, limit: number, mode: 'submission' | 'record' }, attached: Attached[], forms: { id: string, title: string, anonymous: boolean }[] }
 
 const props = defineProps<{
@@ -81,7 +81,7 @@ async function detach(form: Attached) {
     refusal.value = toRefusal(e)
   }
 }
-const state = (form: Attached) => form.formStatus !== 'live' || form.status === 'paused' ? 'paused' : form.closesAt !== null && form.closesAt <= Date.now() ? 'closed' : form.opensAt !== null && form.opensAt > Date.now() ? 'not-yet' : 'open'
+const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !== 'live' || form.status === 'paused' ? 'paused' : form.closesAt !== null && form.closesAt <= Date.now() ? 'closed' : form.opensAt !== null && form.opensAt > Date.now() ? 'not-yet' : 'open'
 </script>
 
 <template>
@@ -106,15 +106,15 @@ const state = (form: Attached) => form.formStatus !== 'live' || form.status === 
           :key="form.id"
           icon="i-lucide-file-text"
           :name="form.title"
-          :description="fields ? undefined : form.address"
+          :description="fields || !form.published ? undefined : form.address"
         >
           <StatusBadge
-            v-if="!fields"
+            v-if="!fields || !form.published"
             :tone="state(form) === 'open' ? 'success' : state(form) === 'not-yet' ? 'info' : 'neutral'"
             :label="t(`forms.screens.slot.state.${state(form)}`)"
           />
           <UButton
-            v-if="!fields"
+            v-if="!fields && form.published"
             color="neutral"
             variant="link"
             size="sm"
@@ -123,7 +123,14 @@ const state = (form: Attached) => form.formStatus !== 'live' || form.status === 
           />
           <div class="flex gap-2">
             <UButton
-              v-if="fields"
+              v-if="!form.published"
+              size="sm"
+              :label="t('forms.screens.slot.continue')"
+              :aria-label="t('forms.screens.slot.continue-n', { name: form.title })"
+              :to="`/console/forms/${form.formId}`"
+            />
+            <UButton
+              v-else-if="fields"
               color="neutral"
               variant="outline"
               size="sm"
@@ -196,6 +203,7 @@ const state = (form: Attached) => form.formStatus !== 'live' || form.status === 
       v-if="data"
       v-model:open="starting"
       :slot-id="slotId"
+      :subject="subject"
       :slot-label="data.slot.label"
       :mode="data.slot.mode"
     />

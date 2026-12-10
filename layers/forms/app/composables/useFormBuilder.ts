@@ -14,6 +14,8 @@ export interface BuilderData {
   today: string | null
   requireRetention?: boolean
   shared?: boolean
+  /** Where the form is attached, by slot (part 17). */
+  places: { slot: string, label: string, subject: string, name: string | null }[]
   /** Whether this person may read the form's responses, which decides the Responses tab. */
   canRead?: boolean
   form: BuilderForm

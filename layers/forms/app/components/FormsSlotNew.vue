@@ -6,6 +6,8 @@ interface Template { key: string, name: string, description: string | null, own:
 
 const props = defineProps<{
   slotId: string
+  /** The record the form is for: it holds its place there from the start. For custom fields, `*`. */
+  subject: string
   /** The slot's label (a translation key): the new form's name to begin with. */
   slotLabel: string
   mode: 'submission' | 'record'
@@ -53,7 +55,7 @@ watch(open, async (now) => {
 async function create() {
   refusal.value = null
   try {
-    const made = await $api<{ formId: string }>('/api/forms/forms', { method: 'POST', body: { title: state.title, mode: props.mode, ...(state.template !== BLANK ? { template: state.template } : {}) } })
+    const made = await $api<{ formId: string }>('/api/forms/forms', { method: 'POST', body: { title: state.title, mode: props.mode, place: { slot: props.slotId, subject: props.subject }, ...(state.template !== BLANK ? { template: state.template } : {}) } })
     open.value = false
     await navigateTo(`/console/forms/${made.formId}`)
   }

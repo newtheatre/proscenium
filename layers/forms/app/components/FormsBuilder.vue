@@ -132,7 +132,8 @@ function published(number: number, shared: boolean) {
   emit('changed')
   // A form shared as it is first published has its address shown to copy.
   if (shared) sharing.value = true
-  if (fields.value) toast.add({ title: t('forms.screens.fields.published'), color: 'info' })
+  // Fields started where they belong are already attached there (part 17).
+  if (fields.value && !props.data.places.length) toast.add({ title: t('forms.screens.fields.published'), color: 'info' })
 }
 // Publish leads; a form published and not yet shared has Share beside it, folded into a menu on a phone.
 const actions = computed(() => [

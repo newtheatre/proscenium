@@ -79,14 +79,14 @@ export async function placeOf(form: FormRow, placeId: string | undefined): Promi
   return place && await slotOf(place.slotKey) ? place : null
 }
 
-export interface Attached extends LinkRow { title: string, slug: string, formStatus: string, anonymous: boolean, address: string }
+export interface Attached extends LinkRow { title: string, slug: string, formStatus: string, anonymous: boolean, address: string, published: boolean }
 
 /** The forms attached to a record in a slot, oldest first. Those taken away are left out. */
 export async function attachedTo(slot: string, subjectId: string): Promise<Attached[]> {
-  const rows = await all<StoredPlace & { title: string, slug: string, formStatus: string, anonymous: number }>(
-    `SELECT ${PLACE.split(', ').map(c => `p.${c}`).join(', ')}, f.title, f.slug, f.status AS formStatus, f.anonymous
+  const rows = await all<StoredPlace & { title: string, slug: string, formStatus: string, anonymous: number, published: number }>(
+    `SELECT ${PLACE.split(', ').map(c => `p.${c}`).join(', ')}, f.title, f.slug, f.status AS formStatus, f.anonymous, f.live_version_id IS NOT NULL AS published
      FROM forms_placements p JOIN forms_forms f ON f.id = p.form_id WHERE p.slot_key = ? AND p.subject_id = ? AND p.status <> 'ended' ORDER BY p.created_at, p.id`, slot, subjectId)
-  return Promise.all(rows.map(async r => ({ ...r, onePerPerson: !!r.onePerPerson, anonymous: !!r.anonymous, address: await siteUrl(`/forms/${r.slug}?place=${r.id}`) })))
+  return Promise.all(rows.map(async r => ({ ...r, onePerPerson: !!r.onePerPerson, anonymous: !!r.anonymous, published: !!r.published, address: await siteUrl(`/forms/${r.slug}?place=${r.id}`) })))
 }
 
 /**
@@ -110,13 +110,15 @@ export interface Terms { audience: 'anyone' | 'signed_in', opensAt: number | nul
  */
 export async function attach(unit: UnitView, input: { slot: FormsSlot, subjectId: string, form: FormRow, terms: Terms, actor: Actor, at: number }): Promise<string> {
   const { slot, form, terms } = input
-  if (!form.liveVersionId || form.status === 'archived') return refuse('forms.slot.unpublished', 'Publish this form before attaching it.', { status: 409 }) // not-policy: HTTP status
   if (form.mode !== modeOf(slot)) return refuse('forms.slot.wrong-mode', 'This form cannot be attached here.', { status: 409, remedy: modeOf(slot) === 'record' ? 'Attach a set of custom fields, not a form people send.' : undefined }) // not-policy: HTTP status
   if (terms.opensAt !== null && terms.closesAt !== null && terms.closesAt <= terms.opensAt)
     return refuse('forms.link.dates', 'The form must close after it opens.', { status: 422, fields: { closesAt: 'forms.link.dates' } }) // not-policy: HTTP status
   if (form.anonymous && terms.onePerPerson)
     return refuse('forms.link.anonymous-once', 'An anonymous form cannot hold people to one response each.', { status: 422, fields: { onePerPerson: 'forms.link.anonymous-once' } }) // not-policy: HTTP status
   const existing = await first<{ id: string, status: string, responseCount: number }>('SELECT id, status, response_count AS responseCount FROM forms_placements WHERE slot_key = ? AND subject_type = ? AND subject_id = ? AND form_id = ?', slot.id, slot.subject, input.subjectId, form.id)
+  const held = !!existing && existing.status !== 'ended'
+  // A form started for this place holds it as a draft (part 17); any other must be published first.
+  if (!held && (!form.liveVersionId || form.status === 'archived')) return refuse('forms.slot.unpublished', 'Publish this form before attaching it.', { status: 409 }) // not-policy: HTTP status
   if (existing && terms.responseCap !== null && terms.responseCap < existing.responseCount)
     return refuse('forms.link.cap-below', `This form already has ${existing.responseCount} responses, so the cap cannot be lower.`, { status: 422, fields: { responseCap: 'forms.link.cap-below' } }) // not-policy: HTTP status
   const values = [terms.audience, terms.opensAt, terms.closesAt, terms.responseCap, terms.onePerPerson ? 1 : 0, terms.status]
@@ -125,20 +127,67 @@ export async function attach(unit: UnitView, input: { slot: FormsSlot, subjectId
     unit.add({ sql: 'UPDATE forms_placements SET audience = ?, opens_at = ?, closes_at = ?, response_cap = ?, one_per_person = ?, status = ? WHERE id = ?', params: [...values, id] }).expect(1)
   }
   else {
-    unit.add({
-      sql: 'INSERT INTO forms_placements (id, form_id, slot_key, subject_type, subject_id, audience, opens_at, closes_at, response_cap, one_per_person, status, response_count, edit_after_submit, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, \'never\', ?, ?)',
-      params: [id, form.id, slot.id, slot.subject, input.subjectId, ...values, input.actor.accountId ?? null, input.at],
-    }).expect(1)
+    insertPlace(unit, { id, slot, subjectId: input.subjectId, formId: form.id, terms, accountId: input.actor.accountId ?? null, at: input.at })
   }
-  if (!existing || existing.status === 'ended') {
-    // The limit is held by the statement, so two people attaching at once cannot both take the last place.
-    unit.add({
-      sql: 'UPDATE forms_placements SET status = status WHERE id = ? AND (SELECT count(*) FROM forms_placements WHERE slot_key = ? AND subject_type = ? AND subject_id = ? AND status <> \'ended\') <= ?',
-      params: [id, slot.id, slot.subject, input.subjectId, slot.limit ?? 1],
-    }).expect(1, { code: 'forms.slot.full', reason: 'No more forms can be attached here.', remedy: 'Take one away first.' })
-  }
-  unit.audit({ action: 'update', record: ['forms.form', form.id], detail: { slot: slot.id, ...about(input.subjectId), attached: existing && existing.status !== 'ended' ? 'changed' : 'made', status: terms.status } })
+  if (!held) holdLimit(unit, id, slot, input.subjectId)
+  unit.audit({ action: 'update', record: ['forms.form', form.id], detail: { slot: slot.id, ...about(input.subjectId), attached: held ? 'changed' : 'made', status: terms.status } })
   return id
+}
+
+function insertPlace(unit: UnitView, input: { id: string, slot: FormsSlot, subjectId: string, formId: string, terms: Terms, accountId: string | null, at: number }): void {
+  const { terms } = input
+  unit.add({
+    sql: 'INSERT INTO forms_placements (id, form_id, slot_key, subject_type, subject_id, audience, opens_at, closes_at, response_cap, one_per_person, status, response_count, edit_after_submit, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, \'never\', ?, ?)',
+    params: [input.id, input.formId, input.slot.id, input.slot.subject, input.subjectId, terms.audience, terms.opensAt, terms.closesAt, terms.responseCap, terms.onePerPerson ? 1 : 0, terms.status, input.accountId, input.at],
+  }).expect(1)
+}
+
+/** The limit is held by the statement, so two people attaching at once cannot both take the last place. */
+function holdLimit(unit: UnitView, id: string, slot: FormsSlot, subjectId: string): void {
+  unit.add({
+    sql: 'UPDATE forms_placements SET status = status WHERE id = ? AND (SELECT count(*) FROM forms_placements WHERE slot_key = ? AND subject_type = ? AND subject_id = ? AND status <> \'ended\') <= ?',
+    params: [id, slot.id, slot.subject, subjectId, slot.limit ?? 1],
+  }).expect(1, { code: 'forms.slot.full', reason: 'No more forms can be attached here.', remedy: 'Take one away first.' })
+}
+
+/** What a place is offered on until somebody says otherwise: to people signed in, with no dates and no cap. */
+const TO_BEGIN: Terms = { audience: 'signed_in', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' }
+
+/**
+ * Gives a form being made the place it is for (part 17), in the unit that makes it: the draft holds
+ * the place and answers to nobody until it is published. The caller has asked `mayAttach`.
+ */
+export function holdPlace(unit: UnitView, input: { slot: FormsSlot, subjectId: string, formId: string, actor: Actor, at: number }): string {
+  const id = newId('fpl')
+  insertPlace(unit, { id, slot: input.slot, subjectId: input.subjectId, formId: input.formId, terms: TO_BEGIN, accountId: input.actor.accountId ?? null, at: input.at })
+  holdLimit(unit, id, input.slot, input.subjectId)
+  return id
+}
+
+export interface FormUse { slot: string, label: string, subject: string, name: string | null }
+
+/**
+ * The places forms hold now, by form: each slot's name and, where its source can say, the record's.
+ * A place whose module is switched off is left out. For one form, or for every form.
+ */
+export async function usesOf(formId?: string): Promise<Map<string, FormUse[]>> {
+  const rows = await all<{ formId: string, slotKey: string, subjectId: string }>(
+    `SELECT form_id AS formId, slot_key AS slotKey, subject_id AS subjectId FROM forms_placements
+     WHERE slot_key <> '${LINK_SLOT}' AND subject_id IS NOT NULL AND status <> 'ended' AND (?1 IS NULL OR form_id = ?1) ORDER BY created_at, id`, formId ?? null)
+  const declared = new Map((await slots()).map(s => [s.id, s]))
+  const names = new Map<string, Record<string, string>>()
+  for (const key of new Set(rows.map(r => r.slotKey))) {
+    const source = await sourceOf(declared.get(key)?.source)
+    const ids = [...new Set(rows.filter(r => r.slotKey === key && r.subjectId !== EVERY).map(r => r.subjectId))]
+    names.set(key, source && ids.length ? await source.labels(ids) : {})
+  }
+  const out = new Map<string, FormUse[]>()
+  for (const r of rows) {
+    const slot = declared.get(r.slotKey)
+    if (!slot) continue
+    out.set(r.formId, [...(out.get(r.formId) ?? []), { slot: slot.id, label: slot.label, subject: r.subjectId, name: names.get(r.slotKey)?.[r.subjectId] ?? null }])
+  }
+  return out
 }
 
 /** Takes a form away from a record. Its responses stay, and stay about that record. */
