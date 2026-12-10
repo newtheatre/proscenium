@@ -2,7 +2,7 @@
 // cancelling or giving back, and picking it up again after a reload or a hand-off to another app.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { injectPaymentsTill, type PaymentsTill } from '../../app/composables/usePaymentsTill'
-import { forget, kept, keptSale, plain } from '../../app/composables/usePaymentsTillSale'
+import { forget, kept, keptSale, plain } from '../../app/composables/usePaymentsTillSaleState'
 import { answers, bar, cash, intent, makeTill, mount, openSession, other, programmes, reader, refused, sessionOf, settle, stubTill } from './till-harness'
 
 afterEach(() => {
@@ -263,7 +263,7 @@ describe('picking a sale up again', () => {
     // Live mode draws the panels as tabs, opened at the one asked for.
     expect([till.tabbed.value, till.tab.value, till.tabs.value.map(t => t.value)]).toEqual([true, 'bar', ['gallery', 'bar']])
     for (const said of ['succeeded', 'unknown', 'linked']) {
-      till.sale.reset()
+      till.sale.letGo()
       await till.sale.resume('int_1', said)
     }
     expect(stubs.toasts.map(t => t.title)).toEqual(['payments.screens.session.handoff.succeeded', 'payments.screens.session.handoff.unknown'])
@@ -277,7 +277,7 @@ describe('picking a sale up again', () => {
     await settle()
     expect([till.sale.sale.value?.intentId, till.basket.inputs.gallery, till.basket.shown.value[0]?.note]).toEqual(['int_1', { count: 2 }, { text: 'Checked', icon: 'i-lucide-check' }])
     expect(stubs.toasts.at(-1)?.title).toContain('payments.screens.till.picked-up')
-    till.sale.ended()
+    await till.sale.cancel(false)
     expect(stubs.removed).toEqual(['payments-till-picked-up'])
   })
 
@@ -290,7 +290,7 @@ describe('picking a sale up again', () => {
     expect([till.sale.sale.value, keptSale()]).toEqual([null, null])
     await till.sale.resume('int_1', 'reload')
     expect([till.sale.result.value, till.payment.waiting.value]).toEqual([{ kind: 'waiting' }, true])
-    till.sale.stopPolling()
+    till.sale.letGo()
     await till.sale.resume('int_3', 'reload')
     expect(till.sale.finished.value?.intentId).toBe('int_3')
     await till.sale.resume('int_3', 'reload')
