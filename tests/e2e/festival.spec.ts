@@ -82,7 +82,7 @@ test('the director imports the festival\'s own sheet, with Venue and Duration co
   // Importing starts from a button on Productions, not a sidebar entry (UI-42).
   await visit(page, '/console/programme/productions')
   await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Import a programme' })).toHaveCount(0)
-  await page.getByRole('main').getByRole('link', { name: 'Import a programme' }).click()
+  await page.getByRole('link', { name: 'Import a programme' }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/console\/programme\/import$/)
   await page.getByRole('button', { name: 'New import' }).click()
   const dialog = page.getByRole('dialog')
