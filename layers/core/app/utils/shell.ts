@@ -14,7 +14,7 @@ export const ADMIN_SHELL: InjectionKey<boolean> = Symbol('core:admin-shell')
 export const CONSOLE_SETTINGS: InjectionKey<Ref<{ scope: string, name: string } | undefined>> = Symbol('core:console-settings')
 
 /** Provided by the console: the area the page is a tab of, with its tabs for this viewer (UI-42). */
-export const CONSOLE_AREA: InjectionKey<Ref<{ area: NavArea, tabs: NavItem[], current: string | undefined } | undefined>> = Symbol('core:console-area')
+export const CONSOLE_AREA: InjectionKey<Ref<{ area: NavArea, tabs: NavItem[], current: string | undefined, onTab: boolean } | undefined>> = Symbol('core:console-area')
 
 /**
  * Provided round a screen drawn inside another frame: a tab of a module's page in Admin, or the
