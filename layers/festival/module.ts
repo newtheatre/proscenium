@@ -105,7 +105,7 @@ export default defineModule({
 
   contributes: {
     'core.navigation': [
-      { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
+      { id: 'festival.festivals', menu: 'console', area: 'core.seasons', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 13 },
       { id: 'festival.plans-mine', menu: 'account', group: 'theatre', to: '/account/plan', icon: 'i-lucide-star', ability: 'signed-in', order: 44, count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', menu: 'account', group: 'theatre', to: '/account/works', icon: 'i-lucide-frame', ability: 'signed-in', order: 38, count: 'festival.works-mine', hideEmpty: true },
       { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },

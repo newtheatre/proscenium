@@ -12,6 +12,7 @@ import { checkPracticeCoverage } from './checks/practice.ts'
 import { readFileSync } from 'node:fs'
 import { checkOutsideUnitWrites, checkQuietAbilities } from './checks/audit.ts'
 import { checkDeployButton } from './checks/deploy.ts'
+import { checkCatalogueMarkdown } from './checks/markdown.ts'
 
 let failed = 0
 function report(name: string, problems: string[]) {
@@ -52,6 +53,7 @@ report('Navigation coverage', [...checkNavigation(modules, registry), ...checkAr
 report('The console sidebar lists places, not tables', checkSidebar(modules))
 report('Every live page can be practised', checkPracticeCoverage(modules))
 report('Screens are built from the kit', checkInterface(modules))
+report('Catalogue Markdown is drawn as Markdown', checkCatalogueMarkdown(modules))
 report('Migrations', await checkMigrations(modules, registry))
 report('The deploy button asks for every secret the site needs', checkDeployButton(modules))
 

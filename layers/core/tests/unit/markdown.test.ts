@@ -54,6 +54,31 @@ describe('inline', () => {
   })
 })
 
+describe('code spans (UI-44)', () => {
+  it('shows what is between backticks as written, Markdown and placeholders included', () => {
+    expect(parseInline('Type `{{ theatre }}` or `**bold**` here')).toEqual([
+      text('Type '),
+      { type: 'code', text: '{{ theatre }}' },
+      text(' or '),
+      { type: 'code', text: '**bold**' },
+      text(' here'),
+    ])
+  })
+
+  it('makes no link inside a code span, and leaves a lone backtick as text', () => {
+    expect(parseInline('`https://example.org` and `[a](https://b.example)`')).toEqual([
+      { type: 'code', text: 'https://example.org' },
+      text(' and '),
+      { type: 'code', text: '[a](https://b.example)' },
+    ])
+    expect(parseInline('a ` alone')).toEqual([text('a ` alone')])
+  })
+
+  it('keeps a code span\'s text in the plain text', () => {
+    expect(plainText('Write `::image` on its own line')).toBe('Write ::image on its own line')
+  })
+})
+
 describe('safety', () => {
   it('keeps HTML as text: there is no markup in the tree', () => {
     const tree = parseMarkdown('<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>')

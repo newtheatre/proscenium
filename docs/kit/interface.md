@@ -582,6 +582,13 @@ from the `@nuxt/ui/locale` barrel, which would put all 66 languages back in.
 - `FieldRequirements`: the requirements a person must meet (rule P13 and its kin), a multiple choice
   over `choices`, which the page's own route answers from the kit's `requirements.choices(stored,
   offer)` with the labels of those already stored. Labels may be i18n keys; it translates them.
+- `MarkdownText`: text in the small Markdown of `shared/markdown.ts` (paragraphs, headings, lists,
+  bold, italic, links, code spans), drawn from a parsed tree and never as HTML, so nothing typed
+  becomes markup. `inline` runs it into a line of other text (a field's `#help` slot, a row's
+  description); `link-phones` makes telephone numbers tel: links. A link to another site opens in a
+  new tab. It draws public text fields and, for help text and descriptions only, catalogue strings
+  written in Markdown: `<MarkdownText :text="t('…')" />`. The conformance check refuses a Markdown
+  catalogue string drawn through plain `t()` (UI-44). Show syntax a person types in backticks.
 - `ImageLineDialog`: "Add an image" for a Markdown body that takes image lines (`::image <file id>`).
   It uploads the picture to `file-slot` for `owner` with its description (`useDescribedUpload`), posts
   `{ fileId }` to the module's own `endpoint`, which attaches it and answers `{ line }`, and emits
