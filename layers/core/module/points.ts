@@ -24,6 +24,8 @@ export const points = {
       match: z.string().optional(),
       // A page reached from another page: it keeps its own ability and address, and is not in the menu.
       unlisted: z.boolean().optional(),
+      // Another entry of the same menu that leads to the same work: whoever may open it is not shown this one (UI-45).
+      unlistedFor: z.string().optional(),
       // A tab of a module's page in Admin: the console entries or groups whose settings window shows it.
       settingsIn: z.array(z.string()).min(1).optional(),
       // A console entry drawn as a tab of an area (core.navigation-area) instead of a sidebar entry (UI-42).

@@ -1087,7 +1087,9 @@ so the back button and the page's actions never squeeze it. `PageForm` takes `tr
 that is a page. In a sidebar only one entry is current: the one whose address covers the page most
 closely (`resolveEntry`), so Who holds what is not Accounts as well. An entry marked `unlisted` keeps
 its address and its ability but is not drawn in the menu: its page is reached from another page (Merges,
-from Accounts) and by search, and the menu shows the listed entry above it as current.
+from Accounts) and by search, and the menu shows the listed entry above it as current. An entry
+with `unlistedFor: '<entry id>'` is unlisted only for a viewer who may open that other entry, which leads to
+the same work (Ticket set-up, for someone who may open Productions).
 
 `PageList` reads four optional fields of the data route's answer: `dropped` (its chips go), `ignoredWords` and
 `searchTooShort` ("Words under three letters are not searched"; "Nothing was searched"), and `matched`
