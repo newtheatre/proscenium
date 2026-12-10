@@ -80,8 +80,9 @@ describe('VAT dated into a closed period (ruling R1)', () => {
     expect(await output('2026-12-01', '2026-12-31')).toBe(1000)
   })
 
-  it('still counts by date when the range is not whole periods', async () => {
-    expect(await output('2026-11-20', '2026-11-28')).toBe(1200)
+  it('counts by when it was recorded when the range is not whole periods (FIN-W1)', async () => {
+    expect(await output('2026-11-20', '2026-11-28')).toBe(200)
+    expect(await output('2026-12-06', '2026-12-20')).toBe(1000)
   })
 
   it('under cash accounting counts a payment received in a closed period in the period it was filed in', async () => {
@@ -91,7 +92,8 @@ describe('VAT dated into a closed period (ruling R1)', () => {
       expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor, providerAccountId: bank, receivedOn: '2026-11-29', reference: 'LATE' }, receiver)).status).toBe(200)
     expect(await output('2026-11-01', '2026-11-30')).toBe(0)
     expect(await output('2026-12-01', '2026-12-31')).toBe(1200)
-    expect(await output('2026-11-29', '2026-11-29')).toBe(1200)
+    expect(await output('2026-11-29', '2026-11-29')).toBe(0)
+    expect(await output('2026-12-06', '2026-12-20')).toBe(1200)
     await set('finance.tax.scheme', 'standard')
   })
 })
