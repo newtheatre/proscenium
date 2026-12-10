@@ -2,9 +2,9 @@
      Drag a route by its handle or use its menu to move it. A route taken out is retired, not deleted.
      Nothing is saved until "Save routes", which says how many hold it before and after. -->
 <script setup lang="ts">
-import type { CompetencyView } from '../../../../../composables/useCompetencyRecord'
-import type { RouteOptions } from '../../../../../../server/console-competencies'
-import { newRoute, useRouteEditor, useRouteWords, type RouteDraft } from '../../../../../composables/useRouteEditor'
+import type { CompetencyView } from '../../../../../../composables/useCompetencyRecord'
+import type { RouteOptions } from '../../../../../../../server/console-competencies'
+import { newRoute, useRouteEditor, useRouteWords, type RouteDraft } from '../../../../../../composables/useRouteEditor'
 
 definePageMeta({ layout: 'console' })
 
@@ -12,13 +12,13 @@ const { t } = useT()
 const words = useRouteWords()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const recordPath = computed(() => `/console/training/competencies/${encodeURIComponent(id.value)}`)
+const recordPath = computed(() => `/admin/modules/training/competencies/${encodeURIComponent(id.value)}`)
 const { data, status, error, refresh } = await useAPI<CompetencyView>(() => `/api/training/competencies/${encodeURIComponent(id.value)}`, { key: `training:competency:${id.value}` })
 const { data: options } = await useAPI<RouteOptions>('/api/training/competencies/route-options', { key: 'training:route-options', default: () => ({ courses: [], recognised: [] }) })
 const routes = computed(() => data.value?.routes ?? [])
 const { drafts, refusal, saving, editing, put, move, remove, save } = useRouteEditor(id, routes)
 const trail = computed(() => [
-  { label: t('training.navigation.competencies.label'), to: '/console/training/competencies' },
+  { label: t('training.navigation.competencies.label'), to: '/admin/modules/training/competencies' },
   { label: data.value?.competency.title ?? '', to: recordPath.value },
 ])
 

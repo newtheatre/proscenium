@@ -54,20 +54,20 @@ test.describe('as a competency manager and verifier', () => {
   test.use({ extraHTTPHeaders: as(manager) })
 
   test('makes a competency, gives it a route and makes it active', async ({ page }) => {
-    await visit(page, '/console/training/competencies')
-    await expect(page.getByRole('heading', { name: 'Competencies', level: 1 })).toBeVisible()
+    await visit(page, '/admin/modules/training/competencies')
+    await expect(page.getByRole('heading', { name: 'Competencies', level: 2 })).toBeVisible()
     await noViolations(page)
 
     await page.getByRole('button', { name: 'New competency' }).click()
     await page.getByRole('dialog').getByLabel('Title').fill(competency)
     await noViolations(page)
     await page.getByRole('button', { name: 'Create competency' }).click()
-    await expect(page.getByRole('heading', { name: competency, level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: competency, level: 2 })).toBeVisible()
     await expect(page.getByText('No routes yet')).toBeVisible()
     await noViolations(page)
 
     await page.getByRole('button', { name: 'Edit routes' }).click()
-    await expect(page.getByRole('heading', { name: 'Routes', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Routes', level: 2 })).toBeVisible()
     await page.getByRole('button', { name: 'Add a route' }).click()
     const dialog = page.getByRole('dialog', { name: 'New route' })
     await dialog.getByLabel('Name').fill('Our course')
@@ -80,7 +80,7 @@ test.describe('as a competency manager and verifier', () => {
     await expect(page.getByRole('main').getByText(course, { exact: true })).toBeVisible()
     await noViolations(page)
     await page.getByRole('button', { name: 'Save routes' }).click()
-    await expect(page.getByRole('heading', { name: competency, level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: competency, level: 2 })).toBeVisible()
     await expect(page.getByText('1. Our course')).toBeVisible()
 
     await page.getByRole('button', { name: `More actions for ${competency}` }).click()

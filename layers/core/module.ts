@@ -90,7 +90,7 @@ export default defineModule({
       { id: 'core.seasons', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/seasons', icon: 'i-lucide-calendar-range', ability: 'core.production.view', order: 11 },
       { id: 'core.calendar', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/calendar', icon: 'i-lucide-calendar-days', ability: 'core.production.view', order: 15 },
       { id: 'core.collections', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/collections', icon: 'i-lucide-library', ability: 'core.production.view', order: 12 },
-      { id: 'core.programme-import', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/import', icon: 'i-lucide-file-up', ability: 'core.programme.import', order: 60 },
+      { id: 'core.programme-import', menu: 'console', area: 'core.productions', group: 'programme', section: 'everyday', to: '/console/programme/import', icon: 'i-lucide-file-up', ability: 'core.programme.import', order: 60 },
       { id: 'core.run-presets', menu: 'admin', group: 'modules', to: '/admin/modules/core/run-presets', icon: 'i-lucide-calendar-clock', ability: 'core.programme.configure', order: 25, settingsIn: ['core.productions'] },
       { id: 'core.modules', menu: 'admin', group: 'modules', to: '/admin/modules', icon: 'i-lucide-blocks', ability: ['core.modules.manage', 'core.health.view'], order: 10 },
       { id: 'core.vocabularies', menu: 'admin', group: 'theatre', to: '/admin/vocabularies', icon: 'i-lucide-list-tree', ability: 'core.vocabulary.manage', order: 40 },
@@ -98,7 +98,7 @@ export default defineModule({
       { id: 'core.roles', menu: 'admin', group: 'access', to: '/admin/roles', match: '/admin/roles', icon: 'i-lucide-shield-user', ability: 'core.role.read', order: 10 },
       { id: 'core.settings-history', menu: 'admin', group: 'upkeep', to: '/admin/settings-history', icon: 'i-lucide-history', ability: 'core.audit.view', order: 80 },
       // C-31: in the console's Communications group, which core declares, so it is there while Communications is off.
-      { id: 'core.messages', menu: 'console', group: 'communications', section: 'setup', to: '/console/communications/messages', match: '/console/communications/messages', icon: 'i-lucide-text-cursor-input', ability: 'core.template.edit', order: 60 },
+      { id: 'core.messages', menu: 'admin', group: 'modules', settingsIn: ['communications'], to: '/admin/modules/core/messages', match: '/admin/modules/core/messages', icon: 'i-lucide-text-cursor-input', ability: 'core.template.edit', order: 60 },
       { id: 'core.webhooks', menu: 'admin', group: 'connections', to: '/admin/webhooks', match: '/admin/webhooks', icon: 'i-lucide-webhook', ability: 'core.webhook.manage', order: 20 },
     ],
     // The console's fixed groups, with their icons; their order is fixed in shared/navigation.ts.

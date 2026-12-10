@@ -28,6 +28,8 @@ export default defineNuxtConfig({
     // a week rather than asking again on every page (they were max-age=0).
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=86400' } }, // not-policy: how long a browser keeps a font file
     // Set-up screens are tabs of the module's page in Admin; console staff are sent on to the console's settings window.
+    '/console/communications/messages': { redirect: { to: '/admin/modules/core/messages', statusCode: 301 } },
+    '/console/communications/messages/**': { redirect: { to: '/admin/modules/core/messages/**', statusCode: 301 } },
     '/console/programme/closures': { redirect: { to: '/admin/modules/core/closures', statusCode: 301 } },
     // Seasons came back to the console as a list of their own (Matt, 1 December 2026).
     '/admin/modules/core/seasons': { redirect: { to: '/console/programme/seasons', statusCode: 301 } },

@@ -1,7 +1,7 @@
 <!-- K8 A competency (training-records part 5; TR-35): how many routes and holders above its routes as
      cards, each saying what it needs. "Edit routes" opens the editor; history is the record's own. -->
 <script setup lang="ts">
-import type { CompetencyView } from '../../../../../composables/useCompetencyRecord'
+import type { CompetencyView } from '../../../../../../composables/useCompetencyRecord'
 
 definePageMeta({ layout: 'console' })
 
@@ -11,7 +11,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<CompetencyView>(() => `/api/training/competencies/${encodeURIComponent(id.value)}`, { key: `training:competency:${id.value}` })
 const { refusal, editing, primary, onPrimary, actions, summary, recordStatus } = useCompetencyRecord(id, data, refresh)
-const trail = computed(() => [{ label: t('training.navigation.competencies.label'), to: '/console/training/competencies' }])
+const trail = computed(() => [{ label: t('training.navigation.competencies.label'), to: '/admin/modules/training/competencies' }])
 const tabs = computed(() => [{ id: 'routes', label: t('training.competency-record.tab.routes') }])
 const itemsOf = (r: CompetencyView['routes'][number]) => r.items.map(i => ({ label: i.kind === 'course' ? i.courseTitle : i.label ?? i.requirementRef }))
 </script>
