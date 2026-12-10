@@ -156,7 +156,7 @@ export default defineModule({
     }],
     // The application form a scheme asks applicants to answer (MEM-03, MEM-12); a decision stage on it is approval (AP1).
     'forms.slot': [
-      { id: 'membership.application', subject: 'membership.scheme', attach: 'membership.scheme.manage', label: 'membership.forms.application.label', limit: 1, to: '/admin/modules/membership/schemes/{subject}' },
+      { id: 'membership.application', subject: 'membership.scheme', attach: 'membership.scheme.manage', label: 'membership.forms.application.label', limit: 1, named: true, to: '/admin/modules/membership/schemes/{subject}' },
       // MEM-34: what a theatre keeps about its members, such as course and year, for every membership.
       { id: 'membership.member-fields', subject: 'membership.membership', attach: 'membership.scheme.manage', edit: 'membership.membership.fields', mode: 'record' as const, label: 'membership.forms.member-fields.label', limit: 1, to: '/admin/modules/membership/schemes' },
     ],

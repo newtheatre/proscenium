@@ -3,10 +3,11 @@
      where the responses are, and lets somebody who may attach a published form or take one away, or
      start a new one, from a template that suits the slot when a module ships one. A new form, a draft
      and a set of fields open in the builder's layer over the host's page, which is just as it was
-     when the layer closes; the list is read again then, and focus returns to the form's row.
+     when the layer closes; the list is read again then, and focus returns to the form's row. A
+     published form's responses open in a layer of their own, this place's first.
      The props are part of forms' interface to other modules. -->
 <script setup lang="ts">
-interface Attached { published: boolean, anonymous: boolean, id: string, formId: string, title: string, address: string, responseCount: number, status: 'active' | 'paused', opensAt: number | null, closesAt: number | null, formStatus: string }
+interface Attached { canRead: boolean, published: boolean, anonymous: boolean, id: string, formId: string, title: string, address: string, responseCount: number, status: 'active' | 'paused', opensAt: number | null, closesAt: number | null, formStatus: string }
 interface There { slot: { id: string, label: string, limit: number, mode: 'submission' | 'record' }, attached: Attached[], forms: { id: string, title: string, anonymous: boolean }[] }
 
 const props = defineProps<{
@@ -102,6 +103,16 @@ async function detach(form: Attached) {
     refusal.value = toRefusal(e)
   }
 }
+// A published form's responses, read in a layer over this page; closing it puts focus back on what opened it.
+const reading = ref<{ formId: string, title: string, place: string }>()
+const readingOpen = ref(false)
+function read(form: Attached) {
+  reading.value = { formId: form.formId, title: form.title, place: form.id }
+  readingOpen.value = true
+}
+function readBack() {
+  root.value?.querySelector<HTMLElement>(`[data-form-responses="${reading.value?.formId}"]`)?.focus()
+}
 const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !== 'live' ? 'paused' : formsTermsState(form, Date.now())
 </script>
 
@@ -136,13 +147,19 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
             :label="t(`forms.screens.slot.state.${state(form)}`)"
           />
           <UButton
-            v-if="!fields && form.published"
-            color="neutral"
+            v-if="!fields && form.published && form.canRead"
             variant="link"
             size="sm"
-            :to="`/console/forms/${form.formId}/responses`"
+            icon="i-lucide-table-2"
+            :data-form-responses="form.formId"
             :label="t('forms.screens.link.responses', { count: form.responseCount })"
+            :aria-label="t('forms.screens.slot.responses-n', { count: form.responseCount, name: form.title })"
+            @click="read(form)"
           />
+          <span
+            v-else-if="!fields && form.published"
+            class="text-sm text-muted"
+          >{{ t('forms.screens.link.responses', { count: form.responseCount }) }}</span>
           <div
             class="flex gap-2"
             :data-form-actions="form.formId"
@@ -250,6 +267,14 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
       :title="building.title"
       @changed="refresh()"
       @closed="back"
+    />
+    <LazyFormsResponsesLayer
+      v-if="reading"
+      v-model:open="readingOpen"
+      :form-id="reading.formId"
+      :title="reading.title"
+      :place="reading.place"
+      @closed="readBack"
     />
     <FormsLinkDialog
       v-if="editing"

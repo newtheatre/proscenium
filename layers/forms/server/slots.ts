@@ -4,6 +4,7 @@
 // own link, with its own dates, cap and count, and each response keeps the record it is about.
 import { getQuery, type H3Event } from 'h3'
 import { all, first, newId, refuse, requireAbility, siteUrl, usePoint, type Actor, type UnitView } from '#kit'
+import type { RecordResolver } from '#modules/core'
 import type { FormRow } from './forms'
 import { LINK_SLOT } from './db/schema'
 import { PLACE, getLink, shut, type LinkRow, type StoredPlace } from './response-rows'
@@ -23,6 +24,11 @@ export interface FormsSlot {
   limit?: number
   /** A forms.source that names the subject's records, so a response can say what it is about. */
   source?: string
+  /**
+   * With no source, the record is named by its title as the subject type's core.record-resolver gives
+   * it. Only for a title that anybody the form is offered to may read: the answering page shows it.
+   */
+  named?: boolean
   /**
    * The host lists its own responses once an outcome action has made a record from one (a proposal's
    * entry, say), so My forms leaves those out and the person finds them in one place.
@@ -167,11 +173,27 @@ export function holdPlace(unit: UnitView, input: { slot: FormsSlot, subjectId: s
   return id
 }
 
+/**
+ * The names of a slot's records by id: from its source, or with `named` from the titles its record
+ * type resolves to. An id neither knows is left out.
+ */
+export async function namesIn(slot: Pick<FormsSlot, 'source' | 'named' | 'subject'>, ids: string[]): Promise<Record<string, string>> {
+  const wanted = ids.filter(id => id !== EVERY)
+  if (!wanted.length) return {}
+  const source = await sourceOf(slot.source)
+  if (source) return source.labels(wanted)
+  if (!slot.named) return {}
+  const resolver = (await usePoint<RecordResolver>('core.record-resolver')).find(r => r.id === slot.subject)?.value
+  if (!resolver) return {}
+  const found = await Promise.all([...new Set(wanted)].map(async id => [id, (await resolver.resolve(id))?.title] as const))
+  return Object.fromEntries(found.filter((f): f is readonly [string, string] => !!f[1]))
+}
+
 /** A place a form holds: `module` declares the slot (its area in the Forms list), `to` is the host's page for the record. */
 export interface FormUse { slot: string, label: string, subject: string, name: string | null, module: string, to: string | null }
 
 /**
- * The places forms hold now, by form: each slot's name and, where its source can say, the record's,
+ * The places forms hold now, by form: each slot's name and, where the slot can name it, the record's,
  * with the module that declares the slot and the page for the record. A place whose module is
  * switched off is left out. For one form, or for every form.
  */
@@ -182,9 +204,8 @@ export async function usesOf(formId?: string): Promise<Map<string, FormUse[]>> {
   const declared = new Map((await usePoint<FormsSlot>('forms.slot')).map(c => [c.value.id, { ...c.value, module: c.module }]))
   const names = new Map<string, Record<string, string>>()
   for (const key of new Set(rows.map(r => r.slotKey))) {
-    const source = await sourceOf(declared.get(key)?.source)
-    const ids = [...new Set(rows.filter(r => r.slotKey === key && r.subjectId !== EVERY).map(r => r.subjectId))]
-    names.set(key, source && ids.length ? await source.labels(ids) : {})
+    const slot = declared.get(key)
+    names.set(key, slot ? await namesIn(slot, [...new Set(rows.filter(r => r.slotKey === key).map(r => r.subjectId))]) : {})
   }
   const out = new Map<string, FormUse[]>()
   for (const r of rows) {
@@ -203,14 +224,27 @@ export function detach(unit: UnitView, input: { slot: FormsSlot, subjectId: stri
   unit.audit({ action: 'update', record: ['forms.form', input.formId], detail: { slot: input.slot.id, ...about(input.subjectId), attached: 'ended' } })
 }
 
-/** What a response is about, in words: the slot's name and, where its source can say, the record's. */
+/** What a response is about, in words: the slot's name and, where the slot can name it, the record's. */
 export async function aboutOf(response: { placementId: string, subjectType: string | null, subjectId: string | null }): Promise<{ slot: string, label: string, name: string | null } | null> {
   if (!response.subjectId) return null
   const place = await first<{ slotKey: string }>('SELECT slot_key AS slotKey FROM forms_placements WHERE id = ?', response.placementId)
   const slot = await slotOf(place?.slotKey)
   if (!slot) return null
-  const source = await sourceOf(slot.source)
-  return { slot: slot.id, label: slot.label, name: source ? (await source.labels([response.subjectId]))[response.subjectId] ?? null : null }
+  return { slot: slot.id, label: slot.label, name: (await namesIn(slot, [response.subjectId]))[response.subjectId] ?? null }
+}
+
+export interface PlaceRead { id: string, slot: string, label: string, subject: string, name: string | null }
+
+/**
+ * One of a form's places on a record, for reading the responses sent there: taken away or not, so
+ * long as its module is on. Anything else, the form's own link included, is refused.
+ */
+export async function requirePlace(formId: string, placeId: string): Promise<PlaceRead> {
+  const place = await first<{ slotKey: string, subjectType: string, subjectId: string }>(
+    `SELECT slot_key AS slotKey, subject_type AS subjectType, subject_id AS subjectId FROM forms_placements WHERE id = ? AND form_id = ? AND slot_key <> '${LINK_SLOT}' AND subject_id IS NOT NULL`, placeId, formId)
+  const about = place && await aboutOf({ placementId: placeId, ...place })
+  if (!place || !about) return refuse('forms.place.not-found', 'This form is not used there.', { status: 404 }) // not-policy: HTTP status
+  return { id: placeId, slot: about.slot, label: about.label, subject: place.subjectId, name: about.name }
 }
 
 export interface OpenHere { subjectId: string, name: string | null, formId: string, title: string, address: string, closesAt: number | null }
@@ -228,8 +262,7 @@ export async function openIn(slot: FormsSlot, actor: Actor, at: number, subjectI
      FROM forms_placements p JOIN forms_forms f ON f.id = p.form_id
      WHERE p.slot_key = ?1 AND p.status = 'active' AND f.status = 'live' AND f.live_version_id IS NOT NULL AND (?2 IS NULL OR p.subject_id = ?2)
      ORDER BY p.created_at, p.id LIMIT ${MOST_OPEN}`, slot.id, subjectId ?? null)
-  const source = await sourceOf(slot.source)
-  const names = source && rows.length ? await source.labels([...new Set(rows.map(r => r.subjectId).filter((id): id is string => !!id))]) : {}
+  const names = await namesIn(slot, [...new Set(rows.map(r => r.subjectId).filter((id): id is string => !!id))])
   const out: OpenHere[] = []
   for (const r of rows) {
     const link = { ...r, onePerPerson: !!r.onePerPerson }

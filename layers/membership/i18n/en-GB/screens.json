@@ -314,6 +314,7 @@
   "membership.screens.applications.empty.description": "Applications that need a check or a decision from the theatre are listed here.",
   "membership.screens.applications.back": "Back to members",
   "membership.screens.applications.read": "Read and decide",
+  "membership.screens.applications.read-n": "Read and decide {name}'s application",
   "membership.screens.applications.reasons.approval": "Waiting for approval",
   "membership.screens.applications.no-name": "No name given",
   "membership.screens.applications.applied": "Applied {date}",

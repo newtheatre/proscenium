@@ -404,6 +404,8 @@ export interface ResponseFilter {
   stage?: string
   /** The account reading: responses they have a conflict of interest on are left out (FB-406). */
   reader?: string
+  /** One place the form is used: only the responses sent there (part 17). */
+  place?: string
 }
 export interface ListedResponse { id: string, calculated: string | null, reference: string, versionId: string, stageKey: string | null, stageKind: string | null, versionNumber: number, personId: string | null, personName: string | null, respondentEmail: string | null, submittedAt: number }
 
@@ -422,6 +424,10 @@ function where(formId: string, filter: ResponseFilter): { sql: string, params: u
     parts.push('r.stage_key = ?')
     params.push(filter.stage)
   }
+  if (filter.place !== undefined) {
+    parts.push('r.placement_id = ?')
+    params.push(filter.place)
+  }
   if (filter.reader !== undefined) {
     parts.push('NOT EXISTS (SELECT 1 FROM forms_review_assignments c JOIN core_accounts me ON me.id = ? WHERE c.response_id = r.id AND c.status = \'conflicted\' AND (c.reviewer_id = me.id OR c.reviewer_id = me.merged_into_id OR c.reviewer_id IN (SELECT id FROM core_accounts WHERE merged_into_id = COALESCE(me.merged_into_id, me.id))))')
     params.push(filter.reader)
@@ -432,6 +438,12 @@ function where(formId: string, filter: ResponseFilter): { sql: string, params: u
     params.push(filter.questionId, filter.value, filter.value, filter.value)
   }
   return { sql: parts.join(' AND '), params }
+}
+
+/** How many sent responses this reader may see came from anywhere but this place. */
+export async function countElsewhere(formId: string, place: string, reader: string | undefined): Promise<number> {
+  const w = where(formId, { reader })
+  return (await first<{ n: number }>(`SELECT COUNT(*) AS n FROM forms_responses r WHERE ${w.sql} AND r.placement_id <> ?`, ...w.params, place))!.n
 }
 
 /** Sent responses, newest first, with how many there are in all under the same filter. */

@@ -121,7 +121,7 @@ export default defineModule({
     // E6: an erased applicant's candidates leave the board in the erasure.
     'core.erasure-handler': [{ id: 'programme-planning.applicants', file: 'applicants' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
-    'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1, listedByHost: true, to: '/console/programme/{subject}/call' }],
+    'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1, listedByHost: true, named: true, to: '/console/programme/{subject}/call' }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
     // PP-17: a call can ask which offered slots a proposer would like.
