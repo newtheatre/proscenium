@@ -269,7 +269,7 @@ export const invoices = defineTable('invoicing_invoices', {
     check('invoicing_invoices_reference', sql`length(${t.reference}) <= 60`),
     check('invoicing_invoices_notes', sql`length(${t.notes}) <= 1000 AND length(${t.internalNote}) <= 1000`),
     check('invoicing_invoices_returned', sql`length(${t.returnedNote}) <= 500`),
-    check('invoicing_invoices_amounts', sql`${t.netMinor} >= 0 AND ${t.taxMinor} >= 0 AND ${t.totalMinor} = ${t.netMinor} + ${t.taxMinor}`),
+    check('invoicing_invoices_amounts', sql`${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.netMinor} + ${t.taxMinor}`),
     check('invoicing_invoices_allocated', sql`${t.allocatedMinor} BETWEEN 0 AND ${t.totalMinor}`),
     check('invoicing_invoices_source_set', sql`(${t.sourceModule} IS NULL) = (${t.sourceId} IS NULL) AND (${t.sourceType} IS NULL) = (${t.sourceId} IS NULL)`),
   ],
