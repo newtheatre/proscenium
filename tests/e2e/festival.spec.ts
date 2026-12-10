@@ -79,7 +79,11 @@ test('the director imports the festival\'s own sheet, with Venue and Duration co
     `F1,Brass Band ${RUN},Play,${main},${dayAfter},18:30,45,A brass band.`,
     `F2,Short Play ${RUN},Play,${studio},${dayAfter},19:00,30,A short play.`,
     `F3,Late Set ${RUN},Play,${main},${dayAfter},20:00,20,A late set.`].join('\n')
-  await visit(page, '/console/programme/import')
+  // Importing starts from a button on Productions, not a sidebar entry (UI-42).
+  await visit(page, '/console/programme/productions')
+  await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Import a programme' })).toHaveCount(0)
+  await page.getByRole('main').getByRole('link', { name: 'Import a programme' }).click()
+  await expect(page).toHaveURL(/\/console\/programme\/import$/)
   await page.getByRole('button', { name: 'New import' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'festival.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) })
