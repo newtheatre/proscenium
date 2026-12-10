@@ -11,22 +11,16 @@ export interface SharedSale { rev: number, by: string, inputs: Record<string, un
 interface TillLink { grant: string, name: string, expiresAt: number }
 export interface TillLinkOptions { sale: TillSale, basket: TillBasket, split: TillSplit }
 
-const SOLO_KEY = 'payments.till.solo'
+/** A device the seller disconnected, which stays its own till until linked again. */
+const keptSolo = () => deviceKept('payments.till.solo', { text: true })
 // Someone else's till, joined with the code their device showed (server/till-link): this device shares
 // their sale in place of its own account's, until it leaves or the pass runs out.
-const LINK_KEY = 'payments.till.link'
+const keptLink = () => deviceKept<TillLink>('payments.till.link')
 const SHARE_AFTER = 150 // not-policy: a pause so one press is one message
 const NOT_IN_SYNC_AFTER = 4000 // not-policy: a dropped socket is usually back sooner than this
 /** What a sale holds, without who said it or when: two devices with the same have nothing to pass on. */
 const contentOf = (s: SharedSale) => JSON.stringify([s.inputs, s.pricing, s.sale?.intentId ?? null, s.sale?.splitting ?? false])
 const holds = (s: SharedSale) => Object.keys(s.inputs).length > 0 || !!s.sale
-function store(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, value)
-  }
-  catch { /* storage refused: it lasts until the page is closed */ }
-}
 
 /** The room this device's till is in: its own account's, or the one it joined, and who else is there. */
 function useTillRoom(o: TillLinkOptions, heard: (theirs: SharedSale | null, meta: { from: string | null, kept: boolean }) => void) {
@@ -36,12 +30,9 @@ function useTillRoom(o: TillLinkOptions, heard: (theirs: SharedSale | null, meta
   const grant = computed(() => joined.value?.grant ?? null)
   // Before the socket is opened, so a joined device goes straight to the till it joined.
   onMounted(() => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(LINK_KEY) ?? 'null') as TillLink | null
-      if (kept && kept.expiresAt > Date.now()) joined.value = kept
-      else if (kept) localStorage.removeItem(LINK_KEY)
-    }
-    catch { /* nothing kept */ }
+    const kept = keptLink().read()
+    if (kept && kept.expiresAt > Date.now()) joined.value = kept
+    else if (kept) keptLink().keep(null)
   })
   const link = useRealtime('device.payments.till', (data, meta) => heard(data as SharedSale | null, meta), { grant })
   // The till it joined is another person's session, whose news comes in their room.
@@ -196,7 +187,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
   function disconnect() {
     solo.value = true
     s.clash.value = null
-    store(SOLO_KEY, '1')
+    keptSolo().keep('1')
     if (!linkedBefore()) return
     if (sale.value && !saleBy.value) return
     o.sale.letGo()
@@ -204,13 +195,12 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
   }
   function linkAgain() {
     solo.value = false
-    store(SOLO_KEY, null)
+    keptSolo().keep(null)
     s.sync.lastShared = ''
     link.ask()
   }
   onMounted(() => {
-    try { solo.value = localStorage.getItem(SOLO_KEY) === '1' }
-    catch { /* storage refused: linked, as a new device is */ }
+    solo.value = keptSolo().read() === '1'
   })
   /** The sale is now another room's: what this device holds waits for what that room keeps. */
   function changedRoom() {
@@ -225,11 +215,8 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
       changedRoom()
       joined.value = now
       solo.value = false
-      try {
-        localStorage.setItem(LINK_KEY, JSON.stringify(now))
-        localStorage.removeItem(SOLO_KEY)
-      }
-      catch { /* storage refused: the link lasts until the page is closed */ }
+      keptLink().keep(now)
+      keptSolo().keep(null)
       toast.add({ id: TILL_TOAST, title: t('payments.screens.till.linked.joined', { name: now.name }), color: 'success' })
       return null
     }
@@ -246,7 +233,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
     }
     changedRoom()
     joined.value = null
-    store(LINK_KEY, null)
+    keptLink().keep(null)
   }
   // The pass ran out, or was refused: the device is its own account's till again.
   watch(link.refused, (no) => {
@@ -289,7 +276,7 @@ function useTillAdrift(room: TillRoom) {
   function carryOn() {
     solo.value = true
     wasLinked.value = false
-    store(SOLO_KEY, '1')
+    keptSolo().keep('1')
   }
   return { adrift, carryOn }
 }

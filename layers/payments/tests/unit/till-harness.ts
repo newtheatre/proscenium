@@ -2,6 +2,7 @@
 // tier: the API answers from a table, and lifecycle hooks, toasts and realtime rooms are recorded.
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { vi } from 'vitest'
+import { deviceKept } from '../../../core/app/utils/device-kept'
 import type { YourSession } from '../../shared/sessions'
 import type { Offer, Totals } from '../../shared/till'
 import { usePaymentsTill, type PaymentsTill } from '../../app/composables/usePaymentsTill'
@@ -51,6 +52,7 @@ export function stubTill(answers: Record<string, Answer> = {}, query: Record<str
   vi.stubGlobal('useConfirm', () => ({ confirm: async () => !!confirmations.answer, confirmTicked: async () => confirmations.answer }))
   vi.stubGlobal('useRoute', () => ({ path: '/live/till', query }))
   vi.stubGlobal('useRouter', () => ({ replace: (to: { query: Record<string, unknown> }) => replaced.push(to.query) }))
+  vi.stubGlobal('deviceKept', deviceKept)
   vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v), removeItem: (k: string) => void stored.delete(k) })
   vi.stubGlobal('useRealtime', (channel: string, on: Room['on'], options: { grant?: { value: string | null } } = {}) => {
     const room: Room = { channel, on, grant: options.grant, sent: [], asked: 0, connected: ref(true), refused: ref(false), devices: ref([{ id: 'here', name: 'Laptop', accountId: 'a' }]) }

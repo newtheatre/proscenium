@@ -33,20 +33,14 @@ const { money } = await useMoney()
 const { toRefusal } = useRefusal()
 const { time } = useDates()
 
-const DEVICE_OUTLET = 'bar.till.outlet'
+const keptOutlet = deviceKept('bar.till.outlet', { text: true })
 const { data: places } = await useAPI<{ outlets: Outlet[] }>('/api/bar/till/outlets', { key: 'bar:till-outlets' })
 const { data: discountReasons } = await useAPI<Terms>('/api/core/vocabularies/bar.discount-reason/terms', { key: 'bar:discount-reasons', default: () => ({ terms: [] }) })
 const { data: reasons } = await useAPI<Terms>('/api/core/vocabularies/bar.refusal-reason/terms', { key: 'bar:refusal-reasons', default: () => ({ terms: [] }) })
 const reasonItems = computed(() => (reasons.value?.terms ?? []).map(r => ({ value: r.id, label: r.label })))
 const outletId = ref<string | undefined>(undefined)
 onMounted(() => {
-  let kept: string | null = null
-  try {
-    kept = localStorage.getItem(DEVICE_OUTLET)
-  }
-  catch {
-    // Storage blocked: the first outlet is chosen.
-  }
+  const kept = keptOutlet.read()
   const list = places.value?.outlets ?? []
   outletId.value = list.find(o => o.id === kept)?.id ?? list[0]?.id
 })
@@ -87,12 +81,7 @@ const mayDiscount = computed(() => !!menu.value?.discount?.allowed && menu.value
 
 watch(outletId, async (id) => {
   if (!id) return
-  try {
-    localStorage.setItem(DEVICE_OUTLET, id)
-  }
-  catch {
-    // Storage blocked: the outlet is asked for again next time.
-  }
+  keptOutlet.keep(id)
   refusal.value = null
   try {
     menu.value = await $api<Menu>('/api/bar/till/menu', { query: { outlet: id } })

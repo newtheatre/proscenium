@@ -3,6 +3,7 @@
 import type { Ref } from 'vue'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import type { YourSession } from '../../shared/sessions'
+import { tillPlace } from '../utils/till-place'
 
 export type TillRefusal = ReturnType<typeof toRefusal>
 export interface TillFilled { basket: string, input: unknown }
@@ -18,13 +19,7 @@ export interface TillSessionOptions {
 }
 
 const SESSION_REFRESH = 15_000 // not-policy: how often the till asks after the shared session without news
-// The place this device last sold at, where its next session opens.
-const SPACE_KEY = 'payments.till.space'
-
-function deviceSpace(): string | null {
-  try { return localStorage.getItem(SPACE_KEY) || null }
-  catch { return null }
-}
+const deviceSpace = () => tillPlace().read()
 
 export function usePaymentsTillSession(o: TillSessionOptions) {
   const { $api } = useNuxtApp()
@@ -51,8 +46,7 @@ export function usePaymentsTillSession(o: TillSessionOptions) {
     else nextPlace.value = deviceSpace() ?? o.session.value?.defaultSpaceId ?? null
   })
   function remember(spaceId: string | null) {
-    try { localStorage.setItem(SPACE_KEY, spaceId ?? '') }
-    catch { /* storage refused: the next session opens at the default */ }
+    tillPlace().keep(spaceId)
     nextPlace.value = spaceId
   }
   // Moved on another of the seller's devices: this one follows, so a session reopened here opens there too.

@@ -63,25 +63,21 @@ export interface TillSaleOptions {
 
 // What a payment being taken is for, kept on this device so a reload (or a tablet that went to sleep)
 // picks it up as it was: the receipt's lines, what was in the panels, and whether it is split.
-export const SALE_KEY = 'payments.till.sale'
+const SALE_KEY = 'payments.till.sale'
 export interface Kept { intentId: string, inputs: Record<string, unknown>, held: ReceiptGroup[], splitting: boolean }
-const readKept = () => JSON.parse(localStorage.getItem(SALE_KEY) ?? 'null') as Kept | null
+const here = () => deviceKept<Kept>(SALE_KEY)
 export function kept(intentId: string): Kept | null {
-  try {
-    const found = readKept()
-    return found?.intentId === intentId ? found : null
-  }
-  catch { return null }
+  const found = here().read()
+  return found?.intentId === intentId ? found : null
 }
 /** The sale this device is taking: its id, null for none, or undefined where storage cannot say. */
 export function keptSale(): string | null | undefined {
-  try { return readKept()?.intentId ?? null }
-  catch { return undefined }
+  const found = here().look()
+  return found === undefined ? undefined : found?.intentId ?? null
 }
-export function forget() {
-  try { localStorage.removeItem(SALE_KEY) }
-  catch { /* nothing kept */ }
-}
+/** Without it, a reload shows the payment without its lines. */
+export const keepSale = (sale: Kept) => here().keep(sale)
+export const forget = () => here().keep(null)
 /** A plain copy of the receipt's lines, without the steppers. */
 export const plain = (list: ReceiptGroup[]): ReceiptGroup[] => list.map(g => ({ ...g, note: g.note ? { text: g.note.text, icon: g.note.icon } : null, lines: g.lines.map(l => ({ key: l.key, label: l.label, detail: l.detail, quantity: l.quantity, amountMinor: l.amountMinor })) }))
 /** How a sale ends, for the steps that end one. */

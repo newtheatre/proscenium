@@ -345,6 +345,12 @@ keeps all of these.
   filter, is announced with `useAnnouncer()`.
 - **Plain functions** live in `app/utils/` (`translate`, `toRefusal`, `callIdentity`, `isCurrent`) and
   are auto-imported; `app/composables/` holds only `use…` composables.
+- **A value kept on the device** goes through `deviceKept<T>(key, { tab?, text? })`
+  (`app/utils/device-kept.ts`), which answers `read()`, `look()` and `keep(value | null)`. A browser
+  that refuses storage, or holds something unreadable, never throws: the value is simply not kept, and
+  `look()` says `undefined` for a caller that must not take that as nothing. `tab` keeps it for the tab
+  only. The till's place, kept sale, link and outlet, and the bar's basket, use it; reach for it
+  before `localStorage` in a new screen.
 
 ## Finding things: the command palette and settings search
 
