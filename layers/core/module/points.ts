@@ -147,6 +147,8 @@ export const points = {
       component: z.string(),
       order: z.number().int(),
       count: z.string().optional(),
+      // Drawn as a section of the owner's tab of this id rather than as a tab of its own (UI-46).
+      within: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
     }).strict(),
   }),
   // One fact another module adds to a record's summary strip, after the owner's own. Read-only: the

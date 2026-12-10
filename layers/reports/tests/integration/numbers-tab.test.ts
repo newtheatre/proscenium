@@ -39,6 +39,10 @@ describe('the Numbers tab (REP-18)', () => {
     expect(await tabs(`&id=${mine.productionId}`)).toContain('reports.production')
     expect(await tabs(`&id=${theirs.productionId}`)).not.toContain('reports.production')
   })
+  it('is drawn as a section of the production\'s Money tab (UI-46)', async () => {
+    const { body } = await get(`/api/core/record-tabs?record=core.production&id=${mine.productionId}`)
+    expect(body.tabs.find((t: { id: string }) => t.id === 'reports.production')).toMatchObject({ within: 'money' })
+  })
   it('shows on every production to someone who may read reports everywhere, and with no production named to nobody', async () => {
     const everywhere = person(['reports.report.view', 'box-office.report.view'])
     expect(await tabs(`&id=${theirs.productionId}`, everywhere)).toContain('reports.production')

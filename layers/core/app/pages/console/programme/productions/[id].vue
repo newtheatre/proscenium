@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One production (C-02, C-03, C-09, C-23, C-24) as a record page (UI-12): tabs for its overview,
-// details, dates, credits, media and guidance (age, effects, content warnings), a facts strip, and a side panel that stays beside
+// details, dates, credits, media and guidance (age, effects, content warnings), with other modules'
+// Tickets under Dates and their money and paperwork grouped (UI-46), a facts strip, and a side panel that stays beside
 // every tab with the poster, managed in place, and what publishing still needs. Publishing asks
 // first, showing where it will appear, or what is still to do; once published the side panel says so.
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -183,7 +184,14 @@ const summary = computed(() => {
     { label: t('core.production.facts.performances'), value: cancelled ? t('core.production.facts.with-cancelled', { running: running.value.length, cancelled }) : String(running.value.length) },
   ]
 })
-const tabs = computed(() => (['overview', 'details', 'dates', 'credits', 'media', 'advisories'] as const).map(id => ({ id, label: t(`core.production.tabs.${id}`) })))
+// Money and Paperwork hold only other modules' sections, and go when none is open to the viewer (UI-46).
+const TABS = ['overview', 'details', 'dates', 'credits', 'money', 'paperwork', 'media', 'advisories'] as const
+const tabs = computed(() => TABS.map(id => ({
+  id,
+  label: t(`core.production.tabs.${id}`),
+  sectionsOnly: id === 'money' || id === 'paperwork',
+  labelWithSections: id === 'dates' ? t('core.production.tabs.dates-and-tickets') : undefined,
+})))
 const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, { replace: true })
 </script>
 

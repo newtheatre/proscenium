@@ -2,15 +2,17 @@
      heading, the content, and an optional footer for the section's own buttons. Every page divides
      itself with this, so headings are one size and one level everywhere. Content that renders nothing
      (a list behind a v-if) leaves no empty band between the heading and the footer, and a list that is
-     all the content is flush without saying so: the card is its frame (core-kit proposal 2). -->
+     all the content is flush without saying so: the card is its frame (core-kit proposal 2). A `bare`
+     section is the heading over content that draws its own cards, with no card around it (UI-46). -->
 <script setup lang="ts">
 import { Comment, Fragment, Text, type VNode } from 'vue'
 
-defineProps<{ title: string, description?: string }>()
+defineProps<{ title: string, description?: string, bare?: boolean }>()
 const slots = defineSlots<{ default?: () => VNode[], actions?: () => unknown, footer?: () => unknown }>()
 const id = useId()
 // The lone list meets the card's edges, as a flush one does; anything beside it keeps the list framed.
 const LONE_LIST = 'space-y-4 [&>[data-record-list]:only-child]:-m-4 sm:[&>[data-record-list]:only-child]:-m-6 [&>[data-record-list]:only-child]:rounded-none [&>[data-record-list]:only-child]:border-0'
+const BARE = { root: 'overflow-visible rounded-none bg-transparent ring-0 divide-y-0', header: 'p-0 pb-3 sm:px-0', body: 'p-0 sm:p-0 space-y-4', footer: 'p-0 pt-3 sm:px-0' }
 function filled(nodes: VNode[]): boolean {
   return nodes.some(n => n.type === Comment
     ? false
@@ -24,7 +26,7 @@ function filled(nodes: VNode[]): boolean {
   <UCard
     as="section"
     :aria-labelledby="id"
-    :ui="{ body: LONE_LIST }"
+    :ui="bare ? BARE : { body: LONE_LIST }"
   >
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">

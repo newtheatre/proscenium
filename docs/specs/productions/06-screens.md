@@ -9,8 +9,8 @@ Productions has two homes. Staff work on core's production record in the console
 | S1 | Team tab | production record, tab Team | console | `productions.team.view` | First |
 | S2 | Tasks tab | production record, tab Tasks | console | `productions.task.view` | First |
 | S3 | Schedule tab | production record, tab Schedule | console | `productions.task.view` | First |
-| S4 | Rights tab, with the licence form, fees, materials and the royalty return | production record, tab Rights | console | `productions.licence.view`; editing `productions.licence.manage` | First |
-| S5 | Show reports tab: each performance and its report's state | production record, tab Show reports | console | `productions.report.view` | First |
+| S4 | Rights tab, with the licence form, fees, materials and the royalty return | production record, tab Paperwork, section Rights (UI-46) | console | `productions.licence.view`; editing `productions.licence.manage` | First |
+| S5 | Show reports tab: each performance and its report's state | production record, tab Paperwork, section Show reports (UI-46) | console | `productions.report.view` | First |
 | S6 | Show report tab on a performance | performance record, tab Show report | console | `productions.report.view`; writing `productions.report.write` | First |
 | S7 | Licences: every licence across productions, filtered by state and return due | /console/programme/licences | console | `productions.licence.view` on any production | First |
 | S8 | Show reports: outstanding and late across productions | /console/programme/show-reports | console | `productions.report.view` on any production | First |

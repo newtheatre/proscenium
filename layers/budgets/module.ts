@@ -137,8 +137,8 @@ export default defineModule({
       // Claims marked paid outside the app while Payments is off (ruling 8).
       { id: 'paid-outside', name: 'Claims paid outside the app', kind: 'asset' },
     ],
-    // The Budget tab and fact on a production's page (BC-11).
-    'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],
+    // The Budget section of a production's Money tab, and its fact (BC-11, UI-46).
+    'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40, within: 'money' }],
     'core.record-fact': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionFact', order: 40 }],
     'core.erasure-handler': [{ id: 'budgets', file: 'budgets' }],
     // The command palette's searches (spec 05).

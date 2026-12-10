@@ -377,8 +377,8 @@ export default defineModule({
       { id: 'gift-aid', title: 'Gift Aid declaration', summary: 'What you declare when you add Gift Aid to a gift, and how to change or cancel it.', order: 60, kind: 'statement' },
     ],
     'core.record-tab': [
-      { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
-      { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
+      { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60, within: 'money' },
+      { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61, within: 'money' },
       { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
       { id: 'fundraising.company-grants', record: 'companies.company', ability: 'fundraising.grant.view', component: 'FundraisingCompanyGrants', order: 51 },
       { id: 'fundraising.account-giving', record: 'core.account', ability: 'fundraising.donation.view', component: 'FundraisingAccountGiving', order: 45 },
