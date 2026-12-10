@@ -7,7 +7,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 
 type State = 'open' | 'settling' | 'settled' | 'written_off' | 'joined'
 interface Joined { id: string, name: string | null, state: State, closedAt: number | null }
-interface Tab { id: string, kind: 'staff' | 'floating', name: string | null, state: State, outlet: string | null, totalMinor: number, limitMinor: number | null, openedBy: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null, joinedTo: Joined | null }
+interface Tab { id: string, kind: 'staff' | 'floating', name: string | null, state: State, outlet: string | null, totalMinor: number, limitMinor: number | null, openedBy: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null, closedEmpty: boolean, joinedTo: Joined | null }
 interface Sale { reference: string, at: number, totalMinor: number, state: string, selfServed: number, items: number }
 
 const { t } = useT()
@@ -42,6 +42,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
 const tabs = computed(() => [{ id: 'sales', label: t('bar.screens.tab.tabs.sales') }, { id: 'payment', label: t('bar.screens.tab.tabs.payment') }])
 const payment = computed(() => {
   const x = tab.value!
+  if (x.closedEmpty) return t('bar.screens.tab.closed-empty-on', { when: dateTime(x.closedAt!) })
   if (x.state === 'settled') return t('bar.screens.tab.paid-on', { amount: money(x.totalMinor), when: dateTime(x.closedAt!) })
   if (x.state === 'written_off') return t('bar.screens.tab.written-off-on', { when: dateTime(x.closedAt!), reason: x.reason ?? '', amount: money(x.totalMinor) })
   return x.state === 'joined' ? joinedText(x.joinedTo) : t('bar.screens.tab.not-paid')
@@ -65,7 +66,7 @@ const saleDetail = (s: Sale) => [dateTime(s.at), t('bar.screens.tab.items', { co
     <PageRecord
       v-if="tab && data"
       :title="t('bar.screens.tab.title', { name: tab.name ?? t('bar.screens.tabs.no-name') })"
-      :status="{ label: t(`bar.screens.tabs.states.${tab.state}`), tone: tone(tab.state) }"
+      :status="tab.closedEmpty ? { label: t('bar.screens.tabs.closed-empty'), tone: 'neutral' } : { label: t(`bar.screens.tabs.states.${tab.state}`), tone: tone(tab.state) }"
       :actions="actions"
       :summary="summary"
       record-type="bar.tab"
