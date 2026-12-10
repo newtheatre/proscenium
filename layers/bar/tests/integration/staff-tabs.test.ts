@@ -14,6 +14,7 @@ import selfPost from '../../server/api/bar/my-tab/charge.post'
 import staffGet from '../../server/api/bar/tabs/staff/index.get'
 import staffPost from '../../server/api/bar/tabs/staff/index.post'
 import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
+import tabsPost from '../../server/api/bar/tabs/index.post'
 import remind from '../../server/tasks/remind-staff-tabs'
 import owedCount from '../../server/contributions/core.count/my-tab-owed'
 import standardListener from '../../server/listeners/standard-price-list'
@@ -28,6 +29,7 @@ const handle = server({
   'GET /api/bar/tabs/staff': staffGet,
   'POST /api/bar/tabs/staff': staffPost,
   'POST /api/bar/tabs/:id/charge': chargePost,
+  'POST /api/bar/tabs': tabsPost,
 })
 const seller = person(['bar.sale.sell', 'bar.tab.open'], { reassertedAt: NOW })
 
@@ -180,5 +182,21 @@ describe('reminders for staff tabs', () => {
     await run()
     expect(await reminders()).toBe(2)
     setClock(NOW)
+  })
+})
+
+describe('self-service the night after (week review ruling 1)', () => {
+  it('tells a holder the bar is closed while last night\'s tabs are open, not to settle them', async () => {
+    const outlet = await commit(async unit => addOutlet(unit.view(), { name: 'Late self bar', kind: 'bar', selfService: true }))
+    const left = await send('POST', '/api/bar/tabs', { outletId: outlet, name: 'Late company' }, seller)
+    expect(left.status, JSON.stringify(left.body)).toBe(200)
+    setClock(NOW + DAY)
+    try {
+      const refused = await self(outlet, [[s.crisps, 1]], 150)
+      expect(refused.body).toMatchObject({ code: 'bar.opening.stale', reason: 'The bar is closed until last night\'s tabs are settled.' })
+    }
+    finally {
+      setClock(NOW)
+    }
   })
 })

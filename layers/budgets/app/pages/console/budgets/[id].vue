@@ -22,6 +22,7 @@ interface View {
   history: History[]
   subject: { label: string, to: string | null } | null
   holders: { accountId: string, name: string, addedAt: number }[]
+  lapsedHolders: { accountId: string, name: string, addedAt: number, heldUntil: string }[]
   closeDue: boolean
   canManage: boolean
   canApprove: boolean
@@ -264,6 +265,7 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
           v-if="b.state !== 'closed' || data.holders.length"
           :budget-id="b.id"
           :holders="data.holders"
+          :lapsed="b.state === 'closed' ? [] : data.lapsedHolders"
           :can-manage="data.canManage && b.state !== 'closed'"
           @changed="refresh()"
         />

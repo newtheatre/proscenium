@@ -1,9 +1,9 @@
 <!-- A budget's holders (BC-14): the people who approve spending on its lines, within budget. Whoever
-     manages budgets adds and removes them here; removing can be undone from the toast. -->
+     manages budgets adds and removes them here, and names a lapsed holder again in one click (ruling 13). -->
 <script setup lang="ts">
 interface Holder { accountId: string, name: string, addedAt: number }
 
-const props = defineProps<{ budgetId: string, holders: Holder[], canManage: boolean }>()
+const props = defineProps<{ budgetId: string, holders: Holder[], lapsed: (Holder & { heldUntil: string })[], canManage: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useT()
@@ -45,6 +45,16 @@ async function remove(h: Holder) {
     await $api(`/api/budgets/budgets/${props.budgetId}/holders/${h.accountId}` as string, { method: 'DELETE' })
     offer(t('budgets.screens.holders.removed', { name: h.name }), () => give(h.accountId))
     emit('changed')
+  }
+  catch (e) {
+    const r = toRefusal(e)
+    toast.add({ title: r.reason, description: r.remedy, color: 'error' })
+  }
+}
+async function nameAgain(h: Holder) {
+  try {
+    await give(h.accountId)
+    toast.add({ title: t('budgets.screens.holders.named-again', { name: h.name }), color: 'success' })
   }
   catch (e) {
     const r = toRefusal(e)
@@ -93,6 +103,29 @@ const describe = (h: Holder) => t('budgets.screens.holders.since', { day: day(h.
           v-if="canManage"
           :items="[{ label: t('budgets.screens.holders.remove'), icon: 'i-lucide-user-minus', onSelect: () => remove(h) }]"
           :label="t('budgets.screens.holders.actions', { name: h.name })"
+        />
+      </RecordListItem>
+    </RecordList>
+    <RecordList
+      v-if="lapsed.length"
+      :label="t('budgets.screens.holders.lapsed')"
+      flush
+    >
+      <RecordListItem
+        v-for="h in lapsed"
+        :key="h.accountId"
+        icon="i-lucide-user-x"
+        :name="h.name"
+        :description="t('budgets.screens.holders.held-until', { day: day(h.heldUntil) })"
+      >
+        <UButton
+          v-if="canManage"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-user-check"
+          :label="t('budgets.screens.holders.name-again')"
+          @click="nameAgain(h)"
         />
       </RecordListItem>
     </RecordList>

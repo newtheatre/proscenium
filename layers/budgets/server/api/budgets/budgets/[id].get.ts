@@ -1,11 +1,11 @@
 // One budget (BC-10, BC-12): its lines with budgeted, committed, pending, spent and remaining, the
-// budgets it funds, its approved amounts' history, its holders (BC-14), whether it is offered for
+// budgets it funds, its approved amounts' history, its holders (BC-14) and lapsed ones, whether it is offered for
 // closing, and what the viewer may do to it.
 import { getRouterParam } from 'h3'
 import { can, defineRoute, first } from '#kit'
 import { requireBudget } from '../../../budgets'
 import { budgetView } from '../../../changes'
-import { holdersOn } from '../../../holders'
+import { holdersOn, lapsedHoldersOn } from '../../../holders'
 import { closeDue } from '../../../production'
 
 export default defineRoute({ ability: 'budgets.budget.view', record: event => ['budgets.budget', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { actor, record }) => {
@@ -21,6 +21,7 @@ export default defineRoute({ ability: 'budgets.budget.view', record: event => ['
     ...await budgetView(budget),
     subject,
     holders: await holdersOn(budget.id),
+    lapsedHolders: await lapsedHoldersOn(budget.id),
     closeDue: await closeDue(budget),
     canManage: (await can(actor, 'budgets.budget.manage')).allowed,
     canApprove: (await can(actor, 'budgets.budget.approve')).allowed,

@@ -1,60 +1,51 @@
 // Linked tills (linked tills proposal, 19 November 2026): every device signed in to the seller's account
 // with the till open shares one sale, passed between them as it changes (useRealtime, device.payments.till).
 // Money is not passed this way: each device reads the payment from the server.
-import type { ReceiptGroup } from '../../shared/till'
+import { answered, contentOf, isHere, reconcile, type LinkedTill, type Reconciled, type SharedSale } from '../../shared/till-link'
 import type { TillBasket } from './usePaymentsTillBasket'
 import type { TillSale } from './usePaymentsTillSale'
 import { plain, TILL_TOAST } from './usePaymentsTillSaleState'
 import type { TillSplit } from './usePaymentsTillSplit'
 
-export interface SharedSale { rev: number, by: string, inputs: Record<string, unknown>, pricing: { codes: string[], staff: { promotionId: string, label: string, reason?: string }[] }, sale: { intentId: string, by: string, held: ReceiptGroup[], splitting: boolean } | null }
+export type { SharedSale }
 interface TillLink { grant: string, name: string, expiresAt: number }
 export interface TillLinkOptions { sale: TillSale, basket: TillBasket, split: TillSplit }
 
-const SOLO_KEY = 'payments.till.solo'
+/** A device the seller disconnected, which stays its own till until linked again. */
+const keptSolo = () => deviceKept('payments.till.solo', { text: true })
 // Someone else's till, joined with the code their device showed (server/till-link): this device shares
 // their sale in place of its own account's, until it leaves or the pass runs out.
-const LINK_KEY = 'payments.till.link'
+const keptLink = () => deviceKept<TillLink>('payments.till.link')
 const SHARE_AFTER = 150 // not-policy: a pause so one press is one message
 const NOT_IN_SYNC_AFTER = 4000 // not-policy: a dropped socket is usually back sooner than this
-/** What a sale holds, without who said it or when: two devices with the same have nothing to pass on. */
-const contentOf = (s: SharedSale) => JSON.stringify([s.inputs, s.pricing, s.sale?.intentId ?? null, s.sale?.splitting ?? false])
-const holds = (s: SharedSale) => Object.keys(s.inputs).length > 0 || !!s.sale
-function store(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, value)
-  }
-  catch { /* storage refused: it lasts until the page is closed */ }
-}
 
 /** The room this device's till is in: its own account's, or the one it joined, and who else is there. */
 function useTillRoom(o: TillLinkOptions, heard: (theirs: SharedSale | null, meta: { from: string | null, kept: boolean }) => void) {
   const { t } = useT()
   const solo = ref(false)
+  const page = crypto.randomUUID()
   const joined = ref<TillLink | null>(null)
   const grant = computed(() => joined.value?.grant ?? null)
   // Before the socket is opened, so a joined device goes straight to the till it joined.
   onMounted(() => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(LINK_KEY) ?? 'null') as TillLink | null
-      if (kept && kept.expiresAt > Date.now()) joined.value = kept
-      else if (kept) localStorage.removeItem(LINK_KEY)
-    }
-    catch { /* nothing kept */ }
+    const kept = keptLink().read()
+    if (kept && kept.expiresAt > Date.now()) joined.value = kept
+    else if (kept) keptLink().keep(null)
   })
   const link = useRealtime('device.payments.till', (data, meta) => heard(data as SharedSale | null, meta), { grant })
   // The till it joined is another person's session, whose news comes in their room.
   useRealtime('payments.session', () => { if (joined.value && o.sale.sale.value && !o.sale.taking.value) void o.sale.check().catch(() => {}) }, { grant })
   const others = computed(() => link.devices.value.filter(d => d.id !== link.deviceId()))
   const linked = computed(() => !solo.value && link.connected.value && others.value.length > 0)
-  const nameOf = (id: string | null) => link.devices.value.find(d => d.id === id)?.name ?? t('payments.screens.till.linked.another-device')
+  const nameOf = (id: string | null) => id === link.deviceId() ? t('payments.screens.till.linked.another-tab') : link.devices.value.find(d => d.id === id)?.name ?? t('payments.screens.till.linked.another-device')
   const syncLabel = computed(() => {
     if (solo.value) return t('payments.screens.till.linked.button-solo')
     if (!others.value.length) return t('payments.screens.till.linked.button-alone')
     return others.value.length === 1 ? t('payments.screens.till.linked.button-linked', { name: others.value[0]!.name }) : t('payments.screens.till.linked.button-linked-many', { count: others.value.length })
   })
-  return { link, solo, joined, others, linked, nameOf, syncLabel }
+  /** Whether a sale, or the payment in it, came from this tab. */
+  const here = (from: { by: string, page?: string }) => isHere(from, link.deviceId(), page)
+  return { link, page, here, solo, joined, others, linked, nameOf, syncLabel }
 }
 type TillRoom = ReturnType<typeof useTillRoom>
 
@@ -66,14 +57,17 @@ function useTillShare(o: TillLinkOptions, room: TillRoom) {
   /** Another device's sale that arrived while this one had items too: the seller says which to keep. */
   const clash = ref<SharedSale | null>(null)
   const sync = { rev: 0, applying: false, lastShared: '' }
+  // The tab taking the payment, where saleBy names this device but another of its tabs.
+  let salePage: string | undefined
   let sharing: ReturnType<typeof setTimeout> | undefined
   function snapshot(): SharedSale {
     return JSON.parse(JSON.stringify({
       rev: sync.rev,
       by: link.deviceId(),
+      page: room.page,
       inputs: Object.fromEntries(filled.value.map(f => [f.basket, f.input])),
       pricing: { codes: pricing.codes, staff: pricing.staff },
-      sale: sale.value ? { intentId: sale.value.intentId, by: saleBy.value ?? link.deviceId(), held: plain(held.value ?? []), splitting: o.split.splitting.value } : null,
+      sale: sale.value ? { intentId: sale.value.intentId, by: saleBy.value ?? link.deviceId(), page: saleBy.value ? salePage : room.page, held: plain(held.value ?? []), splitting: o.split.splitting.value } : null,
     })) as SharedSale
   }
   function share() {
@@ -104,16 +98,8 @@ function useTillShare(o: TillLinkOptions, room: TillRoom) {
       sync.applying = false
     }
   }
-  async function adopt(theirs: SharedSale) {
-    clash.value = null
-    // The room still holds a sale this device has just finished, such as on return from SumUp.
-    if (theirs.sale && theirs.sale.intentId === finished.value?.intentId) {
-      sync.rev = Math.max(sync.rev, theirs.rev)
-      sync.lastShared = ''
-      return share()
-    }
-    sync.rev = theirs.rev
-    sync.lastShared = contentOf(theirs)
+  /** Takes up the room's sale in place of this device's own. */
+  async function take(theirs: SharedSale) {
     // The payment ended on the other device: the server says how, before the panels are emptied.
     if (sale.value && theirs.sale?.intentId !== sale.value.intentId) {
       await o.sale.check().catch(() => {})
@@ -121,64 +107,25 @@ function useTillShare(o: TillLinkOptions, room: TillRoom) {
     }
     await applyInputs(theirs)
     if (theirs.sale && sale.value?.intentId !== theirs.sale.intentId) {
-      await o.sale.takeUp({ ...theirs.sale, by: theirs.sale.by === link.deviceId() ? null : theirs.sale.by })
+      const mine = room.here(theirs.sale)
+      salePage = mine ? undefined : theirs.sale.page
+      await o.sale.takeUp({ ...theirs.sale, by: mine ? null : theirs.sale.by })
     }
   }
-  return { clash, sync, snapshot, share, adopt, stopSharing: () => clearTimeout(sharing) }
+  const me = (): LinkedTill => ({ id: link.deviceId(), page: room.page, solo: solo.value, rev: sync.rev, mine: snapshot(), finished: finished.value?.intentId ?? null })
+  /** Carries out what shared/till-link decided about the room's sale. */
+  async function carryOut(decided: Reconciled, theirs: SharedSale | null) {
+    if (decided.settles) clash.value = null
+    if (decided.mark) Object.assign(sync, { rev: decided.mark.rev, lastShared: decided.mark.shared })
+    if (decided.act === 'share') share()
+    else if (decided.act === 'ask') clash.value = theirs
+    else if (decided.act === 'take' && theirs) await take(theirs)
+  }
+  const heard = (theirs: SharedSale | null, meta: { kept: boolean }) => carryOut(reconcile(theirs, meta.kept, me()), theirs)
+  const keep = (which: 'mine' | 'theirs') => { if (clash.value) void carryOut(answered(which, clash.value, me()), clash.value) }
+  return { clash, sync, snapshot, heard, keepMine: () => keep('mine'), keepTheirs: () => keep('theirs'), stopSharing: () => clearTimeout(sharing) }
 }
 type TillShare = ReturnType<typeof useTillShare>
-
-/** What the room says: what it kept for this device on arrival, or a newer sale from another device. */
-function useTillHeard(o: TillLinkOptions, room: TillRoom, s: TillShare) {
-  /** What the room kept, against what this device holds: true when there is nothing to adopt. */
-  function settled(theirs: SharedSale): boolean {
-    const mine = s.snapshot()
-    if (contentOf(mine) === contentOf(theirs)) {
-      s.sync.rev = Math.max(s.sync.rev, theirs.rev)
-      s.sync.lastShared = contentOf(theirs)
-      return true
-    }
-    if (!holds(theirs)) {
-      s.sync.rev = Math.max(s.sync.rev, theirs.rev)
-      s.sync.lastShared = ''
-      s.share()
-      return true
-    }
-    // Both have something, and a payment cannot be set aside: the seller chooses.
-    if (holds(mine) && theirs.by !== room.link.deviceId() && !theirs.sale && !o.sale.sale.value) {
-      s.clash.value = theirs
-      return true
-    }
-    return !!o.sale.sale.value
-  }
-  async function heard(theirs: SharedSale | null, meta: { from: string | null, kept: boolean }) {
-    if (room.solo.value) return
-    if (!theirs) {
-      // The room keeps nothing: what this device holds becomes the linked sale.
-      if (meta.kept) {
-        s.sync.lastShared = ''
-        s.share()
-      }
-      return
-    }
-    if (meta.kept) {
-      if (settled(theirs)) return
-    }
-    else if (theirs.rev < s.sync.rev || (theirs.rev === s.sync.rev && theirs.by <= room.link.deviceId())) {
-      return
-    }
-    await s.adopt(theirs)
-  }
-  function keepMine() {
-    if (!s.clash.value) return
-    s.sync.rev = Math.max(s.sync.rev, s.clash.value.rev)
-    s.clash.value = null
-    s.sync.lastShared = ''
-    s.share()
-  }
-  const keepTheirs = () => { if (s.clash.value) void s.adopt(s.clash.value) }
-  return { heard, keepMine, keepTheirs }
-}
 
 /** Leaving the linked sale, linking again, and joining or leaving another person's till. */
 function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
@@ -196,7 +143,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
   function disconnect() {
     solo.value = true
     s.clash.value = null
-    store(SOLO_KEY, '1')
+    keptSolo().keep('1')
     if (!linkedBefore()) return
     if (sale.value && !saleBy.value) return
     o.sale.letGo()
@@ -204,13 +151,12 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
   }
   function linkAgain() {
     solo.value = false
-    store(SOLO_KEY, null)
+    keptSolo().keep(null)
     s.sync.lastShared = ''
     link.ask()
   }
   onMounted(() => {
-    try { solo.value = localStorage.getItem(SOLO_KEY) === '1' }
-    catch { /* storage refused: linked, as a new device is */ }
+    solo.value = keptSolo().read() === '1'
   })
   /** The sale is now another room's: what this device holds waits for what that room keeps. */
   function changedRoom() {
@@ -225,11 +171,8 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
       changedRoom()
       joined.value = now
       solo.value = false
-      try {
-        localStorage.setItem(LINK_KEY, JSON.stringify(now))
-        localStorage.removeItem(SOLO_KEY)
-      }
-      catch { /* storage refused: the link lasts until the page is closed */ }
+      keptLink().keep(now)
+      keptSolo().keep(null)
       toast.add({ id: TILL_TOAST, title: t('payments.screens.till.linked.joined', { name: now.name }), color: 'success' })
       return null
     }
@@ -246,7 +189,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
     }
     changedRoom()
     joined.value = null
-    store(LINK_KEY, null)
+    keptLink().keep(null)
   }
   // The pass ran out, or was refused: the device is its own account's till again.
   watch(link.refused, (no) => {
@@ -289,7 +232,7 @@ function useTillAdrift(room: TillRoom) {
   function carryOn() {
     solo.value = true
     wasLinked.value = false
-    store(SOLO_KEY, '1')
+    keptSolo().keep('1')
   }
   return { adrift, carryOn }
 }
@@ -297,8 +240,8 @@ function useTillAdrift(room: TillRoom) {
 export function usePaymentsTillLink(o: TillLinkOptions) {
   const room = useTillRoom(o, (theirs, meta) => { void heard(theirs, meta) })
   const s = useTillShare(o, room)
-  const { heard, keepMine, keepTheirs } = useTillHeard(o, room, s)
-  return { ...room, clash: s.clash, adopt: s.adopt, keepMine, keepTheirs, ...useTillLinkControls(o, room, s), ...useTillAdrift(room) }
+  const { heard, keepMine, keepTheirs } = s
+  return { ...room, clash: s.clash, keepMine, keepTheirs, ...useTillLinkControls(o, room, s), ...useTillAdrift(room) }
 }
 
 export type TillLinked = ReturnType<typeof usePaymentsTillLink>

@@ -17,28 +17,30 @@ async function datedWithin(dateSql: string, atSql: string, from: string, to: str
   return { sql: `(${dateSql} >= ? OR ${atSql} >= ?) AND ${dateSql} <= ? AND ${atSql} < ?`, params: [from, range.startsAt, to, range.endsAt] }
 }
 
-/** This module's own lines by code, signed so a credit note takes away: by time of supply (standard). */
-export async function ownBySupply(direction: 'out' | 'in', from: string, to: string) {
+// Ruling R6: an owner's deduction line is the other side's supply (a bar tab on a bill is a sale), counted there turned positive.
+const DEDUCTION = '(l.net_minor < 0 OR l.tax_minor < 0)'
+const SIDE = `(CASE WHEN ${DEDUCTION} THEN (CASE i.direction WHEN 'in' THEN 'out' ELSE 'in' END) ELSE i.direction END)`
+// A credit note takes its share off, as money paid on an invoice adds it (IE-16).
+const SIGN = `(CASE i.kind WHEN 'credit_note' THEN -1 ELSE 1 END) * (CASE WHEN ${DEDUCTION} THEN -1 ELSE 1 END)`
+
+/** This module's own lines by code, sales ('out') or purchases ('in'), signed: by time of supply (standard). */
+export async function ownBySupply(side: 'out' | 'in', from: string, to: string) {
   const within = await datedWithin('coalesce(i.supplied_on, i.issue_on)', 'coalesce(i.issued_at, i.created_at)', from, to)
   return all<{ code: string, net: number, tax: number }>(
-    `SELECT l.tax_code AS code, sum(CASE i.kind WHEN 'credit_note' THEN -l.net_minor ELSE l.net_minor END) AS net,
-       sum(CASE i.kind WHEN 'credit_note' THEN -l.tax_minor ELSE l.tax_minor END) AS tax
+    `SELECT l.tax_code AS code, sum(${SIGN} * l.net_minor) AS net, sum(${SIGN} * l.tax_minor) AS tax
      FROM invoicing_lines l JOIN invoicing_invoices i ON i.id = l.invoice_id
-     WHERE i.direction = ? AND i.state IN ('open', 'closed') AND l.tax_code <> 'none' AND ${within.sql}
-     GROUP BY l.tax_code`, direction, ...within.params)
+     WHERE ${SIDE} = ? AND i.state IN ('open', 'closed') AND l.tax_code <> 'none' AND ${within.sql}
+     GROUP BY l.tax_code`, side, ...within.params)
 }
 
-// Money given back on a credit note takes its share off, as money paid on an invoice adds it (IE-16).
-const SIGN = "(CASE i.kind WHEN 'credit_note' THEN -1 ELSE 1 END)"
-
 /** Under cash accounting: each payment's share of its invoice's lines, on the day it was allocated (I-30). */
-export async function ownByPayment(direction: 'out' | 'in', from: string, to: string) {
+export async function ownByPayment(side: 'out' | 'in', from: string, to: string) {
   const within = await datedWithin('a.on_date', 'a.created_at', from, to)
   return all<{ code: string, net: number, tax: number }>(
     `SELECT l.tax_code AS code, round(sum(${SIGN} * l.net_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS net, round(sum(${SIGN} * l.tax_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS tax
      FROM invoicing_allocations a JOIN invoicing_invoices i ON i.id = a.invoice_id JOIN invoicing_lines l ON l.invoice_id = i.id
-     WHERE i.direction = ? AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND ${within.sql}
-     GROUP BY l.tax_code`, direction, ...within.params)
+     WHERE ${SIDE} = ? AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND ${within.sql}
+     GROUP BY l.tax_code`, side, ...within.params)
 }
 
 function addMonths(date: string, months: number): string {

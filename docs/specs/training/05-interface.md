@@ -97,7 +97,7 @@ Agreed with spec 12 against its draft contract. Every count is in the account sc
 | `core.export-contributor` | Adds lesson progress, attempts and declarations |
 | `core.erasure-handler` | Deletes lesson progress and declaration files |
 | `core.measure` | The seven figures above |
-| `core.setup-step` | "Add your first course" offers an online induction (a lesson and a quiz) as one of the examples to copy |
+| `core.setup-step` | "Add your first course" offers an online induction (a lesson and a quiz) as one of the examples to copy. Deferred (ruling 15, 10 December 2026): the step links to the course list for now; see 12-as-built, "Not built" |
 | `forms.slot` | `training.quiz`, `training.declaration`; `training.knowledge-check` withdrawn |
 | `forms.outcome-action` | `training.sign-off-step` withdrawn |
 | `forms.template` | Optional: a "Training quiz" template in the `training.quiz` slot, built on FB-515 |

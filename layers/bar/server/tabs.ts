@@ -51,7 +51,7 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   const at = nowMs()
   const tab = await newTab('floating', input.outletId, null)
   const email = await receiptAddress(input.email)
-  await ensureOpening(unit, input.outletId, actor.accountId ?? null, at)
+  await ensureOpening(unit, input.outletId, { by: actor.accountId ?? null, at })
   unit.add({
     sql: `INSERT INTO bar_tabs (id, kind, realm, outlet_id, opening_id, holder_name, holder_email, holder_email_digest, state, limit_minor, total_minor, currency, opened_by, opened_at, created_at, updated_at)
           SELECT ?, 'floating', 'audience', o.outlet_id, o.id, ?, ?, ?, 'open', ?, 0, ?, ?, ?, ?, ? FROM bar_openings o

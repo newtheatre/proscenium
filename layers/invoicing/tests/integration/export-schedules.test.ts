@@ -116,29 +116,45 @@ describe('a monthly schedule to the union (IE-30)', () => {
     expect(await inContext(() => fileAccess.canRead({ kind: 'anonymous' } as Actor, record))).toBe(false)
   })
 
+  it('refuses not waiting when the range is whole periods, which could miss a posting filed after it was sent (ruling 22, INV-W3)', async () => {
+    const refused = await json('POST', '/api/invoicing/exports/schedules', { ...monthly, profileId, onDay: 2, onlyClosed: false })
+    expect(refused.status).toBe(422)
+    expect(refused.body).toMatchObject({ code: 'invoicing.schedule.whole-periods', reason: 'invoicing.refusals.schedule.whole-periods', fields: { onlyClosed: 'invoicing.refusals.schedule.whole-periods' } })
+  })
+
+  it('waits for the close all the same on a schedule made before that refusal (ruling 22, INV-W3)', async () => {
+    const at = nowMs()
+    await rows(`INSERT INTO invoicing_export_schedules (id, profile_id, cadence, on_day, send_at, period_rule, next_due_at, send_to, only_closed, created_by, created_at, updated_at)
+      VALUES ('ivh_old_open', ?, 'monthly', 3, '07:00', 'last-month', ?, 'finance@union.example', 0, ?, ?, ?)`, profileId, Date.UTC(2027, 0, 3, 7), maker.accountId, at, at)
+    setClock(Date.UTC(2027, 0, 3, 8))
+    await run()
+    expect(await runsOf('ivh_old_open')).toEqual([])
+    expect(await schedule('ivh_old_open')).toEqual({ next_due_at: Date.UTC(2027, 0, 3, 7), paused_at: null })
+    await rows("DELETE FROM invoicing_export_schedules WHERE id = 'ivh_old_open'")
+  })
+
   it('sends an open range when told not to wait, marked open, and pauses for a maker who may no longer export', async () => {
-    const made = await json('POST', '/api/invoicing/exports/schedules', { ...monthly, profileId, onDay: 2, onlyClosed: false })
-    setClock(Date.UTC(2026, 11, 2, 8))
+    setClock(Date.UTC(2027, 0, 4, 12))
+    const made = await json('POST', '/api/invoicing/exports/schedules', { ...monthly, profileId, cadence: 'weekly', onDay: 1, periodRule: 'last-week', onlyClosed: false })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const due = (await schedule(made.body.id)).next_due_at!
+    // December and January are open: the week before is sent on the day, its file says so.
+    setClock(due + 3_600_000)
     await run()
-    const [taken] = await runsOf(made.body.id)
-    const [file] = await rows<{ title: string }>('SELECT title FROM core_files WHERE id = ?', taken!.file_id)
-    expect(file!.title).toBe('export-2026-11-01-to-2026-11-30.csv')
-    // December is open: due on 2 January, its file says so.
-    setClock(Date.UTC(2027, 0, 2, 8))
-    await run()
-    const [, open] = await runsOf(made.body.id)
-    expect(open).toMatchObject({ from_on: '2026-12-01', closed: 0 })
-    expect((await rows<{ title: string }>('SELECT title FROM core_files WHERE id = ?', open!.file_id))[0]!.title).toBe('export-2026-12-01-to-2026-12-31-open.csv')
+    const [open] = await runsOf(made.body.id)
+    expect(open).toMatchObject({ closed: 0 })
+    expect((await rows<{ title: string }>('SELECT title FROM core_files WHERE id = ?', open!.file_id))[0]!.title).toMatch(/-open\.csv$/)
     known.set(maker.accountId!, { ...maker, grants: [] })
-    setClock(Date.UTC(2027, 1, 2, 8))
+    const next = (await schedule(made.body.id)).next_due_at!
+    setClock(next + 3_600_000)
     await run()
-    expect(await runsOf(made.body.id)).toHaveLength(2)
+    expect(await runsOf(made.body.id)).toHaveLength(1)
     expect((await schedule(made.body.id)).paused_at).not.toBeNull()
     known.set(maker.accountId!, maker)
     expect((await json('POST', `/api/invoicing/exports/schedules/${made.body.id}`, { action: 'resume' })).status).toBe(200)
-    expect(await schedule(made.body.id)).toEqual({ next_due_at: Date.UTC(2027, 2, 2, 7), paused_at: null })
+    expect((await schedule(made.body.id)).paused_at).toBeNull()
     expect((await json('POST', `/api/invoicing/exports/schedules/${made.body.id}`, { action: 'delete' })).status).toBe(200)
-    expect(await runsOf(made.body.id)).toHaveLength(2)
+    expect(await runsOf(made.body.id)).toHaveLength(1)
   })
 })
 

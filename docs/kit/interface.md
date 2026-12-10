@@ -129,7 +129,9 @@ contributes: {
 ## Page types
 
 - **PageList**: filters, sort and page live in the address; table on a laptop, cards on a phone;
-  export of what is filtered; bulk actions once rows are selected. With `export-queued`, Export sends
+  export of what is filtered; bulk actions once rows are selected. Export is a button that fetches
+  the file through `$api` (`useDownload`), so a route that asks for a fresh sign-in confirms over the
+  list and then saves the file under the name its Content-Disposition gives. With `export-queued`, Export sends
   the list's query to the export route by POST and says the file will follow, for an export made by a
   job and delivered through Files (the members list does this).
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
@@ -345,6 +347,12 @@ keeps all of these.
   filter, is announced with `useAnnouncer()`.
 - **Plain functions** live in `app/utils/` (`translate`, `toRefusal`, `callIdentity`, `isCurrent`) and
   are auto-imported; `app/composables/` holds only `use…` composables.
+- **A value kept on the device** goes through `deviceKept<T>(key, { tab?, text? })`
+  (`app/utils/device-kept.ts`), which answers `read()`, `look()` and `keep(value | null)`. A browser
+  that refuses storage, or holds something unreadable, never throws: the value is simply not kept, and
+  `look()` says `undefined` for a caller that must not take that as nothing. `tab` keeps it for the tab
+  only. The till's place, kept sale, link and outlet, and the bar's basket, use it; reach for it
+  before `localStorage` in a new screen.
 
 ## Finding things: the command palette and settings search
 

@@ -339,6 +339,13 @@ Where the build differs from the parts above:
   already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
   minute before a run is left to the next one, so one still committing is never missed (the run's
   `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
+- A whole-period range always waits for its close (week review ruling 22, 10 December 2026; INV-W3).
+  Sent open, it would be read by the periods filed in at the run, and anything filed into them later
+  would reach no file. So making a schedule with `only_closed` off is refused
+  (`invoicing.schedule.whole-periods`, its words in the module's catalogue) when its first range is whole
+  periods, judged by the periods as they stand or as `finance.year.starts` and the period length will
+  make them (Finance's `isWholePeriods`), and a schedule made earlier with it off waits for the close
+  anyway. A week, or a month on quarterly or mid-month periods, may still be sent open.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
@@ -352,7 +359,11 @@ Where the build differs from the parts above:
 ## As built: settlements from Companies (IE-25; I-19, I-36 to I-39)
 
 - **Raised.** `companies.settlement.approved` drafts a document from Companies' `invoicing.line-owner`: a
-  bill when the company is owed (the balance is positive), an invoice when it owes. A raised bill has no
+  bill when the company is owed (the balance is positive), an invoice when it owes, judged on the gross,
+  VAT included (week review ruling 11, 10 December 2026, INV-W2): when the VAT on the lines turns a
+  balance owed to the company into one it owes, or the other way, the other document is raised with every
+  line turned, so its total is always more than nothing. A company share of 1,000.00 less a hire of 950.00
+  with 190.00 VAT is an invoice for 140.00, its net -50.00. A raised bill has no
   series and no reminders, is dated the day it is raised, and takes the settlement's reference
   ("Medea, settlement 1") as its supplier's number.
 - **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2), each with its
@@ -362,6 +373,8 @@ Where the build differs from the parts above:
   top-up are coded `none` by default, as the company's own supply outside the theatre's VAT; every other
   line takes the usual code. So the document's net equals the settlement's figure, VAT is charged only on
   what the theatre supplies, and a `none` line never counts as a standard sale in the VAT return. A
+  deduction on a bill is the theatre's own supply: its VAT is output VAT, posted to `finance.vat-output`
+  on approval and reported under sales, never as negative input VAT (I-44). A
   document raised before the ruling keeps its one netted line, which Companies still splits back by line,
   in proportion on a part credit.
 - **Credited.** A deduction line is credited with the lines it was taken from, and any part of it up to

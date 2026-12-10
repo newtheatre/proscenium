@@ -1,6 +1,7 @@
 <!-- One body's posts in constitution order (part 5, Committee): who holds each now and until when, who
-     takes over next, an empty seat as "Vacant" with "Record a term" inline, and "Name hidden" where the
-     holder chose not to be named publicly. Right-click a row for its actions. -->
+     takes over next, an empty seat as "Vacant" with "Record a term" inline, "Name hidden" where the
+     holder chose not to be named publicly, and "Not listed" where they are unnamed by the theatre's
+     default without having answered. Right-click a row for its actions. -->
 <script setup lang="ts">
 import type { CommitteePost, Holder } from '../../server/committee'
 import type { PostRow } from '../../shared/governance'
@@ -21,6 +22,7 @@ const incomingLine = (row: CommitteePost) => row.incoming.length
   : ''
 const recordable = (row: CommitteePost) => props.mayManageTerms && props.takesTerms && !row.post.archived && row.vacancies > 0
 const hidden = (row: CommitteePost) => row.holders.some(h => h.hidden)
+const notListed = (row: CommitteePost) => row.holders.some(h => h.notListed)
 
 function actionsOf(row: CommitteePost) {
   const items = []
@@ -67,6 +69,11 @@ function actionsOf(row: CommitteePost) {
         v-else-if="hidden(row)"
         tone="neutral"
         :label="t('governance.committee.name-hidden')"
+      />
+      <StatusBadge
+        v-else-if="notListed(row)"
+        tone="neutral"
+        :label="t('governance.committee.not-listed')"
       />
       <template #trailing>
         <UButton

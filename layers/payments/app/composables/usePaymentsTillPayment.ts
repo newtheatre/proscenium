@@ -134,12 +134,11 @@ function useTillStop(o: TillPaymentOptions, waiting: Ref<boolean>) {
 export function usePaymentsTillPayment(o: TillPaymentOptions) {
   const { t } = useT()
   const ways = useTillWays(o)
-  const { result, payment } = o.sale
+  const { waiting, handoff } = o.sale
   const { stale, summing, summary } = o.basket
-  const waiting = computed(() => result.value?.kind === 'waiting' || result.value?.kind === 'handoff' || !!payment.value?.waiting)
   // The same size: half the width each on a phone, each as wide as the wider from sm up (see its ui).
   const waitingActions = computed<ButtonProps[]>(() => [
-    ...(result.value?.kind === 'handoff' ? [{ label: t('payments.screens.test.open'), to: result.value.url, external: true, size: 'sm' as const, class: 'justify-center' }] : []),
+    ...(handoff.value ? [{ label: t('payments.screens.test.open'), to: handoff.value, external: true, size: 'sm' as const, class: 'justify-center' }] : []),
     { label: t('payments.screens.test.check'), size: 'sm', color: 'neutral', variant: 'outline', class: 'justify-center', onClick: () => o.sale.check() },
   ])
   // Payment can start once the server has agreed the total; a panel may need the receipt's email

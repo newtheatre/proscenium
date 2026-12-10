@@ -112,6 +112,14 @@ describe('the export (COM-26)', () => {
     expect(lines[1]).toMatch(new RegExp(`^${kept},signup,\\d{4}-\\d{2}-\\d{2},1,https?://[^,]+/mailing/manage/csub_`))
   })
 
+  it('asks for a fresh sign-in, although it only reads', async () => {
+    const listId = await list()
+    const stale = owner(['communications.subscriber.export'], { reassertedAt: Date.now() - 24 * 60 * 60 * 1000 })
+    const r = await req('GET', `/api/communications/lists/${listId}/subscribers/export`, undefined, stale)
+    expect(r.status).toBe(403)
+    expect(r.body.code).toBe('core.access.not-fresh')
+  })
+
   it('shows the wording version a merged-away account agreed to on the survivor\'s row', async () => {
     const listId = await list()
     const address = `survivor${++n}@example.org`

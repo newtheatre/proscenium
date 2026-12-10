@@ -49,8 +49,7 @@ async function act(run: () => Promise<unknown>, done?: string) {
 async function move(spaceId: string | null) {
   const session = props.data.session
   if (!session) return
-  try { localStorage.setItem('payments.till.space', spaceId ?? '') }
-  catch { /* storage refused: the next session opens at the default */ }
+  tillPlace().keep(spaceId)
   await act(() => $api(`/api/payments/sessions/${session.id}` as string, { method: 'PATCH', body: { spaceId } }), t('payments.screens.session.moved'))
 }
 

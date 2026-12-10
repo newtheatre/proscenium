@@ -25,6 +25,7 @@ Sixty named cases that must never regress: one proof on real D1, then integratio
 | E-union-fixture | IE-04 | The union preset over a fixture equals a file the old system made for the same lines, column for column |
 | E-closed-flag | E-08 | A range with one open day reads Open; reopening a closed period flips it |
 | E-schedule-waits | E-12 | A monthly schedule with `only_closed` sends nothing until the close event, then exactly once |
+| E-schedule-whole-periods | E-12 | Turning `only_closed` off on a monthly schedule over whole periods is refused with `invoicing.schedule.whole-periods`; an older schedule with it off waits for the close anyway; a weekly one may still send open |
 | E-schedule-link | E-13 | The schedule's email carries a link, no attachment, and the link needs sign-in with `export.take` |
 | E-xero-shape | IE-21 | Each package format's header row equals the stored template copy; blank narration rows continue a journal |
 | E-tax-map | E-16 | A Xero file writes each line's mapped rate name; a code with no entry is written as UNMAPPED and counted on the screen |
@@ -70,6 +71,8 @@ Sixty named cases that must never regress: one proof on real D1, then integratio
 | V-tax-number | I-41 | Issue is refused while `finance.tax.number` is unset; once set, the number is frozen on the invoice and changing the setting later leaves it |
 | V-rate-frozen | I-42, F-A2 | Changing a used code's rate is refused by Finance's trigger; a draft saved before a new code keeps its copied rate |
 | V-report-agrees | I-46 | Over a fixture quarter, S15's output and input VAT equal the movement this module posted on Finance's two VAT accounts; the cash basis counts a part-paid invoice's VAT in proportion to the money received |
+| V-deduction-side | I-44, I-46, ruling R6 | A raised bill with a company share (`none`) and a standard-rated bar tab deducted posts the bar tab's VAT to output VAT, not input VAT, and the VAT report counts it as a standard sale, leaving purchases unchanged |
+| V-direction-gross | I-19, ruling 11 | A settlement owed to the company before VAT but owing once the hire's VAT is on (share 1,000.00, hire 950.00 standard) raises an invoice for 140.00 with its lines turned, and issuing it posts the share, the hire and the output VAT as the bill would have; one still owed after VAT raises a bill |
 | V-bad-debt-relief | I-45 | A written-off VAT invoice appears under bad debt relief only once six months have passed since the later of due date and time of supply, never under cash accounting, and never again after its claim is recorded |
 
 ## Bills and line owners

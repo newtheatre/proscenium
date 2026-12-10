@@ -14,7 +14,7 @@
      with nothing in the sale. -->
 <script setup lang="ts">
 import type { TileFacts } from '../components/BarTillTile.vue'
-import type { Refused, Said } from '../composables/useBarTillBasket'
+import type { Said } from '../composables/useBarTillBasket'
 import type { Menu, Tile } from '../composables/useBarTillCatalogue'
 import type { Receipt } from '../composables/useBarTillSale'
 
@@ -33,20 +33,14 @@ const { money } = await useMoney()
 const { toRefusal } = useRefusal()
 const { time } = useDates()
 
-const DEVICE_OUTLET = 'bar.till.outlet'
+const keptOutlet = deviceKept('bar.till.outlet', { text: true })
 const { data: places } = await useAPI<{ outlets: Outlet[] }>('/api/bar/till/outlets', { key: 'bar:till-outlets' })
 const { data: discountReasons } = await useAPI<Terms>('/api/core/vocabularies/bar.discount-reason/terms', { key: 'bar:discount-reasons', default: () => ({ terms: [] }) })
 const { data: reasons } = await useAPI<Terms>('/api/core/vocabularies/bar.refusal-reason/terms', { key: 'bar:refusal-reasons', default: () => ({ terms: [] }) })
 const reasonItems = computed(() => (reasons.value?.terms ?? []).map(r => ({ value: r.id, label: r.label })))
 const outletId = ref<string | undefined>(undefined)
 onMounted(() => {
-  let kept: string | null = null
-  try {
-    kept = localStorage.getItem(DEVICE_OUTLET)
-  }
-  catch {
-    // Storage blocked: the first outlet is chosen.
-  }
+  const kept = keptOutlet.read()
   const list = places.value?.outlets ?? []
   outletId.value = list.find(o => o.id === kept)?.id ?? list[0]?.id
 })
@@ -54,45 +48,30 @@ const outletItems = computed(() => (places.value?.outlets ?? []).map(o => ({ val
 
 const menu = ref<Menu | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const refused = ref<Refused | null>(null)
 const catalogue = useBarTillCatalogue(menu)
 const view = useBarTillView(menu, catalogue)
 const { query, searching, category, path, layout, current, folder, subFolder, sections, folders, q } = view
 const { label, groupsOf, unitOf, tops, favourites } = catalogue
-const { hasAllergens, allergensOpen, avoid, allergenSections, mark, warns, fits } = useBarTillAllergens(catalogue, view, refused)
-// A sale from a linked device or a parked one is taken up; the till empties every panel after a
-// payment or when the sale is cleared: start a new basket, with a new key. A paid sale ends the
-// customer, and with them any refusal; clearing the sale by hand does not.
+// A sale from a linked device or a parked one is taken up, and the till empties every panel after a
+// payment or when the sale is cleared.
 const panel = useTillPanel<Record<string, unknown>>(props, (event, value) => emit(event, value), {
   given: value => sale.adopt(value as unknown as Said),
-  emptied: ({ paid }) => {
-    // A tab that was being settled is no longer in the sale.
-    settling.value = null
-    if (paid) refused.value = null
-    if (sale.basket.value.size) {
-      sale.clientKey.value = crypto.randomUUID()
-      sale.clear()
-    }
-  },
+  emptied: ({ paid }) => sale.emptied(paid),
 })
 const sale = useBarTillSale({
-  menu, catalogue, avoid, refused, money,
+  menu, catalogue, money,
   locked: () => props.locked,
   reasonOf: id => discountReasons.value.terms.find(r => r.id === id)?.label ?? '',
   tell: { value: panel.say, receipt: r => emit('receipt', r) },
 })
-const { lines, total, settling, receiptTo, sentBasket, ageUnanswered, restricted, prompt, idTypes } = sale
-const { refusing, problem: refusalProblem, saving, restrictedNames, scoped, refuseFromPrompt, refuseFromPanel, backToPrompt, refuse } = useBarTillRefusal({ menu, sale, refused, reasons: reasonItems, label })
+const { lines, total, settling, receiptTo, sentBasket, ageUnanswered, restricted, prompt, idTypes, avoid, refused } = sale
+const { hasAllergens, allergensOpen, allergenSections, mark, warns, fits } = useBarTillAllergens(catalogue, view, sale)
+const { refusing, problem: refusalProblem, saving, restrictedNames, scoped, refuseFromPrompt, refuseFromPanel, backToPrompt, refuse } = useBarTillRefusal({ menu, sale, reasons: reasonItems, label })
 const mayDiscount = computed(() => !!menu.value?.discount?.allowed && menu.value.discount.maxPercent > 0)
 
 watch(outletId, async (id) => {
   if (!id) return
-  try {
-    localStorage.setItem(DEVICE_OUTLET, id)
-  }
-  catch {
-    // Storage blocked: the outlet is asked for again next time.
-  }
+  keptOutlet.keep(id)
   refusal.value = null
   try {
     menu.value = await $api<Menu>('/api/bar/till/menu', { query: { outlet: id } })
@@ -102,16 +81,8 @@ watch(outletId, async (id) => {
     refusal.value = toRefusal(e)
   }
   // A sale already here from a linked device is taken up, not cleared away.
-  const given = props.modelValue as Said | null | undefined
-  if (menu.value && panel.fromElsewhere(given) && given.outletId === menu.value.outletId) {
-    sale.keeper.skip()
-    sale.adopt(given)
-  }
-  else if (sale.keeper.restore()) sale.send()
-  else sale.clear()
+  sale.open(menu.value && panel.fromElsewhere(props.modelValue) ? props.modelValue as unknown as Said : null)
 })
-// What the customer avoids and any refusal are kept with the basket, for a reload.
-watch([avoid, refused], sale.keeper.keep, { deep: true })
 
 // Completed with nothing to pay (BAR-20): that customer is served, as after a payment.
 const { completing, problem: freeProblem, complete } = useBarFreeSale(sale.newCustomer)

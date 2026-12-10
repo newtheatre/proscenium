@@ -434,8 +434,11 @@ describe('holders (BC-14)', () => {
     setClock(AUG_2)
     expect((await req('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).status).toBe(403)
     expect((await view(budgetId)).holders).toEqual([])
+    // Shown as lapsed, held until the year end, so the new committee can name them again (ruling 13, BC-W2).
+    expect((await view(budgetId)).lapsedHolders).toEqual([{ accountId: holderId, name: 'Yan Yearend', addedAt: NOV_24, heldUntil: '2027-07-31' }])
     await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
     expect((await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).holds).toBe(true)
+    expect(await view(budgetId)).toMatchObject({ holders: [{ accountId: holderId }], lapsedHolders: [] })
     setClock(NOV_24)
   })
 

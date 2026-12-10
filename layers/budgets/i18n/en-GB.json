@@ -538,5 +538,9 @@
   "budgets.screens.request.line-tab": "The line",
   "budgets.screens.request.line-title": "{line} in {budget}",
   "budgets.screens.request.decided-because": "Note from whoever decided",
-  "budgets.screens.request.set-aside": "Set aside until {day}."
+  "budgets.screens.request.set-aside": "Set aside until {day}.",
+  "budgets.screens.holders.lapsed": "Held until the committee year end",
+  "budgets.screens.holders.held-until": "Held until {day}",
+  "budgets.screens.holders.name-again": "Name again",
+  "budgets.screens.holders.named-again": "{name} holds this budget again"
 }

@@ -3,6 +3,8 @@
 // the outlet may recall it, once; closing the opening voids it with the other open sales.
 import { z } from 'zod'
 import { all, first, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
+import { operatingDayOf } from '#modules/core'
+import { refuseLastNight } from './openings'
 import { panelInput, writeBasket, type PanelInput } from './selling'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
@@ -48,14 +50,14 @@ async function basketsOf(sales: { id: string, outletId: string, clientKey: strin
   return out
 }
 
-/** The parked sales of the outlet's open opening, oldest first. */
+/** The parked sales of the outlet's open opening, oldest first; none from an earlier show night, which cannot be recalled. */
 export async function parkedAt(outletId: string): Promise<ParkedSale[]> {
   await requireAbility(useContext().actor, 'bar.sale.sell', ['bar.outlet', outletId])
   const rows = await all<{ id: string, client_key: string, label: string | null, number: number | null, total_minor: number, parked_at: number }>(
     `SELECT s.id, s.client_key, t.label, s.park_number AS number, s.total_minor, s.parked_at
        FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id LEFT JOIN core_terms t ON t.id = s.park_label_term
-      WHERE o.outlet_id = ? AND o.state = 'open' AND s.state = 'open' AND s.parked_at IS NOT NULL ORDER BY s.parked_at, s.id`,
-    outletId,
+      WHERE o.outlet_id = ? AND o.state = 'open' AND o.operating_day >= ? AND s.state = 'open' AND s.parked_at IS NOT NULL ORDER BY s.parked_at, s.id`,
+    outletId, await operatingDayOf(nowMs()),
   )
   const baskets = await basketsOf(rows.map(r => ({ id: r.id, outletId, clientKey: r.client_key })))
   return rows.map(r => ({ id: r.id, label: r.label, number: r.number, totalMinor: r.total_minor, parkedAt: r.parked_at, basket: baskets.get(r.id)! }))
@@ -63,9 +65,10 @@ export async function parkedAt(outletId: string): Promise<ParkedSale[]> {
 
 /** Takes a parked sale back to the till, once: the panel then carries on with its basket and key. */
 export async function recallSale(unit: UnitView, saleId: string): Promise<{ basket: ParkedSale['basket'] }> {
-  const sale = await first<{ outlet_id: string, client_key: string }>('SELECT o.outlet_id, s.client_key FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id WHERE s.id = ?', saleId)
+  const sale = await first<{ outlet_id: string, client_key: string, operating_day: string }>('SELECT o.outlet_id, s.client_key, o.operating_day FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id WHERE s.id = ?', saleId)
   if (!sale) refuse(NOT_PARKED.code, NOT_PARKED.reason, { status: 404, remedy: NOT_PARKED.remedy })
   await requireAbility(useContext().actor, 'bar.sale.sell', ['bar.outlet', sale!.outlet_id])
+  await refuseLastNight(sale!.operating_day, nowMs())
   unit.add({
     sql: "UPDATE bar_sales SET parked_at = NULL, park_label_term = NULL, park_number = NULL, updated_at = ? WHERE id = ? AND state = 'open' AND parked_at IS NOT NULL",
     params: [nowMs(), saleId],

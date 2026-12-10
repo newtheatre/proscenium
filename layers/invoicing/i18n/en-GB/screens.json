@@ -46,7 +46,7 @@
   "invoicing.screens.schedules.send-to": "Send to",
   "invoicing.screens.schedules.send-to-help": "An office's address, such as the union's finance office.",
   "invoicing.screens.schedules.only-closed": "Wait until the period is closed",
-  "invoicing.screens.schedules.only-closed-help": "Otherwise it sends on the day, and the file is marked open.",
+  "invoicing.screens.schedules.only-closed-help": "Otherwise it sends on the day, and the file is marked open. A month that is a whole accounting period always waits.",
   "invoicing.screens.schedules.save": "Schedule",
   "invoicing.screens.schedules.sentence.weekly": "{day}s at {time}, {period}, to {to}",
   "invoicing.screens.schedules.sentence.monthly": "Day {day} of each month at {time}, {period}, to {to}",

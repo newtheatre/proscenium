@@ -52,7 +52,6 @@ export function useBarTillBasket(menu: Ref<Menu | null>, catalogue: BarTillCatal
 
 export type BarTillBasket = ReturnType<typeof useBarTillBasket>
 
-const KEPT = 'bar.till.basket'
 const KEEP_FOR = 2 * 60 * 60 * 1000 // not-policy: how long a basket left by a reload is brought back
 interface Kept { at: number, outletId: string, clientKey: string, lines: { variantId: string, picks: Choice[], quantity: number, discount?: Discount }[], answer: AgeAnswer | null, idType: string | null, refused: Refused | null, avoid: string[] }
 
@@ -60,27 +59,17 @@ interface Kept { at: number, outletId: string, clientKey: string, lines: { varia
 // payment is being taken) brings it back with its key, its age answer, what is avoided and any refusal.
 export function useBarTillKeep(menu: Ref<Menu | null>, state: BarTillBasket, kept: { avoid: Ref<string[]>, refused: Ref<Refused | null> }) {
   let restored = false
+  const here = deviceKept<Kept>('bar.till.basket', { tab: true })
   function keep() {
     if (!menu.value) return
     const now: Kept = { at: Date.now(), outletId: menu.value.outletId, clientKey: state.clientKey.value, lines: state.lines.value.map(l => ({ variantId: l.item.variantId, picks: l.picks, quantity: l.quantity, discount: l.discount })), answer: state.answer.value, idType: state.idType.value, refused: kept.refused.value, avoid: kept.avoid.value }
-    try {
-      sessionStorage.setItem(KEPT, JSON.stringify(now))
-    }
-    catch {
-      // Storage blocked: a reload starts an empty basket.
-    }
+    here.keep(now)
   }
   /** Brings back the basket a reload left, once, when it is for this outlet and recent. */
   function restore(): boolean {
     if (restored || !menu.value) return false
     restored = true
-    let found: Kept | null
-    try {
-      found = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as Kept | null
-    }
-    catch {
-      return false
-    }
+    const found = here.read()
     if (!found || found.outletId !== menu.value.outletId || Date.now() - found.at > KEEP_FOR) return false
     state.fill(found.lines)
     state.clientKey.value = found.clientKey

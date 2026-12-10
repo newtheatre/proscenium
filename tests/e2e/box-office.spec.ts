@@ -617,18 +617,21 @@ test.describe('complimentary tickets', () => {
     const decidingContext = await browser.newContext(as(approver))
     const deciding = await decidingContext.newPage()
     await visit(deciding, '/console/box-office/comps')
-    await expect(deciding.getByRole('heading', { name: 'Waiting for a decision' })).toBeVisible()
+    // The request waits under its performance, beside how much of that performance's limit is given.
+    const night = deciding.getByRole('region', { name: /^The Desk Show, / }).filter({ hasText: 'Rita Reviewer' })
+    await expect(night.getByText(/ given$/).first()).toBeVisible()
+    await expect(night.getByText(/asked for/).first()).toBeVisible()
     await noViolations(deciding)
-    await deciding.getByRole('button', { name: 'Approve and send' }).first().click()
-    // The approver is told who was sent what, and finds it under Given.
+    await night.getByRole('button', { name: 'Approve and send' }).first().click()
+    // The approver is told who was sent what, and finds it given under the same performance.
     await expect(deciding.getByText('Sent 1 complimentary ticket to Rita Reviewer').first()).toBeVisible()
-    const given = deciding.getByRole('region', { name: 'Given' })
-    await expect(given.getByRole('cell', { name: 'Rita Reviewer' }).first()).toBeVisible()
+    await expect(night.getByText(/approved by /).first()).toBeVisible()
+    await expect(night.getByRole('button', { name: 'Approve and send' })).toHaveCount(0)
     await noViolations(deciding)
     await decidingContext.close()
   })
 
-  test('tickets made free on a booking at the desk show under Given, with the booking', async ({ browser, playwright }) => {
+  test('tickets made free on a booking at the desk show under their performance, with the booking', async ({ browser, playwright }) => {
     const base = { baseURL: 'http://localhost:8788' }
     const settings = await playwright.request.newContext({ ...base, ...as(owner) })
     const needsApproval = (value: boolean) => settings.put('/api/core/settings', { data: { changes: [{ key: 'box-office.comps.needs-approval', value }], confirm: true } })
@@ -654,9 +657,8 @@ test.describe('complimentary tickets', () => {
     const context = await browser.newContext(as(figures))
     const page = await context.newPage()
     await visit(page, '/console/box-office/comps')
-    const given = page.getByRole('region', { name: 'Given' })
-    await expect(given.getByText(`on booking ${reserved.reference}`)).toBeVisible()
-    await expect(given.getByRole('cell', { name: 'Desk Comp' })).toBeVisible()
+    const night = page.getByRole('region', { name: /^The Desk Show, / }).filter({ hasText: `on booking ${reserved.reference}` })
+    await expect(night.getByText('1 ticket for Desk Comp')).toBeVisible()
     await noViolations(page)
     await context.close()
   })

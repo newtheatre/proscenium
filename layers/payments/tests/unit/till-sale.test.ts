@@ -91,7 +91,7 @@ describe('a sale paid on a reader or another app', () => {
     expect([till.payment.waiting.value, till.payment.waitingActions.value.length]).toEqual([true, 1])
     stubs.answers['GET /api/payments/intents/int_1'] = intent({ waiting: false })
     await vi.advanceTimersByTimeAsync(3000)
-    expect(till.sale.result.value).toEqual({ kind: 'declined' })
+    expect(till.sale.declined.value).toBe(true)
     await till.payment.waitingActions.value[0]!.onClick!({} as MouseEvent)
     // Back to the ways, to try another.
     till.payment.back()
@@ -107,10 +107,10 @@ describe('a sale paid on a reader or another app', () => {
     mount(stubs)
     await filled(till)
     await till.payment.payWith(reader)
-    expect([assigned, till.sale.result.value?.kind, till.payment.waitingActions.value.length]).toEqual([['sumupmerchant://pay'], 'handoff', 2])
+    expect([assigned, till.sale.handoff.value, till.payment.waitingActions.value.length]).toEqual([['sumupmerchant://pay'], 'sumupmerchant://pay', 2])
     stubs.answers['POST /api/payments/intents/int_1/start'] = { next: { kind: 'none' }, state: 'failed', settled: false, unfulfilled: false }
     await till.payment.pay()
-    expect(till.sale.result.value).toEqual({ kind: 'declined' })
+    expect(till.sale.declined.value).toBe(true)
     stubs.answers['POST /api/payments/intents/int_1/start'] = refused('payments.reader.busy')
     await till.payment.pay()
     expect(till.refusal?.value?.code).toBe('payments.reader.busy')
@@ -259,7 +259,7 @@ describe('picking a sale up again', () => {
     mount(stubs)
     await settle()
     expect(stubs.replaced).toEqual([{ panel: 'bar' }])
-    expect([till.sale.sale.value?.intentId, till.sale.result.value]).toEqual(['int_1', { kind: 'declined' }])
+    expect([till.sale.sale.value?.intentId, till.sale.declined.value]).toEqual(['int_1', true])
     // Live mode draws the panels as tabs, opened at the one asked for.
     expect([till.tabbed.value, till.tab.value, till.tabs.value.map(t => t.value)]).toEqual([true, 'bar', ['gallery', 'bar']])
     for (const said of ['succeeded', 'unknown', 'linked']) {
@@ -289,7 +289,7 @@ describe('picking a sale up again', () => {
     await settle()
     expect([till.sale.sale.value, keptSale()]).toEqual([null, null])
     await till.sale.resume('int_1', 'reload')
-    expect([till.sale.result.value, till.payment.waiting.value]).toEqual([{ kind: 'waiting' }, true])
+    expect([till.sale.waiting.value, till.sale.handoff.value]).toEqual([true, null])
     till.sale.letGo()
     await till.sale.resume('int_3', 'reload')
     expect(till.sale.finished.value?.intentId).toBe('int_3')
