@@ -3,7 +3,8 @@
 // Money is not passed this way: each device reads the payment from the server.
 import type { ReceiptGroup } from '../../shared/till'
 import type { TillBasket } from './usePaymentsTillBasket'
-import { plain, TILL_TOAST, type TillSale } from './usePaymentsTillSale'
+import type { TillSale } from './usePaymentsTillSale'
+import { plain, TILL_TOAST } from './usePaymentsTillSaleState'
 import type { TillSplit } from './usePaymentsTillSplit'
 
 export interface SharedSale { rev: number, by: string, /** The tab on that device: one browser's tabs share its device id. */ page?: string, inputs: Record<string, unknown>, pricing: { codes: string[], staff: { promotionId: string, label: string, reason?: string }[] }, sale: { intentId: string, by: string, page?: string, held: ReceiptGroup[], splitting: boolean } | null }
@@ -124,16 +125,13 @@ function useTillShare(o: TillLinkOptions, room: TillRoom) {
     // The payment ended on the other device: the server says how, before the panels are emptied.
     if (sale.value && theirs.sale?.intentId !== sale.value.intentId) {
       await o.sale.check().catch(() => {})
-      if (sale.value) o.sale.reset()
+      o.sale.letGo()
     }
     await applyInputs(theirs)
     if (theirs.sale && sale.value?.intentId !== theirs.sale.intentId) {
       const mine = room.here(theirs.sale)
-      saleBy.value = mine ? null : theirs.sale.by
       salePage = mine ? undefined : theirs.sale.page
-      held.value = theirs.sale.held
-      o.split.splitting.value = theirs.sale.splitting
-      await o.sale.resume(theirs.sale.intentId, 'linked')
+      await o.sale.takeUp({ ...theirs.sale, by: mine ? null : theirs.sale.by })
     }
   }
   return { clash, sync, snapshot, share, adopt, stopSharing: () => clearTimeout(sharing) }
@@ -211,7 +209,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
     store(SOLO_KEY, '1')
     if (!linkedBefore()) return
     if (sale.value && !saleBy.value) return
-    if (sale.value) o.sale.reset()
+    o.sale.letGo()
     o.basket.emptyPanels()
   }
   function linkAgain() {
@@ -253,7 +251,7 @@ function useTillLinkControls(o: TillLinkOptions, room: TillRoom, s: TillShare) {
   function leaveTill() {
     if (!joined.value) return
     if (linked.value && !(sale.value && !saleBy.value)) {
-      if (sale.value) o.sale.reset()
+      o.sale.letGo()
       o.basket.emptyPanels()
     }
     changedRoom()
