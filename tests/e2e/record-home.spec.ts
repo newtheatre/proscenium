@@ -17,6 +17,10 @@ test.describe('someone who may view the gallery', () => {
 
   test('console home is a queue: the urgent card first, a zero-count card absent', async ({ page }) => {
     await visit(page, '/console')
+    // One list, most urgent first, with how much is waiting beside its heading (UI-43).
+    const waiting = page.getByRole('region', { name: /^Waiting for you/ })
+    await expect(waiting.getByRole('heading', { level: 2 })).toContainText('Waiting for you')
+    await expect(waiting.getByRole('list').first().locator('> li').first()).toContainText('Overdue')
     const text = await page.getByRole('main').innerText()
     expect(text.indexOf('Overdue')).toBeGreaterThan(-1)
     expect(text.indexOf('Overdue')).toBeLessThan(text.indexOf('Good to know'))

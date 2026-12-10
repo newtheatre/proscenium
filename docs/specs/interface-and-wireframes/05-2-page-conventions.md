@@ -117,7 +117,7 @@ As built (kit PR 115, 17 November 2026), three details differ from what R-37 fir
 
 ### Home
 
-- **A home page is a queue, not a menu.** Cards are ordered by urgency: things overdue, things due today, things to know. The middle band is headed "Needs doing", since much of what it holds has no date (Matt, 21 November 2026).
+- **A home page is a queue, not a menu.** Cards are ordered by urgency: things overdue, things due today, things to know. The middle band is headed "Needs doing", since much of what it holds has no date (Matt, 21 November 2026). The console home draws them as one list, "Waiting for you", most urgent first, with the sum of the counts beside the heading: each card is a row with what it says on the left and the way to its page on the right; an overdue row is marked "Overdue" and a row to know about "Good to know" (UI-43).
 - **A card has one fact and one action.** "4 refunds awaiting approval. Review." A card with nothing to say is not shown.
 - **When there is nothing to do, the page says so** and offers the two or three most common starting points.
 

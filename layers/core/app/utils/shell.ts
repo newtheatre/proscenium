@@ -25,3 +25,6 @@ export const EMBEDDED_FRAME: InjectionKey<boolean> = Symbol('core:embedded-frame
 
 /** Provided by the console's settings window round the screen it draws. */
 export const CONSOLE_WINDOW: InjectionKey<boolean> = Symbol('core:console-window')
+
+/** Provided by a home's waiting list: its cards lay themselves out as rows (UI-43). */
+export const HOME_ROW: InjectionKey<boolean> = Symbol('core:home-row')
