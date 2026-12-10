@@ -869,6 +869,7 @@
   "training.evidence-review.reject-done": "{name} is told it was not approved",
   "training.abilities.record.export.label": "Export people, training records and the matrix",
   "training.navigation.people.label": "People",
+  "training.navigation.areas.people.label": "People trained",
   "training.record-tabs.account.label": "Training",
   "training.records-list.column.person": "Person",
   "training.records-list.column.course": "Course",
