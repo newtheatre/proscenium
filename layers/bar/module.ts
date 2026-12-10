@@ -414,7 +414,7 @@ export default defineModule({
       // Declared first, so the address resolves here; the route itself asks for the fact.
       { id: 'bar.my-tab-owed', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', order: 60, count: 'bar.my-tab-owed', hideEmpty: true },
       { id: 'bar.my-tab', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.hold', order: 60 },
-      { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
+      { id: 'bar.tabs', menu: 'console', area: 'bar.sales', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
       // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
       { id: 'bar.takings', menu: 'console', area: 'bar.sales', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },

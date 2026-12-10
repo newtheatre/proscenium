@@ -15,6 +15,7 @@
   "governance.facts.member-of.label": "Holds a post on the body",
   "governance.facts.post-holder.label": "Holds the post",
   "governance.navigation.committee.label": "Committee",
+  "governance.navigation.areas.committee.label": "Committee",
   "governance.form.cancel": "Cancel",
   "governance.form.save": "Save",
   "governance.archive.archive": "Archive",
