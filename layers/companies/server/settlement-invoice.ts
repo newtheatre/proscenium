@@ -42,8 +42,12 @@ function accountFor(line: Owned): string {
   return 'companies.hire-income'
 }
 
-/** Ruling R6's default: the company share and its top-up are the company's own supply, outside the theatre's VAT; the rest takes the usual code. */
-const taxCodeOf = (line: Owned): string | null => accountFor(line) === 'companies.company-share' ? 'none' : null
+/**
+ * Ruling R6's default: the company share and its top-up are the company's own supply, outside the theatre's VAT; the rest,
+ * an adjustment in the company's favour included, takes the usual code (week review ruling 7).
+ */
+const OUTSIDE_VAT = new Set(['company-share', 'guarantee-top-up'])
+const taxCodeOf = (line: Owned): string | null => OUTSIDE_VAT.has(line.kind) ? 'none' : null
 
 /** Shares `amountMinor` across the lines in proportion to each, the rounding left on the first. */
 function spread(lines: Owned[], amountMinor: number): number[] {
