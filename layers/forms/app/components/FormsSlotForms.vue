@@ -242,7 +242,8 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
       :mode="data.slot.mode"
       @created="build"
     />
-    <FormsBuilderLayer
+    <!-- Loaded when first opened, so a host page does not carry the builder (metrics: what one page adds). -->
+    <LazyFormsBuilderLayer
       v-if="building"
       v-model:open="layerOpen"
       :form-id="building.formId"

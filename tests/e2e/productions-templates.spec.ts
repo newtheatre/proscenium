@@ -29,12 +29,12 @@ test.beforeAll(async ({ playwright }) => {
 test.use(as(manager))
 
 test('makes a template and renames it', async ({ page }) => {
-  await visit(page, '/console/programme/templates')
+  await visit(page, '/admin/modules/productions/templates')
   await page.getByRole('button', { name: 'New template' }).click()
   const made = page.getByRole('dialog', { name: 'New template' })
   await made.getByLabel('Name').fill(`Studio play ${stamp}`)
   await made.getByRole('button', { name: 'Create' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: `Studio play ${stamp}` })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: `Studio play ${stamp}` })).toBeVisible()
 
   await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
   await page.getByRole('menuitem', { name: 'Rename' }).click()
@@ -44,5 +44,5 @@ test('makes a template and renames it', async ({ page }) => {
   await rename.getByLabel('Name').fill(`Studio drama ${stamp}`)
   await rename.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(`Renamed Studio drama ${stamp}`, { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: `Studio drama ${stamp}` })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: `Studio drama ${stamp}` })).toBeVisible()
 })

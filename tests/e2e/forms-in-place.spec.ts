@@ -74,7 +74,7 @@ test('a form is started, built and published over the page that needs it', async
   const attached = page.getByRole('list', { name: 'Forms attached here' })
   await expect(attached.getByText(title)).toBeVisible()
   await expect(attached.getByText('Open', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: `Change how ${title} is offered here` })).toBeFocused()
+  await expect(page.getByRole('button', { name: `Edit the questions of ${title}` })).toBeFocused()
   expect(page.url()).toBe(address)
 
   // The terms chosen when publishing were kept for the place.

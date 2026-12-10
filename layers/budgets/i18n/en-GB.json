@@ -6,6 +6,7 @@
   "budgets.abilities.budget.approve.label": "Approve, revise, close and reopen budgets",
   "budgets.abilities.category.manage.label": "Edit spending categories and their accounts",
   "budgets.navigation.budgets.label": "Budgets",
+  "budgets.navigation.areas.budgets.label": "Budgets",
   "budgets.navigation.categories.label": "Spending categories",
   "budgets.screens.year": "{from} to {to}",
   "budgets.screens.over": "Over budget",

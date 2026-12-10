@@ -59,6 +59,10 @@ export default defineModule({
     'core.account-section': [...identity.identityContributions['core.account-section'], ...domain.contributes['core.account-section']],
     // My account's entries (identity spec part 6). The passkey offer after signing in is a getting-in
     // screen, not an entry; "Signing in" is where passkeys are kept.
+    'core.navigation-area': [
+      { id: 'core.people', group: 'people', icon: 'i-lucide-users', order: 10 },
+      { id: 'core.productions', group: 'programme', icon: 'i-lucide-drama', order: 10 },
+    ],
     'core.navigation': [
       // The one inbox (C-30, AC-2), with every side the person has: in My account, and in the members' area for a member.
       { id: 'core.inbox', menu: 'account', group: 'account', to: '/account/inbox', icon: 'i-lucide-inbox', ability: 'signed-in', order: 5, count: 'core.inbox-unread' },
@@ -74,13 +78,13 @@ export default defineModule({
       { id: 'core.email', menu: 'admin', group: 'email', to: '/admin/email', icon: 'i-lucide-mail-check', ability: 'core.sender.manage', order: 30 },
       { id: 'core.credits', menu: 'account', group: 'theatre', to: '/account/credits', icon: 'i-lucide-scroll-text', ability: 'signed-in', order: 42, count: 'core.my-credits', hideEmpty: true },
       { id: 'core.access-scheme', menu: 'account', group: 'theatre', to: '/account/access', icon: 'i-lucide-accessibility', ability: 'signed-in', order: 40, count: 'core.access-scheme-offered', hideEmpty: true },
-      { id: 'core.people', menu: 'console', group: 'people', section: 'everyday', to: '/console/people', icon: 'i-lucide-users', ability: 'core.account.read', order: 10 },
+      { id: 'core.people', menu: 'console', area: 'core.people', group: 'people', section: 'everyday', to: '/console/people', icon: 'i-lucide-users', ability: 'core.account.read', order: 10 },
       { id: 'core.grants', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/grants', icon: 'i-lucide-key-round', ability: 'core.grant.read', order: 20 },
-      { id: 'core.data-requests', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/data-requests', icon: 'i-lucide-file-lock', ability: 'core.data-request.manage', order: 40, count: 'core.data-requests-waiting' },
+      { id: 'core.data-requests', menu: 'console', area: 'core.people', group: 'people', section: 'everyday', to: '/console/people/data-requests', icon: 'i-lucide-file-lock', ability: 'core.data-request.manage', order: 40, count: 'core.data-requests-waiting' },
       { id: 'core.merges', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/merges', match: '/console/people/merge', icon: 'i-lucide-merge', ability: 'core.account.merge', order: 50, unlisted: true },
       { id: 'core.merge-suggestions', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/merge-suggestions', icon: 'i-lucide-users', ability: 'core.account.merge', order: 51, unlisted: true },
-      { id: 'core.access-scheme-queue', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/access-scheme', icon: 'i-lucide-accessibility', ability: 'core.access-scheme.read', order: 60, count: 'core.access-scheme-waiting' },
-      { id: 'core.productions', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', icon: 'i-lucide-drama', ability: 'core.production.view', order: 10 },
+      { id: 'core.access-scheme-queue', menu: 'console', area: 'core.people', group: 'people', section: 'everyday', to: '/console/people/access-scheme', icon: 'i-lucide-accessibility', ability: 'core.access-scheme.read', order: 60, count: 'core.access-scheme-waiting' },
+      { id: 'core.productions', menu: 'console', area: 'core.productions', group: 'programme', section: 'everyday', to: '/console/programme/productions', icon: 'i-lucide-drama', ability: 'core.production.view', order: 10 },
       // A performance's own page (UI-12), reached from a production; without this the Programme entry would claim it.
       { id: 'core.performance-page', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', match: '/console/programme/performances/', icon: 'i-lucide-calendar', ability: 'core.production.view', unlisted: true },
       { id: 'core.seasons', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/seasons', icon: 'i-lucide-calendar-range', ability: 'core.production.view', order: 11 },

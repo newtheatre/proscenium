@@ -10,6 +10,7 @@
   "front-of-house.module.description": "The people on each night: duties, the rota, sign-up, the authority a shift gives, and the record of how the night went.",
   "front-of-house.navigation.shifts.label": "Shifts",
   "front-of-house.navigation.rota.label": "Rota",
+  "front-of-house.navigation.areas.rota.label": "Rota",
   "front-of-house.shift-states.completed": "Finished",
   "front-of-house.rota.description": "Coming performances and how full each duty is. Tick performances to set their shifts from a rota template, or to publish their drafts, in one go.",
   "front-of-house.rota.unfilled": "Unfilled only",

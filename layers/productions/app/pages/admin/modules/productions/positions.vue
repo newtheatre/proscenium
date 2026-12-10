@@ -2,7 +2,7 @@
      each marked lead or credited by character, with any training it needs (PD-42). Archived ones sit below a divider and stay on old teams. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { PositionRow } from '../../../../shared/productions'
+import type { PositionRow } from '../../../../../shared/productions'
 
 interface Choice { id: string, label: string }
 const { t } = useT()
