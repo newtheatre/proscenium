@@ -1,19 +1,26 @@
 <!-- Publishing (FB-207): what would change, how much it matters to answers already given, and
      anything that stops it, shown before the author confirms. A form's first publish also asks who
-     can answer and shares it in the same step, so its address is ready as soon as it is live. -->
+     can answer and shares it in the same step, so its address is ready as soon as it is live. A
+     draft started for a record (`place`, part 17) asks instead how it is offered there, and saves
+     that to its place before it is published, so it is live there on the terms chosen. -->
 <script setup lang="ts">
 import type { Problem } from '../../shared/engine'
+import type { FormsPublished } from '../composables/useFormsBuilderScreen'
+import { formsPlaceName, formsTermsBody, formsTermsFrom, type FormsPlace, type FormsStoredTerms, type FormsTerms } from '../utils/forms-terms'
 
 interface Change { kind: 'added' | 'retired' | 'changed', impact: 'safe' | 'caution' | 'breaking', questionId: string, label: string, what: string[] }
 interface Plan { editRevision: number, number: number, unchanged: boolean, problems: Problem[], refusals: { code: string, reason: string, questionId?: string }[], impact: Change['impact'], changes: Change[] }
 
-const props = defineProps<{ formId: string, first?: boolean }>()
-const emit = defineEmits<{ published: [number: number, shared: boolean], settings: [], go: [at: string] }>()
+const props = defineProps<{ formId: string, first?: boolean, place?: FormsPlace | null, anonymous?: boolean }>()
+const emit = defineEmits<{ published: [done: FormsPublished], settings: [], go: [at: string] }>()
 const open = defineModel<boolean>('open', { default: false })
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
+const { toRefusal, fieldErrors } = useRefusal()
 const builder = useBuilder()
+const placeAt = computed(() => props.place ? `/api/forms/slots/${encodeURIComponent(props.place.slot)}/${encodeURIComponent(props.place.subject)}` : '')
+const terms = ref<FormsTerms>(formsTermsFrom(null, true))
+const termsEl = useFormRef('termsEl')
 
 const plan = ref<Plan | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -30,7 +37,12 @@ watch(open, async (now) => {
   unconfirmed.value = false
   try {
     await builder.flush()
-    plan.value = await $api<Plan>(`/api/forms/forms/${props.formId}/publish`)
+    const [next, held] = await Promise.all([
+      $api<Plan>(`/api/forms/forms/${props.formId}/publish`),
+      props.place ? $api<{ attached: (FormsStoredTerms & { formId: string })[] }>(placeAt.value) : null,
+    ])
+    terms.value = formsTermsFrom(held?.attached.find(a => a.formId === props.formId) ?? null, true)
+    plan.value = next
   }
   catch (e) {
     refusal.value = toRefusal(e)
@@ -61,12 +73,22 @@ async function publish() {
     return
   }
   refusal.value = null
+  // The place's terms are saved first: a refusal there (dates the wrong way round) stops before anything is live.
+  const body = props.place ? formsTermsBody(terms.value, true) : null
+  try {
+    if (body) await $api(`${placeAt.value}/${props.formId}` as string, { method: 'PUT', body })
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+    termsEl.value?.setErrors(fieldErrors(refusal.value))
+    return
+  }
   try {
     const done = await $api<{ number: number }>(`/api/forms/forms/${props.formId}/publish`, { method: 'POST', body: { editRevision: plan.value.editRevision, confirm: confirmed.value } })
     // Shared with the choice made here; if that is refused the form is still published, and Share says so.
-    const shared = props.first && audience.value !== 'none' && await $api(`/api/forms/forms/${props.formId}/link` as string, { method: 'PUT', body: { audience: audience.value, opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' } }).then(() => true, () => false)
+    const shared = !body && props.first && audience.value !== 'none' && await $api(`/api/forms/forms/${props.formId}/link` as string, { method: 'PUT', body: { audience: audience.value, opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' } }).then(() => true, () => false)
     open.value = false
-    emit('published', done.number, shared)
+    emit('published', { number: done.number, shared, ...(body ? { terms: body } : {}) })
   }
   catch (e) {
     refusal.value = toRefusal(e)
@@ -173,8 +195,28 @@ async function publish() {
             >
               {{ t('forms.screens.publish.warnings', { count: warnings.length }) }}
             </p>
+            <FieldGroup
+              v-if="place"
+              :title="t('forms.screens.publish.place-terms')"
+              :description="t('forms.screens.publish.place-terms-help', { place: formsPlaceName(place, t) })"
+            >
+              <UForm
+                id="forms-publish-terms"
+                ref="termsEl"
+                :state="terms"
+                class="space-y-4"
+                novalidate
+                @submit="publish"
+              >
+                <FormsTermsFields
+                  v-model="terms"
+                  :anonymous="anonymous ?? false"
+                  place
+                />
+              </UForm>
+            </FieldGroup>
             <UFormField
-              v-if="first"
+              v-else-if="first"
               :label="t('forms.screens.link.audience')"
               :help="t('forms.screens.publish.share-help')"
             >

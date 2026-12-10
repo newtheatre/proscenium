@@ -1,5 +1,6 @@
-// Custom fields (FB-503): a set of fields is built in record mode, attached for every record of a
-// type, and filled in on a record's own page, where it is still there on coming back.
+// Custom fields (FB-503, part 17): a set of fields is built in record mode in the builder's layer over
+// a record, attached for every record of its type from the start, and filled in on a record's own
+// page, where it is still there on coming back.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -28,12 +29,14 @@ async function axe(page: Page) {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
 
-test('custom fields are built where they belong, for every record, and filled in on one', async ({ page }) => {
+test('custom fields are built over the record, attached for every record and filled in on one', async ({ page }) => {
   const record = `/console/gallery/productions/prod-${run}?tab=fields`
+  const name = `Details ${run}`
   await visit(page, record)
+  const address = page.url()
   const attached = page.getByRole('list', { name: 'Custom fields attached here' })
 
-  // ---- a new set of fields opens in the builder, with no link and no stages ----
+  // ---- a new set of fields opens in the builder's layer, with no link and no stages ----
   // The template the gallery ships for this slot is offered first and chosen; this test starts blank.
   await page.getByRole('button', { name: 'New set of fields' }).click()
   const dialog = page.getByRole('dialog', { name: 'New set of fields' })
@@ -42,33 +45,37 @@ test('custom fields are built where they belong, for every record, and filled in
   await axe(page)
   await dialog.getByRole('combobox', { name: 'Start from' }).click()
   await page.getByRole('option', { name: 'A blank set of fields' }).click()
+  await dialog.getByRole('textbox', { name: /^Title/ }).fill(name)
   await dialog.getByRole('button', { name: 'Create the set' }).click()
-  await page.waitForURL(/\/console\/forms\/frm_/)
-  const builder = new URL(page.url()).pathname
-  await expect(page.getByText('Custom fields', { exact: true }).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Add a question', exact: true }).click()
+  const layer = page.getByRole('dialog', { name })
+  await expect(layer.getByText('Custom fields', { exact: true }).first()).toBeVisible()
+  await layer.getByRole('button', { name: 'Add a question', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Short text', exact: true }).click()
-  await page.getByLabel('Question', { exact: true }).fill(`Director ${run}`)
+  await layer.getByLabel('Question', { exact: true }).fill(`Director ${run}`)
   await expect(page.locator('[aria-live=polite]').filter({ hasText: /^\s*Saved\s*$/ })).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await layer.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Stages' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Share' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'Open in Forms' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  // Custom fields have no terms, so publishing asks none, and they were attached here from the start.
+  await layer.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Publish version 1' }).getByRole('combobox', { name: 'Who can answer' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Publish version 1' }).click()
-  await expect(page.getByText('Version 1 is published.', { exact: true })).toBeVisible()
-  // Started here, the set is already attached here (part 17): nothing is left to attach.
-  await expect(page.getByText('Attach these fields where they belong, and they appear on every record there.', { exact: true })).toHaveCount(0)
+  await expect(layer.getByText('The fields now appear on every record, under Details of a show.', { exact: true })).toBeVisible()
+  await layer.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(layer).toHaveCount(0)
+  expect(page.url()).toBe(address)
 
-  // ---- published, they appear on the record and are filled in there ----
-  await visit(page, record)
+  // ---- they appear on the record and are filled in there ----
+  await expect(attached.getByText(name)).toBeVisible()
   const question = page.getByLabel(`Director ${run}`)
   await expect(question).toBeVisible()
   await axe(page)
   await question.fill('Ana Ng')
-  const set = page.getByRole('region', { name: 'Details of a show' }).filter({ has: question })
+  const set = page.getByRole('region', { name }).filter({ has: question })
   await set.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Details of a show saved', { exact: true })).toBeVisible()
+  await expect(page.getByText(`${name} saved`, { exact: true })).toBeVisible()
   await expect(set.getByText(/^Last saved /)).toBeVisible()
 
   // Still there on coming back, and another record has its own.
@@ -77,9 +84,14 @@ test('custom fields are built where they belong, for every record, and filled in
   await visit(page, `/console/gallery/productions/other-${run}?tab=fields`)
   await expect(page.getByLabel(`Director ${run}`)).toHaveValue('')
 
+  // ---- Edit opens the same fields in the layer again ----
+  await page.getByRole('button', { name: `Edit the fields of ${name}` }).click()
+  await expect(page.getByRole('dialog', { name }).getByText(`Director ${run}`).first()).toBeVisible()
+  await page.getByRole('dialog', { name }).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('button', { name: `Edit the fields of ${name}` })).toBeFocused()
+
   // ---- taken away, they are gone from the record ----
-  const row = attached.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Edit the fields of Details of a show' }).and(page.locator(`[href="${builder}"]`)) })
-  await row.getByRole('button', { name: 'Take away Details of a show' }).click()
+  await attached.getByRole('button', { name: `Take away ${name}` }).click()
   await expect(page.getByText('The fields were taken away', { exact: true })).toBeVisible()
   await visit(page, record)
   await expect(page.getByLabel(`Director ${run}`)).toHaveCount(0)

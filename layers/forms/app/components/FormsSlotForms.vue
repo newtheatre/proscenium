@@ -1,7 +1,9 @@
 <!-- The forms attached to one record in a slot (forms.slot): a module that declares a slot places
      this on its record's page. It lists what is attached, with the address people answer at and
      where the responses are, and lets somebody who may attach a published form or take one away, or
-     start a new one, from a template that suits the slot when a module ships one.
+     start a new one, from a template that suits the slot when a module ships one. A new form, a draft
+     and a set of fields open in the builder's layer over the host's page, which is just as it was
+     when the layer closes; the list is read again then, and focus returns to the form's row.
      The props are part of forms' interface to other modules. -->
 <script setup lang="ts">
 interface Attached { published: boolean, anonymous: boolean, id: string, formId: string, title: string, address: string, responseCount: number, status: 'active' | 'paused', opensAt: number | null, closesAt: number | null, formStatus: string }
@@ -47,6 +49,25 @@ async function attachFields(formId: string) {
 }
 // A new form or set of fields opens in the builder, from a template that suits the slot when there is one.
 const starting = ref(false)
+const root = useTemplateRef<HTMLElement>('root')
+const building = ref<{ formId: string, title: string }>()
+const layerOpen = ref(false)
+let reread: Promise<void> | null = null
+function build(formId: string, title: string) {
+  building.value = { formId, title }
+  layerOpen.value = true
+}
+watch(layerOpen, (now) => {
+  if (!now) reread = saved()
+})
+/** Once the layer has gone, focus goes to what can be done to the form now, or failing that to the panel's first control. */
+async function back() {
+  await reread
+  await nextTick()
+  const id = building.value?.formId
+  const target = root.value?.querySelector<HTMLElement>(`[data-form-actions="${id}"] :is(a, button)`) ?? root.value?.querySelector<HTMLElement>('a, button, input')
+  target?.focus()
+}
 // Choosing a form opens its terms; it is attached when they are saved.
 watch(adding, (id) => {
   const form = data.value?.forms.find(f => f.id === id)
@@ -81,12 +102,13 @@ async function detach(form: Attached) {
     refusal.value = toRefusal(e)
   }
 }
-const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !== 'live' || form.status === 'paused' ? 'paused' : form.closesAt !== null && form.closesAt <= Date.now() ? 'closed' : form.opensAt !== null && form.opensAt > Date.now() ? 'not-yet' : 'open'
+const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !== 'live' ? 'paused' : formsTermsState(form, Date.now())
 </script>
 
 <template>
   <div
     v-if="!shut"
+    ref="root"
     class="space-y-3"
   >
     <RefusalNotice :refusal="refusal ?? (error ? toRefusal(error) : null)" />
@@ -121,13 +143,16 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
             :to="`/console/forms/${form.formId}/responses`"
             :label="t('forms.screens.link.responses', { count: form.responseCount })"
           />
-          <div class="flex gap-2">
+          <div
+            class="flex gap-2"
+            :data-form-actions="form.formId"
+          >
             <UButton
               v-if="!form.published"
               size="sm"
               :label="t('forms.screens.slot.continue')"
               :aria-label="t('forms.screens.slot.continue-n', { name: form.title })"
-              :to="`/console/forms/${form.formId}`"
+              @click="build(form.formId, form.title)"
             />
             <UButton
               v-else-if="fields"
@@ -136,17 +161,26 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
               size="sm"
               :label="t('forms.screens.fields.edit')"
               :aria-label="t('forms.screens.fields.edit-n', { name: form.title })"
-              :to="`/console/forms/${form.formId}`"
+              @click="build(form.formId, form.title)"
             />
-            <UButton
-              v-else
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="t('forms.screens.slot.change')"
-              :aria-label="t('forms.screens.slot.change-n', { name: form.title })"
-              @click="terms(form.formId, form.anonymous)"
-            />
+            <template v-else>
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('forms.screens.slot.edit')"
+                :aria-label="t('forms.screens.slot.edit-n', { name: form.title })"
+                @click="build(form.formId, form.title)"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('forms.screens.slot.change')"
+                :aria-label="t('forms.screens.slot.change-n', { name: form.title })"
+                @click="terms(form.formId, form.anonymous)"
+              />
+            </template>
             <UButton
               color="neutral"
               variant="outline"
@@ -206,6 +240,16 @@ const state = (form: Attached) => !form.published ? 'draft' : form.formStatus !=
       :subject="subject"
       :slot-label="data.slot.label"
       :mode="data.slot.mode"
+      @created="build"
+    />
+    <!-- Loaded when first opened, so a host page does not carry the builder (metrics: what one page adds). -->
+    <LazyFormsBuilderLayer
+      v-if="building"
+      v-model:open="layerOpen"
+      :form-id="building.formId"
+      :title="building.title"
+      @changed="refresh()"
+      @closed="back"
     />
     <FormsLinkDialog
       v-if="editing"
