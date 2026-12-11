@@ -130,6 +130,14 @@ export class Person extends DurableObject<Env> {
       cookie: (this.sql.exec('SELECT v FROM state WHERE k = \'cookie\'').toArray()[0]?.v as string) ?? null,
       setCookie: c => this.sql.exec('INSERT INTO state (k, v) VALUES (\'cookie\', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', c),
     }
+    // A door sweep or head count is done by whoever holds that show's door shift (sim/doors.json).
+    if (action.kind === 'door-sweep' || action.kind === 'headcount') {
+      const holder = (await this.env.STORE.get('sim/doors.json').then(o => o?.json() as Promise<Record<string, { person: string, email: string }>> | undefined))?.[String(action.args?.performanceId)]
+      if (holder && holder.person !== action.person) {
+        await this.env.PERSON.get(this.env.PERSON.idFromName(holder.person)).enqueue(holder.person, [{ ...action, person: holder.person, email: holder.email }])
+        return { ...base, ok: true, status: 202, ms: 0, detail: `handed to ${holder.person}` }
+      }
+    }
     try {
       // Staff actions need a session; an actor whose sign-in never ran signs in first.
       const signed = () => this.sql.exec('SELECT v FROM state WHERE k = \'signed\'').toArray().length > 0
