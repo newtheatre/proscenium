@@ -11,6 +11,7 @@ import {
   type NavGroup, type NavItem, type NavigationAreaDecl, type NavigationEntry, type NavigationGroupDecl, type ShellName,
   stoodInFor,
 } from '../../shared/navigation'
+import { sectionOf } from '../../shared/navigation-sections'
 
 export interface DeclaredEntry extends NavigationEntry {
   module: string
@@ -134,6 +135,21 @@ export async function shellTools(actor: Actor, shell: ShellName): Promise<{ id: 
   return out
 }
 
+/** One group of a grouped shell, its entries split into everyday and set-up; a console group names its section (UI-50). */
+function navGroup(id: string, members: DeclaredEntry[], context: { shell: ShellName, declared: (NavigationGroupDecl & { module: string })[], areas: NavigationAreaDecl[] }): NavGroup {
+  const decl = context.declared.find(g => g.id === id)
+  const carried = areasOf(id, members, context.areas)
+  return {
+    id,
+    label: groupLabelKey(decl?.module ?? members[0]?.module ?? 'core', id),
+    icon: decl?.icon ?? 'i-lucide-folder',
+    everyday: members.filter(e => (e.section ?? 'everyday') === 'everyday').map(item).sort(byOrder),
+    setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
+    ...(carried.length ? { areas: carried } : {}),
+    ...(context.shell === 'console' ? { section: sectionOf(id, context.declared) } : {}),
+  }
+}
+
 export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[], tools: { id: string, component: string }[] } & Partial<Pins>> {
   const entries = await allowedEntries(actor, shell)
   const tools = await shellTools(actor, shell)
@@ -144,25 +160,15 @@ export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ i
   // Admin's Overview is the shell's home and sits in no group; a module's tabs are on its page.
   const grouped = shell === 'admin' ? entries.filter(e => e.group && !moduleTabOf(e)) : entries
   const used = [...new Set(grouped.map(e => e.group ?? e.module))]
-  const groups: NavGroup[] = []
   const placed = orderGroups(used.map((id) => {
     const decl = declared.find(g => g.id === id)
     return { id, order: decl?.order, before: decl?.before, after: decl?.after }
   }), shell === 'admin' ? ADMIN_GROUP_ORDER : undefined)
-  for (const { id } of placed) {
-    const decl = declared.find(g => g.id === id)
+  const groups = placed.map(({ id }) => {
     // An entry whose area is not declared here (its module is off) is a sidebar entry again.
     const members = grouped.filter(e => (e.group ?? e.module) === id).map(e => e.area && !areas.some(a => a.id === e.area && a.group === id) ? { ...e, area: undefined } : e)
-    const carried = areasOf(id, members, areas)
-    groups.push({
-      id,
-      label: groupLabelKey(decl?.module ?? members[0]?.module ?? 'core', id),
-      icon: decl?.icon ?? 'i-lucide-folder',
-      everyday: members.filter(e => (e.section ?? 'everyday') === 'everyday').map(item).sort(byOrder),
-      setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
-      ...(carried.length ? { areas: carried } : {}),
-    })
-  }
+    return navGroup(id, members, { shell, declared, areas })
+  })
   // The console's pins come with its menu, so the sidebar draws them with no request of their own (UI-49).
   return { items: [], groups, tools, ...shell === 'console' ? await pinsFor(actor, groups) : {} }
 }

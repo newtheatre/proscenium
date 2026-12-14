@@ -123,6 +123,11 @@ describe('navigation and the viewer', () => {
     expect(gallery.setup.map(e => e.id)).not.toContain('gallery.denied')
   })
 
+  it('names each console group\'s section, a theatre\'s own group taking the section of the group it is placed after (UI-50)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: person(['gallery.sample.view', 'core.account.read']) })).json() as { groups: { id: string, section?: string }[] }
+    expect(Object.fromEntries(body.groups.map(g => [g.id, g.section]))).toEqual({ gallery: 'shows', people: 'people' })
+  })
+
   it('carries an area with its group, and each of its tabs names it (UI-42)', async () => {
     const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: staff() })).json() as { groups: { id: string, areas?: { id: string, label: string, order: number }[], everyday: { id: string, area?: string }[] }[] }
     const gallery = body.groups.find(g => g.id === 'gallery')!

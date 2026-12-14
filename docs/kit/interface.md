@@ -57,8 +57,11 @@ contributes: {
 }
 ```
 
-- The console's platform groups (Tonight to System) are declared by core, in a fixed order.
-  A theatre's own group says `before` or `after` one of them.
+- The console's platform groups (Tonight to System) are declared by core, in a fixed order, in
+  four sections: Shows, People, Building and Office (`CONSOLE_SECTIONS` in
+  `shared/navigation-sections.ts`). A theatre's own group says `before` or `after` one of them and
+  is then in that group's section; a group placed neither way is in Office, at the end. The sidebar
+  heads the sections only when the viewer's groups fall in two or more of them.
 - Admin is grouped like the console. Its six groups are declared by core with
   `menu: 'admin'` on `core.navigation-group`, in a fixed order: theatre, modules, access, email,
   connections, upkeep. Every admin entry names one of them; only the shell's Overview, `/admin`

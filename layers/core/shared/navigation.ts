@@ -1,5 +1,6 @@
 // What the shells share with the server: the shell prefixes, the fixed order of console groups
 // and the one rule that turns an address into a navigation entry. Pure, so it runs anywhere.
+import { CONSOLE_SECTIONS, type ConsoleSection } from './navigation-sections'
 
 export type ShellName = 'account' | 'members' | 'console' | 'admin' | 'live'
 
@@ -12,11 +13,8 @@ export const SHELL_PREFIXES: Record<ShellName, string> = {
   live: '/live',
 }
 
-/** The console's groups in the fixed order that does not vary by viewer. */
-export const CONSOLE_GROUP_ORDER = [
-  'tonight', 'programme', 'box-office', 'front-of-house', 'bar', 'venues', 'spaces', 'inventory', 'training', 'membership',
-  'people', 'governance', 'money', 'communications', 'forms', 'reports', 'system',
-] as const
+/** The console's groups in the fixed order that does not vary by viewer: section by section (UI-50). */
+export const CONSOLE_GROUP_ORDER: readonly string[] = Object.values(CONSOLE_SECTIONS).flat()
 
 /** Admin's groups (R-33), in their fixed order. Every admin entry but the Overview names one. */
 export const ADMIN_GROUP_ORDER = ['theatre', 'modules', 'access', 'email', 'connections', 'upkeep'] as const
@@ -118,6 +116,8 @@ export interface NavGroup {
   setup: NavItem[]
   /** The areas some entry of the group is a tab of. */
   areas?: NavArea[]
+  /** The console's section the group is headed under (UI-50); Admin's groups have none. */
+  section?: ConsoleSection
 }
 
 /** The address of a module's page in Admin; its settings, set-up screens and About are tabs below it. */
