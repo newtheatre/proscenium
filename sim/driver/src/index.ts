@@ -2,6 +2,7 @@
 // so each person keeps their own cookies and runs in their own invocation (a Worker invocation
 // holds only six connections at once, which queued a single shared player behind itself).
 import { DurableObject } from 'cloudflare:workers'
+import { aggregateDay } from './aggregate'
 import { HANDLERS, type Action, type Ctx, type Outcome } from './actions'
 
 const NEEDS_SESSION = new Set(['crew-sign-up', 'door-sweep', 'headcount', 'plan-add'])
@@ -195,6 +196,12 @@ export default {
     const control = await env.STORE.get('sim/control.json').then(o => o?.json() as Promise<{ running?: boolean, load?: string[] }> | undefined).catch(() => undefined)
     // One timeline per run keeps each run well inside its subrequest budget.
     for (const url of control?.load ?? []) if (await loadTimeline(env, url)) break
+    // Days to sum for the report, one a run; a day already summed is skipped.
+    for (const day of (control as { aggregate?: string[] } | undefined)?.aggregate ?? []) {
+      if (await env.STORE.head(`sim/report/${day}.json`)) continue
+      await aggregateDay(env.STORE, day)
+      break
+    }
     const status = await clock.control(control?.running ? 'start' : 'pause')
     await env.STORE.put('sim/driver-status.json', JSON.stringify({ ...status, at: new Date().toISOString() }))
   },
