@@ -167,6 +167,22 @@ describe('import-undo-refused-when-sold', () => {
   })
 })
 
+describe('import-waits-for-undo', () => {
+  it('refuses a new import while an undo is still running, so its counts are not taken from half-removed rows', async () => {
+    const rowsOf = [[`w${n}`, 'Waiting Show', '2031-10-01', '19:30', '22:00', room, '']]
+    const r = await start({ file: sheet(rowsOf) })
+    await applied(r.body.id, { new: 1, updated: 0 })
+    expect((await req('POST', `/api/core/imports/${r.body.id}/undo`, {})).status).toBe(200)
+    const early = await start({ file: sheet(rowsOf) })
+    expect(early.status).toBe(409)
+    expect(early.body.code).toBe('core.import.busy')
+    await deliver()
+    const again = await start({ file: sheet(rowsOf) })
+    expect(again.status).toBe(200)
+    expect((await req('GET', `/api/core/imports/${again.body.id}`)).body.summary).toMatchObject({ new: 1, updated: 0 })
+  })
+})
+
 describe('import-private-address-refused', () => {
   it('refuses a private address, and a redirect to one, before reading anything', async () => {
     const pretalx = (url: string) => req('POST', '/api/core/imports', { kind: 'pretalx', url, seasonId, collectionId: null })

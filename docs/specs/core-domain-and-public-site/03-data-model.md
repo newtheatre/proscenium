@@ -293,7 +293,7 @@ A term's label should never be a person's name. The form refuses nothing, but th
 
 | Key | Starting terms | Locked |
 | --- | --- | --- |
-| `core.production-category` | Play, Musical, Comedy, Dance, Music, Workshop, Social, Other | No |
+| `core.production-category` | Play, Musical, Theatre, Comedy, Dance, Music, Film, Visual art, Workshop, Social, Mixed, Other (Theatre, Film, Visual art and Mixed added after the WSAF simulation, finding 7: an arts festival needs them) | No |
 | `core.credit-section` | Cast, Creative team, Production team, Crew, Band | No |
 | `core.advisory` | A starter list of common content warnings and technical warnings (strobe, haze, loud noise) | No |
 | `core.access-feature` | Captioned, Sign-language interpreted, Audio described, Relaxed, Touch tour | No |

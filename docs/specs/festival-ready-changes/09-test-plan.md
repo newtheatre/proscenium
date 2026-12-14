@@ -27,6 +27,7 @@ Fifty-four named cases that must never regress, filed by the tier that runs them
 | `import-repeat-updates` | integration | Second pretalx import of the same event updates by `external_ref` and leaves other edited fields alone |
 | `import-chunk-repeat-safe` | integration | A chunk run twice makes nothing twice |
 | `import-undo-refused-when-sold` | integration | Undo refused, naming the performance, once a ticket exists |
+| `import-waits-for-undo` | integration | A new import is refused while an undo is still running; once it finishes, the same rows preview as new |
 | `import-private-address-refused` | integration | IM5: a pretalx address on a private network is refused |
 | `import-nonexistent-local-time` | unit | IM4: a time in the spring gap is refused by row |
 | `video-link-visibility` | integration | VL2 for live and recording around the start and end |
