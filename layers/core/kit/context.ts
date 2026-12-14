@@ -118,4 +118,27 @@ export function useEnv(): KitEnv {
   return useContext().env
 }
 
+/**
+ * A read done once per request: the second caller with the same key shares the first's answer.
+ * A unit of work's commit forgets them all, so nothing read before a change is served after it.
+ * Each caller gets its own copy, so one cannot change what another sees. Outside a context it reads.
+ */
+export function readOnce<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const context = currentContext()
+  if (!context) return read()
+  const reads = (context.cache.reads as Map<string, Promise<unknown>> | undefined) ?? (context.cache.reads = new Map<string, Promise<unknown>>())
+  let found = reads.get(key) as Promise<T> | undefined
+  if (!found) {
+    found = read()
+    reads.set(key, found)
+    found.catch(() => reads.delete(key))
+  }
+  return found.then(value => structuredClone(value))
+}
+
+/** Forgets every readOnce answer in this request (a unit of work commits). */
+export function forgetReads(): void {
+  (currentContext()?.cache.reads as Map<string, Promise<unknown>> | undefined)?.clear()
+}
+
 export { currentContext }
