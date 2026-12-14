@@ -13,26 +13,38 @@ const LIVE = quoted(LIVE_STATES)
 export interface Holding { holds: boolean, until?: number, performanceId?: string, assignmentId?: string }
 
 // The shifts that give authority now, in a scope: ?2 performances as JSON, ?4 a venue, either null for any.
-const AUTHORISING = (lead?: boolean) => `FROM front_of_house_assignments a
-       JOIN front_of_house_shifts s ON s.id = a.shift_id
-       ${lead ? 'JOIN front_of_house_duties d ON d.id = s.duty_id AND d.is_lead = 1' : ''}
-      WHERE a.state IN (${AUTHORITY}) AND s.state = 'published' AND s.performance_id IS NOT NULL
-        AND (?2 IS NULL OR s.performance_id IN (SELECT value FROM json_each(?2)))
-        AND (?4 IS NULL OR s.performance_id IN (SELECT id FROM core_performances WHERE venue_id = ?4))
-        AND ?3 BETWEEN s.window_opens_at AND s.window_closes_at` // not-policy: numbered parameters
+// A performance's own shift holds on it; a venue shift (no performance) holds on each performance in its
+// venue, and space if it names one, that overlaps its window (WSAF finding 16). Columns: h.assignment_id,
+// h.account_id, h.performance_id, h.window_closes_at.
+const AUTHORISING = (lead?: boolean) => `FROM (
+        SELECT a.id AS assignment_id, a.account_id, s.performance_id, s.window_closes_at, s.duty_id
+          FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id
+         WHERE a.state IN (${AUTHORITY}) AND s.state = 'published' AND s.performance_id IS NOT NULL
+           AND ?3 BETWEEN s.window_opens_at AND s.window_closes_at
+        UNION ALL
+        SELECT a.id, a.account_id, p.id, s.window_closes_at, s.duty_id
+          FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id
+          JOIN core_performances p ON p.venue_id = s.venue_id AND (s.space_id IS NULL OR p.space_id = s.space_id)
+           AND p.state NOT IN ('draft', 'cancelled') AND p.starts_at <= s.window_closes_at AND p.ends_at >= s.window_opens_at
+         WHERE a.state IN (${AUTHORITY}) AND s.state = 'published' AND s.performance_id IS NULL AND s.venue_id IS NOT NULL
+           AND ?3 BETWEEN s.window_opens_at AND s.window_closes_at
+      ) h
+       ${lead ? 'JOIN front_of_house_duties d ON d.id = h.duty_id AND d.is_lead = 1' : ''}
+      WHERE (?2 IS NULL OR h.performance_id IN (SELECT value FROM json_each(?2)))
+        AND (?4 IS NULL OR h.performance_id IN (SELECT id FROM core_performances WHERE venue_id = ?4))` // not-policy: numbered parameters
 
 const scopeParams = (scope?: WorkScope) => [scope && 'performances' in scope ? JSON.stringify(scope.performances) : null, nowMs(), scope && 'venueId' in scope ? scope.venueId : null]
 
 /**
  * Whether the account is on shift now: a confirmed (or release-requested, or checked-in) assignment
- * on a published shift of a performance in the scope, with now inside the window. With no scope, on
+ * on a published shift of a performance in the scope, or a venue shift overlapping it, with now inside the window. With no scope, on
  * shift for any. `lead` narrows it to a lead duty. `until` is just after the window closes.
  */
 export async function onShift(accountId: string, scope?: WorkScope, options: { lead?: boolean } = {}): Promise<Holding> {
   const row = await first<{ id: string, performance_id: string, window_closes_at: number }>(
-    `SELECT a.id, s.performance_id, s.window_closes_at ${AUTHORISING(options.lead)}
-        AND a.account_id IN (${accountScopeSql('?1')})
-      ORDER BY s.window_closes_at DESC LIMIT 1`,
+    `SELECT h.assignment_id AS id, h.performance_id, h.window_closes_at ${AUTHORISING(options.lead)}
+        AND h.account_id IN (${accountScopeSql('?1')})
+      ORDER BY h.window_closes_at DESC LIMIT 1`,
     accountId, ...scopeParams(scope))
   // The window is inclusive and the kit's `until` is the first moment the fact no longer holds.
   return row ? { holds: true, until: row.window_closes_at + 1, performanceId: row.performance_id, assignmentId: row.id } : { holds: false }
@@ -41,7 +53,7 @@ export async function onShift(accountId: string, scope?: WorkScope, options: { l
 /** The accounts on shift now, in the scope or for any performance. */
 export async function onShiftHolders(scope?: WorkScope, options: { lead?: boolean } = {}): Promise<string[]> {
   const rows = await all<{ account_id: string }>(
-    `SELECT DISTINCT a.account_id ${AUTHORISING(options.lead)} ORDER BY a.account_id`,
+    `SELECT DISTINCT h.account_id AS account_id ${AUTHORISING(options.lead)} ORDER BY h.account_id`,
     null, ...scopeParams(scope)) // ?1, the account, is not asked about here
   return rows.map(r => r.account_id)
 }
@@ -49,8 +61,8 @@ export async function onShiftHolders(scope?: WorkScope, options: { lead?: boolea
 /** The performances the account is on shift for now, which a search the fact allowed keeps to. */
 export async function onShiftPerformances(accountId: string, options: { lead?: boolean } = {}): Promise<string[]> {
   const rows = await all<{ performance_id: string }>(
-    `SELECT DISTINCT s.performance_id ${AUTHORISING(options.lead)}
-        AND a.account_id IN (${accountScopeSql('?1')}) ORDER BY s.performance_id`,
+    `SELECT DISTINCT h.performance_id AS performance_id ${AUTHORISING(options.lead)}
+        AND h.account_id IN (${accountScopeSql('?1')}) ORDER BY h.performance_id`,
     accountId, ...scopeParams())
   return rows.map(r => r.performance_id)
 }
