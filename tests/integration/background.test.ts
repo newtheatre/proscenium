@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { changeSetting, createUnit, enqueue, externalCall, newId, setClock } from '#kit'
 import { cancelJob, runJob, runScheduler, sweepJobs } from '#kit/jobs'
+import { tally } from './queries'
 import { reconcileDue } from '#kit/external'
 import { provider } from '../fixtures/modules/seats/server/calls/take-payment'
 import { deliver, env, inContext, performance, rows, sent, setModule } from './helpers'
@@ -169,6 +170,13 @@ describe('tasks (F-07)', () => {
     await inContext(() => runScheduler(at))
     await inContext(() => runScheduler(at + 60_000))
     expect(await runsOf(at - 24 * HOUR, at + HOUR)).toEqual([{ due_at: Date.parse('2027-01-10T02:00:00Z') }])
+  })
+
+  it('checks every task in one read once its slots are queued (WSAF finding 17)', async () => {
+    const at = Date.parse('2027-01-12T12:00:00Z')
+    await inContext(() => runScheduler(at))
+    const { tally: counted } = await tally(() => inContext(() => runScheduler(at + 60_000)))
+    expect(counted.each.filter(e => /core_task_runs/.test(e.sql))).toHaveLength(1)
   })
 
   it('runs only the latest missed slot after a gap', async () => {

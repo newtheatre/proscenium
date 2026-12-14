@@ -52,6 +52,9 @@ export default defineNuxtConfig({
       wrangler: {
         compatibility_date: COMPATIBILITY_DATE,
         observability: { enabled: true },
+        // Run the Worker near D1, not near the visitor: a request makes many trips to the database,
+        // and each costs far more than the page's own trip (WSAF simulation, finding 17).
+        placement: { mode: 'smart' },
         d1_databases: [{ binding: 'DB' }],
         r2_buckets: [{ binding: 'FILES' }],
         kv_namespaces: [{ binding: 'CACHE' }],
