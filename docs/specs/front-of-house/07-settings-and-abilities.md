@@ -34,7 +34,7 @@ Night reports and the incident's own row (number, kind, severity, dates) have no
 
 | Ability | Acts on | Risk | Owner | Implies | Purpose | Suggested holders |
 | --- | --- | --- | --- | --- | --- | --- |
-| `front-of-house.shift.sign-up` | site | normal | ignored |  | See open shifts, sign up, release, take cover | Fact `core.member`; preset `volunteer` |
+| `front-of-house.shift.sign-up` | site | normal | ignored |  | See open shifts, sign up, release, take cover | Fact `core.member`; presets `volunteer` and `front-of-house-manager` (a manager often works a shift too) |
 | `front-of-house.shift.view` | `core.performance` | normal | ignored |  | See the rota and the front of house section of Tonight for a performance | Fact `front-of-house.on-shift`; preset `front-of-house-manager` |
 | `front-of-house.shift.manage` | `core.performance` | normal | ignored | shift.view, assignment.check-in | Create, publish and cancel shifts; assign and remove people; correct hours | `front-of-house-manager` |
 | `front-of-house.assignment.check-in` | `core.performance` | normal | ignored | shift.view | Mark others arrived, record timings, extend tonight | Fact `front-of-house.leading-shift` |
@@ -42,7 +42,7 @@ Night reports and the incident's own row (number, kind, severity, dates) have no
 | `front-of-house.checklist.manage` | site | normal | ignored |  | Edit checklists and emergency cards | `front-of-house-manager` |
 | `front-of-house.duty.manage` | site | normal | ignored |  | Edit duties and rota templates | `front-of-house-manager` |
 | `front-of-house.emergency-card.view` | site | normal | ignored |  | Open the emergency card | Fact `front-of-house.rostered`; fact `core.member` |
-| `front-of-house.incident.report` | site | normal | grants |  | Report an incident; see one's own reports in limited form | Fact `core.member`; fact `front-of-house.on-shift`; preset `volunteer` |
+| `front-of-house.incident.report` | site | normal | grants |  | Report an incident; see one's own reports in limited form | Fact `core.member`; fact `front-of-house.on-shift`; presets `volunteer` and `front-of-house-manager` |
 | `front-of-house.incident.view` | site | privileged | ignored |  | Open any incident, with people and welfare details. `audit: 'read'` | `welfare-lead`; `front-of-house-manager` |
 | `front-of-house.incident.manage` | site | privileged | ignored | incident.view | Review, change severity, add actions, close | `welfare-lead`; `front-of-house-manager` |
 | `front-of-house.incident.redact-person` | site | privileged, fresh | ignored | incident.view | Search for and redact a person with no account, for a data request | `welfare-lead`; `administrator` |

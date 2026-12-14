@@ -1,5 +1,5 @@
 <!-- Open shifts, the "Open" tab of Shifts (Front of house specification, part 5, "Members' area"):
-     published shifts with a place free, cover first, grouped by date. A shift the person cannot take
+     published shifts with a place free, cover first, grouped by date, saying when there are more past the cap. A shift the person cannot take
      is shown with why and what would let them, not hidden. Production and duty narrow the list. -->
 <script setup lang="ts">
 interface Unmet { ref: string, label: string }
@@ -23,7 +23,7 @@ export interface OpenShift {
   clash: { shiftId: string, dutyName: string, productionTitle: string | null, title: string | null, callAt: number, endsAt: number } | null
 }
 
-const props = defineProps<{ shifts: OpenShift[] }>()
+const props = defineProps<{ shifts: OpenShift[], more?: boolean }>()
 const { t, te } = useT()
 const { dayNamed, time, dateTime } = useDates()
 const route = useRoute()
@@ -94,6 +94,12 @@ const why = (s: OpenShift) => [
         />
       </UFormField>
     </div>
+    <p
+      v-if="more"
+      class="text-sm text-muted"
+    >
+      {{ t('front-of-house.open-shifts.more') }}
+    </p>
     <EmptyState
       v-if="!shown.length"
       :title="t('front-of-house.open-shifts.empty.title')"
