@@ -4,7 +4,7 @@
 // credits and cancelling a whole production arrive in later slices.
 import type { GuardQuestion } from '../points/change-guard'
 import { sql } from 'drizzle-orm'
-import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
+import { all, first, newId, nowMs, readOnce, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { productions } from '../db/domain'
 import { assertTerm } from '../vocabularies/service'
@@ -273,16 +273,21 @@ async function productionRow(id: string): Promise<ProductionRow> {
 }
 
 export async function getProduction(id: string): Promise<Production & { advisories: (Advisory & { levelAssumed: boolean })[], effects: Effect[] }> {
-  const production = toProduction(await productionRow(id))
-  // In their derived order: depicted, discussed, mentioned, then by heading and term.
-  const rows = await all<{ term_id: string, level: WarningLevel, level_assumed: number, detail: string | null, heading_sort: number | null, term_sort: number }>(
-    `SELECT a.term_id, a.level, a.level_assumed, a.detail, g.sort AS heading_sort, t.sort AS term_sort
-      FROM core_production_advisories a JOIN core_terms t ON t.id = a.term_id LEFT JOIN core_term_groups g ON g.id = t.group_id WHERE a.production_id = ?`, id)
-  const advisories = orderWarnings(rows.map(r => ({ ...r, headingSort: r.heading_sort ?? Number.MAX_SAFE_INTEGER, termSort: r.term_sort, level: r.level })))
-    .map(a => ({ termId: a.term_id, level: a.level, levelAssumed: !!a.level_assumed, detail: a.detail }))
-  const effects = (await all<{ term_id: string, detail: string | null }>('SELECT e.term_id, e.detail FROM core_production_effects e JOIN core_terms t ON t.id = e.term_id WHERE e.production_id = ? ORDER BY t.sort', id))
-    .map(e => ({ termId: e.term_id, detail: e.detail }))
-  return { ...production, advisories, effects }
+  // Read once per request, its three reads together.
+  return readOnce(`core.production:${id}`, async () => {
+    const [row, rows, effectRows] = await Promise.all([
+      productionRow(id),
+      // In their derived order: depicted, discussed, mentioned, then by heading and term.
+      all<{ term_id: string, level: WarningLevel, level_assumed: number, detail: string | null, heading_sort: number | null, term_sort: number }>(
+        `SELECT a.term_id, a.level, a.level_assumed, a.detail, g.sort AS heading_sort, t.sort AS term_sort
+          FROM core_production_advisories a JOIN core_terms t ON t.id = a.term_id LEFT JOIN core_term_groups g ON g.id = t.group_id WHERE a.production_id = ?`, id),
+      all<{ term_id: string, detail: string | null }>('SELECT e.term_id, e.detail FROM core_production_effects e JOIN core_terms t ON t.id = e.term_id WHERE e.production_id = ? ORDER BY t.sort', id),
+    ])
+    const advisories = orderWarnings(rows.map(r => ({ ...r, headingSort: r.heading_sort ?? Number.MAX_SAFE_INTEGER, termSort: r.term_sort, level: r.level })))
+      .map(a => ({ termId: a.term_id, level: a.level, levelAssumed: !!a.level_assumed, detail: a.detail }))
+    const effects = effectRows.map(e => ({ termId: e.term_id, detail: e.detail }))
+    return { ...toProduction(row), advisories, effects }
+  })
 }
 
 export interface ProductionQuery { q?: string, state?: ProductionState, seasonId?: string, categoryTermId?: string, view?: 'coming-up' | 'drafts' | 'past' | 'all', page: number, size: number, sort?: 'title' | 'next' | 'dates', order?: 'asc' | 'desc' }

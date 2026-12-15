@@ -5,7 +5,7 @@
 // in one JSON parameter and each table is written by one INSERT ... SELECT over json_each, so the
 // statement count does not grow with the rows.
 import { getTableColumns } from 'drizzle-orm'
-import { useContext, type KitContext } from './context'
+import { forgetReads, useContext, type KitContext } from './context'
 import { toStatement, prepare, bindable, type Statement, type Writable } from './database'
 import { tableMeta } from './db'
 import { Refusal } from './refusal'
@@ -448,6 +448,7 @@ export class UnitOfWork implements UnitView {
       results = await context.env.DB.batch(statements.map(s => prepare(context.env.DB, s)))
     }
     catch (error) {
+      forgetReads()
       this.state = 'committed'
       const message = String((error as Error)?.message ?? error)
       const guard = /guard:(\d+)/.exec(message)
@@ -457,6 +458,7 @@ export class UnitOfWork implements UnitView {
       }
       throw error
     }
+    forgetReads()
     this.state = 'committed'
 
     // A job ignored as a duplicate (same dedupe key while unfinished) gets no message.

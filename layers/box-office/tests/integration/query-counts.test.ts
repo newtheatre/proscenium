@@ -140,3 +140,18 @@ describe('lists that show one row per order or performance', () => {
     expect(after.statements).toBe(before.statements)
   })
 })
+
+describe('a free checkout (WSAF finding 15)', () => {
+  it('reads the performance, the production and the card companies once each', async () => {
+    const h = await free(40, 9)
+    const made = await buy(h, 2)
+    if (!made.ok) throw new Error(made.code)
+    resetRateLimits()
+    const { result, tally: counted } = await tally(() => req('POST', `/api/box-office/baskets/${made.basket.orderId}/checkout`, { expectedTotalMinor: 0, email: `counted${++guests}@example.org` }, null, { 'x-basket-token': made.basket.token }))
+    expect(result.body.state, JSON.stringify(result.body)).toBe('confirmed')
+    const times = (pattern: RegExp) => counted.each.filter(e => pattern.test(e.sql)).length
+    expect(times(/SELECT f\.\*, p\.title AS production_title/)).toBe(1)
+    expect(times(/FROM core_production_advisories a/)).toBeLessThanOrEqual(1)
+    expect(times(/SELECT DISTINCT provider FROM payments_provider_accounts/)).toBeLessThanOrEqual(1)
+  })
+})

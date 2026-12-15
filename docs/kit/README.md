@@ -384,6 +384,14 @@ because row width varies by table and D1 refuses a string over 2 MB. Either limi
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
 hundred at a time.
 
+**Reading once per request.** Every D1 call is a trip from the Worker to the database, and a trip
+costs far more than the query. A service read that one request asks for several times (a checkout
+asks for its performance three times) goes through `readOnce(key, read)`: the first caller reads,
+later callers with the same key share that answer, each as its own copy. A unit's commit forgets
+every such answer, so nothing read before a change is served after it. `getPerformance`,
+`getProduction` and Payments' card companies use it. Reads that do not depend on each other go
+together in a `Promise.all` rather than one after another.
+
 ## Events, jobs and tasks
 
 `unit.announce(name, payload)` writes the event and, in the same batch, a job for each listener in
