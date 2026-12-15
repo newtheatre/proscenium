@@ -4,6 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, setClock } from '#kit'
 import { sendReminders } from '../../server/reminders'
+import { openShifts } from '../../server/lists'
 import { env, inContext, rows } from '../../../../tests/integration/helpers'
 import { duty, notes, performance, ready, req, setting, shift, shiftRow, volunteer, MINUTE } from './stage'
 
@@ -180,6 +181,25 @@ describe('FH-09 and FH-17: what members see', () => {
     open = (await req('GET', '/api/front-of-house/open-shifts', undefined, lou)).body.shifts
     expect(open.some((s: any) => s.id === free)).toBe(false)
     expect(open.find((s: any) => s.id === gated).overlaps).toBe(true)
+  })
+
+  it('does not let full shifts or the person\'s own use up the cap, and says when there are more (WSAF finding 10)', async () => {
+    const p = await performance()
+    const [{ production_id: productionId }] = await rows<{ production_id: string }>('SELECT production_id FROM core_performances WHERE id = ?', p.id)
+    const full = await shift(p.id, await duty('Usher'), 1)
+    const mine = await shift(p.id, await duty('Steward'))
+    const open1 = await shift(p.id, await duty('Bar'))
+    const open2 = await shift(p.id, await duty('Cloakroom'))
+    await req('POST', `/api/front-of-house/shifts/${full}/sign-up`, {}, volunteer())
+    const mo = volunteer()
+    await req('POST', `/api/front-of-house/shifts/${mine}/sign-up`, {}, mo)
+    const one = await inContext(() => openShifts(mo.accountId, { productionId }, 1))
+    expect(one.shifts.map(s => s.id)).toHaveLength(1)
+    expect([open1, open2]).toContain(one.shifts[0]!.id)
+    expect(one.more).toBe(true)
+    const all = (await req('GET', `/api/front-of-house/open-shifts?productionId=${productionId}`, undefined, mo)).body
+    expect(all.shifts.map((s: any) => s.id).sort()).toEqual([open1, open2].sort())
+    expect(all.more).toBe(false)
   })
 
   it('lists the person\'s coming shifts and the shift page shows their place', async () => {

@@ -420,6 +420,7 @@
   "front-of-house.my-shifts.none-coming-description": "Find a shift that suits you and sign up for it.",
   "front-of-house.open-shifts.title": "Open shifts",
   "front-of-house.open-shifts.any": "Any",
+  "front-of-house.open-shifts.more": "These are the earliest open shifts. Later ones appear here as these fill.",
   "front-of-house.open-shifts.production": "Production",
   "front-of-house.open-shifts.duty": "Duty",
   "front-of-house.open-shifts.cover": "Cover",

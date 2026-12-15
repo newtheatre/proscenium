@@ -53,37 +53,43 @@ async function liveClashes(accountId: string): Promise<Clash[]> {
 const clashing = (clashes: Clash[], shift: { id: string, callAt: number, endsAt: number }): Clash | null =>
   clashes.find(c => c.shiftId !== shift.id && c.callAt < shift.endsAt && c.endsAt > shift.callAt) ?? null
 
-/** Published shifts that are open to sign-up and have a place free or need cover; cover first. */
-export async function openShifts(accountId: string, filters: { productionId?: string, dutyId?: string, from?: number, to?: number } = {}): Promise<OpenShift[]> {
+/**
+ * Published shifts that are open to sign-up and have a place free or need cover, that the person is
+ * not already on. The cap counts only those, so a run of full shifts cannot hide open ones (WSAF
+ * finding 10); `more` says there are open shifts past it.
+ */
+export async function openShifts(accountId: string, filters: { productionId?: string, dutyId?: string, from?: number, to?: number } = {}, limit = LIMIT): Promise<{ shifts: OpenShift[], more: boolean }> {
   const at = nowMs()
-  const rows = await all<{ id: string, performance_id: string | null, production_title: string | null, title: string | null, duty_id: string, duty_name: string, description: string | null, requirements: string, call_at: number, ends_at: number, curtain_at: number | null, free: number, cover_for: string | null, mine: number }>(
+  const rows = await all<{ id: string, performance_id: string | null, production_title: string | null, title: string | null, duty_id: string, duty_name: string, description: string | null, requirements: string, call_at: number, ends_at: number, curtain_at: number | null, free: number, cover_for: string | null }>(
     `SELECT s.id, s.performance_id, p.title AS production_title, s.title, s.duty_id, d.name AS duty_name, d.description, d.requirements, s.call_at, s.ends_at, f.starts_at AS curtain_at,
         s.places - s.places_taken AS free,
-        (SELECT a.id FROM front_of_house_assignments a WHERE a.shift_id = s.id AND a.state = 'release_requested' AND a.account_id NOT IN (${accountScopeSql('?1')}) ORDER BY a.updated_at LIMIT 1) AS cover_for,
-        EXISTS (SELECT 1 FROM front_of_house_assignments a WHERE a.shift_id = s.id AND a.state IN (${live}) AND a.account_id IN (${accountScopeSql('?1')})) AS mine
+        (SELECT a.id FROM front_of_house_assignments a WHERE a.shift_id = s.id AND a.state = 'release_requested' AND a.account_id NOT IN (${accountScopeSql('?1')}) ORDER BY a.updated_at LIMIT 1) AS cover_for
        FROM front_of_house_shifts s JOIN front_of_house_duties d ON d.id = s.duty_id
        LEFT JOIN core_performances f ON f.id = s.performance_id LEFT JOIN core_productions p ON p.id = f.production_id
       WHERE s.state = 'published' AND s.sign_up_closes_at > ?2 AND (?3 IS NULL OR f.production_id = ?3) AND (?4 IS NULL OR s.duty_id = ?4)  -- not-policy: numbered parameters
         AND s.call_at >= coalesce(?5, ?2) AND (?6 IS NULL OR s.call_at < ?6) -- not-policy: numbered parameters
+        AND NOT EXISTS (SELECT 1 FROM front_of_house_assignments a WHERE a.shift_id = s.id AND a.state IN (${live}) AND a.account_id IN (${accountScopeSql('?1')}))
+        AND (s.places > s.places_taken OR EXISTS (SELECT 1 FROM front_of_house_assignments a WHERE a.shift_id = s.id AND a.state = 'release_requested' AND a.account_id NOT IN (${accountScopeSql('?1')})))
       ORDER BY s.call_at LIMIT ?7 -- not-policy: numbered parameters
       `,
-    accountId, at, filters.productionId ?? null, filters.dutyId ?? null, filters.from ?? null, filters.to ?? null, LIMIT)
-  const open = rows.filter(r => !r.mine && (r.free > 0 || r.cover_for))
-  const clashes = await liveClashes(accountId)
-  // Each shift's requirements, checked at its own call time.
-  const verdicts = new Map<string, Eligibility>()
-  for (const r of open) {
-    const refs = JSON.parse(r.requirements) as string[]
-    if (refs.length) verdicts.set(r.id, await eligibility(accountId, { id: r.id, dutyId: r.duty_id, callAt: r.call_at }, refs))
-  }
-  return open.map((r) => {
+    accountId, at, filters.productionId ?? null, filters.dutyId ?? null, filters.from ?? null, filters.to ?? null, limit + 1)
+  const more = rows.length > limit
+  const open = rows.slice(0, limit)
+  // Each shift's requirements, checked at its own call time, together rather than one after another (WSAF finding 13).
+  const [clashes, checked] = await Promise.all([liveClashes(accountId), Promise.all(open
+    .map(r => ({ r, refs: JSON.parse(r.requirements) as string[] }))
+    .filter(({ refs }) => refs.length)
+    .map(async ({ r, refs }) => [r.id, await eligibility(accountId, { id: r.id, dutyId: r.duty_id, callAt: r.call_at }, refs)] as const))])
+  const verdicts = new Map<string, Eligibility>(checked)
+  const shifts = open.map((r) => {
     const clash = clashing(clashes, { id: r.id, callAt: r.call_at, endsAt: r.ends_at })
     return {
       id: r.id, performanceId: r.performance_id, productionTitle: r.production_title, title: r.title, dutyId: r.duty_id, dutyName: r.duty_name,
       dutyDescription: r.description, callAt: r.call_at, endsAt: r.ends_at, curtainAt: r.curtain_at, placesFree: r.free, coverFor: r.cover_for,
       eligible: verdicts.get(r.id)?.met ?? true, reasons: verdicts.get(r.id)?.reasons ?? [], unmet: verdicts.get(r.id)?.unmet ?? [], overlaps: !!clash, clash,
     }
-  }).sort((a, b) => a.callAt - b.callAt)
+  })
+  return { shifts, more }
 }
 
 export interface MyShift { assignmentId: string, shiftId: string, state: string, performanceId: string | null, productionTitle: string | null, title: string | null, dutyName: string, callAt: number, endsAt: number, minutesWorked: number | null }

@@ -23,7 +23,7 @@ Navigation entry "Shifts", shown to anyone who holds `front-of-house.shift.sign-
 | Screen | Address | Type | What it shows and does |
 | --- | --- | --- | --- |
 | Shifts, tab "My shifts" | `/members/front-of-house` | List | Coming shifts first, then past. Each row: performance, duty, call time, state. Total hours this year at the top |
-| Shifts, tab "Open shifts" | `/members/front-of-house?view=open` | List | Published shifts with a place free, grouped by date, with "cover needed" ones first. Filters: production, duty. A shift the person is not eligible for is shown with the reason and the remedy, not hidden |
+| Shifts, tab "Open shifts" | `/members/front-of-house?view=open` | List | Published shifts with a place free, grouped by date, with "cover needed" ones first. Filters: production, duty. A shift the person is not eligible for is shown with the reason and the remedy, not hidden. Full shifts and the person's own never count towards the list's cap; past the cap it says later shifts appear as these fill |
 | Shift | `/members/front-of-house/shifts/[id]` | Record | Performance, venue, duty and its description, call time and end, briefing, who else is on (names only, to members, and never the viewer's own name). Primary action depends on state: "Sign up", "Withdraw", "I can't do this" (with the notice rule explained before confirming), "Take this shift" for cover, "I'm here" inside the window |
 
 Shifts is one page with two tabs, and the tab is kept in the address. Someone with nothing coming up lands on "Open shifts"; everyone else on "My shifts". The old address `/members/front-of-house/open` redirects to the tab, so links in earlier emails still work.
