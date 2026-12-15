@@ -1,6 +1,6 @@
 // Rehearsals this week: the week and filter from the address, and each call as a calendar item.
 import { computed, reactive, ref } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeekCall } from '../../shared/week'
 import { useRehearsalsWeek } from '../../app/composables/useRehearsalsWeek'
 import { callHeading } from '../../app/utils/callHeading'
@@ -64,6 +64,9 @@ describe('the week and filter', () => {
 })
 
 describe('items', () => {
+  // A Tuesday: on a Monday the usual filter is "unconfirmed", so the unfiltered count would change.
+  beforeEach(() => vi.useFakeTimers({ now: Date.parse('2026-03-03T10:00:00Z'), toFake: ['Date'] }))
+  afterEach(() => vi.useRealTimers())
   const calls = [
     call('c1', { title: 'Act one', roomState: 'requested' }),
     call('c2', { roomState: 'lost', state: 'draft', startsAt: 2000 }),
