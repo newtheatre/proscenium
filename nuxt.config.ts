@@ -55,6 +55,11 @@ export default defineNuxtConfig({
         // Run the Worker near D1, not near the visitor: a request makes many trips to the database,
         // and each costs far more than the page's own trip (WSAF simulation, finding 17).
         placement: { mode: 'smart' },
+        // Upload Nitro's chunks as separate modules instead of one re-bundled script, so the Worker
+        // parses a chunk only when it is first imported: startup CPU stays under Cloudflare's limit.
+        no_bundle: true,
+        find_additional_modules: true,
+        rules: [{ type: 'ESModule', globs: ['**/*.mjs'], fallthrough: false }],
         d1_databases: [{ binding: 'DB' }],
         r2_buckets: [{ binding: 'FILES' }],
         kv_namespaces: [{ binding: 'CACHE' }],
