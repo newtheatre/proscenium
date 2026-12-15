@@ -2,7 +2,7 @@
 // once the retention period has passed since they were decided; nothing else is touched. Shortening
 // the period says in its confirmation how many would go.
 import { describe, expect, it } from 'vitest'
-import { createUnit, newId } from '#kit'
+import { createUnit, newId, nowMs } from '#kit'
 import { call, env, inContext, rows, server } from '../../../../tests/integration/helpers'
 import sweep from '../../server/tasks/sweep-unsuccessful'
 import notesGet from '../../server/api/programme-planning/retention/notes.get'
@@ -11,19 +11,19 @@ import { programmer, req, season, setting, started, venue } from './stage'
 const DAY = 86_400_000
 const runTask = () => inContext(async () => {
   const unit = createUnit()
-  await sweep(unit.view(), { dueAt: Date.now() })
+  await sweep(unit.view(), { dueAt: nowMs() })
   await unit.commit()
 }, { kind: 'job' })
 
 async function entry(planId: string, title: string, state: string, decidedDaysAgo: number | null): Promise<string> {
   const id = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title, kind: 'visiting', minutes: 60 })).body.entryId as string
-  const decidedAt = decidedDaysAgo === null ? null : Date.now() - decidedDaysAgo * DAY
+  const decidedAt = decidedDaysAgo === null ? null : nowMs() - decidedDaysAgo * DAY
   await rows('UPDATE programme_planning_entries SET state = ?, decided_at = ? WHERE id = ?', state, decidedAt, id)
   return id
 }
 
 async function withChildren(entryId: string, spaceId: string) {
-  const at = Date.now() + 30 * DAY
+  const at = nowMs() + 30 * DAY
   await env.DB.batch([
     env.DB.prepare('INSERT INTO programme_planning_entry_windows (id, entry_id, kind, starts_at, ends_at, created_at, updated_at) VALUES (?, ?, \'can\', ?, ?, 0, 0)').bind(newId('ppew'), entryId, at, at + DAY),
     env.DB.prepare('INSERT INTO programme_planning_entry_needs (entry_id, term_id, level, created_at, updated_at) SELECT ?, id, \'required\', 0, 0 FROM core_terms LIMIT 1').bind(entryId),

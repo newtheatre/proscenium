@@ -323,7 +323,7 @@ describe('paying claims while Payments is off (ruling 8)', () => {
     const claimant = await member()
     const claimId = await approved(claimant, 1_800)
     const own = await approved(payer, 400)
-    expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.payments-on')
+    if (!keptOff('payments')) expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.payments-on')
     await setModule('payments', false)
     try {
       expect((await ok('GET', '/api/budgets/to-pay', undefined, payer)).paymentsOn).toBe(false)
