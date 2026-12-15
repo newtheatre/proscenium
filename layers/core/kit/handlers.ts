@@ -26,6 +26,8 @@ export type FactResolver = ((actor: Actor, record?: { type: string, id: string }
    * A fact without it cannot be enumerated, and identity's holdersOf says so.
    */
   holders?: (record?: { type: string, id: string }) => Promise<string[]>
+  /** The ids of the fact's record type it holds on for the actor now, which a search the fact allowed keeps to (factReach). */
+  records?: (actor: Actor) => Promise<string[]>
 }
 
 export interface CallOutcome { result: 'succeeded' | 'failed', providerReference?: string, data?: Record<string, unknown> }
@@ -35,13 +37,18 @@ export interface CallHandler {
   outcome: (unit: UnitView, outcome: CallOutcome, attempt: CallAttempt) => Promise<void> | void
   /** Asks the provider what happened to an attempt with no outcome. 'unknown' tries again later. */
   reconcile: (attempt: CallAttempt) => Promise<CallOutcome | 'unknown'>
+  /**
+   * The answer in practice, recorded instead of making the call (O1): an outcome, or 'ask-trainee'
+   * to wait for the trainee's choice. Without it the call is refused in practice.
+   */
+  practice?: (attempt: CallAttempt) => Promise<CallOutcome | 'ask-trainee'> | CallOutcome | 'ask-trainee'
 }
 
 export const defineListener = (fn: Listener): Listener => fn
 export const defineJob = <P = any>(fn: JobHandler<P>): JobHandler<P> => fn
 export const defineTask = (fn: TaskHandler): TaskHandler => fn
-export const defineFact = (fn: FactResolver, options: { holders?: FactResolver['holders'] } = {}): FactResolver =>
-  options.holders ? Object.assign(fn, { holders: options.holders }) : fn
+export const defineFact = (fn: FactResolver, options: Pick<FactResolver, 'holders' | 'records'> = {}): FactResolver =>
+  Object.assign(fn, options)
 export const defineCall = (handler: CallHandler): CallHandler => handler
 
 export interface ModuleHandlers {

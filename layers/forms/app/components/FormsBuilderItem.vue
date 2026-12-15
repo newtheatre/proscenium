@@ -32,7 +32,14 @@ const { isDragging } = useSortable({
 const topLevel = computed(() => props.listKey.startsWith('page:'))
 const pairable = computed(() => topLevel.value && props.item.kind === 'question' && canvas.dragging.value?.type === 'question' && canvas.dragging.value.id !== props.item.id)
 const selected = (id: string) => builder.selected.value === id
-const name = computed(() => props.item.kind === 'question' ? formsQuestionName(props.item) : props.item.kind === 'group' ? props.item.label.trim() || t('forms.screens.builder.untitled-group') : props.item.kind === 'content' ? t('forms.screens.palette.content') : t('forms.screens.builder.row'))
+const name = computed(() => {
+  const item = props.item
+  if (item.kind === 'question') return formsQuestionName(item)
+  if (item.kind === 'group') return item.label.trim() || t('forms.screens.builder.untitled-group')
+  if (item.kind === 'respondent') return item.label?.trim() || t('forms.screens.answer.email')
+  return t(item.kind === 'content' ? 'forms.screens.palette.content' : 'forms.screens.builder.row')
+})
+const openSettings = inject(FORMS_SETTINGS, undefined)
 
 function shift(by: number) {
   const into = props.listKey.slice(props.listKey.indexOf(':') + 1)
@@ -69,7 +76,10 @@ const menu = computed(() => [
         }]
       : []),
   ],
-  [{ label: t('forms.screens.builder.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove() }],
+  // The respondent item goes only when the form stops recording who answers.
+  props.item.kind === 'respondent'
+    ? [{ label: t('forms.screens.respondent.settings'), icon: 'i-lucide-settings-2', onSelect: () => openSettings?.() }]
+    : [{ label: t('forms.screens.builder.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove() }],
 ])
 const touch = useScreenQuery('(hover: none)')
 const logic = (q: { visibleWhen?: Question['visibleWhen'] }) => q.visibleWhen ? t('forms.screens.builder.shown-when', { when: formsConditionSentence(q.visibleWhen, def.value) }) : ''
@@ -160,9 +170,42 @@ const logic = (q: { visibleWhen?: Question['visibleWhen'] }) => q.visibleWhen ? 
           <FormsProblemBadge :at="item.id" />
         </button>
 
+        <!-- The address of whoever answers, built in -->
+        <button
+          v-else-if="item.kind === 'respondent'"
+          type="button"
+          class="min-w-0 flex-1 p-3 text-left"
+          :aria-pressed="selected(item.id)"
+          @click="builder.select(item.id)"
+        >
+          <p class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
+            <UIcon :name="formsQuestionIcon('email')" />{{ t('forms.types.email.label') }}
+            <UBadge
+              size="sm"
+              color="neutral"
+              variant="subtle"
+              :label="t('forms.screens.builder.required')"
+            />
+            <UBadge
+              size="sm"
+              color="info"
+              variant="subtle"
+              icon="i-lucide-lock"
+              :label="t('forms.screens.respondent.badge')"
+            />
+          </p>
+          <p class="mt-1 font-medium">
+            {{ name }}
+          </p>
+          <p class="mt-1 text-xs text-muted">
+            {{ t('forms.screens.respondent.who') }}
+          </p>
+          <FormsProblemBadge :at="item.id" />
+        </button>
+
         <!-- A repeating group -->
         <div
-          v-else
+          v-else-if="item.kind === 'group'"
           class="min-w-0 flex-1 p-3"
         >
           <button

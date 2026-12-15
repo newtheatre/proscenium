@@ -19,7 +19,7 @@ import deleteProduction from '../../server/api/core/productions/[id]/index.delet
 import duplicateProduction from '../../server/api/core/productions/[id]/duplicate.post'
 import { productionBySlug } from '../../server/services'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 // Nothing in these tests sells tickets, so a production needs a booking link to publish (Matt, 2026-11-17).
 const BOOKING = 'https://tickets.example/book'
@@ -104,6 +104,22 @@ describe('productions', () => {
     expect((await read(again)).production.slug).toBe('the-cherry-orchard-2')
   })
 
+  it('publish only when every module guarding a publish lets it through, saying which refused', async () => {
+    await setModule('gatekeep', true)
+    try {
+      const id = await production({ title: 'Unlicensed Hamlet' })
+      await ready(id)
+      expect((await req('POST', `/api/core/productions/${id}/publish`)).body).toMatchObject({ code: 'gatekeep.unlicensed', reason: 'Unlicensed Hamlet has no licence yet.' })
+      expect((await read(id)).production.state).toBe('draft')
+      const other = await production({ title: 'Licensed Hamlet' })
+      await ready(other)
+      expect((await req('POST', `/api/core/productions/${other}/publish`)).status).toBe(200)
+    }
+    finally {
+      await setModule('gatekeep', false)
+    }
+  })
+
   it('need the abilities, and a grant on one production edits that one only', async () => {
     const id = await production()
     const other = await production()
@@ -120,11 +136,11 @@ describe('productions', () => {
     const refused = await req('POST', `/api/core/productions/${id}/publish`)
     expect(refused.status).toBe(422)
     expect(refused.body).toMatchObject({ code: 'core.production.not-ready', reason: 'This production needs 5 more things before it can be published.' })
-    expect(refused.body.remedy).toBe('Still to do: a summary; a category; staging effects listed, or none confirmed; content warnings listed, or none confirmed; a booking link, as nothing here sells tickets.')
+    expect(refused.body.remedy).toBe('Still to do: a summary; a category; staging effects listed, or none confirmed; content warnings listed, or none confirmed; a booking link, or marked free with no booking, as nothing here sells tickets.')
     // The page's "Ready to publish?" lines that stop publishing are the same list, in the same words.
     const needs = (await read(id)).needs
     expect(needs.map((n: { key: string }) => n.key)).toEqual(['summary', 'category', 'effects', 'advisories', 'booking'])
-    expect(needs[4]).toEqual({ key: 'booking', sentence: 'A booking link, as nothing here sells tickets', link: `/console/programme/productions/${id}?tab=details` })
+    expect(needs[4]).toEqual({ key: 'booking', sentence: 'A booking link, or marked free with no booking, as nothing here sells tickets', link: `/console/programme/productions/${id}?tab=details` })
 
     await req('PATCH', `/api/core/productions/${id}`, { summary: 'Short.', categoryTermId: await term('core.production-category', 'comedy'), externalBookingUrl: BOOKING })
     const strobe = await term('core.advisory', (await rows<{ slug: string }>("SELECT slug FROM core_terms WHERE vocabulary_key = 'core.advisory' LIMIT 1"))[0]!.slug)
@@ -143,6 +159,18 @@ describe('productions', () => {
     expect((await req('PATCH', `/api/core/productions/${id}`, { summary: null })).body.code).toBe('core.production.needed-to-publish')
     // With nothing here selling tickets, it cannot be left without its booking link either.
     expect((await req('PATCH', `/api/core/productions/${id}`, { externalBookingUrl: null })).body.code).toBe('core.production.booking-link-needed')
+  })
+
+  it('takes "free, just turn up" in place of a booking link when nothing sells tickets (ruling R4)', async () => {
+    const id = await production()
+    await req('PATCH', `/api/core/productions/${id}`, { summary: 'Short.', categoryTermId: await term('core.production-category', 'comedy'), effectsConfirmedNone: true, advisoriesConfirmedNone: true, freeTurnUp: true })
+    expect((await read(id)).production).toMatchObject({ freeTurnUp: true, externalBookingUrl: null })
+    expect((await req('POST', `/api/core/productions/${id}/publish`)).status).toBe(200)
+    // Published, it may swap to a link and back, but not be left with neither.
+    expect((await req('PATCH', `/api/core/productions/${id}`, { freeTurnUp: false })).body.code).toBe('core.production.booking-link-needed')
+    expect((await req('PATCH', `/api/core/productions/${id}`, { freeTurnUp: false, externalBookingUrl: BOOKING })).status).toBe(200)
+    expect((await req('PATCH', `/api/core/productions/${id}`, { freeTurnUp: true, externalBookingUrl: null })).status).toBe(200)
+    expect((await req('PATCH', `/api/core/productions/${id}`, { externalBookingUrl: null })).status).toBe(200)
   })
 
   it('announce changes to public fields of a published production, by name only', async () => {

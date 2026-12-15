@@ -145,13 +145,13 @@ test('a buyer books from the show\'s page in a drawer, without leaving it', asyn
   await expect(drawer.getByText(/Booking reference: \S+/)).toBeVisible()
 })
 
-test('a link that opens no booking says so, and a used confirmation link explains itself', async ({ page }) => {
+test('a link that opens no booking says so, and a used confirmation link explains itself at once', async ({ page }) => {
   await visit(page, '/book/order/not-a-real-link')
   await expect(page.getByRole('heading', { name: 'This link does not open a booking' })).toBeVisible()
   await visit(page, '/book/confirm/not-a-real-link')
-  await noViolations(page)
-  await page.getByRole('button', { name: 'Confirm my reservation' }).click()
   await expect(page.getByText(/This link does not confirm a reservation/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm my reservation' })).toHaveCount(0)
+  await noViolations(page)
 })
 
 test('a production that is not published has no booking page', async ({ page }) => {
@@ -187,7 +187,7 @@ test('a buyer cancels paid tickets from their link when the theatre allows it, a
   await dialog.getByRole('button', { name: 'Cancel 1 ticket' }).click()
   await expect(page.getByText('1 ticket cancelled. Its seat is back on sale.')).toBeVisible()
   await expect(page.getByText('A refund of £8.50 is on its way to the card you paid with.', { exact: false })).toBeVisible()
-  expect(asked).toEqual({ lineIds: ['orl_e2e1'] })
+  expect(asked).toEqual({ lineIds: ['orl_e2e1'], expectedRefundMinor: 850 })
   await expect(dialog).toBeHidden()
   await noViolations(page)
 })
@@ -207,4 +207,25 @@ test('a buyer types a promo code, sees the saving on one ticket, and holds at th
   await page.getByRole('button', { name: 'Add a ticket' }).click()
   await page.getByRole('button', { name: 'Continue with 2 tickets, £18.00' }).click()
   await expect(page.getByRole('button', { name: 'Reserve and pay £18.00 at the box office' })).toBeVisible()
+})
+
+test.describe('My tickets', () => {
+  test.use(as(person('acc_bookbuyer', 'Bea Buyer', [])))
+
+  test('each paid ticket on My tickets opens its code full screen for the door', async ({ page }) => {
+    // A paid booking needs a card provider, which this build has not got: the page is given one, as the server sends it.
+    const startsAt = Date.now() + 86_400_000
+    const ticket = (n: number, admitted: boolean) => ({ lineId: `orl_mine${n}`, label: 'Adult', doorCode: `E2E-DOOR-CODE-${n}`, admitted })
+    const night = { orderId: 'ord_e2emine', reference: 'E2E-MINE', state: 'confirmed', currency: 'GBP', amountDueMinor: 0, performance: { id: 'prf_e2emine', startsAt, endsAt: startsAt + 7_200_000, venue: 'Main house', state: 'scheduled' }, production: { title: `The Code Show ${stamp}`, slug: 'the-code-show' }, tickets: [ticket(1, false), ticket(2, true)] }
+    await page.route('**/api/box-office/orders/mine', route => route.fulfill({ json: { upcoming: [night], past: [] } }))
+    // Opened inside the app, so the browser asks for the bookings and the stand-in answers.
+    await visit(page, '/book/basket')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<void> } } }).useNuxtApp().$router.push('/account/tickets'))
+    const tickets = page.getByRole('list', { name: `Tickets for The Code Show ${stamp}` })
+    await expect(tickets.getByText('Used', { exact: true })).toBeVisible()
+    await expect(tickets.getByRole('button', { name: 'Show full screen' })).toHaveCount(2)
+    await tickets.getByRole('button', { name: 'Show full screen' }).first().click()
+    await expect(page.getByRole('dialog', { name: 'Ticket 1 of 2: Adult' })).toBeVisible()
+    await noViolations(page)
+  })
 })

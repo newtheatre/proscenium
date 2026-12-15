@@ -8,6 +8,7 @@ import { inContext, person, rows } from '../../../../tests/integration/helpers'
 import sweepHolds from '../../server/tasks/sweep-holds'
 import releaseReservations from '../../server/tasks/release-reservations'
 import { dueReservations, lapsedBaskets, releaseReservation } from '../../server/release'
+import { createBasket, type BasketInput } from '../../server/baskets'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
 
 const HOUR = 3_600_000
@@ -143,5 +144,40 @@ describe('a buyer letting their basket go', () => {
     expect(await order(b.orderId)).toMatchObject({ state: 'expired' })
     expect(await count("SELECT count(*) AS n FROM box_office_claims WHERE release_reason = 'abandoned' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ?)", b.orderId)).toBe(2)
     expect((await req('POST', `/api/box-office/baskets/${b.orderId}/release`, {}, null, { 'x-basket-token': b.token })).body).toEqual({ state: 'expired' })
+  })
+})
+
+describe('a buyer changing tickets', () => {
+  /** Holds new tickets in place of a basket, as Change tickets does. */
+  const change = (input: BasketInput) => inContext(async () => {
+    const unit = createUnit()
+    const made = await createBasket(unit.view(), input)
+    await unit.commit()
+    return made
+  })
+
+  it('keeps the old basket\'s time and lets its seats go in the same batch (BO-11)', async () => {
+    const h = await house(4)
+    const b = await basket(h, 2)
+    advanceClock(60_000)
+    const changed = await change({ performanceId: h.performanceId, lines: [{ bandId: h.bandId, ticketTypeId: h.fullId, quantity: 3 }], replaces: { orderId: b.orderId, token: b.token } })
+    expect(changed.expiresAt).toBe(b.expiresAt)
+    expect(await order(changed.orderId)).toMatchObject({ state: 'basket', expires_at: b.expiresAt })
+    expect(await order(b.orderId)).toMatchObject({ state: 'expired' })
+    expect(await count("SELECT count(*) AS n FROM box_office_claims WHERE state = 'held' AND expires_at = ? AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ?)", b.expiresAt, changed.orderId)).toBe(3)
+    expect((await pool(h)).claimed).toBe(3)
+    // Without the old basket's token nothing is carried or let go: the new choice is held afresh.
+    const other = await change({ performanceId: h.performanceId, lines: [{ bandId: h.bandId, ticketTypeId: h.fullId, quantity: 1 }], replaces: { orderId: changed.orderId, token: 'not-the-token' } })
+    expect(other.expiresAt).toBeGreaterThan(b.expiresAt)
+    expect(await order(changed.orderId)).toMatchObject({ state: 'basket' })
+  })
+
+  it('lets a buyer at a full house change the type of the seats they hold', async () => {
+    const h = await house(2)
+    const b = await basket(h, 2)
+    const changed = await change({ performanceId: h.performanceId, lines: [{ bandId: h.bandId, ticketTypeId: h.concessionId, quantity: 2 }], replaces: { orderId: b.orderId, token: b.token } })
+    expect(changed.totalMinor).toBe(2 * 800)
+    expect((await pool(h)).claimed).toBe(2)
+    expect(await order(b.orderId)).toMatchObject({ state: 'expired' })
   })
 })

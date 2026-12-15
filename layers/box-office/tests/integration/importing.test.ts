@@ -11,7 +11,7 @@ import importGet from '../../server/api/box-office/import/[id].get'
 import { openSession } from '../../../payments/server/services'
 import attestPost from '../../../payments/server/api/payments/intents/[id]/attest.post'
 import { scan } from '../../server/door'
-import { findOrders } from '../../server/desk'
+import { findOrders } from '../../server/desk-find'
 import { house, NOV_16, ready, req, type House } from './stage'
 
 const handle = server({ 'POST /api/box-office/import/bookings': importPost, 'GET /api/box-office/import/:id': importGet, 'POST /api/payments/intents/:id/attest': attestPost })

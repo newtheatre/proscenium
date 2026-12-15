@@ -1,6 +1,6 @@
 # 7. Stories
 
-Forty-seven stories, FH-01 to FH-47: 4 gate, 31 others in the first release, 12 later. Front of house is roadmap phase 4, so "first release" means the module's own first release. The gate stories are the ones Interface, Box office and Identity wait on and can be built ahead of the rest.
+Fifty stories: FH-01 to FH-47 (4 gate, 31 others in the first release, 12 later), and FH-56 to FH-58 in the first release from ruling R3-25. FH-48 to FH-55 are in the festival-ready changes (spec 15). Front of house is roadmap phase 4, so "first release" means the module's own first release. The gate stories are the ones Interface, Box office and Identity wait on and can be built ahead of the rest.
 
 ## Gate
 
@@ -70,6 +70,14 @@ FH-02 unblocks UI-05 (on-shift bar and Tonight), BO-44 (scan without a role) and
 | FH-33 | As a manager, I add an addendum to a signed report and am chased for unsigned ones | Signed row cannot change; addenda shown; morning chase | FH-32; tasks |
 | FH-34 | As a front-of-house manager, I see and export volunteer hours | List with filters and totals; export; reads audited | FH-32 |
 | FH-35 | As an administrator handling a data request, I can meet an erasure or access request that touches the rota or an incident | Erasure hold while an incident is open; handler, export contributor and merge handler work; unlinked people found and redacted by staff; retention sweep runs | Identity erasure; Foundations `unlinked` |
+
+### Under 18s (ruling R3-25)
+
+| Id | Story | Done when | Needs |
+| --- | --- | --- | --- |
+| FH-56 | As someone who runs the rota, I see who on it is under 18 | On the performance rota, an "Under 18" marker beside each person core says is under 18 on the shift's date, for holders of `front-of-house.shift.manage` on the performance only; never on exports, sign-in sheets, the Tonight board or what a volunteer sees | C-74 |
+| FH-57 | As someone who runs the rota, I am warned when an under 18 would finish late | Once `core.under-18.latest-finish` is set, a person under 18 on a shift that ends after that time on the shift's date carries a "Finishes after HH:MM" warning on the rota; it never blocks an assignment | FH-56 |
+| FH-58 | As someone who runs the rota, I am warned when an under 18 is on a duty that sells alcohol | A duty has "This duty sells alcohol" on its form; a person under 18 on such a shift carries a "Duty sells alcohol" warning on the rota, which never blocks; the bar's own banner (BAR-62) reminds them at the till | FH-56 |
 
 ## Later
 

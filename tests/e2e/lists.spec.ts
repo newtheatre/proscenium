@@ -10,7 +10,13 @@ async function visit(page: Page, url: string) {
   await page.goto(url)
   await page.waitForFunction(() => (window as unknown as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.().isHydrating === false)
 }
-const noViolations = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.map(v => v.id)).toEqual([])
+async function noViolations(page: Page) {
+  // A menu still opening or closing is not what the page settles to.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+    .map(a => a.finished.catch(() => null))))
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.map(v => v.id)).toEqual([])
+}
 
 test.describe('a list with views and rows that open', () => {
   test.use({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(staff) } })
@@ -86,6 +92,13 @@ test.describe('a list with views and rows that open', () => {
     await expect(page.getByTestId('show-sales').first()).toHaveText('84 sold')
     expect(await page.getByTestId('show-sales').count()).toBe(5)
     expect(asked.length).toBeLessThanOrEqual(1) // server render fetched it already; the browser asks at most once more
+  })
+
+  test('a figure column sits on the right edge in figures of one width', async ({ page }) => {
+    await visit(page, '/console/gallery/shows?view=all')
+    await expect(page.getByRole('columnheader', { name: 'Seats' })).toHaveClass(/text-end/)
+    await expect(page.getByRole('cell', { name: '180', exact: true }).first()).toHaveClass(/tabular-nums/)
+    await expect(page.getByRole('columnheader', { name: 'Show', exact: true })).not.toHaveClass(/text-end/)
   })
 
   test('a record page has a trail to its list, which returns the list as it was left', async ({ page }) => {

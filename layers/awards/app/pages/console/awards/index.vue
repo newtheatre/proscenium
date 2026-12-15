@@ -6,9 +6,19 @@ interface AwardType { id: string, name: string, state: string }
 
 const { t } = useT()
 const awardDate = useAwardDate()
-const typeId = ref<string>('all')
-const q = ref('')
-const searching = ref(false)
+const route = useRoute()
+const router = useRouter()
+// The award and the words searched for live in the address, so back, refresh and a shared link keep them.
+const inAddress = (key: string, none: string) => computed({
+  get: () => {
+    const value = route.query[key]
+    return typeof value === 'string' ? value : none
+  },
+  set: (v: string) => void router.replace({ query: { ...route.query, [key]: v === none ? undefined : v } }),
+})
+const typeId = inAddress('type', 'all')
+const q = inAddress('q', '')
+const searching = ref(!!q.value)
 const query = computed(() => ({ type: typeId.value === 'all' ? undefined : typeId.value, q: q.value.trim() || undefined }))
 const { data, status, error, refresh } = await useAPI<{ awards: Row[], canIssue: boolean }>('/api/awards/awards', { key: 'awards:list', query, watch: [query] })
 const types = await useAPI<{ types: AwardType[] }>('/api/awards/types', { key: 'awards:types' })
@@ -59,17 +69,8 @@ const activeTypes = computed(() => (types.data.value?.types ?? []).filter(x => x
         icon="i-lucide-award"
         :title="t(q || typeId !== 'all' ? 'awards.screens.awards.none-found' : 'awards.screens.awards.empty')"
         :description="q || typeId !== 'all' ? undefined : t(activeTypes.length ? 'awards.screens.awards.empty-help' : 'awards.screens.awards.no-types-help')"
-      >
-        <template
-          v-if="data?.canIssue && !activeTypes.length && !q && typeId === 'all'"
-          #actions
-        >
-          <UButton
-            to="/admin/modules/awards/types"
-            :label="t('awards.screens.awards.create-type')"
-          />
-        </template>
-      </EmptyState>
+        :action="data?.canIssue && !activeTypes.length && !q && typeId === 'all' ? { label: t('awards.screens.awards.create-type'), to: '/admin/modules/awards/types' } : undefined"
+      />
       <div
         v-else
         class="space-y-4"

@@ -6,6 +6,7 @@
 import type { ModuleView } from '../../../utils/modules'
 
 const { t } = useT()
+const { language } = useDates()
 const { nameOf, pageNameOf, pageDescriptionOf, listOf, keptOnBy, needsOf } = useModuleWords()
 const { data, status, error, refresh } = await useAPI<{ modules: ModuleView[], manage: boolean }>('/api/core/modules', { key: 'core:modules' })
 const { toggle, refusal, busy } = useModuleSwitch(() => data.value?.modules ?? [])
@@ -15,13 +16,14 @@ const byName = (a: ModuleView, b: ModuleView) => a.id === 'core' ? -1 : b.id ===
 const SEARCH_OVER = 20 // not-policy: a catalogue this long gets its search box back
 const search = ref('')
 const groups = computed(() => {
-  const words = search.value.trim().toLocaleLowerCase('en-GB')
+  const words = search.value.trim().toLocaleLowerCase(language.value)
   const all = [...(data.value?.modules ?? [])]
-    .filter(m => !words || `${pageNameOf(m.id)} ${nameOf(m.id)} ${pageDescriptionOf(m.id) ?? ''}`.toLocaleLowerCase('en-GB').includes(words))
+    .filter(m => !words || `${pageNameOf(m.id)} ${nameOf(m.id)} ${pageDescriptionOf(m.id) ?? ''}`.toLocaleLowerCase(language.value).includes(words))
     .sort(byName)
   return [
-    { id: 'on', label: t('core.modules.group.on'), modules: all.filter(m => m.on && !m.alwaysOn) },
-    { id: 'off', label: t('core.modules.group.available'), modules: all.filter(m => !m.on && !m.alwaysOn) },
+    { id: 'on', label: t('core.modules.group.on'), modules: all.filter(m => m.on && !m.alwaysOn && !m.support) },
+    { id: 'off', label: t('core.modules.group.available'), modules: all.filter(m => !m.on && !m.alwaysOn && !m.support) },
+    { id: 'support', label: t('core.modules.group.support'), modules: all.filter(m => m.support) },
     { id: 'always', label: t('core.modules.group.always-on'), modules: all.filter(m => m.alwaysOn) },
   ].filter(g => g.modules.length)
 })
@@ -42,11 +44,9 @@ const footnote = (m: ModuleView) => m.settings ? t('core.modules.settings-count'
 <template>
   <PageFrame
     :title="t('core.modules.title')"
+    :description="t('core.modules.description')"
     width="standard"
   >
-    <p class="text-sm text-muted">
-      {{ t('core.modules.description') }}
-    </p>
     <DataBoundary
       :data="data"
       :status="status"
@@ -147,7 +147,7 @@ const footnote = (m: ModuleView) => m.settings ? t('core.modules.settings-count'
                   </div>
                 </div>
                 <USwitch
-                  v-if="data?.manage && !m.alwaysOn"
+                  v-if="data?.manage && !m.alwaysOn && !m.support"
                   :model-value="m.on"
                   :loading="busy === m.id"
                   :disabled="busy !== null && busy !== m.id"
@@ -182,6 +182,12 @@ const footnote = (m: ModuleView) => m.settings ? t('core.modules.settings-count'
                 class="text-sm text-muted"
               >
                 {{ t('core.modules.needed-by', { modules: listOf(lockedBy(m).map(nameOf)) }) }}
+              </p>
+              <p
+                v-else-if="m.support"
+                class="text-sm text-muted"
+              >
+                {{ m.requiredBy.length ? t('core.modules.support-off', { modules: listOf(m.requiredBy.map(nameOf)) }) : t('core.modules.support-unused') }}
               </p>
               <div class="flex items-center justify-between gap-2 text-sm">
                 <span class="text-muted">{{ footnote(m) }}</span>

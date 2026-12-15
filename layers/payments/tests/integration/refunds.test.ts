@@ -3,9 +3,11 @@
 // above the limit stored when it was asked for (judged on resolved accounts), and posts the owner's
 // own entries back. An unfulfilled payment is refunded in full by the system.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { advanceClock, changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { runJob } from '#kit/jobs'
 import { listTerms } from '#modules/core'
 import { collect, createIntent, attest, recordAnswer, requestRefund, approveRefund, declineRefund, openSession } from '../../server/services'
+import { answerRefund } from '../../server/refunds'
 import { addAttempt } from '../../server/answers'
 import { expectedCash, getSession } from '../../server/sessions'
 import confirmRoute from '../../server/api/payments/refunds/[id]/confirm.post'
@@ -14,7 +16,10 @@ import listRoute from '../../server/api/payments/refunds.get'
 import reasonsRoute from '../../server/api/payments/refunds/decline-reasons.get'
 import handBackRoute from '../../server/api/payments/refunds/hand-back.get'
 import attentionRoute from '../../server/api/payments/attention.get'
+import retryRoute from '../../server/api/payments/refunds/[id]/retry.post'
+import paidOtherwiseRoute from '../../server/api/payments/refunds/[id]/paid-otherwise.post'
 import attentionCount from '../../server/contributions/core.count/attention'
+import closeCheck from '../../server/contributions/finance.period-close-check/money-in-flight'
 import waitingCount from '../../server/contributions/core.count/refunds-waiting'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { call, deliver, env, inContext, person, rows, sent, server, setModule } from '../../../../tests/integration/helpers'
@@ -30,6 +35,8 @@ const handle = server({
   'GET /api/payments/refunds/decline-reasons': reasonsRoute,
   'GET /api/payments/refunds/hand-back': handBackRoute,
   'GET /api/payments/attention': attentionRoute,
+  'POST /api/payments/refunds/:id/retry': retryRoute,
+  'POST /api/payments/refunds/:id/paid-otherwise': paidOtherwiseRoute,
 })
 
 async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Promise<T> {
@@ -104,7 +111,7 @@ beforeAll(async () => {
 describe('refund-stays-inside-its-part', () => {
   it('refuses more than the part, even when the payment as a whole has room', async () => {
     const paid = await paidInCash(1000, 500)
-    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.snacksPart!, amountMinor: 600, requestedBy: 'acc_a' }))).rejects.toMatchObject({ code: 'payments.refund.too-much' })
+    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.snacksPart!, amountMinor: 600, requestedBy: 'acc_a' }))).rejects.toMatchObject({ code: 'payments.refund.too-much', message: expect.stringContaining('At most £5.00 of this part can be refunded.') })
   })
 })
 
@@ -137,6 +144,16 @@ describe('own-refund-not-approved', () => {
     await setLimit(0)
   })
 
+  it('split-refund-over-the-limit: the requester cannot approve a piece under the limit', async () => {
+    await setLimit(500)
+    const paid = await paidInCash(450)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 450, wholeMinor: 900, requestedBy: 'acc_carol' }))
+    expect(asked.state).toBe('requested')
+    await expect(commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_carol'))).rejects.toMatchObject({ code: 'payments.refund.own' })
+    await expect(env.DB.prepare("UPDATE payments_refunds SET state = 'approved', approved_by = requested_by WHERE id = ?").bind(asked.refundId).run()).rejects.toThrow(/two_people|CHECK/)
+    await setLimit(0)
+  })
+
   it('compares resolved accounts: once A is merged into B, B cannot approve what A asked for', async () => {
     await setLimit(0)
     const a = newId('acc')
@@ -161,12 +178,24 @@ describe('own-refund-not-approved', () => {
 })
 
 describe('double-refund-refused and declined-refund-moves-no-counter', () => {
-  it('approves one of two full refunds of one payment; the counters refuse the other', async () => {
+  it('holds a request\'s money when it is made, so a second request for the same money is refused', async () => {
+    const paid = await paidInCash(1500)
+    const first = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1000, requestedBy: 'acc_c' }))
+    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1000, requestedBy: 'acc_d' }))).rejects.toMatchObject({ code: 'payments.refund.too-much' })
+    const rest = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 500, requestedBy: 'acc_d' }))
+    await commit(unit => approveRefund(unit.view(), first.refundId, 'acc_e'))
+    await commit(unit => approveRefund(unit.view(), rest.refundId, 'acc_e'))
+    expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1500, attempt: 1500 })
+  })
+
+  it('refuses approving a request older than that rule clearly when its money has gone', async () => {
     const paid = await paidInCash(1500)
     const first = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_c' }))
-    const second = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_d' }))
+    const old = newId('rfd')
+    await env.DB.prepare("INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, created_at, updated_at) VALUES (?, ?, ?, 1500, 'requested', ?, 'acc_d', 0, ?, ?)")
+      .bind(old, paid.attemptId, paid.ticketsPart, `payments:refund:${old}`, NOV_16, NOV_16).run()
     await commit(unit => approveRefund(unit.view(), first.refundId, 'acc_e'))
-    await expect(commit(unit => approveRefund(unit.view(), second.refundId, 'acc_e'))).rejects.toThrow(/refunded|CHECK/)
+    await expect(commit(unit => approveRefund(unit.view(), old, 'acc_e'))).rejects.toMatchObject({ code: 'payments.refund.too-much', status: 409, message: expect.stringContaining('is left to refund') })
     expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1500, attempt: 1500 })
   })
 
@@ -193,6 +222,52 @@ describe('refunds through a provider', () => {
     expect(await refundState(asked.refundId)).toBe('succeeded')
     expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([{ system_key: 'payments.card-clearing', amount_minor: -500 }, { system_key: 'tickets.income', amount_minor: 500 }])
     expect(await rows("SELECT name FROM core_events WHERE name = 'payments.refund.succeeded' AND payload LIKE ?", `%${asked.refundId}%`)).toHaveLength(1)
+  })
+
+  it('records a refund the provider made while the selling module is off, and posts its entries once the module is back', async () => {
+    world.refundAnswer = { state: 'succeeded', providerRef: 're_off' }
+    const paid = await paidByCard(1500)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 400, requestedBy: 'acc_h' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_i'))
+    await setModule('tickets', false)
+    try {
+      expect((await deliver()).slice(0, 2)).toEqual(['done', 'deferred'])
+      expect(await refundState(asked.refundId)).toBe('succeeded')
+      expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([])
+    }
+    finally {
+      await setModule('tickets', true)
+    }
+    const [waiting] = await rows<{ id: string }>("SELECT id FROM core_jobs WHERE name = 'payments.settle-refund' AND state = 'queued' AND payload LIKE ?", `%${asked.refundId}%`)
+    advanceClock(86_400_000)
+    expect(await inContext(() => runJob(waiting!.id), { kind: 'job' })).toBe('done')
+    expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([{ system_key: 'payments.card-clearing', amount_minor: -400 }, { system_key: 'tickets.income', amount_minor: 400 }])
+    setClock(NOV_16)
+  })
+
+  it('holds the close while a refund waits for its module, and posts it dated when the money went back', async () => {
+    const NOVEMBER = { id: 'fp_nov', startsOn: '2026-11-01', endsOn: '2026-11-30', startsAt: Date.UTC(2026, 10, 1), endsAt: Date.UTC(2026, 11, 1) }
+    const WAITING = { sentence: 'A refund made in this period is waiting for the module that sold it to be switched on again.', to: '/console/payments/refunds' }
+    world.refundAnswer = { state: 'succeeded', providerRef: 're_late' }
+    const paid = await paidByCard(1300)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 300, requestedBy: 'acc_h' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_i'))
+    await setModule('tickets', false)
+    const returnedAt = nowMs()
+    try {
+      await deliver()
+      expect(await refundState(asked.refundId)).toBe('succeeded')
+      expect(await inContext(() => closeCheck.blockers(NOVEMBER))).toContainEqual(WAITING)
+    }
+    finally {
+      await setModule('tickets', true)
+    }
+    const [waiting] = await rows<{ id: string }>("SELECT id FROM core_jobs WHERE name = 'payments.settle-refund' AND state = 'queued' AND payload LIKE ?", `%${asked.refundId}%`)
+    advanceClock(86_400_000)
+    expect(await inContext(() => runJob(waiting!.id), { kind: 'job' })).toBe('done')
+    setClock(NOV_16)
+    expect(await rows('SELECT occurred_at FROM finance_postings WHERE idempotency_key = ?', `payments:refund:${asked.refundId}`)).toEqual([{ occurred_at: returnedAt }])
+    expect(await inContext(() => closeCheck.blockers(NOVEMBER))).not.toContainEqual(WAITING)
   })
 
   it('refunds-never-exceed-payment: a failed refund gives its amount back', async () => {
@@ -309,5 +384,93 @@ describe('the Refunds screen', () => {
     const reasons = await (await call(handle, 'GET', '/api/payments/refunds/decline-reasons', { actor: person(['payments.refund.approve']) })).json() as any
     expect(reasons.reasons.map((r: any) => r.label)).toEqual(['Outside the refund policy', 'Already refunded another way', 'Asked for twice', 'Other'])
     expect((await call(handle, 'GET', '/api/payments/refunds/decline-reasons', { actor: person([]) })).status).toBe(403)
+  })
+})
+
+describe('the payer is told when a refund succeeds', () => {
+  const payers = () => ((globalThis as { ticketsPayers?: Record<string, unknown> }).ticketsPayers ??= {})
+  const toldOf = (refundId: string) => rows<{ account_id: string | null, address: string | null, payload: string }>(
+    "SELECT account_id, address, payload FROM core_notifications WHERE type_key = 'payments.refund-sent' AND subject_id = ?", refundId)
+  const orderOf = async (partId: string) => (await rows<{ owner_record: string }>('SELECT owner_record FROM payments_intent_parts WHERE id = ?', partId))[0]!.owner_record
+
+  it('tells the account the owner names, with the amount and how it comes back, once the card refund succeeds', async () => {
+    const buyer = newId('acc')
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Pat Payer', 'test', ?)").bind(buyer, NOV_16).run()
+    world.refundAnswer = { state: 'pending' }
+    const paid = await paidByCard(1500)
+    payers()[await orderOf(paid.ticketsPart)] = { accountId: buyer }
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 600, requestedBy: 'acc_p1' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_p2'))
+    sent.length = 0
+    // Sent but not yet answered: nothing to tell yet.
+    expect(await toldOf(asked.refundId)).toEqual([])
+    world.refundAnswer = { state: 'succeeded', providerRef: 're_told' }
+    await inContext(() => answerRefund(asked.refundId, { state: 'succeeded', providerRef: 're_told' }))
+    const told = await toldOf(asked.refundId)
+    expect(told).toHaveLength(1)
+    expect(told[0]!.account_id).toBe(buyer)
+    expect(JSON.parse(told[0]!.payload)).toMatchObject({ amount: '£6.00', how: 'to the card you paid with' })
+  })
+
+  it('writes to the address the owner gives when there is no account, and to nobody for an anonymous sale', async () => {
+    const seller = person(['payments.attempt.attest'])
+    const sessionId = await commit(unit => openSession(unit.view(), { accountId: seller.accountId!, pointLabel: 'Desk', floatMinor: 1000 }))
+    const named = await paidInCash(900, undefined, sessionId)
+    payers()[await orderOf(named.ticketsPart)] = { address: 'guest@example.com' }
+    const anonymous = await paidInCash(700, undefined, sessionId)
+    for (const paid of [named, anonymous]) {
+      const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 300, requestedBy: 'acc_p3' }))
+      await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_p4'))
+      expect((await call(handle, 'POST', `/api/payments/refunds/${asked.refundId}/confirm`, { actor: seller, body: {} })).status).toBe(200)
+      const told = await toldOf(asked.refundId)
+      if (paid === named) {
+        expect(told).toHaveLength(1)
+        expect(told[0]!.address).toBe('guest@example.com')
+        expect(JSON.parse(told[0]!.payload)).toMatchObject({ amount: '£3.00', how: 'in cash' })
+      }
+      else expect(told).toEqual([])
+    }
+  })
+})
+
+describe('a refund the provider turned down (ruling 4)', () => {
+  const approver = () => person(['payments.refund.approve', 'payments.attempt.reconcile'], { reassertedAt: nowMs() })
+  const post = async (path: string, body: unknown) => {
+    const response = await call(handle, 'POST', path, { actor: approver(), body })
+    return { status: response.status, body: await response.json() as any }
+  }
+  const listed = async () => ((await (await call(handle, 'GET', '/api/payments/attention', { actor: approver() })).json()) as any).failedRefunds.map((r: { id: string }) => r.id)
+  async function failedRefund(amount: number): Promise<{ paid: Paid, refundId: string }> {
+    const paid = await paidByCard(amount)
+    world.refundAnswer = { state: 'failed', failureCode: 'expired_card' }
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: amount, requestedBy: 'acc_j' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_k'))
+    await deliver()
+    expect(await refundState(asked.refundId)).toBe('failed')
+    world.refundAnswer = { state: 'succeeded' }
+    return { paid, refundId: asked.refundId }
+  }
+
+  it('is tried again as a new refund pointing at it, once, and leaves Needs attention', async () => {
+    const { paid, refundId } = await failedRefund(1200)
+    expect(await listed()).toContain(refundId)
+    const retried = await post(`/api/payments/refunds/${refundId}/retry`, {})
+    expect(retried.status, JSON.stringify(retried.body)).toBe(200)
+    await deliver()
+    expect(await rows('SELECT state, retry_of, amount_minor, approved_by FROM payments_refunds WHERE id = ?', retried.body.refundId)).toEqual([{ state: 'succeeded', retry_of: refundId, amount_minor: 1200, approved_by: 'acc_k' }])
+    expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1200, attempt: 1200 })
+    expect(await listed()).not.toContain(refundId)
+    expect((await post(`/api/payments/refunds/${refundId}/retry`, {})).body.code).toBe('payments.refund.not-failed')
+  })
+
+  it('is paid another way, posting from the named method\'s account, and cannot then be tried again', async () => {
+    const { refundId } = await failedRefund(800)
+    expect((await post(`/api/payments/refunds/${refundId}/paid-otherwise`, { method: 'nonsense' })).status).toBe(422)
+    const paid = await post(`/api/payments/refunds/${refundId}/paid-otherwise`, { method: 'bank-transfer' })
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200)
+    expect(await rows('SELECT state, retry_of, paid_by FROM payments_refunds WHERE id = ?', paid.body.refundId)).toEqual([{ state: 'succeeded', retry_of: refundId, paid_by: 'bank-transfer' }])
+    expect(await entriesOf(`payments:refund:${paid.body.refundId}`)).toEqual([{ system_key: 'payments.bank', amount_minor: -800 }, { system_key: 'tickets.income', amount_minor: 800 }])
+    expect(await listed()).not.toContain(refundId)
+    expect((await post(`/api/payments/refunds/${refundId}/retry`, {})).body.code).toBe('payments.refund.not-failed')
   })
 })

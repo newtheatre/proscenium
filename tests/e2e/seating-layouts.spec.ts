@@ -146,6 +146,9 @@ test('a wheelchair user books a space online, and the performance counts it', as
 
 test('the run types its own numbers on the Tickets tab, and one performance overrides them', async ({ page }) => {
   await visit(page, `/console/programme/productions/${productionId}?tab=box-office.production`)
+  // The old Tickets tab is a section of Dates and tickets now, and its link lands there (UI-46).
+  await expect(page.getByRole('tab', { name: 'Dates and tickets' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('region', { name: 'Tickets', exact: true })).toBeVisible()
   const run = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Wheelchair spaces', exact: true }) })
   await expect(run.getByRole('radio', { name: /Each space's usual layout/ })).toBeChecked()
   await run.getByRole('radio', { name: 'Numbers typed in' }).check()

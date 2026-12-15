@@ -44,6 +44,13 @@ async function saved(page: Page) {
   return ticketTypes.map(t => t.name).filter(n => names.includes(n))
 }
 
+// A drop settles before the next step: until its animation ends a new drag does not start, and a
+// frame later it hands focus back to the dropped row's handle, which would take the next key.
+async function settled(page: Page) {
+  await expect(page.locator('[data-dnd-dragging], [data-dnd-dropping]')).toHaveCount(0)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+}
+
 test('a ticket type is dragged by its handle, or moved from the keyboard, and the order is kept', async ({ page }) => {
   await visit(page)
   expect(await drawn(page)).toEqual(names)
@@ -62,17 +69,23 @@ test('a ticket type is dragged by its handle, or moved from the keyboard, and th
   await page.mouse.up()
   await expect.poll(() => drawn(page)).toEqual([names[0], names[2], names[1]])
   await expect.poll(() => saved(page)).toEqual([names[0], names[2], names[1]])
+  await settled(page)
 
   // From the keyboard, lifting with Space: that row goes back down one.
   await handle(names[2]!).focus()
+  await expect(handle(names[2]!)).toBeFocused()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Space')
   await expect.poll(() => drawn(page)).toEqual([names[0], names[1], names[2]])
   await expect.poll(() => saved(page)).toEqual([names[0], names[1], names[2]])
+  await settled(page)
 
-  // The arrow keys on the handle, as before.
+  // The arrow keys on the handle, as before. The drop above handed the keyboard back to its row a
+  // frame later; the arrows go to this handle only once it holds focus.
+  await expect(handle(names[2]!)).toBeFocused()
   await handle(names[1]!).focus()
+  await expect(handle(names[1]!)).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => drawn(page)).toEqual([names[1], names[0], names[2]])
   await expect.poll(() => saved(page)).toEqual([names[1], names[0], names[2]])
@@ -104,8 +117,10 @@ test('a load answered before the latest save does not put rows back', async ({ p
   await handle(start[0]!).focus()
   await page.keyboard.press('ArrowDown')
   await expect.poll(() => saved(page)).toEqual([start[1], start[2], start[0]])
-  // Then the middle row goes up: from the order on screen, not the one the late load carried.
+  // Then the middle row goes up: from the order on screen, not the one the late load carried. The
+  // late load redraws the list; the keyboard stays where it was put, not on the row moved before.
   await handle(start[2]!).focus()
+  await expect(handle(start[2]!)).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => drawn(page)).toEqual([start[2], start[1], start[0]])
   await expect.poll(() => saved(page)).toEqual([start[2], start[1], start[0]])

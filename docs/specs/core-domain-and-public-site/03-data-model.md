@@ -126,6 +126,8 @@ One occasion on which a production happens. Everything record-like in every othe
 
 Indexes: `(starts_at)`, `(operating_day)`, `(production_id, starts_at)`, `(venue_id, starts_at)`, `(space_id, starts_at)`.
 
+A programme import (C-63, festival-ready changes) adds `import_id` (ref `core_imports`, set null when the import is deleted) and `external_ref` (the source's own id, at most 200, unique where set) to both `core_performances` and `core_productions`, and the table `core_imports` (id prefix `imp`). Both columns are internal; the festival-ready changes' data model has them in full.
+
 **`core_performance_access`**: realm operational; subject none; no retention; not append-only; keyed by performance and term, so no id prefix.
 
 Access features of one performance: captioned, signed, audio described, relaxed.
@@ -426,17 +428,18 @@ No row means the type's default. A type in the transactional category has no top
 
 **`core_notification_template_drafts`**: realm operational; subject none; no retention; not append-only; id prefix `ntd`.
 
-A theatre's own wording for a type while it is being written. The shipped wording lives in the code and is not a row.
+A theatre's own wording for a type while it is being written. The shipped wording lives in the code and is not a row. One wording serves every channel the type has, as the shipped wording does, so there is no channel column.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
-| `type_key` | text | not null; `(type_key, channel, locale)` unique | internal | keep | One draft for each type, channel and locale |
-| `channel` | text | not null | internal | keep |  |
+| `type_key` | text | not null; `(type_key, locale)` unique | internal | keep | One draft for each type and locale |
 | `locale` | text | not null | internal | keep |  |
-| `subject` | text | required for `email` | internal | keep |  |
-| `body` | text | not null; markdown with the type's declared variables only | internal | keep |  |
+| `subject` | text | not null, 1 to 200 characters | internal | keep | Also the inbox item's title |
+| `body` | text | not null, 1 to 10,000 characters; markdown with the type's declared variables only | internal | keep |  |
+| `action` | text | 1 to 60 characters | internal | keep | The button's words; none keeps the shipped ones |
 | `updated_by` | account, role actor | nullable | internal | keep |  |
+| `updated_at` | timestamp | not null | internal | keep |  |
 
 **`core_notification_templates`**: realm operational; subject none; no retention; append-only; id prefix `ntt`.
 
@@ -446,15 +449,16 @@ The published versions. Publishing copies the draft into a new row here in one b
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
 | `type_key` | text | not null | internal | keep |  |
-| `channel` | text | not null | internal | keep |  |
 | `locale` | text | not null | internal | keep |  |
-| `version` | integer | not null, greater than 0; `(type_key, channel, locale, version)` unique | internal | keep |  |
+| `version` | integer | not null, greater than 0; `(type_key, locale, version)` unique | internal | keep |  |
 | `use_shipped` | boolean | not null, default false | internal | keep | True is a version that goes back to the shipped wording |
-| `subject` | text | required for `email` unless `use_shipped` | internal | keep |  |
+| `subject` | text | required unless `use_shipped` | internal | keep |  |
 | `body` | text | markdown; required unless `use_shipped` | internal | keep |  |
+| `action` | text | nullable | internal | keep | None keeps the shipped button words |
 | `published_by` | account, role actor | nullable | internal | keep |  |
+| `created_at` | timestamp | not null | internal | keep |  |
 
-The newest version for a type, channel and locale is the one in use, and every older one is retired. That state is worked out and not stored, so no row ever changes and the log can always show the wording that was sent.
+The newest version for a type and locale is the one in use, and every older one is retired. That state is worked out and not stored, so no row ever changes and the log can always show the wording that was sent. Publishing is guarded on the statement: the row is written only if no version as new exists, so two people publishing at once get one version and one refusal (`core.template.changed`).
 
 **`core_sender_identities`**: realm operational; subject none; no retention; not append-only; keyed by its key, so no id prefix.
 
@@ -592,7 +596,7 @@ A merge is staged and can be repeated, and a column follows it by alias unless i
 | `core_notifications.account_id` | alias | A log of what was sent. The dedupe check for a new send reads through the account scope, so a message already sent to the losing account is not sent again to the survivor. By the foundations ruling, a key that must match across a merge is not computed from the account id: the dedupe key leaves the account out of its hash, and the insert carries the condition that no notification with the same key exists for an account in that row's scope, inside the one set-wise statement. A unique index on account and key remains the guard for the same id. |
 | `core_inbox_items.account_id` | alias | The inbox list and the unread count read through the account scope. |
 | `core_push_subscriptions.account_id` (later release) | alias | A push to a person goes to every subscription in the account scope. The endpoint, not the account, is what is unique. |
-| `core_notification_preferences.account_id` | handler | The row is keyed by account, topic and channel, so both accounts may hold one for the same pair, and only one may stand. The handler keeps the survivor's and deletes the other. Until that stage has run, a read takes the survivor's row where both exist. |
+| `core_notification_preferences.account_id` | handler | The row is keyed by account, topic and channel, so both accounts may hold one for the same pair, and only one may stand. The handler keeps the survivor's, switched off if the other account had switched that topic off (the stricter choice stands), and sets the other aside until the undo window closes. Until that stage has run, a read takes the survivor's row where both exist. |
 | Every column of role actor | alias | It records who did something. |
 
 No core-domain column is moved. Proscenium's known issues record what a merge must not do: preferences, the log and the inbox were left behind on the losing account. Here they are reached through the scope instead.

@@ -6,7 +6,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { attest, cancelIntent, openSession } from '../../../payments/server/services'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import tillSummaryPost from '../../../payments/server/api/payments/till/summary.post'
 import standardListener from '../../server/listeners/standard-price-list'
@@ -68,7 +68,7 @@ beforeAll(async () => {
 })
 
 describe('promotions on bar products', () => {
-  it('takes a code off the product it names, keeps the saving on the line and posts what was paid', async () => {
+  it.skipIf(keptOff('promotions'))('takes a code off the product it names, keeps the saving on the line and posts what was paid', async () => {
     await code('LAGER10', { productId: bar.lager })
     const input = basket('offer-1-xxxxxxx', [[bar.pint, 2], [bar.crisps, 1]], 1020)
     const summary = await post('/api/payments/till/summary', { panels: [{ basket: 'bar', input }], pricing: { codes: ['lager10'] } })
@@ -94,7 +94,7 @@ describe('promotions on bar products', () => {
     expect(await income()).toBe(before - 930)
   })
 
-  it('refuses a code narrowed to another outlet, or to nothing in the basket', async () => {
+  it.skipIf(keptOff('promotions'))('refuses a code narrowed to another outlet, or to nothing in the basket', async () => {
     await code('KIOSK10', { outletId: bar.other })
     expect((await sell(basket('offer-2-xxxxxxx', [[bar.crisps, 1]], 120), ['KIOSK10'])).body.code).toBe('promotions.code.no-items')
     const there = await sell(basket('offer-3-xxxxxxx', [[bar.crisps, 2]], 240, bar.other), ['KIOSK10'])
@@ -102,7 +102,7 @@ describe('promotions on bar products', () => {
     expect(there.body.amountMinor).toBe(216)
   })
 
-  it('gives the use back when the payment does not complete', async () => {
+  it.skipIf(keptOff('promotions'))('gives the use back when the payment does not complete', async () => {
     await code('ONCE', { productId: bar.lager }, { maxUses: 1, effect: 'amount_off', value: 100 })
     const key = 'offer-4-xxxxxxx'
     const first = await sell(basket(key, [[bar.pint, 1]], 450), ['ONCE'])

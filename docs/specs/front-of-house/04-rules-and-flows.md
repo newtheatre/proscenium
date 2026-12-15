@@ -18,7 +18,7 @@ Rules:
 1. The two settings are read when the shift is created or its times change. A later change to a setting does not move shifts that already exist; the settings screen says so.
 2. **Extend tonight.** A person leading the shift, or a manager, may move `window_closes_at` later for every shift of the performance, in steps of 30 minutes, to at most six hours after `ends_at`. It is audited and shown on the board. It never moves the window earlier.
 3. **When the performance moves.** On core's rescheduled event, every shift of the performance has its four times recomputed by the same offsets it had, in the event's unit of work. People with a live assignment are told. A person may then release the shift without the notice rule applying.
-4. **When the performance is cancelled.** Every shift becomes cancelled, every live assignment becomes released, and people are told once, in one notification.
+4. **When the performance is cancelled.** Every shift becomes cancelled, every live assignment becomes released, and people are told once, in one notification. If the performance is then reinstated, the shifts the cancellation cancelled go back to draft with nobody on them, for the manager to publish again; a shift a manager had cancelled with a reason before stays cancelled (ruling, 1 December 2026).
 5. **Closing.** The task `front-of-house.close-shifts` marks a shift completed once its window has closed. It does not resolve who worked; sign-off does (below), and the task does it for a shift not tied to a performance.
 6. The window is the same for everyone on a shift. Two duties at one performance may have different windows, because their call times differ.
 
@@ -40,6 +40,8 @@ What follows from that:
 - **Loss takes effect on the next request.** Nothing is cached beyond the request. A page open on a phone keeps showing what it showed; its next write is refused with `front-of-house.shift-ended`, which the interface shows as stuck, never retried.
 - **Leading-shift grants privileged abilities only when the theatre confirms it**, as Foundations requires of any fact. The setup step for the module asks once.
 - **Removal or release ends the fact at once.** So does cancelling the shift.
+
+**Which records the facts answer on** (0009, Warwick's ruling of 1 December 2026). A performance, a shift and an assignment are worked at their own performance. Another module's record is worked where that module says, through the point `front-of-house.worked-at`: a bar outlet at any performance in the venue of its space (an outlet with no space at none), and a booking at its own performances. On any other record the facts do not hold. Asked with no record, on-shift still holds for any performance, but the resolver also gives the performances it holds on now, and a search that the fact allowed keeps to those (the kit's `factReach`). So a steward on tonight's shift finds tonight's bookings, and a search allowed by a grant is not limited.
 
 The on-shift bar and the Tonight entry in the account menu follow `front-of-house.on-shift`. The members' home card "Your shift tonight" follows an assignment whose call time is today and whose window has not yet opened.
 
@@ -84,6 +86,8 @@ A manager may change `places` at any time, never below `places_taken`. A draft s
 **Reminders.** `front-of-house.remind-shifts` sends at most two, at `front-of-house.reminders.first` and `.second` before call. `reminded` counts them so a re-run sends nothing twice.
 
 **Hours.** `minutes_worked` is set when an assignment becomes worked: from `call_at` to `ends_at` when `front-of-house.hours.count-from` is scheduled (the default), or from check-in to check-out when it is checked and both exist. A manager may correct it; the correction is audited.
+
+**Under 18s (FH-56 to FH-58; ruling R3-25).** Front of house asks core whether each person on a shift is under 18 on the shift's date (the theatre's date of its call time); core answers only "under 18" or "unknown". The performance rota marks the under 18s, and only for holders of `front-of-house.shift.manage` on the performance. When `core.under-18.latest-finish` is set, an under 18 on a shift that ends after that time on the shift's date carries a warning, as Rehearsals' W7 does, and so does an under 18 on a duty marked as selling alcohol (FH-58; Licensing Act 2003, s153, needs each sale approved). None of these blocks anything, and neither appears on an export, the sign-in sheet, the Tonight board or a volunteer's view. Nothing is stored: the marker is read each time, so it goes when the person turns 18.
 
 ## The Tonight board
 

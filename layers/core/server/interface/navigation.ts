@@ -1,14 +1,17 @@
 // What the shells show and what the guard allows come from one place: the navigation entries that
 // modules which are switched on contribute, plus a settings page generated for each module that
 // has settings. The menu and the guard agree because they read the same declaration.
-import { can, usePoint, STRONGER_SIGN_IN, type Actor, type Decision } from '#kit'
+import { can, usePoint, useSetting, STRONGER_SIGN_IN, type Actor, type Decision } from '#kit'
 import { countOf, shows } from './counts'
+import { pinsFor, type Pins } from './pins'
 import { enabledModules } from '#kit/modules-store'
 import { useRegistry } from '#kit/registry'
 import {
-  ADMIN_GROUP_ORDER, abilityList, entryLabelKey, groupLabelKey, moduleHome, moduleTabOf, orderGroups,
-  type NavGroup, type NavItem, type NavigationEntry, type NavigationGroupDecl, type ShellName,
+  ADMIN_GROUP_ORDER, abilityList, areasOf, entryLabelKey, groupLabelKey, moduleHome, moduleTabOf, orderGroups,
+  type NavGroup, type NavItem, type NavigationAreaDecl, type NavigationEntry, type NavigationGroupDecl, type ShellName,
+  stoodInFor,
 } from '../../shared/navigation'
+import { sectionOf } from '../../shared/navigation-sections'
 
 export interface DeclaredEntry extends NavigationEntry {
   module: string
@@ -24,9 +27,6 @@ export interface DeclaredEntry extends NavigationEntry {
 
 /** Who may see a module's page in Admin without changing anything on it: its About tab and the catalogue. */
 export const MODULE_VIEWERS = ['core.modules.manage', 'core.health.view']
-
-/** Core's own screens (modules, settings, jobs, credentials, health, audit) sit in the System group. */
-export const SYSTEM_GROUP = 'system'
 
 /**
  * Every entry of every module that is on, plus one for each page of settings that holds a setting
@@ -83,13 +83,13 @@ export function holds(decision: Decision): boolean {
   return decision.allowed || decision.code === 'core.access.not-fresh' || (STRONGER_SIGN_IN as readonly string[]).includes(decision.code)
 }
 
-/** Whether the actor holds any of the abilities. An entry with none (account entries) needs only a sign-in. */
+/** Whether the actor holds any of the abilities, on any record (F-38). An entry with none (account entries) needs only a sign-in. */
 export async function mayOpen(actor: Actor, entry: Pick<NavigationEntry, 'ability'>): Promise<Decision> {
   const abilities = abilityList(entry.ability)
   if (!abilities.length) return can(actor, 'signed-in')
   let first: Decision | undefined
   for (const ability of abilities) {
-    const decision = await can(actor, ability as never)
+    const decision = await can(actor, ability as never, undefined, { anyRecord: true })
     if (decision.allowed || holds(decision)) return decision
     first ??= decision
   }
@@ -97,16 +97,15 @@ export async function mayOpen(actor: Actor, entry: Pick<NavigationEntry, 'abilit
 }
 
 export async function allowedEntries(actor: Actor, shell: ShellName): Promise<DeclaredEntry[]> {
-  const out: DeclaredEntry[] = []
-  for (const entry of await declaredEntries()) {
-    if (entry.menu !== shell) continue
-    if (!holds(await mayOpen(actor, entry))) continue
+  // Asked together, in the declared order: each answer, and each count, can wait on the database.
+  const rows = await Promise.all((await declaredEntries()).filter(e => e.menu === shell).map(async (entry) => {
+    if (!holds(await mayOpen(actor, entry))) return null
     // Hiding an empty entry is tidiness: the address still opens (the guard does not look at counts).
     const { show, value } = await shows(entry, actor)
-    if (!show) continue
-    out.push({ ...entry, countValue: value, ...(entry.attention ? { attentionValue: await countOf(entry.attention, actor) } : {}) })
-  }
-  return out
+    if (!show) return null
+    return { ...entry, countValue: value, ...(entry.attention ? { attentionValue: await countOf(entry.attention, actor) } : {}) }
+  }))
+  return stoodInFor(rows.filter(r => r !== null))
 }
 
 const byOrder = (a: NavItem, b: NavItem) => a.order - b.order || a.id.localeCompare(b.id)
@@ -116,37 +115,62 @@ function item(entry: DeclaredEntry): NavItem {
     id: entry.id, label: entry.label ?? entryLabelKey(entry.id), to: entry.to, icon: entry.icon, match: entry.match, count: entry.countValue, order: entry.order ?? 0, module: entry.module,
     ...(entry.attentionValue ? { attention: entry.attentionValue } : {}),
     ...(entry.unlisted ? { unlisted: true } : {}),
+    ...(entry.area ? { area: entry.area } : {}),
     // My account is drawn in groups; an entry that names none sits at the theatre.
     ...(entry.menu === 'account' ? { group: entry.group ?? 'theatre' } : {}),
   }
 }
 
 /** The flat list for a shell without groups, or the grouped sidebar for the console. */
-export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[] }> {
+interface ShellTool { id: string, component: string, shells: ShellName[], ability?: string | string[], shellsSetting?: string }
+
+/** The shell's tools the viewer may use, as the components to draw, in the order the modules declare them. */
+export async function shellTools(actor: Actor, shell: ShellName): Promise<{ id: string, component: string }[]> {
+  const out: { id: string, component: string }[] = []
+  for (const { value: tool } of await usePoint<ShellTool>('core.shell-tool')) {
+    const shells = tool.shellsSetting ? (await useSetting(tool.shellsSetting as never) as string[]).filter(s => tool.shells.includes(s as ShellName)) : tool.shells
+    if (!shells.includes(shell) || !holds(await mayOpen(actor, tool))) continue
+    out.push({ id: tool.id, component: tool.component })
+  }
+  return out
+}
+
+/** One group of a grouped shell, its entries split into everyday and set-up; a console group names its section (UI-50). */
+function navGroup(id: string, members: DeclaredEntry[], context: { shell: ShellName, declared: (NavigationGroupDecl & { module: string })[], areas: NavigationAreaDecl[] }): NavGroup {
+  const decl = context.declared.find(g => g.id === id)
+  const carried = areasOf(id, members, context.areas)
+  return {
+    id,
+    label: groupLabelKey(decl?.module ?? members[0]?.module ?? 'core', id),
+    icon: decl?.icon ?? 'i-lucide-folder',
+    everyday: members.filter(e => (e.section ?? 'everyday') === 'everyday').map(item).sort(byOrder),
+    setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
+    ...(carried.length ? { areas: carried } : {}),
+    ...(context.shell === 'console' ? { section: sectionOf(id, context.declared) } : {}),
+  }
+}
+
+export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[], tools: { id: string, component: string }[] } & Partial<Pins>> {
   const entries = await allowedEntries(actor, shell)
+  const tools = await shellTools(actor, shell)
   // The console and Admin are grouped; the others are flat lists.
-  if (shell !== 'console' && shell !== 'admin') return { items: entries.map(item).sort(byOrder), groups: [] }
+  if (shell !== 'console' && shell !== 'admin') return { items: entries.map(item).sort(byOrder), groups: [], tools }
   const declared = (await declaredGroups()).filter(g => (g.menu ?? 'console') === shell)
+  const areas = shell === 'console' ? (await usePoint<NavigationAreaDecl>('core.navigation-area')).map(a => a.value) : []
   // Admin's Overview is the shell's home and sits in no group; a module's tabs are on its page.
   const grouped = shell === 'admin' ? entries.filter(e => e.group && !moduleTabOf(e)) : entries
   const used = [...new Set(grouped.map(e => e.group ?? e.module))]
-  const groups: NavGroup[] = []
   const placed = orderGroups(used.map((id) => {
     const decl = declared.find(g => g.id === id)
     return { id, order: decl?.order, before: decl?.before, after: decl?.after }
   }), shell === 'admin' ? ADMIN_GROUP_ORDER : undefined)
-  for (const { id } of placed) {
-    const decl = declared.find(g => g.id === id)
-    const members = grouped.filter(e => (e.group ?? e.module) === id)
-    groups.push({
-      id,
-      label: groupLabelKey(decl?.module ?? members[0]?.module ?? 'core', id),
-      icon: decl?.icon ?? 'i-lucide-folder',
-      everyday: members.filter(e => (e.section ?? 'everyday') === 'everyday').map(item).sort(byOrder),
-      setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
-    })
-  }
-  return { items: [], groups }
+  const groups = placed.map(({ id }) => {
+    // An entry whose area is not declared here (its module is off) is a sidebar entry again.
+    const members = grouped.filter(e => (e.group ?? e.module) === id).map(e => e.area && !areas.some(a => a.id === e.area && a.group === id) ? { ...e, area: undefined } : e)
+    return navGroup(id, members, { shell, declared, areas })
+  })
+  // The console's pins come with its menu, so the sidebar draws them with no request of their own (UI-49).
+  return { items: [], groups, tools, ...shell === 'console' ? await pinsFor(actor, groups) : {} }
 }
 
 export interface ModuleTab {

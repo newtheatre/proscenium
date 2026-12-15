@@ -2,16 +2,20 @@
 // selected, and saving. Each edit replaces the definition with a new one; a change is saved within
 // two seconds with no Save button, and a save from a stale revision stops saving and says so.
 import type { ComputedRef, InjectionKey, Ref, ShallowRef } from 'vue'
-import { checkDefinition, type Definition, type Problem } from '../../shared/engine'
-import { find } from '../../shared/builder/edit'
+import { checkDefinition, type Condition, type Definition, type Problem, type Question } from '../../shared/engine'
+import { change, earlier, find } from '../../shared/builder/edit'
 
 export interface BuilderForm { id: string, slug: string, title: string, mode: string, status: string, anonymous: boolean, allowEdits: boolean, retentionDays: number | null, retentionDeclinedDays: number | null, liveVersion: number | null, archivedAt: number | null }
 export interface PublishedField { questionId: string, key: string, type: string, dataClass: string, retired: boolean }
-export interface BuilderAction { key: string, label: string, slot: string | null, inputs: { key: string, label: string, required: boolean, types?: string[] }[] }
+interface BuilderInput { key: string, label: string, required: boolean, types?: string[] }
+/** An input with `fields` is filled by a repeating group, each field by a question inside it. */
+export interface BuilderAction { key: string, label: string, slot: string | null, inputs: (BuilderInput & { fields?: BuilderInput[] })[] }
 export interface BuilderData {
   today: string | null
   requireRetention?: boolean
   shared?: boolean
+  /** Where the form is attached, by slot (part 17). */
+  places: { slot: string, label: string, subject: string, name: string | null, module: string, to: string | null }[]
   /** Whether this person may read the form's responses, which decides the Responses tab. */
   canRead?: boolean
   form: BuilderForm
@@ -24,6 +28,8 @@ export interface BuilderData {
   actions?: BuilderAction[]
   /** Whether this person may save the form as a template for the theatre. */
   canSaveTemplate?: boolean
+  /** Whether this person may set correct answers, points and the pass mark (FB-513). */
+  canMark?: boolean
   versions: { id: string, number: number, publishedAt: number }[]
 }
 export type SaveState = 'saved' | 'waiting' | 'saving' | 'stale' | 'failed'
@@ -47,6 +53,8 @@ export interface FormBuilder {
   sources: ComputedRef<{ key: string, label: string, people: boolean }[]>
   /** What other modules can do when a response takes a move. */
   actions: ComputedRef<BuilderAction[]>
+  /** Whether correct answers and the pass mark are shown and may be changed. */
+  canMark: boolean
   canUndo: ComputedRef<boolean>
   canRedo: ComputedRef<boolean>
   /** Replaces the definition. Edits with the same `merge` name close together are one undo step. */
@@ -60,7 +68,27 @@ export interface FormBuilder {
 export const FORM_BUILDER: InjectionKey<FormBuilder> = Symbol('forms.builder')
 export const useBuilder = (): FormBuilder => inject(FORM_BUILDER)!
 
-export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]): FormBuilder {
+/** What each part of the details panel edits through: the selection, the questions before it, and its edits. */
+export function useFormsDetails() {
+  const builder = useBuilder()
+  const def = computed(() => builder.definition.value)
+  const found = computed(() => builder.selected.value ? find(def.value, builder.selected.value) : null)
+  const before = computed(() => builder.selected.value ? earlier(def.value, builder.selected.value) : [])
+  /** Edits the selected thing. `field` names the edit, so typing in one box is one undo step. */
+  function edit<T>(fn: (target: T) => void, field?: string) {
+    const id = builder.selected.value
+    if (id) builder.apply(change(def.value, id, fn), field ? `${id}:${field}` : undefined)
+  }
+  const setQ = <K extends keyof Question>(key: K, value: Question[K] | undefined, typing = false) => edit<Question>((q) => {
+    if (value === undefined) Reflect.deleteProperty(q, key)
+    else q[key] = value
+  }, typing ? key : undefined)
+  const condition = (c: Condition | undefined) => c ? formsConditionSentence(c, def.value) : ''
+  return { builder, def, found, before, edit, setQ, condition }
+}
+
+/** `asks`: whether the form records who answers now, so its draft must ask a guest's address once. */
+export function useFormBuilder(data: BuilderData, fields: () => PublishedField[], asks: () => boolean): FormBuilder {
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
   const definition = shallowRef<Definition>(data.draft.definition)
@@ -91,6 +119,8 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
         const refusal = toRefusal(e)
         failure.value = [refusal.reason, refusal.remedy].filter(Boolean).join(' ')
         state.value = refusal.code === 'forms.draft.stale' ? 'stale' : 'failed'
+        // Still unsaved, so Try again and closing the layer send it again.
+        dirty = state.value === 'failed'
         return
       }
     }
@@ -145,7 +175,7 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
     if (shownOn && definition.value.pages.some(p => p.id === shownOn)) pageId.value = shownOn
   }
 
-  const problems = computed(() => checkDefinition(definition.value, { ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
+  const problems = computed(() => checkDefinition(definition.value, { respondent: asks(), ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
   const problemsAt = computed(() => {
     const map = new Map<string, Problem[]>()
     for (const p of problems.value) map.set(p.at, [...(map.get(p.at) ?? []), p])
@@ -157,6 +187,7 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
     published: computed(() => new Map(fields().map(f => [f.questionId, f]))),
     sources: computed(() => data.sources ?? []),
     actions: computed(() => data.actions ?? []),
+    canMark: !!data.canMark,
     canUndo: computed(() => past.value.length > 0),
     canRedo: computed(() => future.value.length > 0),
     apply,

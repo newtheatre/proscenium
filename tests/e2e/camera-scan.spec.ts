@@ -146,11 +146,12 @@ test('the door admits a ticket scanned with the camera, and knows it when it com
     await page.getByRole('button', { name: 'Pause camera' }).click()
     await page.getByRole('button', { name: 'Resume camera' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Already in' })).toBeVisible({ timeout: 15_000 })
-    // Typing is there too: a word that is not a code stays a search, and logs no failed scan.
+    // Typing is there too: a word that is not a code stays a search, and logs no failed scan. Find
+    // does what Enter does, for a tablet with no key for it.
     await page.getByRole('button', { name: 'Pause camera' }).click()
     await page.getByRole('button', { name: 'Type a code or find someone' }).click()
     await page.getByRole('dialog').getByLabel('Ticket code, booking reference or name').fill('Nobody-here')
-    await page.getByRole('dialog').getByLabel('Ticket code, booking reference or name').press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Find', exact: true }).click()
     await expect(page.getByRole('dialog').getByText('Nobody found.')).toBeVisible()
   }
   finally {
@@ -262,7 +263,7 @@ test('the door keeps checking tickets offline from its copy, and sends what it a
     await page.getByRole('button', { name: 'Type a code or find someone' }).click()
     await box().fill('tkt.nokey.NOTACODE.c2lnbmF0dXJl')
     await box().press('Enter')
-    await expect(page.getByRole('status').filter({ hasText: 'Altered code' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Not a ticket for this theatre' })).toBeVisible()
     await context.setOffline(false)
     await expect(page.getByText(/waiting to send/)).toHaveCount(0, { timeout: 15_000 })
   }

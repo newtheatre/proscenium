@@ -2,7 +2,7 @@
 
 ## Stories
 
-Thirty-seven stories: thirty-four in six groups, and three added on 16 November 2026 (F-35, F-36 and F-37, below the fifth group). Eleven are needed for the gate, twenty-four more for the first release, and two are later. Each has an id (F for foundations), who it is for, and acceptance criteria a test can check. The order within a group is the suggested build order; the first two groups come before any other workstream can build.
+Thirty-eight stories: thirty-four in six groups, three added on 16 November 2026 (F-35, F-36 and F-37, below the fifth group) and one on 28 November 2026 (F-38, with them). Eleven are needed for the gate, twenty-five more for the first release, and two are later. Each has an id (F for foundations), who it is for, and acceptance criteria a test can check. The order within a group is the suggested build order; the first two groups come before any other workstream can build.
 
 ## A. The repository and the kit (build first)
 
@@ -58,6 +58,8 @@ Thirty-seven stories: thirty-four in six groups, and three added on 16 November 
 **Added when the kit was built (16 November 2026).** F-36, first release: as a theatre I am protected from guessing and flooding however many copies of the Worker are running. Accepted when the `sign-in`, `public-form` and `presented-value` classes count in a store shared by every instance (built as a Durable Object counter; Cloudflare's rate limiting binding was evaluated and rejected, see the Formats tab), each limit is a count and a period read from `core.rate-limits.<class>`, and a test with two instances shows one shared count.
 
 **Added for the door (16 November 2026).** F-37, first release: as a module I can sign a short code that a device checks with no connection. Accepted when a module that declares a signing purpose can sign and verify under it; `signing.publicKeys` returns every key still valid for checking; a scheduled task rotates a key when it is due and retires the old one after its keep period, erasing the private part; an Owner can retire a key at once from the Health screen after being told what it will invalidate; and no private key ever leaves `core_signing_keys`, where it is encrypted.
+
+**Added for scoped leads (28 November 2026, raised by Inventory).** F-38, first release: as a lead granted an ability on one record only, such as one Inventory department, I see the menu entries, home cards, record tabs and settings pages that ability opens. Accepted when the checks that only show the way (`mayOpen`, which every menu, card, tab and page guard uses) count a record-scoped grant, or a fact held on any record, as holding the ability; the decision names that grant or fact; and every check for an action, with or without a record, still asks about the record in hand, so the same grant does nothing on another record.
 
 ## E. Health, jobs and audit
 

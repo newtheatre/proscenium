@@ -18,7 +18,8 @@ const props = defineProps<{
   price?: PriceSummaryView | null
 }>()
 const { t } = useT()
-const priceLine = computed(() => (props.price ? priceSummary(props.price, t) : ''))
+const { language } = useDates()
+const priceLine = computed(() => (props.price ? priceSummary(props.price, t, language.value) : ''))
 // The artless frame's two hues come from the show's name, so a show keeps its colours.
 const tint = computed(() => {
   let h = 0

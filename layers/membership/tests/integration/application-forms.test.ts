@@ -100,6 +100,23 @@ describe('a scheme that approves', () => {
     expect(again.body.membershipId).not.toBe(joined.body.membershipId)
   })
 
+  it('withdrawing the application withdraws its response from review, keeping its answers and a history entry (J6)', async () => {
+    const id = await scheme({ needsApproval: true })
+    const formId = await attached(id, { ...questions(), workflow: reviewWorkflow(names) })
+    expect((await open(id)).status).toBe(200)
+    const di = await applicant('Di Withdrawn')
+    const joined = await req('POST', `/api/membership/schemes/${id}/join`, { form: { formId, answers: { why: 'Changed my mind.' } } }, di)
+    const { response_id: responseId } = await membership(joined.body.membershipId)
+    expect((await move(formId, responseId, 'start_review')).status).toBe(200)
+    expect((await req('POST', `/api/membership/mine/${joined.body.membershipId}/withdraw`, {}, di)).status).toBe(200)
+    expect(await rows('SELECT state FROM forms_responses WHERE id = ?', responseId)).toEqual([{ state: 'withdrawn' }])
+    expect(await rows('SELECT count(*) AS n FROM forms_answers WHERE response_id = ?', responseId)).toEqual([{ n: 1 }])
+    expect(await rows('SELECT to_stage AS toStage, transition_key AS move FROM forms_stage_history WHERE response_id = ? ORDER BY at DESC, id DESC LIMIT 1', responseId)).toEqual([{ toStage: 'in_review', move: '~withdrawn' }])
+    expect((await move(formId, responseId, 'approve')).status).toBe(404)
+    const again = await req('POST', `/api/membership/schemes/${id}/join`, { form: { formId, answers: { why: 'Changed it back.' } } }, di)
+    expect(again.status, JSON.stringify(again.body)).toBe(200)
+  })
+
   it('waits for staff\'s check and the form\'s decision both', async () => {
     const id = await scheme({ needsApproval: true })
     expect((await req('PATCH', `/api/membership/schemes/${id}`, { verifier: 'membership.staff' })).status).toBe(200)
@@ -109,11 +126,11 @@ describe('a scheme that approves', () => {
     const joined = await req('POST', `/api/membership/schemes/${id}/join`, { form: { formId, answers: { why: 'Front of house.' } } }, di)
     expect(joined.body).toMatchObject({ pending: true, waiting: 'staff-check' })
     const waiting = async () => (await req('GET', '/api/membership/applications')).body.applications.find((a: { id: string }) => a.id === joined.body.membershipId)
-    expect(await waiting()).toMatchObject({ waitsFor: 'check', responseTo: null })
+    expect(await waiting()).toMatchObject({ waitsFor: 'check', response: null })
     expect((await req('POST', `/api/membership/applications/${joined.body.membershipId}/decide`, { outcome: 'pass' })).body).toEqual({ state: 'pending', waiting: 'approval' })
     const { response_id: responseId } = await membership(joined.body.membershipId)
-    // Checked, it stays in the one queue, now waiting for approval, with the way to its response.
-    expect(await waiting()).toMatchObject({ waitsFor: 'approval', reason: null, responseTo: `/console/forms/${formId}/responses?open=${responseId}` })
+    // Checked, it stays in the one queue, now waiting for approval, with its response to open in place.
+    expect(await waiting()).toMatchObject({ waitsFor: 'approval', reason: null, response: { formId, id: responseId } })
     await move(formId, responseId, 'start_review')
     await move(formId, responseId, 'approve')
     await deliver()

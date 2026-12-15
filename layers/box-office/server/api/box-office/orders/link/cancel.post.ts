@@ -11,5 +11,5 @@ export default defineRoute({
   public: true,
   rateLimit: 'write',
   idempotent: true,
-  input: z.object({ lineIds: z.array(idSchema('orl')).min(1).max(50).optional() }).strict(), // not-policy: shape bounds
-}, (event, { actor, input, unit }) => cancelFromLink(unit.view(), orderKeyOf(event, actor), input.lineIds))
+  input: z.object({ lineIds: z.array(idSchema('orl')).min(1).max(50).optional(), expectedRefundMinor: z.number().int().min(0).optional() }).strict(), // not-policy: shape bounds
+}, (event, { actor, input, unit }) => cancelFromLink(unit.view(), orderKeyOf(event, actor), input.lineIds, input.expectedRefundMinor))

@@ -5,7 +5,7 @@
 // told they have no access and whom to ask, rather than that the page does not exist (L41): Admin's
 // screens are no secret to them. A hidden link is tidiness; this is enforcement.
 import { useSetting, type Actor } from '#kit'
-import { moduleTabOf, resolveEntry, shellOf, SHELL_PREFIXES } from '../../shared/navigation'
+import { abilityList, moduleTabOf, resolveEntry, shellOf, SHELL_PREFIXES } from '../../shared/navigation'
 import { declaredEntries, holds, mayOpen } from './navigation'
 import { isEntitled, isSignedIn } from './viewer'
 
@@ -14,7 +14,7 @@ export type AccessDecision
     | { decision: 'sign-in' }
     | { decision: 'not-found' }
     | { decision: 'redirect', to: string }
-    | { decision: 'refused', refusal: { code: string, reason: string, remedy?: string } }
+    | { decision: 'refused', refusal: { code: string, reason: string, remedy?: string, detail?: { ability: string } } }
 
 /** Console staff who are not in Admin: the address exists, they may not open it, and an Owner can help. */
 const NO_ADMIN: AccessDecision = { decision: 'refused', refusal: { code: 'core.access.no-admin', reason: 'core.access.no-admin.reason', remedy: 'core.access.no-admin.remedy' } }
@@ -71,5 +71,12 @@ export async function decideAccess(actor: Actor, path: string): Promise<AccessDe
   // something, where the browser confirms in place; refusing the page here instead turned every
   // reload of such a screen into a dead end, since a server render cannot ask.
   if (result.allowed || holds(result)) return { decision: 'allow' }
-  return { decision: 'refused', refusal: { code: result.code, reason: result.reason, remedy: result.remedy } }
+  const ability = abilityList(entry.ability)[0]
+  return { decision: 'refused', refusal: { code: result.code, reason: result.reason, remedy: result.remedy, ...(ability ? { detail: { ability: abilityLabelKey(ability) } } : {}) } }
+}
+
+/** An ability's name in the catalogue, such as core.abilities.branding.edit.label. */
+function abilityLabelKey(ability: string): string {
+  const module = ability.split('.')[0]!
+  return `${module}.abilities.${ability.slice(module.length + 1)}.label`
 }

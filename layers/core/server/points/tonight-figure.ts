@@ -12,7 +12,7 @@ export interface TonightFigure {
   /**
    * Reads the figure for one performance. Reads only. An answer that takes too long or throws is
    * shown as unavailable, never as an error on the hub. A unit that is an ISO currency code makes
-   * the value money in minor units.
+   * the value money in minor units. Null leaves the figure off this performance.
    */
-  read: (performanceId: string) => Promise<{ value: string | number | null, state: 'ok' | 'attention' | 'unavailable', unit?: string, to?: string }>
+  read: (performanceId: string) => Promise<{ value: string | number | null, state: 'ok' | 'attention' | 'unavailable', unit?: string, to?: string } | null>
 }

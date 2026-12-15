@@ -36,6 +36,7 @@ Registered with Foundations on 16 November 2026 and listed in its part 4 index. 
 | `name` | text | not null, unique among live rows, at most 60 | internal | keep | "Steward" |
 | `description` | text | at most 500 | internal | keep | What the job involves. Shown at sign-up |
 | `is_lead` | boolean | not null, default false | internal | keep | Holding it confers `front-of-house.leading-shift` |
+| `sells_alcohol` | boolean | not null, default false | internal | keep | An under 18 on it is warned of on the rota (FH-58) |
 | `call_before_minutes` | integer | not null, 0 to 480 | internal | keep | Default call time, before the performance starts |
 | `stay_after_minutes` | integer | not null, 0 to 480 | internal | keep | Default end, after the performance's expected end |
 | `requirements` | JSON | not null, default empty list | internal | keep | Opaque references (source id, a colon, the source's own id), stored as plain text and checked through `core.requirement`. Empty means anyone may take the duty |

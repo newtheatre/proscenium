@@ -15,7 +15,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] },
   ],
   webServer: {
-    command: 'rm -rf .wrangler/e2e && bunx wrangler dev --cwd .output --port 8788 --persist-to ../.wrangler/e2e --var PROSCENIUM_AUTO_MIGRATE:1 --var CORE_ENCRYPTION_KEY:browser-tests-only-not-a-secret --var CORE_SESSION_KEY:browser-tests-only-not-a-secret',
+    command: 'rm -rf .wrangler/e2e && bunx wrangler dev --cwd .output --port 8788 --persist-to ../.wrangler/e2e --var PROSCENIUM_AUTO_MIGRATE:1 --var CORE_ENCRYPTION_KEY:browser-tests-only-not-a-secret --var CORE_SESSION_KEY:browser-tests-only-not-a-secret --var CORE_SETUP_CODE:browser-tests-only-not-a-secret',
     url: 'http://localhost:8788/api/core/health',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

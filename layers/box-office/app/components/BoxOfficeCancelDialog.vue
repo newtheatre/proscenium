@@ -4,14 +4,15 @@
 // all, for whoever may refund; a reason is needed when the tickets were paid for. Each ticket can
 // be ticked or left out. One already used at the door starts unticked and, if ticked, stays admitted
 // (a duplicate booking scanned by mistake). The buyer can be left unemailed. The refund shown is for
-// what is ticked.
+// what is ticked, with the booking fee when every ticket goes back in full, and is sent to be checked.
 interface Line { id: string, band: string | null, section?: string | null, ticketType: string | null, amountMinor: number, admittedAt: number | null }
 
-const props = defineProps<{ orderId: string, reference: string, paid: boolean, canRefund: boolean, currency: string, feeMinor: number, lines: Line[], hasBuyer: boolean }>()
+const props = defineProps<{ orderId: string, reference: string, paid: boolean, canRefund: boolean, currency: string, feeMinor: number, bookingFeeMinor: number, lines: Line[], hasBuyer: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ cancelled: [result: { refund: { state: string, amountMinor: number } | null }] }>()
 
 const { t } = useT()
+const cancelForm = useFormRef('cancelForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { money } = await useMoney()
@@ -34,13 +35,15 @@ const lineItems = computed(() => props.lines.map((l, i) => ({
 })))
 const usedChosen = computed(() => props.lines.some(l => used(l) && form.value.lineIds.includes(l.id)))
 const chosen = computed(() => props.lines.filter(l => form.value.lineIds.includes(l.id)))
+// As the server works it out: the booking fee goes back only with every ticket, refunded in full.
+const feeBack = computed(() => props.paid && form.value.refund === 'full' && chosen.value.length === props.lines.length ? props.bookingFeeMinor : 0)
 const refundMinor = computed(() => {
   if (!props.paid || form.value.refund === 'none') return 0
   const fee = form.value.refund === 'less-fee' ? props.feeMinor : 0
-  return chosen.value.reduce((sum, l) => sum + l.amountMinor - Math.min(fee, l.amountMinor), 0)
+  return chosen.value.reduce((sum, l) => sum + l.amountMinor - Math.min(fee, l.amountMinor), 0) + feeBack.value
 })
 const refundWords = computed(() => props.paid && props.canRefund && chosen.value.length
-  ? t('box-office.order.cancel.refund.amount', { amount: money(refundMinor.value, props.currency), count: chosen.value.length })
+  ? t(feeBack.value ? 'box-office.order.cancel.refund.amount-with-fee' : 'box-office.order.cancel.refund.amount', { amount: money(refundMinor.value, props.currency), count: chosen.value.length })
   : '')
 
 watch(open, (v) => {
@@ -54,7 +57,7 @@ async function cancel() {
   try {
     const result = await $api<{ refund: { state: string, amountMinor: number } | null }>(`/api/box-office/orders/${encodeURIComponent(props.orderId)}/cancel`, {
       method: 'POST',
-      body: { lineIds: form.value.lineIds, refund: form.value.refund, reasonTermId: form.value.reasonTermId || undefined, note: form.value.note.trim() || undefined, quiet: form.value.quiet || undefined, admitted: usedChosen.value || undefined },
+      body: { lineIds: form.value.lineIds, refund: form.value.refund, reasonTermId: form.value.reasonTermId || undefined, note: form.value.note.trim() || undefined, quiet: form.value.quiet || undefined, admitted: usedChosen.value || undefined, expectedRefundMinor: refundMinor.value },
     })
     open.value = false
     emit('cancelled', { refund: result?.refund ?? null })
@@ -82,6 +85,7 @@ async function cancel() {
     <template #body>
       <UForm
         id="box-office-cancel"
+        ref="cancelForm"
         class="space-y-4"
         :state="form"
         :validate="() => needs({ lineIds: form.lineIds, reasonTermId: paid ? form.reasonTermId : true })"
@@ -157,6 +161,7 @@ async function cancel() {
       <UButton
         type="submit"
         form="box-office-cancel"
+        :loading="cancelForm?.loading"
         :label="t(paid ? 'box-office.order.cancel.button' : 'box-office.order.cancel.reservation-title')"
         color="error"
       />

@@ -83,9 +83,8 @@ async function apply() {
 async function publish() {
   refusal.value = null
   try {
-    let count = 0
-    for (const id of picked.value) count += (await write<{ published: number }>(`/api/front-of-house/performances/${encodeURIComponent(id)}/shifts/publish`, { method: 'POST', body: {} })).published
-    toast.add({ title: t('front-of-house.rota.published', { count }), color: 'success' })
+    const { published } = await write<{ published: number }>('/api/front-of-house/performances/publish', { method: 'POST', body: { performanceIds: picked.value } })
+    toast.add({ title: t('front-of-house.rota.published', { count: published }), color: 'success' })
     await refresh()
   }
   catch (e) {

@@ -7,13 +7,13 @@ import { operatingDayOf } from '../calendar'
 import type { TonightFigure } from '../points/tonight-figure'
 import { latecomersFor, type LatecomerRule } from '../programme/latecomers'
 
-type Answer = Awaited<ReturnType<TonightFigure['read']>>
+type Answer = NonNullable<Awaited<ReturnType<TonightFigure['read']>>>
 const FIGURE_BUDGET = 1500 // not-policy: how long the hub waits for one figure
 
-async function readFigure(figure: TonightFigure, performanceId: string): Promise<Answer> {
+async function readFigure(figure: TonightFigure, performanceId: string): Promise<Answer | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const late = new Promise<Answer>((resolve) => {
+    const late = new Promise<Answer | null>((resolve) => {
       timer = setTimeout(() => resolve({ value: null, state: 'unavailable' }), FIGURE_BUDGET)
     })
     return await Promise.race([Promise.resolve(figure.read(performanceId)), late])
@@ -61,7 +61,8 @@ export async function tonight(actor: Actor): Promise<TonightPerformance[]> {
     const figures: TonightPerformance['figures'] = []
     for (const c of contributions) {
       if (!(await can(actor, c.value.ability as never, ['core.performance', r.id])).allowed) continue
-      figures.push({ id: c.id, label: c.value.label, ...await readFigure(c.value, r.id) })
+      const answer = await readFigure(c.value, r.id)
+      if (answer) figures.push({ id: c.id, label: c.value.label, ...answer })
     }
     out.push({ id: r.id, title: r.title, label: r.label, startsAt: r.starts_at, venue: r.venue, latecomers: latecomers.get(r.id)!, figures })
   }

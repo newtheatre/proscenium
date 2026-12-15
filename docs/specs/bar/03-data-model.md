@@ -82,6 +82,7 @@ Registered with Foundations in the index in its part 4. All are time-sorted; non
 | bar\_recipe\_lines | `brcp` | bar\_sale\_reversals | `brev` |
 | bar\_age\_checks | `bage` | bar\_tabs | `btab` |
 | bar\_register\_reviews | `brrv` | bar\_stock\_levels | none: keyed by item and location |
+| bar\_sell\_overrides | `bsov` | | |
 
 ## What is sold
 
@@ -124,6 +125,7 @@ Partial unique index on `kind` where `kind = 'desk'` and `active`: one desk outl
 | `category_id` | ref `bar_categories` | not null | internal | keep |  |
 | `name` | text | not null | public | keep | May appear on a public price list page |
 | `age_restricted` | boolean | not null, default false | internal | keep | Triggers the age check |
+| `tax_code` | text | nullable | internal | keep | BAR-60: the Finance tax code its prices include; null follows `finance.tax.default-code`. Offered only while the theatre is registered for VAT |
 | `image_file_id` | ref `core_files` | nullable | internal | keep | Through a file slot |
 | `position` | integer | not null | internal | keep |  |
 | `active` | boolean | not null | internal | keep | A product with bar sales is retired, never deleted |
@@ -187,6 +189,18 @@ Trigger: a list with `percent_off` set may not have rows in `bar_prices`.
 
 Partial unique index on `outlet_id` where `state = 'open'`: an outlet has one open opening. Trigger: closed is final.
 
+### bar\_sell\_overrides (plain)
+
+**`bar_sell_overrides`**: realm operational; subject none. A seller allowed to sell for one opening without meeting the outlet's sell requirement (part 3, BAR-23). Added in the bar tabs migration so the bar needed one migration slot, not two.
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `opening_id` | ref `bar_openings` | not null | internal | keep | The override lasts for this opening only |
+| `account_id` | account (actor, alias) | not null | internal | keep | The seller allowed |
+| `allowed_by` | account (actor, alias) | not null; never the seller (CHECK on stored ids, and the unit's guard by account scope) | internal | keep | Who allowed it; the audit names both |
+
+Unique on (`opening_id`, `account_id`).
+
 ### bar\_sales (guarded)
 
 **`bar_sales`**: realm operational; subject none; no retention; not append-only. One basket and its payment.
@@ -199,12 +213,14 @@ Partial unique index on `outlet_id` where `state = 'open'`: an outlet has one op
 | `state` | text | one of open, awaiting\_payment, on\_tab, paid, void | internal | keep | Part 3. `on_tab`: charged to a bar tab and not yet paid |
 | `tab_id` | ref `bar_tabs` | nullable; set once, when the sale is charged | internal | keep | The bar tab it was charged to |
 | `self_served` | boolean | not null, default false | internal | keep | Charged by the tab's holder from "My bar tab", not by a seller |
-| `label` | text | nullable; a term of `bar.park-label` or a number | internal | keep | Set when parked. Not free text: "Table 4", "Interval 2" come from a list or a counter |
+| `parked_at` | timestamp | nullable | internal | keep | Set when parked, cleared when recalled (BAR-15) |
+| `park_label_term` | text | nullable; vocabulary `bar.park-label` | internal | keep | Not free text: "Table 4" comes from a list |
+| `park_number` | integer | nullable | internal | keep | The opening's next number, when no term is chosen |
 | `total_minor` | minor units | not null, at least 0; trigger-kept sum of live lines | internal | keep |  |
 | `currency` | currency | not null | internal | keep |  |
 | `intent_id` | text | nullable; a Payments intent id (`pay_`) | internal | keep | Set when payment starts. A sale paid through a bar tab has none: the tab holds the intent |
 | `part_id` | text | nullable; a Payments part id (`pip_`) | internal | keep | This sale's part of that intent |
-| `channel` | text | one of till, desk, self | internal | keep | desk when it came through `payments.desk-basket`; self when self-served |
+| `channel` | text | one of till, desk, self | internal | keep | where the sale was made, from its outlet: desk at the box office desk's outlet, till at a bar or kiosk, self when self-served. Rows written before 2 December 2026 say desk for any sale paid, parked or free at a bar |
 | `sold_by` | account (actor, alias) | not null | internal | keep | The seller; the tab's holder on a self-served sale |
 | `client_key` | text | not null, unique | internal | keep | Made on the device, so a repeated request creates one sale |
 | `paid_at`, `voided_at` | timestamp |  | internal | keep |  |
@@ -224,7 +240,7 @@ Triggers: paid and void are final; a sale leaves open only with at least one lin
 | `quantity` | integer | at least 1 | internal | keep |  |
 | `unit_minor` | minor units | at least 0 | internal | keep | Copied from the price |
 | `discount_minor` | minor units | at least 0, at most `unit_minor * quantity` | internal | keep |  |
-| `discount_reason_term` | text | vocabulary `bar.discount-reason`; required when the discount is above 0 | internal | keep |  |
+| `discount_reason_term` | text | vocabulary `bar.discount-reason`; required for a seller's discount (BAR-17), absent for a promotion's alone | internal | keep |  |
 | `amount_minor` | minor units | CHECK equals `unit_minor * quantity - discount_minor` | internal | keep |  |
 | `reversed_quantity` | integer | default 0; CHECK between 0 and `quantity`; trigger-kept | internal | keep |  |
 | `reversed_minor` | minor units | default 0; CHECK between 0 and `amount_minor`; trigger-kept | internal | keep |  |
@@ -263,7 +279,7 @@ bar\_tabs: realm by row (`members` for a staff tab, `audience` for a floating ta
 | `holder_email` | `col.email` | nullable; floating tabs only | personal | erase | Where the receipt is sent. Cleared in the batch that records `receipt_sent_at` |
 | `holder_email_digest` | text | nullable; indexed | personal | erase | The core's `addressDigest(address, 'bar.tab-receipt')`. Stays after the address is cleared, and shows the tab to the account whose verified address matches (part 3) |
 | `receipt_sent_at` | timestamp | nullable | internal | keep |  |
-| `state` | text | one of open, settling, settled, written\_off, joined | internal | keep | settled and written\_off are final. A joined tab takes no charges and is never paid by itself: its sales are paid, or left unpaid, with the tab it was joined to |
+| `state` | text | one of open, settling, settled, written\_off, joined | internal | keep | settled and written\_off are final. A joined tab leaves that state only when the merge that joined it is undone, to open, settled or written\_off. A joined tab takes no charges and is never paid by itself: its sales are paid, or left unpaid, with the tab it was joined to |
 | `limit_minor` | minor units | nullable; above 0 | internal | keep | Copied when opened from `bar.tabs.staff-limit` or `bar.tabs.limit`; null when that setting is 0. A person with `bar.tab.write-off` may raise a floating tab's |
 | `total_minor` | minor units | not null, at least 0; trigger-kept | internal | keep | The sum of the bar sales charged to it |
 | `currency` | currency | not null | internal | keep |  |
@@ -271,6 +287,7 @@ bar\_tabs: realm by row (`members` for a staff tab, `audience` for a floating ta
 | `opened_by` | account (actor, alias) | not null | internal | keep | The seller, or the holder when a staff tab opened itself by self-service |
 | `closed_by` | account (actor, alias) | nullable | internal | keep | Who settled it or wrote it off |
 | `joined_to` | ref bar\_tabs | nullable; set exactly when the state is joined | internal | keep | The staff tab this one was joined to when two accounts were merged |
+| `joined_by_merge` | text | nullable; set only while the state is joined | internal | keep | The account merge that joined it, so undoing that merge finds it (part 5, `core.merge-handler`) |
 | `opened_at`, `closed_at` | timestamp |  | internal | keep |  |
 | `write_off_reason_term` | text | nullable; vocabulary `bar.write-off-reason` | internal | keep | Required when written off |
 

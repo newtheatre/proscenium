@@ -114,8 +114,8 @@ Contributed to the form builder's points.
 
 | Point | Contribution | Detail |
 | --- | --- | --- |
-| `forms.slot` | `membership.application` | Mode submission. Subject `membership.scheme`. Scope: one scheme. Respondent: the acting person. Limit 1. Attach ability `membership.scheme.manage`. Features: pages and a decision stage allowed; payment questions forbidden |
-| `forms.slot` | `membership.member-fields` | Mode record. Subject `membership.membership`. Scope: all memberships of one scheme, or all schemes. Respondent: the holder and staff. Limit 1. This is where a theatre keeps "course and year" or "emergency skills", as custom fields it defines itself |
+| `forms.slot` | `membership.application` | Mode submission. Subject `membership.scheme`. Scope: one scheme. Respondent: the acting person. Limit 1. Attach ability `membership.scheme.manage`. Page (`to`): the scheme's, `/admin/modules/membership/schemes/{subject}`. Named by the scheme's name (`named`, form builder part 17). Features: pages and a decision stage allowed; payment questions forbidden |
+| `forms.slot` | `membership.member-fields` | Mode record. Subject `membership.membership`. Scope: all memberships of one scheme, or all schemes. Respondent: the holder and staff. Limit 1. Page (`to`): the schemes list, `/admin/modules/membership/schemes`. This is where a theatre keeps "course and year" or "emergency skills", as custom fields it defines itself |
 | `forms.outcome-action` | `membership.start-membership` | Input: the scheme. When a response reaches the chosen stage, starts an application for the respondent with origin `action`, or adds an active membership when the scheme has no outstanding requirement. Safe to run twice: it guards on the response id |
 | `forms.template` | `membership.simple-application` | A starting application form: confirm details, agree to the constitution or code of conduct |
 
@@ -171,7 +171,7 @@ No public services. Its whole interface is its two contributions.
 | `core.record-tab` | membership | "Membership" on the console page of an account |
 | `core.public-component` | membership | `MembershipSchemes`: the open schemes with their summaries, fees and a join button, for a theatre's own "Join us" page |
 | `core.notification-type` | membership | `membership.welcome`, `membership.action-needed`, `membership.declined`, `membership.renewal-open`, `membership.renewal-final`, `membership.lapsed`, `membership.ended`; staff: `membership.application-waiting` |
-| `core.setup-step` | both | Membership: create the first scheme (required), choose how members are verified. Fees: set a price, confirm the income account and tax code |
+| `core.setup-step` | both | Membership: open the first scheme (required; done once a scheme is open to join), and "Choose how members are verified" (optional; done once a scheme is open and every open scheme's verifier is set up: staff, none, a list that exists, or a domain check with a domain; ruling 19, 10 December 2026). Fees: set a price (optional; done once any scheme has a price). The tax code is fixed at none (ruling R4) and there is no income account step |
 | `core.health-check` | both | Applications waiting on staff for more than seven days; a scheme whose verifier's module is off; a verification list past its date still in use; the reminder task last ran. Fees: charges paid with no posting (expect zero); memberships active by payment with no paid charge (expect zero) |
 | `core.record-resolver` | both | Titles and links for a scheme, a membership (its title is the scheme's name and the member number, never the person's name), a verification list, a price and a charge |
 | `core.merge-handler` | membership | Rule X2 |
@@ -212,7 +212,7 @@ Payloads are ids only. Every event about a membership or a charge is `internal: 
 | `membership.expire-applications` | task, daily | Rule J5 |
 | `membership.sweep-lists` | task, daily | Deletes entries of lists past `valid_until` |
 | `membership.load-list` | job, bulk lane | Reads an uploaded file, hashes each row, replaces the list's entries keeping the id of every entry whose reference is unchanged, deletes the file. Written set-wise |
-| `membership.build-export` | job, bulk lane | The members export, stored through Files |
+| `membership.export-members` | job, bulk lane | The members export, stored through Files |
 
 All are safe to run twice: each is a guarded update or records what it has done on the row.
 

@@ -73,9 +73,16 @@ test.beforeAll(async ({ playwright }) => {
   await post(api, `/api/core/productions/${production.id}/publish`, {})
   slug = (await (await api.get(`/api/core/productions/${production.id}`)).json()).production.slug
 
+  // A later show, so the list under the billed one has a month of its own without other files' shows.
+  const later = await post(api, '/api/core/productions', { title: `The Later Show ${stamp}`, kind: 'own' })
+  await post(api, `/api/core/productions/${later.id}`, { summary: 'The show after.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, externalBookingUrl: 'https://tickets.example/later-show' }, 'patch')
+  const laterDate = await post(api, `/api/core/productions/${later.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(40) })
+  await post(api, `/api/core/performances/${laterDate.id}/schedule`, {})
+  await post(api, `/api/core/productions/${later.id}/publish`, {})
+
   // A cancelled production is past at once, so it is in the archive with no waiting.
   const past = await post(api, '/api/core/productions', { title: pastTitle, kind: 'visiting' })
-  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}` }, 'patch')
+  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}`, externalBookingUrl: 'https://tickets.example/visiting-show' }, 'patch')
   const pastDate = await post(api, `/api/core/productions/${past.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(2) })
   await post(api, `/api/core/performances/${pastDate.id}/schedule`, {})
   await post(api, `/api/core/productions/${past.id}/publish`, {})
@@ -151,6 +158,13 @@ test('on a phone the filters open in a sheet', async ({ page }) => {
   await expect(page).toHaveURL(/\/whats-on$/)
   await sheet.getByRole('button', { name: /^Show \d+ shows?$/ }).click()
   await expect(sheet).toBeHidden()
+})
+
+test('what\'s on points search engines at itself, filtered or not', async ({ page }) => {
+  await visit(page, '/whats-on')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/whats-on$/)
+  await visit(page, `/whats-on?month=2031-03&venue=${venueSlug}`)
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/whats-on$/)
 })
 
 test('what\'s on narrows by month and venue, and says when nothing matches', async ({ page }) => {
@@ -234,6 +248,8 @@ test('the production page shows its dates, the booking link, the cancelled date 
   await expect(gettingHere.getByText('1 Theatre Street, Nottingham NG1 1AA')).toBeVisible()
   await expect(gettingHere.getByText('Step-free access')).toBeVisible()
   await expect(page.getByRole('link', { name: `Public Theatre ${stamp}`, exact: true }).first()).toHaveAttribute('href', `/venues/${venueSlug}`)
+  // One link to each venue: its name, with no second "Find out more" beside it.
+  await expect(gettingHere.locator(`a[href="/venues/${venueSlug}"]`)).toHaveCount(1)
 
   // The description's Markdown is drawn, and what looks like HTML stays text.
   const about = page.getByRole('region', { name: 'About the production' })
@@ -268,10 +284,14 @@ test('a current show under /shows goes to /whats-on, and an unknown one is not f
 
 test('the archive finds a past show by its company and opens it under /shows', async ({ page }) => {
   await visit(page, '/shows')
-  await expect(page.getByRole('heading', { name: 'Past shows', level: 1 })).toBeVisible()
+  // The heading and the tab name the year shown, so each year's page has a title of its own.
+  await expect(page.getByRole('heading', { name: /^Past shows: \d{4}$/, level: 1 })).toBeVisible()
+  await expect(page).toHaveTitle(/^Past shows: \d{4}/)
   await page.getByLabel('Find a show, company or person').fill(`Lantern Company ${stamp}`)
   await page.getByRole('button', { name: 'Search' }).click()
   await expect(page).toHaveURL(/\/shows\?q=/)
+  await expect(page.getByRole('heading', { name: `Past shows: “Lantern Company ${stamp}”`, level: 1 })).toBeVisible()
+  await expect(page).toHaveTitle(new RegExp(`^Past shows: “Lantern Company ${stamp}”`))
   await expect(page.getByRole('heading', { name: /^1 show found for/ })).toBeVisible()
   await expect(page.getByRole('link', { name: new RegExp(pastTitle) })).toHaveAttribute('href', `/shows/${pastSlug}`)
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible()
@@ -326,10 +346,15 @@ test('the venues index lists each venue with its address and access, opening its
   await noViolations(page)
 })
 
-test('a season\'s page lists its productions', async ({ page }) => {
+test('a season\'s page is linked from its productions, says it is a season, and lists them', async ({ page }) => {
   expect(seasonSlug).not.toBe('')
-  await visit(page, `/seasons/${seasonSlug}`)
+  // A production's page names its season as a link to the season's page.
+  await visit(page, `/whats-on/${slug}`)
+  await page.getByRole('link', { name: `Spring ${stamp}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/seasons/${seasonSlug}$`))
   await expect(page.getByRole('heading', { name: `Spring ${stamp}`, level: 1 })).toBeVisible()
+  // The page says what kind of page it is, as a collection's does.
+  await expect(page.getByText(/^Season · /)).toBeVisible()
   await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveAttribute('href', `/whats-on/${slug}`)
   await noViolations(page)
   expect((await page.request.get('/seasons/no-such-season-here')).status()).toBe(404)

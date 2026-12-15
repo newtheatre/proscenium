@@ -133,6 +133,16 @@ describe('email sign-in (ID-01)', () => {
     expect((await elsewhere.get('/api/core/me')).body.signedIn).toBe(false)
   })
 
+  it('a code asked for from another browser does not spoil this browser\'s own code (I2)', async () => {
+    const mine = new Browser()
+    const to = address()
+    const { message } = await emailSignIn(mine, to)
+    await emailSignIn(new Browser(), to)
+    const used = await mine.post('/api/core/sign-in/code', { address: to, code: message!.variables.code })
+    expect(used.status, JSON.stringify(used.body)).toBe(200)
+    expect(await rows('SELECT attempts FROM core_account_tokens WHERE address = ? ORDER BY created_at', to)).toEqual([{ attempts: 0 }, { attempts: 0 }])
+  })
+
   it('the code dies after the allowed wrong tries', async () => {
     const browser = new Browser()
     const to = address()
@@ -205,6 +215,18 @@ describe('abuse (ID-10)', () => {
       const over = await ask()
       expect(over.status).toBe(429)
       expect(over.body.remedy).toMatch(/^Try again in (10 minutes|\d+ seconds|\d minutes?)\.$/)
+    }
+    finally {
+      await clearSetting('core.rate-limits.sign-in-network')
+    }
+  })
+
+  it('counts the address Cloudflare gives, so a caller cannot dodge the limit with their own X-Forwarded-For', async () => {
+    await setSetting('core.rate-limits.sign-in-network', { count: 3, per: 600 })
+    try {
+      const ask = (i: number) => new Browser().post('/api/core/sign-in/email', { address: address() }, { 'cf-turnstile-response': 'pass', 'cf-connecting-ip': '198.51.100.9', 'x-forwarded-for': `203.0.113.${i}, 198.51.100.9` })
+      for (let i = 1; i <= 3; i++) expect((await ask(i)).status).toBe(200)
+      expect((await ask(4)).status).toBe(429)
     }
     finally {
       await clearSetting('core.rate-limits.sign-in-network')

@@ -17,7 +17,7 @@ describe('identity settings', () => {
     expect(confirmed).not.toContain('core.retention.run-cap')
   })
 
-  it('lets only a holder of core.retention.arm arm the sweeps, and only with a reason', async () => {
+  it('lets only a holder of core.retention.arm try to arm the sweeps, with a reason, and refuses while no sweep exists (I1)', async () => {
     await clearSetting('core.retention.armed')
     const admin = await staff()
     await grantDirectly(admin.accountId, ['core.identity-settings.manage'])
@@ -26,7 +26,10 @@ describe('identity settings', () => {
     const owner = await staff()
     await grantDirectly(owner.accountId, ['core.retention.arm'])
     expect((await owner.browser.put('/api/core/settings/core.retention.armed', { value: true })).status).toBe(422)
-    expect((await owner.browser.put('/api/core/settings/core.retention.armed', { value: true, reason: 'Agreed at the board' })).status).toBe(200)
+    const armed = await owner.browser.put('/api/core/settings/core.retention.armed', { value: true, reason: 'Agreed at the board' })
+    expect(armed.status).toBe(422)
+    expect(armed.body).toMatchObject({ code: 'core.setting.rule-failed', fields: { value: 'core.settings.rules.retention-sweeps-later' } })
+    expect((await owner.browser.put('/api/core/settings/core.retention.armed', { value: false, reason: 'Tidying up' })).status).toBe(200)
     await clearSetting('core.retention.armed')
   })
 })

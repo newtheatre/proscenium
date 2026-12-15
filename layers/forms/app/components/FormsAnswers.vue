@@ -6,7 +6,6 @@
 <script setup lang="ts">
 import type { DataClass, Definition, FileRef, Question, Value } from '../../shared/engine'
 import type { Figure } from '../../shared/figures'
-import { moneyWords } from '../../shared/words'
 
 export interface ShownAnswer { questionId: string, repeatIndex: number, dataClass: DataClass, restricted: boolean, value: Value, other: string | null, label: string | null }
 
@@ -19,9 +18,12 @@ const props = defineProps<{
   calculated?: Record<string, Figure> | null
   /** Only the calculations the person answering was shown on a page, as on their own copy. */
   placedOnly?: boolean
+  /** How each marked question was marked, by question id, for staff reading a quiz (FB-513). */
+  marks?: Record<string, { correct: boolean, points: number, outOf: number }> | null
 }>()
 const { t } = useT()
-const { day, dateTime } = useDates()
+const { day, dateTime, zone } = useDates()
+const { money } = useMoneyText()
 const { figure, figureName } = useFormsFigures()
 const figures = (onPage: (page: string | undefined) => boolean) => props.calculated
   ? (props.definition.calculations ?? []).filter(c => onPage(c.page) && props.calculated![c.id] !== undefined).map(c => ({ key: `calc:${c.id}`, id: c.id, label: figureName(c), text: figure(c, props.calculated![c.id]) }))
@@ -30,14 +32,18 @@ const unplaced = computed(() => props.placedOnly ? [] : figures(page => !props.d
 const { data: settings } = usePublicSettings()
 const currency = computed(() => (settings.value?.['core.locale.currency']?.value as string | undefined) ?? 'GBP')
 
+function clockTime(v: string): string {
+  const at = formsClockInstant(v, zone.value)
+  return at === null ? v : dateTime(at)
+}
 const of = (id: string) => props.answers.filter(a => a.questionId === id)
 function words(q: Question, a: ShownAnswer): string {
   if (a.label !== null) return a.label
   const v = a.value
   if (v === null || v === undefined) return ''
   if (typeof v === 'boolean') return v ? t('forms.screens.logic.yes') : t('forms.screens.logic.no')
-  if (typeof v === 'number') return q.type === 'money' ? moneyWords(v, currency.value) : String(v)
-  if (typeof v === 'string') return q.type === 'date' ? day(v) : q.type === 'datetime' ? dateTime(new Date(v)) : v
+  if (typeof v === 'number') return q.type === 'money' ? money(v, currency.value) : String(v)
+  if (typeof v === 'string') return q.type === 'date' ? day(v) : q.type === 'datetime' ? clockTime(v) : v
   if (Array.isArray(v)) return v.map(x => typeof x === 'string' ? x : x.name).join(', ')
   return [v.line1, v.line2, v.town, v.county, v.postcode, v.country].filter(Boolean).join(', ')
 }
@@ -53,6 +59,7 @@ const pages = computed(() => props.definition.pages.map((page, i) => ({
       entry: item.kind === 'group' ? { name: item.label, n: a.repeatIndex + 1 } : null,
       restricted: a.restricted,
       changed: !!props.changed?.includes(q.id),
+      mark: item.kind === 'group' ? null : props.marks?.[q.id] ?? null,
       text: a.restricted ? '' : words(q, a),
       // A file answer reads as links to the files, which open for whoever may read the response.
       files: !a.restricted && q.type === 'file' && Array.isArray(a.value) ? a.value as FileRef[] : null,
@@ -101,6 +108,11 @@ const pages = computed(() => props.definition.pages.map((page, i) => ({
               v-if="row.changed"
               tone="info"
               :label="t('forms.screens.answers.changed')"
+            />
+            <StatusBadge
+              v-if="row.mark"
+              :tone="row.mark.correct ? 'success' : 'danger'"
+              :label="t('forms.screens.marking.points', { points: row.mark.points, outOf: row.mark.outOf })"
             />
           </dt>
           <dd class="whitespace-pre-wrap break-words">

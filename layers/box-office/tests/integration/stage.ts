@@ -1,7 +1,8 @@
 // Shared set-up for the box office tests: a scheduled performance in the core, made through the
 // core's own routes, and a house set up for sale through Box office's.
 import { expect } from 'vitest'
-import { changeSetting, createUnit, newId } from '#kit'
+import { changeSetting, createUnit, newId, wordsFrom } from '#kit'
+import catalogue from '../../i18n/en-GB.json'
 import { resetRateLimits } from '#kit/ratelimit'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
@@ -28,6 +29,9 @@ import reservePost from '../../server/api/box-office/baskets/[id]/reserve.post'
 import checkoutPost from '../../server/api/box-office/baskets/[id]/checkout.post'
 import payPost from '../../server/api/box-office/baskets/[id]/pay.post'
 import checkPost from '../../server/api/box-office/baskets/[id]/check.post'
+import extendPost from '../../server/api/box-office/baskets/[id]/extend.post'
+import extrasGet from '../../server/api/box-office/baskets/[id]/extras/index.get'
+import extrasSummaryPost from '../../server/api/box-office/baskets/[id]/extras/summary.post'
 import basketReleasePost from '../../server/api/box-office/baskets/[id]/release.post'
 import confirmPost from '../../server/api/box-office/reservations/confirm.post'
 import confirmGet from '../../server/api/box-office/reservations/confirm.get'
@@ -48,6 +52,9 @@ import doorAdmit from '../../server/api/box-office/performances/[id]/door/admit.
 import doorOverride from '../../server/api/box-office/performances/[id]/door/override.post'
 import copyPost from '../../server/api/box-office/performances/[id]/sales/copy.post'
 import copySources from '../../server/api/box-office/performances/[id]/sales/sources.get'
+import headcountGet from '../../server/api/box-office/performances/[id]/headcount.get'
+import headcountTaps from '../../server/api/box-office/performances/[id]/headcount/taps.post'
+import headcountCorrect from '../../server/api/box-office/performances/[id]/headcount/correct.post'
 import doorSummary from '../../server/api/box-office/performances/[id]/door/summary.get'
 import doorOfflineGet from '../../server/api/box-office/performances/[id]/door/offline.get'
 import doorOfflinePost from '../../server/api/box-office/performances/[id]/door/offline.post'
@@ -69,6 +76,11 @@ import deskSendPost from '../../server/api/box-office/desk/orders/[id]/send.post
 import deskTicketsGet from '../../server/api/box-office/desk/orders/[id]/tickets.get'
 import deskPerformancesGet from '../../server/api/box-office/desk/performances.get'
 import deskBuyersGet from '../../server/api/box-office/desk/buyers.get'
+import deskHoldGet from '../../server/api/box-office/desk/holds/[holdId].get'
+import holdsGet from '../../server/api/box-office/performances/[id]/holds/index.get'
+import holdsPost from '../../server/api/box-office/performances/[id]/holds/index.post'
+import holdPatch from '../../server/api/box-office/performances/[id]/holds/[holdId]/index.patch'
+import holdReleasePost from '../../server/api/box-office/performances/[id]/holds/[holdId]/release.post'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import tillSessionPost from '../../../payments/server/api/payments/till/session.post'
 import sessionGet from '../../../payments/server/api/payments/session.get'
@@ -78,11 +90,14 @@ import tillDiscountsGet from '../../../payments/server/api/payments/till/discoun
 import homeGet from '../../../core/server/api/core/home.get'
 import orderCancelPost from '../../server/api/box-office/orders/link/cancel.post'
 import orderAccountPost from '../../server/api/box-office/orders/link/account.post'
+import orderExchangePost from '../../server/api/box-office/orders/link/exchange/index.post'
+import orderExchangePayPost from '../../server/api/box-office/orders/link/exchange/pay.post'
+import orderExchangeCheckPost from '../../server/api/box-office/orders/link/exchange/check.post'
 import exchangePost from '../../server/api/box-office/orders/[id]/exchange.post'
 import reportsSalesGet from '../../server/api/box-office/reports/sales.get'
 import reportsSalesCsv from '../../server/api/box-office/reports/sales.csv.get'
 import changeGet from '../../server/api/box-office/performances/[id]/change/index.get'
-import changePost from '../../server/api/box-office/performances/[id]/change/index.post'
+import changePost from '../../server/api/box-office/performances/[id]/change/[kind].post'
 import corePerformancePatch from '../../../core/server/api/core/performances/[id]/index.patch'
 import corePerformanceCancel from '../../../core/server/api/core/performances/[id]/cancel.post'
 import corePerformanceImpact from '../../../core/server/api/core/performances/[id]/impact.get'
@@ -99,10 +114,20 @@ import editProduction from '../../../core/server/api/core/productions/[id]/index
 import copyToRunPost from '../../server/api/box-office/performances/[id]/sales/copy-to-run.post'
 import runSeatsPut from '../../server/api/box-office/productions/[id]/sales/seats.put'
 import openRunPost from '../../server/api/box-office/productions/[id]/sales/open.post'
+import waitingListJoin from '../../server/api/box-office/book/performances/[id]/waiting-list.post'
+import waitingListOpenGet from '../../server/api/box-office/book/performances/[id]/waiting-list.get'
+import waitingOfferPost from '../../server/api/box-office/waiting-list/offer/index.post'
+import waitingAcceptPost from '../../server/api/box-office/waiting-list/offer/accept.post'
+import waitingPlacePost from '../../server/api/box-office/waiting-list/place.post'
+import waitingLeavePost from '../../server/api/box-office/waiting-list/leave.post'
+import waitingQueueGet from '../../server/api/box-office/performances/[id]/waiting-list.get'
+import waitingOfferByHand from '../../server/api/box-office/performances/[id]/waiting-list/[entryId]/offer.post'
 import { createBasket, type Basket, type BasketLineInput } from '../../server/baskets'
-import { call, env, inContext, person, saveKey, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const NOV_16 = Date.UTC(2026, 10, 16, 12)
+/** The module's own catalogue, for checking the words a message carries. */
+export const say = wordsFrom(catalogue)
 
 export const handle = server({
   'POST /api/core/productions': createProduction,
@@ -130,6 +155,8 @@ export const handle = server({
   'POST /api/box-office/baskets/:id/checkout': checkoutPost,
   'POST /api/box-office/baskets/:id/pay': payPost,
   'POST /api/box-office/baskets/:id/check': checkPost,
+  'GET /api/box-office/baskets/:id/extras': extrasGet,
+  'POST /api/box-office/baskets/:id/extras/summary': extrasSummaryPost,
   'POST /api/box-office/baskets/:id/release': basketReleasePost,
   'POST /api/box-office/reservations/confirm': confirmPost,
   'GET /api/box-office/reservations/confirm': confirmGet,
@@ -147,6 +174,9 @@ export const handle = server({
   'PUT /api/box-office/productions/:id/sales/seats': runSeatsPut,
   'GET /api/box-office/performances/:id/sales/sources': copySources,
   'GET /api/box-office/performances/:id/door/summary': doorSummary,
+  'GET /api/box-office/performances/:id/headcount': headcountGet,
+  'POST /api/box-office/performances/:id/headcount/taps': headcountTaps,
+  'POST /api/box-office/performances/:id/headcount/correct': headcountCorrect,
   'GET /api/box-office/door/tonight': doorTonight,
   'GET /api/core/live/tonight': liveTonight,
   'GET /api/box-office/productions/lookup': productionsLookup,
@@ -156,6 +186,9 @@ export const handle = server({
   'POST /api/box-office/orders/:id/keep': keepPost,
   'POST /api/box-office/orders/link/cancel': orderCancelPost,
   'POST /api/box-office/orders/link/account': orderAccountPost,
+  'POST /api/box-office/orders/link/exchange': orderExchangePost,
+  'POST /api/box-office/orders/link/exchange/pay': orderExchangePayPost,
+  'POST /api/box-office/orders/link/exchange/check': orderExchangeCheckPost,
   'POST /api/box-office/orders/:id/cancel': cancelPost,
   'POST /api/box-office/orders/:id/assign': assignPost,
   'POST /api/box-office/orders/:id/comp-lines': compLinesPost,
@@ -176,11 +209,16 @@ export const handle = server({
   'GET /api/box-office/desk/orders/:id/tickets': deskTicketsGet,
   'GET /api/box-office/desk/performances': deskPerformancesGet,
   'GET /api/box-office/desk/buyers': deskBuyersGet,
+  'GET /api/box-office/desk/holds/:holdId': deskHoldGet,
+  'GET /api/box-office/performances/:id/holds': holdsGet,
+  'POST /api/box-office/performances/:id/holds': holdsPost,
+  'PATCH /api/box-office/performances/:id/holds/:holdId': holdPatch,
+  'POST /api/box-office/performances/:id/holds/:holdId/release': holdReleasePost,
   'POST /api/box-office/orders/:id/exchange': exchangePost,
   'GET /api/box-office/reports/sales': reportsSalesGet,
   'GET /api/box-office/reports/sales.csv': reportsSalesCsv,
   'GET /api/box-office/performances/:id/change': changeGet,
-  'POST /api/box-office/performances/:id/change': changePost,
+  'POST /api/box-office/performances/:id/change/:kind': changePost,
   'PATCH /api/core/performances/:id': corePerformancePatch,
   'POST /api/core/performances/:id/cancel': corePerformanceCancel,
   'GET /api/core/performances/:id/impact': corePerformanceImpact,
@@ -201,13 +239,22 @@ export const handle = server({
   'POST /api/payments/till/summary': tillSummaryPost,
   'GET /api/payments/till/discounts': tillDiscountsGet,
   'GET /api/core/home': homeGet,
+  'POST /api/box-office/book/performances/:id/waiting-list': waitingListJoin,
+  'GET /api/box-office/book/performances/:id/waiting-list': waitingListOpenGet,
+  'POST /api/box-office/waiting-list/offer': waitingOfferPost,
+  'POST /api/box-office/waiting-list/offer/accept': waitingAcceptPost,
+  'POST /api/box-office/waiting-list/place': waitingPlacePost,
+  'POST /api/box-office/waiting-list/leave': waitingLeavePost,
+  'GET /api/box-office/performances/:id/waiting-list': waitingQueueGet,
+  'POST /api/box-office/performances/:id/waiting-list/:entryId/offer': waitingOfferByHand,
+  'POST /api/box-office/baskets/:id/extend': extendPost,
 })
 
 export const manager = person(['core.production.create', 'core.production.edit', 'core.performance.schedule', 'core.venue.manage', 'box-office.performance.manage', 'box-office.pricing.manage'])
 
 let keys = 0
 export async function req<T = any>(method: string, path: string, body?: unknown, actor: ReturnType<typeof person> | null = manager, headers: Record<string, string> = {}): Promise<{ status: number, body: T }> {
-  const idempotency = method === 'POST' ? { 'idempotency-key': `bo${++keys}-${newId('req')}` } : {}
+  const idempotency: Record<string, string> = method === 'POST' ? { 'idempotency-key': `bo${++keys}-${newId('req')}` } : {}
   const response = await call(handle, method, path, { actor: actor ?? undefined, body, headers: { ...idempotency, ...headers } })
   return { status: response.status, body: await response.json() as T }
 }
@@ -234,6 +281,16 @@ let types: { fullId: string, concessionId: string } | undefined
  * A scheduled performance with one band of `capacity` seats, priced, and (unless told not to) on
  * sale. With `of`, another performance of that house's show, in the same band at the same prices.
  */
+const publisher = person(['core.production.edit', 'core.production.publish'])
+/** Gives the production what publishing asks for, then publishes it: the public booking page shows only a published one. */
+export async function publish(h: Pick<House, 'productionId'>): Promise<{ status: number, body: any }> {
+  await inContext(async () => (await import('../../../core/server/vocabularies/service')).ensureVocabularies())
+  const category = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'core.production-category' AND slug = 'play'"))[0]!.id
+  const edited = await req('PATCH', `/api/core/productions/${h.productionId}`, { summary: 'A play to book for.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true }, publisher)
+  expect(edited.status, JSON.stringify(edited.body)).toBe(200)
+  return req('POST', `/api/core/productions/${h.productionId}/publish`, {}, publisher)
+}
+
 export async function house(capacity: number, options: { open?: boolean, houseCapacity?: number, startsAt?: number, of?: House } = {}): Promise<House> {
   n++
   resetRateLimits()

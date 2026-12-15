@@ -5,7 +5,7 @@
 import { accountScopeSql } from '#kit/accounts'
 import { all, first, localDate, newId, nowMs, openSpecial, refuse, sealSpecial, useSetting, type UnitView } from '#kit'
 import { sql } from 'drizzle-orm'
-import { accountLabel, assertTerm, canonicalAccount, holdersOf, notify, type PickerPerson } from '#modules/core'
+import { accountLabel, assertTerm, canonicalAccount, holdersOf, notify, type NotifyRecipient, type PickerPerson } from '#modules/core'
 import type { INVOLVEMENTS, INCIDENT_KINDS } from './db/schema'
 import { LIVE_STATES, SEVERITIES } from './db/schema'
 
@@ -391,18 +391,18 @@ export async function chaseActions(unit: UnitView): Promise<number> {
       JOIN front_of_house_incidents i ON i.id = a.incident_id
       WHERE a.state = 'open' AND a.owner_id IS NOT NULL AND a.due_on IS NOT NULL AND a.due_on <= ?`, tomorrow)
   const sent: string[] = []
+  const to: Record<'due' | 'overdue', NotifyRecipient[]> = { due: [], overdue: [] }
   for (const a of due) {
     const overdue = a.due_on < today
     const daysSince = a.chased_on ? Math.round((Date.parse(today) - Date.parse(a.chased_on)) / DAY) : Infinity
     const send = a.due_on === tomorrow ? a.chased_on !== today : overdue && daysSince >= WEEK_DAYS
     if (!send) continue
-    await notify(unit, overdue ? 'front-of-house.action-overdue' : 'front-of-house.action-due', {
-      to: [a.owner_id],
-      variables: { what: a.what, incident: reference(a.year, a.number), due: a.due_on },
-      dedupeKey: `action:${a.id}:${today}`,
-    })
+    to[overdue ? 'overdue' : 'due'].push({ accountId: a.owner_id, variables: { what: a.what, incident: reference(a.year, a.number), due: a.due_on }, dedupeKey: `action:${a.id}:${today}` })
     sent.push(a.id)
   }
+  // One message per kind for every owner at once, so a long list still fits one unit.
+  if (to.due.length) await notify(unit, 'front-of-house.action-due', { to: to.due })
+  if (to.overdue.length) await notify(unit, 'front-of-house.action-overdue', { to: to.overdue })
   if (sent.length) unit.add({ sql: 'UPDATE front_of_house_incident_actions SET chased_on = ? WHERE id IN (SELECT value FROM json_each(?))', params: [today, JSON.stringify(sent)] })
   return sent.length
 }

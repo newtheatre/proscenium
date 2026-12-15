@@ -161,7 +161,7 @@ describe('the production page\'s "Ready to publish?" checklist', () => {
     const checks = async () => (await json(send('GET', `/api/core/record-checks?record=core.production&id=${id}`, { actor: viewer }))).body.checks
     const before = await checks()
     expect(before.map((c: { sentence: string, done: boolean }) => [c.sentence, c.done])).toEqual([
-      ['A summary', false], ['A category', false], ['Staging effects listed, or none confirmed', false], ['Content warnings listed, or none confirmed', false], ['A booking link, as nothing here sells tickets', false], ['A poster', false], ['A scheduled performance', false],
+      ['A summary', false], ['A category', false], ['Staging effects listed, or none confirmed', false], ['Content warnings listed, or none confirmed', false], ['A booking link, or marked free with no booking, as nothing here sells tickets', false], ['A poster', false], ['A scheduled performance', false],
     ])
     // The lines publishing needs say so; the poster and a date are only wanted.
     expect(before.map((c: { needed: boolean }) => c.needed)).toEqual([true, true, true, true, true, false, false])

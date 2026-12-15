@@ -299,6 +299,19 @@ describe('the link in the reservation message', () => {
     expect((await req('GET', '/api/box-office/orders/link', undefined, null, { 'x-order-token': newId('ord') })).status).toBe(404)
     expect((await req('POST', '/api/box-office/orders/link/cancel', {}, null, {})).status).toBe(404)
   })
+
+  it('will not leave a companion ticket on its own', async () => {
+    const h = await house(2)
+    const done = await reserve(await basket(h, 2), address())
+    const link = { 'x-order-token': done.body.token as string }
+    const [companion, paying] = await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live' ORDER BY id", done.body.orderId)
+    const types = (await req('GET', '/api/box-office/ticket-types')).body.ticketTypes as { id: string, managedBy: string | null }[]
+    await rows('UPDATE box_office_order_lines SET ticket_type_id = ? WHERE id = ?', types.find(t => t.managedBy === 'box-office.companion')!.id, companion!.id)
+    expect((await req('POST', '/api/box-office/orders/link/cancel', { lineIds: [paying!.id] }, null, link)).body).toMatchObject({ code: 'box-office.order.companion-alone' })
+    expect(await order(done.body.orderId)).toMatchObject({ state: 'reserved', total_minor: 2400 })
+    const both = await req('POST', '/api/box-office/orders/link/cancel', { lineIds: [companion!.id, paying!.id] }, null, link)
+    expect(both.body).toMatchObject({ state: 'cancelled', amountDueMinor: 0, lines: [] })
+  })
 })
 
 describe('the link that opens a guest\'s account', () => {

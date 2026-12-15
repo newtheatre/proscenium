@@ -12,5 +12,6 @@ export default defineRoute({
 }, async (_event, { input, unit, actor }) => {
   if (!(await isMember(actor))) refuse('core.not-found', 'There is nothing here.', { status: 404 })
   saveContacts(unit, actor.accountId!, input.contacts.map(c => ({ name: c.name, relationship: c.relationship ?? null, phone: c.phone })))
+  unit.audit({ action: 'update', record: ['core.account', actor.accountId!], detail: { emergencyContacts: input.contacts.length } })
   return { saved: input.contacts.length }
 })

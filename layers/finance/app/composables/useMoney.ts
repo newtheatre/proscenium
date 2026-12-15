@@ -3,15 +3,18 @@
 // Payments' screens use this too, since Payments requires Finance.
 export async function useMoney() {
   const { t } = useT()
+  // Before the await, where Nuxt's context is still known.
+  const { language } = useDates()
+  const { money: asText } = useMoneyText()
   const { data: settings } = await usePublicSettings()
   const currency = computed(() => (settings.value?.['core.locale.currency']?.value as string | undefined) ?? 'GBP')
 
-  const digits = (code: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 2
+  const digits = (code: string) => new Intl.NumberFormat(language.value, { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 2
   const scale = (code: string) => 10 ** digits(code)
 
-  /** £12.50 from 1250. */
+  /** £12.50 from 1250, in the theatre's language. */
   function money(minor: number, code = currency.value): string {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency: code }).format(minor / scale(code))
+    return asText(minor, code)
   }
   /** A signed amount for a ledger column: credits show with a minus. */
   function signed(minor: number, code = currency.value): string {

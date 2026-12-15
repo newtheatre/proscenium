@@ -77,4 +77,26 @@ describe('ticket income', () => {
     await runTask()
     expect(await balance('box-office.ticket-income', h.performanceId)).toBe(-2400)
   })
+
+  it('dates the move by the performance, so a show on the last night of a month counts in that month', async () => {
+    setClock(NOV_16)
+    const h = await house(10, { startsAt: Date.UTC(2026, 10, 30, 19, 30) })
+    await sell(h, 1)
+    setClock(Date.UTC(2026, 11, 1, 4, 10))
+    await takePlace(h)
+    await runTask()
+    expect(await rows("SELECT f.label FROM finance_postings p JOIN finance_periods f ON f.id = p.period_id WHERE p.kind = 'recognition' AND p.source_id = ?", h.performanceId))
+      .toEqual([{ label: 'November 2026' }])
+  })
+
+  it('moves money deferred for a performance long past, such as a lapsed booking kept months later', async () => {
+    setClock(NOV_16)
+    const h = await house(10, { startsAt: NOV_16 + DAY })
+    await sell(h, 1)
+    setClock(NOV_16 + 120 * DAY)
+    await takePlace(h)
+    await runTask()
+    expect(await balance('box-office.deferred-ticket-income', h.performanceId)).toBe(0)
+    expect(await balance('box-office.ticket-income', h.performanceId)).toBe(-1200)
+  })
 })

@@ -1,4 +1,4 @@
-<!-- A form's own settings: its title, how long its answers are kept, and whether it is anonymous.
+<!-- A form's own settings: its title, how long its answers are kept, and whether it records who answers.
      What people read before and after the questions is on the canvas, at the form's two ends. -->
 <script setup lang="ts">
 import type { BuilderForm } from '../composables/useFormBuilder'
@@ -9,7 +9,8 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
-const state = reactive({ slug: '', title: '', retentionDays: null as number | null, anonymous: false, allowEdits: false })
+// `recordsWho` is the form's anonymous flag the right way up: on, people are known by account or by the address its respondent item asks for.
+const state = reactive({ slug: '', title: '', retentionDays: null as number | null, recordsWho: true, allowEdits: false })
 // Custom fields are filled in on their record: they have no address, and nobody changes an answer sent.
 const fields = computed(() => props.form.mode === 'record')
 // Kept in whole days; asked for as a number and a unit, so two years is not typed as 730.
@@ -22,13 +23,13 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
 watch(open, (now) => {
   if (!now) return
-  Object.assign(state, { slug: props.form.slug, title: props.form.title, retentionDays: props.form.retentionDays, anonymous: props.form.anonymous, allowEdits: props.form.allowEdits })
+  Object.assign(state, { slug: props.form.slug, title: props.form.title, retentionDays: props.form.retentionDays, recordsWho: !props.form.anonymous, allowEdits: props.form.allowEdits })
   refusal.value = null
 })
 async function save() {
   refusal.value = null
   try {
-    await $api(`/api/forms/forms/${props.form.id}`, { method: 'PATCH', body: { title: state.title, ...(!fields.value && state.slug.trim() !== props.form.slug ? { slug: state.slug.trim() } : {}), retentionDays: state.retentionDays, ...(fields.value ? {} : { allowEdits: state.allowEdits && !state.anonymous }), ...(props.form.liveVersion === null ? { anonymous: state.anonymous } : {}) } })
+    await $api(`/api/forms/forms/${props.form.id}`, { method: 'PATCH', body: { title: state.title, ...(!fields.value && state.slug.trim() !== props.form.slug ? { slug: state.slug.trim() } : {}), retentionDays: state.retentionDays, ...(fields.value ? {} : { allowEdits: state.allowEdits && state.recordsWho }), ...(props.form.liveVersion === null && !fields.value ? { anonymous: !state.recordsWho } : {}) } })
     open.value = false
     emit('saved')
   }
@@ -100,23 +101,24 @@ async function save() {
         </UFormField>
         <UFormField
           v-if="!fields"
-          name="allowEdits"
-          :help="t(state.anonymous ? 'forms.screens.settings.allow-edits-anonymous' : 'forms.screens.settings.allow-edits-help')"
+          name="anonymous"
+          :help="t(form.liveVersion !== null ? 'forms.screens.settings.records-who-fixed' : state.recordsWho ? 'forms.screens.settings.records-who-help' : 'forms.screens.settings.records-who-off')"
         >
           <USwitch
-            v-model="state.allowEdits"
-            :disabled="state.anonymous"
-            :label="t('forms.screens.settings.allow-edits')"
+            v-model="state.recordsWho"
+            :disabled="form.liveVersion !== null"
+            :label="t('forms.screens.settings.records-who')"
           />
         </UFormField>
         <UFormField
-          name="anonymous"
-          :help="t(form.liveVersion === null ? 'forms.screens.settings.anonymous-help' : 'forms.screens.settings.anonymous-fixed')"
+          v-if="!fields"
+          name="allowEdits"
+          :help="t(state.recordsWho ? 'forms.screens.settings.allow-edits-help' : 'forms.screens.settings.allow-edits-anonymous')"
         >
           <USwitch
-            v-model="state.anonymous"
-            :disabled="form.liveVersion !== null"
-            :label="t('forms.screens.settings.anonymous')"
+            v-model="state.allowEdits"
+            :disabled="!state.recordsWho"
+            :label="t('forms.screens.settings.allow-edits')"
           />
         </UFormField>
       </UForm>

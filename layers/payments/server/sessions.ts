@@ -10,11 +10,12 @@
 // space the device used last, else payments.sessions.default-space, else unknown. A session with no
 // cash and nothing waiting closes itself after payments.sessions.close-when-quiet; one with cash
 // stops instead and awaits its count, which no longer stops the seller opening the next.
-import { all, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
+import { all, first, newId, nowMs, Refusal, SECOND, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountRoom, publish } from '#kit/realtime'
 import { getSpace, listSpaces, placeName } from '#modules/core'
 import { postEntries } from '#modules/finance'
+import { sessions } from './db/schema'
 import { labelsOf } from './people'
 import { describeOwners } from './owners'
 import { takesCash } from './providers'
@@ -101,6 +102,7 @@ export async function openSession(unit: UnitView, input: { accountId: string, sp
     params: [id, input.pointLabel?.trim() ?? '', spaceId, input.accountId, at, float, currency, at, at, input.accountId],
   }).expect(1, { code: 'payments.session.already-open', reason: 'You already have a till session open.' })
   sessionChanged(unit, id, input.accountId)
+  unit.audit({ action: 'create', record: ['payments.session', id], detail: { floatMinor: float } })
   return id
 }
 
@@ -122,6 +124,7 @@ export async function placeSession(unit: UnitView, session: SessionRow, input: {
     sql: 'UPDATE payments_sessions SET space_id = ?, point_label = ?, float_minor = ?, updated_at = ? WHERE id = ? AND state = ?',
     params: [spaceId, note, float, nowMs(), session.id, session.state],
   }).expect(1, { code: 'payments.session.changed', reason: 'This session changed while you were looking at it.' })
+  unit.audit({ action: 'update', record: ['payments.session', session.id], change: { table: sessions, before: session, after: { space_id: spaceId, point_label: note, float_minor: float } } })
   sessionChanged(unit, session.id, session.opened_by)
 }
 
@@ -134,6 +137,7 @@ export async function startCount(unit: UnitView, session: SessionRow): Promise<n
       AND NOT EXISTS (SELECT 1 FROM payments_attempts a JOIN payments_intents i ON i.id = a.intent_id WHERE i.session_id = ? AND a.state IN ('started', 'pending', 'unknown'))`,
     params: [expected, nowMs(), session.id, session.id],
   }).expect(1, { code: 'payments.session.payment-waiting', reason: 'A payment in this session is still waiting for its answer.' })
+  unit.audit({ action: 'state', record: ['payments.session', session.id], detail: { to: 'counting', expectedMinor: expected } })
   sessionChanged(unit, session.id, session.opened_by)
   return expected
 }
@@ -182,6 +186,7 @@ export async function closeSession(unit: UnitView, session: SessionRow, input: C
     })
   }
   unit.announce('payments.session.closed', { sessionId: session.id }, { record: ['payments.session', session.id] })
+  unit.audit({ action: 'state', record: ['payments.session', session.id], detail: { to: 'closed', varianceMinor: variance } })
   sessionChanged(unit, session.id, session.opened_by)
   return { varianceMinor: variance }
 }
@@ -230,8 +235,6 @@ export async function describeSessions(ids: string[]): Promise<SessionSummary[]>
   return Promise.all(rows.map(r => summarise(r, names, cash)))
 }
 
-const SECOND = 1000 // not-policy: settings hold seconds, times are milliseconds
-
 export interface WaitingAttempt { id: string, method: string, amountMinor: number, currency: string, state: string, provider: string, startedAt: number, unknownAt: number | null }
 
 /**
@@ -246,12 +249,6 @@ export async function waitingIn(sessionId: string): Promise<WaitingAttempt[]> {
       JOIN payments_intents i ON i.id = a.intent_id JOIN payments_provider_accounts p ON p.id = a.provider_account_id
       WHERE i.session_id = ? AND a.state IN ('started', 'pending', 'unknown') ORDER BY a.started_at`, sessionId)
   return rows.map(r => ({ id: r.id, method: r.method, amountMinor: r.amount_minor, currency: r.currency, state: r.state, provider: r.label, startedAt: r.started_at, unknownAt: r.state === 'unknown' ? null : r.started_at + answerWithin * SECOND }))
-}
-
-/** The newest sale in a session that is still open: started, and neither paid nor cancelled. */
-export async function unfinishedIn(sessionId: string): Promise<{ intentId: string, amountMinor: number } | null> {
-  const row = await first<{ id: string, amount_minor: number }>("SELECT id, amount_minor FROM payments_intents WHERE session_id = ? AND state = 'open' ORDER BY created_at DESC LIMIT 1", sessionId)
-  return row ? { intentId: row.id, amountMinor: row.amount_minor } : null
 }
 
 /** Every sale still open in the session, newest first: a seller's devices share it, and each picks up only its own. */
@@ -322,6 +319,7 @@ export async function closeIfQuiet(unit: UnitView, session: SessionRow): Promise
     params: [at, at, session.id, session.id],
   }).expect(1, { code: 'payments.session.not-quiet', reason: 'This session is no longer quiet.' })
   unit.announce('payments.session.closed', { sessionId: session.id }, { record: ['payments.session', session.id] })
+  unit.audit({ action: 'state', record: ['payments.session', session.id], detail: { to: 'closed', quiet: true } })
   sessionChanged(unit, session.id, session.opened_by)
   return 'closed'
 }

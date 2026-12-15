@@ -36,6 +36,7 @@ These are what ID-26 maps abilities to. Suggested mappings, for the owning modul
 | Point | Kind | A contribution gives | Expected from |
 | --- | --- | --- | --- |
 | `front-of-house.tonight-figure` | code | `id`, `label`, `ability`, `order`, and `read(performanceId)` answering `{ value, state: ok / attention / unavailable, to? }` | Box office (agreed 16 November): sold, reserved and not yet paid (shown beside sold), admitted, still to come, remaining, and ticket takings by method. Payments: till sessions, answered by the performance's operating day, so two performances on one day show the same sessions. Bar, later |
+| `front-of-house.worked-at` | code | `type`, a record type, and `where(id)` answering `{ performances }`, `{ venueId }` or null | Bar: `bar.outlet`, at any performance in the venue of its space. Box office: `box-office.order`, at its own performances. So on-shift and leading-shift answer on those records (part 3) |
 | `front-of-house.report-section` | code | `id`, `label`, `order`, and `compile(performanceId)` answering a list of `{ label, value, unit? }` | Box office: attendance. Payments: takings by method, reconciliation state. Bar, later |
 
 **Requirements on a duty use core's point, not one of this module's.** By Foundations' ruling of 16 November no module declares its own point for a per-person condition. Front of house is a host of `core.requirement`: it stores references as plain text on the duty, asks the kit for verdicts at the shift's call time, and owns refusal and override (part 3). It contributes no provider of its own, because its three facts already answer as requirements, referenced `fact:front-of-house.on-shift` and so on, for any host that wants "is on shift" as a condition.
@@ -45,6 +46,7 @@ Rules for contributors:
 - `read` must answer within the live-data budget the interface sets; a slow or failing figure shows as unavailable.
 - `compile` returns numbers and ids only. No names, no free text: the snapshot is never erased.
 - A figure names the ability needed to see it. The board hides a figure the viewer may not see, so a steward does not see takings.
+- `to` is where the figure comes from (the door, the till). The board makes the whole tile a link to it; a figure without one is a plain tile.
 
 ## Services
 
@@ -80,6 +82,7 @@ Events about a person or about welfare are internal, as Foundations requires.
 | --- | --- |
 | `core.performance.rescheduled` | Shift times and windows recomputed from the new time; people told |
 | `core.performance.cancelled` | Shifts cancelled; assignments released; people told |
+| `core.performance.scheduled` (reinstated) | The shifts the cancellation cancelled go back to draft with nobody on them; nobody is told until the manager publishes |
 | `core.performance.moved` | `venue_id` copied to the shifts; the default rota template is not reapplied; people told of the new place |
 | `core.performance.scheduled` with reinstated set | Nothing automatic: cancelled shifts stay cancelled, and the console card "Shifts unfilled" shows the performance so a manager applies a rota template again |
 
@@ -113,7 +116,7 @@ An ability granted on a production or a performance therefore reaches its shifts
 | `core.navigation` | Members: Shifts. Console, group Front of house: Rota, Incidents, Night reports, Volunteer hours (everyday); Duties, Rota templates, Checklists, Emergency cards, Settings (set-up). Live pages are reached from Tonight tiles, not from a menu. Entries use Foundations' menu field |
 | `core.home-card` | Members' home: "Your next shift", "Cover needed". Console home: "Shifts unfilled this week", "Incidents awaiting review", "Reports not signed off", "Actions overdue". Tonight, through core.tonight-tile: a "Front of house" section with tiles for people, checklists and the incident report. Each names an ability, never a fact (the on-shift fact grants those abilities), for example `front-of-house.shift.view` |
 | The on-shift bar, `core.on-shift-bar` (confirmed by Interface, 16 November) | For a viewer on shift: performance id, a label key with duty, performance title and call time, and `until` |
-| `core.record-tab` | "Rota" on a performance and on a production; "Night report" on a performance |
+| `core.record-tab` | "Rota" on a performance, and "Night report" as a section of the performance's Reports tab (`within: 'reports'`), both shown only where the ability holds on that performance (UI-48). "Rota" on a production is not built |
 | `core.account-section` | None. Shifts live in the members' area, not My account |
 | `core.search-source` | Incidents by number (for holders of incident.view); people on tonight's rota (for someone leading) |
 | `core.quick-action` | "Report an incident", for anyone who holds the ability |
@@ -123,6 +126,7 @@ An ability granted on a production or a performance therefore reaches its shifts
 | `core.change-impact` | For a performance: "6 shifts, 9 people confirmed". Not a change guard: a rota never blocks a change to the programme |
 | `core.notification-type` | See below |
 | `core.notification-topic` | "Shifts open for sign-up", "Cover needed", "Night reports" |
+| `core.measure`, `reports.key`, `reports.report` (REP-19) | Figures for Reports: places on shifts, filled, unfilled, no-shows, time worked, volunteers and incidents, as aggregates; the keys duty, incident kind, severity and incident category; the ready-made Volunteers and Incidents reports |
 | `core.vocabulary` | `front-of-house.incident-category` (slip or fall, illness, behaviour, fire alarm, building, lost child, other), `front-of-house.exception-reason` (broken, missing, not safe, no time, other). Theatres edit both |
 | `core.erasure-hold`, `core.erasure-handler`, `core.export-contributor`, `core.merge-handler` | As in part 3. The merge handler keeps one assignment when two accounts on the same shift become one; the rule, its claim stamp and what happens on undo are in part 3, "Account merge and undo" |
 | `core.privacy-record` | Rota and volunteer hours (legitimate interests); incident records (legal obligation and vital interests), with the retention periods |

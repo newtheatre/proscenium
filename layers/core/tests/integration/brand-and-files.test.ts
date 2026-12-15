@@ -13,7 +13,7 @@ import serveFile from '../../server/routes/files/[id].get'
 import { runJob } from '#kit/jobs'
 import { resetRateLimits } from '#kit/ratelimit'
 import { createUnit, setClock } from '#kit'
-import { storeFile } from '../../server/files/service'
+import { attachFile, storeFile } from '../../server/files/service'
 import sweepFiles from '../../server/tasks/sweep-files'
 import eraseFiles from '../../server/contributions/core.erasure-handler/files'
 import { readers } from '../../../../tests/fixtures/modules/seats/server/contributions/core.file-access/seats-performance'
@@ -172,6 +172,19 @@ describe('the brand (C-35, C-36)', () => {
     expect(await rows('SELECT id, state FROM core_files ORDER BY state')).toEqual([{ id: first, state: 'deleted' }, { id: second, state: 'ready' }])
   })
 
+  it('refuses one of two logos saved at the same moment, so the slot never holds two (core review 1.11)', async () => {
+    const first = await readyLogo('First')
+    const second = await readyLogo('Second')
+    const meanwhile = () => send('PUT', '/api/core/branding', { actor: designer, body: { logo: second }, headers: { 'idempotency-key': crypto.randomUUID() } }).then(r => expect(r.status).toBe(200))
+    await expect(inContext(async () => {
+      const unit = createUnit()
+      await attachFile(unit.view(), first, { slot: 'core.brand-logo', ownerType: 'site', ownerId: 'site' })
+      await meanwhile()
+      await unit.commit()
+    })).rejects.toMatchObject({ code: 'core.files.slot-changed' })
+    expect(await rows('SELECT id FROM core_files WHERE attached_at IS NOT NULL AND state = \'ready\'')).toEqual([{ id: second }])
+  })
+
   it('asks for a fresh, strong sign-in to save', async () => {
     const stale = person(['core.branding.edit'], { reassertedAt: Date.now() - 86_400_000 })
     const response = await send('PUT', '/api/core/branding', { actor: stale, body: { accent: '#123456' }, headers: { 'idempotency-key': crypto.randomUUID() } })
@@ -212,6 +225,13 @@ describe('a file the server makes (storeFile)', () => {
     expect(served.headers.get('cache-control')).toBe('private, no-store')
     expect(await served.text()).toBe('{"names":["Pat"]}')
     expect((await send('GET', `/files/${id}`)).status).toBe(404)
+  })
+
+  it('audits the pending row and the attach, each in its own unit, so neither unit is bare', async () => {
+    const id = await make()
+    const entries = await rows<{ action: string, unit_id: string }>('SELECT action, unit_id FROM core_audit WHERE record_type = \'core.file\' AND record_id = ? ORDER BY at, action', id)
+    expect(entries.map(e => e.action).sort()).toEqual(['create', 'update'])
+    expect(new Set(entries.map(e => e.unit_id)).size).toBe(2)
   })
 
   it('cannot be uploaded into, and refuses a type the slot does not take', async () => {

@@ -126,7 +126,7 @@ Part 6 of each specification uses these columns, one row per setting.
 
 ## What this takes from Proscenium
 
-Proscenium keeps its keys in one file, [`shared/utils/config.ts`](https://github.com/newtheatre/proscenium/blob/main/shared/utils/config.ts), each with a Zod schema, an optional default, a `sensitive` flag and a `synced` flag, and reads overrides once per request in [`server/utils/configuration.ts`](https://github.com/newtheatre/proscenium/blob/main/server/utils/configuration.ts). Its content pages quote keys as `{{HOLD_RELEASE_MINUTES_BEFORE}}`, checked by [`scripts/check-content-tokens.ts`](https://github.com/newtheatre/proscenium/blob/main/scripts/check-content-tokens.ts). This format keeps those four ideas (schema, unset keys, hashed audit, per-request reads) and changes three things: keys belong to modules, the kind drives the screen so no setting needs a hand-built control, and the ability to change a key is declared on the key.
+Proscenium keeps its keys in one file, [`shared/utils/config.ts`](https://github.com/newtheatre/proscenium-old/blob/main/shared/utils/config.ts), each with a Zod schema, an optional default, a `sensitive` flag and a `synced` flag, and reads overrides once per request in [`server/utils/configuration.ts`](https://github.com/newtheatre/proscenium-old/blob/main/server/utils/configuration.ts). Its content pages quote keys as `{{HOLD_RELEASE_MINUTES_BEFORE}}`, checked by [`scripts/check-content-tokens.ts`](https://github.com/newtheatre/proscenium-old/blob/main/scripts/check-content-tokens.ts). This format keeps those four ideas (schema, unset keys, hashed audit, per-request reads) and changes three things: keys belong to modules, the kind drives the screen so no setting needs a hand-built control, and the ability to change a key is declared on the key.
 
 ## Where a setting is shown: `scope`
 
@@ -158,7 +158,7 @@ settingPages: {
 | `screen` | The address of a bespoke screen that manages the group. The group is then left off every generated page. One setting may carry `screen` where only part of a group is bespoke |
 | `change` | The ability for the whole group. A setting may still name its own |
 
-A page is declared once in `settingPages`, which also makes its navigation entry (in place of the generated `core.site-settings` and `<module>.settings` entries); its `group` is one of the navigation groups of its place.
+A page is declared once in `settingPages`, which also makes its navigation entry, `<page>-settings`; its `group` is one of the navigation groups of its place.
 
 Rules, each held by a check at declaration and in the conformance run:
 

@@ -9,7 +9,7 @@ export const PASSKEY_LATER_COOKIE = 'proscenium-passkey-later'
 export interface Refusal { code: string, reason: string, remedy?: string, fields?: Record<string, string> }
 export type Answer<T> = { ok: true, data: T } | { ok: false, refusal: Refusal }
 
-export async function callIdentity<T>(path: string, body?: unknown, headers: Record<string, string> = {}, method?: 'POST' | 'PATCH'): Promise<Answer<T>> {
+export async function callIdentity<T>(path: string, body?: unknown, headers: Record<string, string> = {}, method?: 'POST' | 'PATCH' | 'PUT'): Promise<Answer<T>> {
   // Sent through `$api`, so a refusal of "confirm it is you" is confirmed in place and retried.
   // The path is only known at run time, so the typed fetch is used as a plain one.
   const send = useNuxtApp().$api as unknown as (path: string, options: object) => Promise<T>
@@ -76,11 +76,13 @@ export function nextPath(value: unknown): string | undefined {
  * each shell's menu) was fetched signed out, so it is cleared and fetched again first: the header
  * shows the account menu at once, without a reload. With `welcome`, the welcome step (asking for a
  * name) comes first; with `offerPasskey`, the passkey page, after the welcome step if there is one.
+ * Someone on shift who came to sign in from nowhere in particular lands on their part of Tonight (UI-05).
  */
 export async function arriveSignedIn(target: { next: string, offerPasskey?: boolean, welcome?: boolean }) {
   clearNuxtData()
   await refreshNuxtData()
-  if (target.welcome) return navigateTo({ path: '/account/welcome', query: { next: target.next, ...(target.offerPasskey ? { passkey: '1' } : {}) } })
-  if (target.offerPasskey) return navigateTo({ path: '/account/passkey', query: { next: target.next } })
-  return navigateTo(target.next)
+  const next = target.next === '/' ? (useNuxtData<{ onShift?: { to: string } }>('core:viewer').data.value?.onShift?.to ?? '/') : target.next
+  if (target.welcome) return navigateTo({ path: '/account/welcome', query: { next, ...(target.offerPasskey ? { passkey: '1' } : {}) } })
+  if (target.offerPasskey) return navigateTo({ path: '/account/passkey', query: { next } })
+  return navigateTo(next)
 }

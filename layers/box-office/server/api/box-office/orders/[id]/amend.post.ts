@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { amendReservation } from '../../../../desk'
+import { amendReservation } from '../../../../desk-reservation'
 
 const ids = z.array(z.string()).max(50) // not-policy: more lines than any order holds
 

@@ -1,0 +1,1 @@
+ALTER TABLE `training_evidence` ADD `anonymised_at` integer;

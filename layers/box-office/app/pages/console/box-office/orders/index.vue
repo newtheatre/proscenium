@@ -12,6 +12,13 @@ const { t } = useT()
 const { dateTime, day } = useDates()
 const { money } = await useMoney()
 
+// The sales report is reached from here: Reports' own where the viewer may open Reports, else Box office's page.
+const entries = useConsoleEntries()
+const salesReport = computed(() => {
+  if (!entries.value.has('box-office.reports')) return undefined
+  return entries.value.has('reports.reports') ? '/console/reports/box-office.sales-and-attendance' : '/console/box-office/reports/sales'
+})
+
 const list = computed(() => ({
   ...ordersList,
   filters: {
@@ -35,6 +42,18 @@ const list = computed(() => ({
     :row-to="(row: Row) => `/console/box-office/orders/${encodeURIComponent(row.id)}`"
     :empty="{ title: t('box-office.orders.empty.title'), description: t('box-office.orders.empty.description'), icon: 'i-lucide-receipt' }"
   >
+    <template
+      v-if="salesReport"
+      #primary
+    >
+      <UButton
+        :label="t('box-office.navigation.reports.label')"
+        :to="salesReport"
+        icon="i-lucide-chart-column"
+        color="neutral"
+        variant="outline"
+      />
+    </template>
     <!-- A phone's card is titled by the reference, so its first line is where the order stands and what it comes to. -->
     <template #card-description="{ row }">
       <span class="inline-flex flex-wrap items-center gap-2">

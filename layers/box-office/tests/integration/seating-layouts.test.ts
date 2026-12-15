@@ -383,7 +383,15 @@ describe('the section a space\'s seats come from', () => {
     expect((await bookSpace(h)).ok).toBe(true)
     expect(await claimedIn(h, circleId)).toBe(2)
     expect(await claimedIn(h, h.bandId)).toBe(0)
-    expect((await api('GET', `/api/box-office/performances/${h.performanceId}/layout`)).body.wheelchair).toMatchObject({ section: 'Circle', kept: 2 })
+    expect((await api('GET', `/api/box-office/performances/${h.performanceId}/layout`)).body.wheelchair).toMatchObject({ section: 'Circle', kept: 2, sectionNotFound: null })
+  })
+
+  it('says when the section a layout names is not one of the show\'s, and which seats are taken instead', async () => {
+    const h = await house(10)
+    await circle(h)
+    await layout(h, { wheelchairSpaces: 2, seatsPerSpace: 2, seatsSection: 'Gallery' })
+    const shown = (await api('GET', `/api/box-office/performances/${h.performanceId}/layout`)).body
+    expect(shown.wheelchair).toMatchObject({ section: shown.sections[0].name, sectionNotFound: 'Gallery' })
   })
 
   it('is the section chosen with numbers for the run or one performance, and must be the production\'s', async () => {

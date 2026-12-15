@@ -11,6 +11,7 @@ import { deliveries, inboxItems, notifications } from '../db/domain'
 import { addressesFor } from '../identity/addresses'
 import { brandTokens } from '../brand/theme'
 import { checkVariables, linkPath, render } from './render'
+import { wordingLocale, wordsFor } from './content'
 import { suppressedAddresses } from './suppression'
 import { theatreName, type NotificationType } from './send'
 
@@ -24,6 +25,8 @@ export interface NotifyRecipient {
    * person typed when booking signed out. Kept sealed, and gone once the email is sent.
    */
   address?: string
+  /** The record this one is about, over the shared subject: a reminder to each member about their own membership. */
+  subject?: RecordRef
 }
 
 /** The sealed key that carries a recipient's address for this one message. */
@@ -92,6 +95,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     values: checkVariables(type.variables, { ...options.variables, ...r.variables }),
     dedupeKey: r.dedupeKey ?? options.dedupeKey,
     address: r.address,
+    subject: r.subject ?? options.subject,
   }))
   if (!recipients.length) return []
 
@@ -112,13 +116,13 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
         AND ${inAccountScope('n.account_id', sql`json_extract(r.value, '$.a')`)}`)
     for (const row of found) earlier.set(Number(row.i), row.id)
   }
-  const fresh: { index: number, accountId: string, values: Record<string, string>, hash: string | null, address?: string }[] = []
+  const fresh: { index: number, accountId: string, values: Record<string, string>, hash: string | null, address?: string, subject?: RecordRef }[] = []
   const inCall = new Set<string>()
   recipients.forEach((r, index) => {
     const hash = hashes[index] ?? null
     if (hash && (earlier.has(index) || inCall.has(`${r.accountId}\u0000${hash}`))) return
     if (hash) inCall.add(`${r.accountId}\u0000${hash}`)
-    fresh.push({ index, accountId: r.accountId, values: r.values, hash, address: r.address })
+    fresh.push({ index, accountId: r.accountId, values: r.values, hash, address: r.address, subject: r.subject })
   })
 
   const moduleOn = await isEnabled(module)
@@ -127,13 +131,18 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
   const wantsInbox = type.channels.includes('inbox')
 
   // What the person chose for this topic. A transactional type has no topic, so nothing mutes it.
+  // A type that may join a digest waits for it when the person takes the topic daily or weekly (C-33).
   const muted = new Set<string>()
+  const digested = new Set<string>()
   if (type.category !== 'transactional' && type.topic && accountIds.length) {
-    const rows = await all<{ account_id: string, channel: string }>(
-      'SELECT account_id, channel FROM core_notification_preferences WHERE topic_key = ? AND enabled = 0 AND account_id IN (SELECT value FROM json_each(?))', // exact-account: a preference is moved to the survivor by the merge handler; to become set-wise scope
+    const rows = await all<{ account_id: string, channel: string, enabled: number, digest: string }>(
+      'SELECT account_id, channel, enabled, digest FROM core_notification_preferences WHERE topic_key = ? AND (enabled = 0 OR digest <> \'immediate\') AND account_id IN (SELECT value FROM json_each(?))', // exact-account: a preference is moved to the survivor by the merge handler; to become set-wise scope
       type.topic, JSON.stringify(accountIds),
     )
-    for (const row of rows) muted.add(`${row.account_id}\u0000${row.channel}`)
+    for (const row of rows) {
+      if (!row.enabled) muted.add(`${row.account_id}\u0000${row.channel}`)
+      else if (type.digest && row.channel === 'email') digested.add(row.account_id)
+    }
   }
   const addresses = wantsEmail && moduleOn ? await addressesFor(accountIds, type.side) : new Map<string, string | null>()
   const suppressed = await suppressedAddresses([...addresses.values(), ...fresh.map(r => r.address)].filter((a): a is string => !!a))
@@ -143,13 +152,8 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       locales.set(row.id, row.locale)
   }
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const localeOf = (accountId: string) => {
-    const own = locales.get(accountId)
-    if (own && type.wording[own]) return own
-    return type.wording[fallbackLocale] ? fallbackLocale : 'en-GB'
-  }
+  const localeOf = (accountId: string) => wordingLocale(type, [locales.get(accountId), fallbackLocale])
 
-  const record = recordOf(options.subject)
   const actor = useContext().actor
   const at = nowMs()
   // Sealed variables go in their own encrypted column, never in payload.
@@ -164,8 +168,8 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     side: type.side,
     accountId: r.accountId,
     locale: localeOf(r.accountId),
-    subjectType: record.type,
-    subjectId: record.id,
+    subjectType: recordOf(r.subject).type,
+    subjectId: recordOf(r.subject).id,
     dedupeKey: r.hash,
     payload: split[i]!.open,
     sealedVariables: split[i]!.sealed,
@@ -181,7 +185,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     // invitation): queue it, and the send job, which reads the address again, decides.
     if (!address) return { state: 'queued', reason: null }
     if (suppressed.has(address.toLowerCase())) return { state: 'skipped', reason: 'suppressed_address' }
-    return { state: 'queued', reason: null }
+    return { state: digested.has(accountId) ? 'held' : 'queued', reason: null }
   }
 
   const queued: string[] = []
@@ -196,14 +200,16 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       const { state, reason } = stateFor(r.accountId, 'inbox')
       return { notificationId: ids[i]!, side: type.side, channel: 'inbox', state, reason, sentAt: state === 'sent' ? at : null }
     })
-    const made = unit.insertSet(deliveries, rows)
     const delivered = fresh.map((r, i) => ({ r, i })).filter(({ i }) => rows[i]!.state === 'sent')
+    const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
+    const templateOf = new Map(worded.map(({ i, words }) => [i, words?.templateId ?? null]))
+    const made = unit.insertSet(deliveries, rows.map((row, i) => ({ ...row, templateId: templateOf.get(i) ?? null })))
     if (delivered.length) {
       const brand = await brandTokens()
       const theatre = await theatreName('The theatre')
       const keepFor = await useSetting('core.delivery.inbox-retention') as number
-      unit.insertSet(inboxItems, delivered.map(({ r, i }) => {
-        const message = render(type.wording[localeOf(r.accountId)]!, { values: r.values, kinds: type.variables, accent: brand.light.link, theatre })
+      unit.insertSet(inboxItems, worded.filter(d => d.words).map(({ r, i, words }) => {
+        const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre, images: words!.images })
         return {
           accountId: r.accountId,
           deliveryId: made[i]!,

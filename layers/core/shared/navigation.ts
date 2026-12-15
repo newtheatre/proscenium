@@ -1,5 +1,6 @@
 // What the shells share with the server: the shell prefixes, the fixed order of console groups
 // and the one rule that turns an address into a navigation entry. Pure, so it runs anywhere.
+import { CONSOLE_SECTIONS, type ConsoleSection } from './navigation-sections'
 
 export type ShellName = 'account' | 'members' | 'console' | 'admin' | 'live'
 
@@ -12,11 +13,8 @@ export const SHELL_PREFIXES: Record<ShellName, string> = {
   live: '/live',
 }
 
-/** The console's groups in the fixed order that does not vary by viewer. */
-export const CONSOLE_GROUP_ORDER = [
-  'tonight', 'programme', 'box-office', 'front-of-house', 'bar', 'venues', 'spaces', 'training', 'membership',
-  'people', 'money', 'communications', 'forms', 'reports', 'system',
-] as const
+/** The console's groups in the fixed order that does not vary by viewer: section by section (UI-50). */
+export const CONSOLE_GROUP_ORDER: readonly string[] = Object.values(CONSOLE_SECTIONS).flat()
 
 /** Admin's groups (R-33), in their fixed order. Every admin entry but the Overview names one. */
 export const ADMIN_GROUP_ORDER = ['theatre', 'modules', 'access', 'email', 'connections', 'upkeep'] as const
@@ -47,8 +45,12 @@ export interface NavigationEntry {
   match?: string
   /** A page with its own ability that the menu does not list: reached from another page, and found by search. */
   unlisted?: boolean
+  /** Another entry of the same menu that leads to the same work: a viewer who may open it is not shown this one (UI-45). */
+  unlistedFor?: string
   /** A tab of a module's page in Admin: the console entries or groups whose settings window shows it. */
   settingsIn?: string[]
+  /** A console entry drawn as a tab of this area (a `core.navigation-area` id), not as a sidebar entry of its own. */
+  area?: string
   /**
    * An account entry where someone who is not a member finds out how to become one (Membership's
    * My membership). The members' area sends a signed-in non-member there, with ?from=members,
@@ -65,6 +67,16 @@ export interface NavigationGroupDecl {
   icon: string
   before?: string
   after?: string
+}
+
+/** Several console entries under one sidebar entry: the sidebar shows the area, its pages show the entries as tabs (UI-42). */
+export interface NavigationAreaDecl {
+  id: string
+  /** The console group the area sits in; its entries name the same group. */
+  group: string
+  icon: string
+  /** Where it sits among the group's entries; its first tab's place when left out. */
+  order?: number
 }
 
 /** What a shell draws: one entry, labelled by a translation key derived from its id. */
@@ -85,6 +97,15 @@ export interface NavItem {
   order: number
   /** The module the entry belongs to: the console's cog opens that module's settings. */
   module?: string
+  /** The area the entry is a tab of, when that area is declared by a module that is on. */
+  area?: string
+}
+
+export interface NavArea {
+  id: string
+  label: string
+  icon: string
+  order: number
 }
 
 export interface NavGroup {
@@ -93,6 +114,10 @@ export interface NavGroup {
   icon: string
   everyday: NavItem[]
   setup: NavItem[]
+  /** The areas some entry of the group is a tab of. */
+  areas?: NavArea[]
+  /** The console's section the group is headed under (UI-50); Admin's groups have none. */
+  section?: ConsoleSection
 }
 
 /** The address of a module's page in Admin; its settings, set-up screens and About are tabs below it. */
@@ -121,14 +146,18 @@ function covers(prefix: string, path: string): boolean {
   return path === p || path.startsWith(`${p}/`)
 }
 
-/** The entry whose address or `match` prefix covers `path`, preferring the longest. */
+/**
+ * The entry whose address or `match` prefix covers `path`, preferring the longest. A `match` ending
+ * in a slash covers only the pages beneath it, and its entry nothing else: a record's own pages.
+ */
 export function resolveEntry<E extends { to: string, match?: string }>(entries: readonly E[], path: string): E | undefined {
   const clean = (path.split(/[?#]/)[0] ?? '').replace(/(?<=.)\/$/, '')
   let best: E | undefined
   let length = -1
   for (const entry of entries) {
-    for (const prefix of [entry.to, entry.match]) {
-      if (prefix && covers(prefix, clean) && prefix.length > length) {
+    const beneath = !!entry.match && entry.match.length > 1 && entry.match.endsWith('/')
+    for (const prefix of beneath ? [entry.match] : [entry.to, entry.match]) {
+      if (prefix && (beneath ? clean.startsWith(prefix) : covers(prefix, clean)) && prefix.length > length) {
         best = entry
         length = prefix.length
       }
@@ -141,6 +170,38 @@ export function resolveEntry<E extends { to: string, match?: string }>(entries: 
 export function entryLabelKey(id: string): string {
   const dot = id.indexOf('.')
   return `${id.slice(0, dot)}.navigation.${id.slice(dot + 1)}.label`
+}
+
+export function areaLabelKey(id: string): string {
+  const dot = id.indexOf('.')
+  return `${id.slice(0, dot)}.navigation.areas.${id.slice(dot + 1)}.label`
+}
+
+/** The areas of one group that its entries name, each placed by its own order or its first tab's. */
+export function areasOf(group: string, entries: readonly { area?: string, order?: number }[], declared: readonly NavigationAreaDecl[]): NavArea[] {
+  const out: NavArea[] = []
+  for (const area of declared) {
+    if (area.group !== group) continue
+    const tabs = entries.filter(e => e.area === area.id)
+    if (!tabs.length) continue
+    out.push({ id: area.id, label: areaLabelKey(area.id), icon: area.icon, order: area.order ?? Math.min(...tabs.map(e => e.order ?? 0)) })
+  }
+  return out
+}
+
+/**
+ * The area the page at `path` belongs to, with its tabs for this viewer and the one that is open.
+ * A page below a tab (a record) keeps that tab open. Undefined outside any area.
+ */
+export function areaTabs(groups: readonly NavGroup[], path: string): { area: NavArea, tabs: NavItem[], current: string | undefined, onTab: boolean } | undefined {
+  const here = resolveEntry(groups.flatMap(g => [...g.everyday, ...g.setup]), path)
+  if (!here?.area) return undefined
+  const group = groups.find(g => g.areas?.some(a => a.id === here.area))
+  const area = group?.areas?.find(a => a.id === here.area)
+  if (!group || !area) return undefined
+  const tabs = group.everyday.filter(e => e.area === area.id && !e.unlisted)
+  const at = path.replace(/\/+$/, '')
+  return { area, tabs, current: resolveEntry(tabs, path)?.id, onTab: tabs.some(tab => tab.to === at) }
 }
 
 export function groupLabelKey(module: string, id: string): string {
@@ -173,4 +234,10 @@ export function orderGroups<G extends { id: string, order?: number, before?: str
   }
   for (const g of rest) position.set(g.id, order.length * 10 + 20) // an anchor that does not exist: last
   return [...groups].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0) || a.id.localeCompare(b.id))
+}
+
+/** The entries a viewer may open, with each one that another of them stands in for marked unlisted (UI-45). */
+export function stoodInFor<E extends { id: string, unlistedFor?: string }>(allowed: readonly E[]): (E & { unlisted?: boolean })[] {
+  const open = new Set(allowed.map(e => e.id))
+  return allowed.map(e => e.unlistedFor && open.has(e.unlistedFor) ? { ...e, unlisted: true } : e)
 }

@@ -1,7 +1,7 @@
 // One verified webhook event. The event only says which attempt to ask about: the provider's status
 // is the truth, so a repeated event changes nothing and events out of order end in the state the
 // provider reports.
-import { first, nowMs, defineJob } from '#kit'
+import { all, first, nowMs, defineJob } from '#kit'
 import { fitAnswer, recordAnswer, type AttemptRow } from '../answers'
 import { forProvider } from '../providers'
 
@@ -16,5 +16,8 @@ export default defineJob<{ webhookEventId: string }>(async (payload, unit) => {
     if (!answer || answer === 'unknown') throw new Error(`the provider gave no answer for attempt ${attempt.id}`)
     await recordAnswer(attempt.id, fitAnswer(attempt, answer), { kind: 'webhook', webhookEventId: event.id })
   }
+  // A refund event names the payment: each of its refunds still with the provider is asked about again.
+  const waiting = await all<{ id: string }>("SELECT id FROM payments_refunds WHERE attempt_id = ? AND state = 'sent'", attempt.id)
+  for (const refund of waiting) unit.enqueue('payments.send-refund', { refundId: refund.id })
   unit.add({ sql: 'UPDATE payments_webhook_events SET handled_at = ? WHERE id = ? AND handled_at IS NULL', params: [nowMs(), event.id] })
 })

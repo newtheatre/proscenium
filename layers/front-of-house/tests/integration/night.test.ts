@@ -127,7 +127,7 @@ describe('FH-19: live mode', () => {
     const board = (await req('GET', `/api/front-of-house/performances/${s.p.id}/tonight`, undefined, s.amy)).body
     expect(board.mine).toBe(s.a)
     expect(board.openIncidents).toBeNull()
-    expect(board.can).toEqual({ lead: false, checklists: true, report: false, incident: false, emergency: true })
+    expect(board.can).toEqual({ lead: false, shadow: false, checklists: true, report: false, incident: false, emergency: true })
     const lead = person(['front-of-house.assignment.check-in', 'front-of-house.incident.view'], { reassertedAt: s.callAt })
     const led = (await req('GET', `/api/front-of-house/performances/${s.p.id}/tonight`, undefined, lead)).body
     expect(led.mine).toBeNull()

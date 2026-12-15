@@ -1,10 +1,11 @@
 // What Finance reports from the ledger (Box office specification, part 5; FIN-04, FIN-05, FIN-06):
 // a production's statement, the postings of a date range as CSV, and the money held in clearing
 // accounts against the payouts that empty them. Every figure is read from sealed postings only.
-import { all, first, Refusal, theatreTimeZone } from '#kit'
+import { sql, type SQL } from 'drizzle-orm'
+import { all, first, Refusal, theatreTimeZone, useDb } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
-
-const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'
+import { rangeWhere, type LedgerRange } from './tax'
+import { major, SEALED } from './sealed'
 
 export interface StatementLine {
   accountId: string
@@ -33,14 +34,20 @@ export async function productionStatement(productionId: string): Promise<{ lines
   for (const r of rows) {
     const key = `${r.account_id}:${r.currency}`
     const line = lines.get(key) ?? { accountId: r.account_id, code: r.code, name: r.name, kind: r.kind, currency: r.currency, salesMinor: 0, refundsMinor: 0, otherMinor: 0, netMinor: 0 }
-    const credit = -r.amount
-    if (r.posting_kind === 'sale') line.salesMinor += credit
-    else if (r.posting_kind === 'refund') line.refundsMinor += credit
-    else line.otherMinor += credit
-    line.netMinor += credit
-    lines.set(key, line)
+    lines.set(key, addByKind(line, r.posting_kind, -r.amount))
   }
   return { lines: [...lines.values()], performances: await performanceLines(productionId) }
+}
+
+interface ByKind { salesMinor: number, refundsMinor: number, otherMinor: number, netMinor: number }
+
+/** Adds a credit to a statement line under its kind of posting: sales, refunds or everything else. */
+function addByKind<T extends ByKind>(line: T, kind: string, credit: number): T {
+  if (kind === 'sale') line.salesMinor += credit
+  else if (kind === 'refund') line.refundsMinor += credit
+  else line.otherMinor += credit
+  line.netMinor += credit
+  return line
 }
 
 export interface PerformanceLine { performanceId: string, currency: string, salesMinor: number, refundsMinor: number, otherMinor: number, netMinor: number }
@@ -60,12 +67,7 @@ async function performanceLines(productionId: string): Promise<PerformanceLine[]
   for (const r of rows) {
     const key = `${r.performance_id}:${r.currency}`
     const line = lines.get(key) ?? { performanceId: r.performance_id, currency: r.currency, salesMinor: 0, refundsMinor: 0, otherMinor: 0, netMinor: 0 }
-    const credit = -r.amount
-    if (r.posting_kind === 'sale') line.salesMinor += credit
-    else if (r.posting_kind === 'refund') line.refundsMinor += credit
-    else line.otherMinor += credit
-    line.netMinor += credit
-    lines.set(key, line)
+    lines.set(key, addByKind(line, r.posting_kind, -r.amount))
   }
   return [...lines.values()]
 }
@@ -83,6 +85,16 @@ export async function productionsInLedger(): Promise<{ productionId: string, cur
 export async function rangeOf(from: string, to: string): Promise<{ startsAt: number, endsAt: number }> {
   const zone = await theatreTimeZone()
   return { startsAt: instantOfLocal(from, '00:00', zone), endsAt: instantOfLocal(previousDate(to, -1), '00:00', zone) }
+}
+
+/**
+ * The range a ledger export or VAT return reads: when `from` to `to` is whole periods, by the period
+ * each posting was filed in; otherwise by when it was known. Either way a late posting goes out once.
+ */
+export async function ledgerRangeOf(from: string, to: string): Promise<LedgerRange> {
+  const range = await rangeOf(from, to)
+  const bounds = await first<{ n: number }>('SELECT (SELECT count(*) FROM finance_periods WHERE starts_on = ?) + (SELECT count(*) FROM finance_periods WHERE ends_on = ?) AS n', from, to)
+  return bounds?.n === 2 ? { ...range, periods: { from, to } } : { ...range, asKnown: true }
 }
 
 export const EXPORT_COLUMNS = [
@@ -103,9 +115,10 @@ export const EXPORT_COLUMNS = [
 /** The most entry lines one export holds; a longer range is refused with the count. */
 export const EXPORT_CEILING = 50_000 // not-policy: a size one Worker response builds comfortably
 
-/** One row per entry of every sealed posting that happened in the range, oldest first. */
-export async function exportRows(range: { startsAt: number, endsAt: number }): Promise<Record<string, string | number | null>[]> {
-  const counted = await first<{ n: number }>(`SELECT count(*) AS n FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED}`, range.startsAt, range.endsAt)
+/** One row per entry of every sealed posting in the range, oldest first. */
+export async function exportRows(range: LedgerRange): Promise<Record<string, string | number | null>[]> {
+  const where = rangeWhere(range)
+  const counted = await first<{ n: number }>(`SELECT count(*) AS n FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id WHERE ${where.sql} AND ${SEALED}`, ...where.params)
   if ((counted?.n ?? 0) > EXPORT_CEILING)
     throw new Refusal('finance.export.too-long', `That range holds ${counted!.n} lines, more than one export takes.`, { status: 422, remedy: 'Export a shorter range, such as one period at a time.' })
   const zone = await theatreTimeZone()
@@ -113,11 +126,7 @@ export async function exportRows(range: { startsAt: number, endsAt: number }): P
   const rows = await all<{ posting_id: string, occurred_at: number, kind: string, source_module: string, source_type: string, source_id: string, reverses_id: string | null, code: string, name: string, amount_minor: number, currency: string, production_id: string | null, performance_id: string | null }>(
     `SELECT p.id AS posting_id, p.occurred_at, p.kind, p.source_module, p.source_type, p.source_id, p.reverses_id, a.code, a.name, e.amount_minor, e.currency, e.production_id, e.performance_id
       FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
-      WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} ORDER BY p.occurred_at, p.id, e.id`, range.startsAt, range.endsAt)
-  const major = (minor: number, currency: string) => {
-    const digits = new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-    return (minor / 10 ** digits).toFixed(digits) // not-policy: minor units to major
-  }
+      WHERE ${where.sql} AND ${SEALED} ORDER BY p.occurred_at, p.id, e.id`, ...where.params)
   return rows.map(r => ({
     posting: r.posting_id,
     date: day.format(r.occurred_at),
@@ -134,11 +143,11 @@ export async function exportRows(range: { startsAt: number, endsAt: number }): P
   }))
 }
 
-/** CSV with the quoting spreadsheets expect, and a guard against formulas in a cell. */
+/** CSV with the quoting spreadsheets expect, and a guard against formulas in a cell; a plain negative number is no formula. */
 export function toCsv(rows: readonly Record<string, unknown>[], columns: readonly { key: string, label: string }[]): string {
   const cell = (value: unknown): string => {
     let text = value === null || value === undefined ? '' : String(value)
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+    if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   const lines = [columns.map(c => cell(c.label)).join(',')]
@@ -177,4 +186,50 @@ export async function clearingAccounts(): Promise<ClearingLine[]> {
         AND (a.scope IS NOT NULL OR EXISTS (SELECT 1 FROM finance_entries x JOIN finance_postings q ON q.id = x.posting_id WHERE x.account_id = a.id AND q.kind = 'payout' AND x.amount_minor < 0))
       GROUP BY a.id, e.currency ORDER BY a.code`)
   return rows.map(r => ({ accountId: r.account_id, code: r.code, name: r.name, scope: r.scope, currency: r.currency, balanceMinor: r.balance, paidOutMinor: r.paid_out, lastPayoutAt: r.last_payout }))
+}
+
+export interface PerformanceTotal { performanceId: string, currency: string, kind: string, creditsMinor: number, taxMinor: number }
+
+/**
+ * A module's money by performance (Reports' figures, REP-02): credits less debits on its own accounts
+ * for each kind of sealed posting, net of VAT, and the VAT split out of them, signed the same way.
+ * `performances` is a subquery of ids (M9).
+ */
+export async function performanceTotals(module: string, performances: SQL): Promise<PerformanceTotal[]> {
+  const rows = await useDb().all<{ performance_id: string, currency: string, kind: string, credits: number, tax: number }>(sql`
+    SELECT e.performance_id, e.currency, p.kind, -sum(e.amount_minor) AS credits,
+      -sum(e.tax_minor) AS tax
+    FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+    WHERE a.module = ${module} AND e.performance_id IN (${performances}) AND ${sql.raw(SEALED)}
+    GROUP BY e.performance_id, e.currency, p.kind`)
+  return rows.map(r => ({ performanceId: r.performance_id, currency: r.currency, kind: r.kind, creditsMinor: r.credits, taxMinor: r.tax }))
+}
+
+/** A module's money in a window of instants: credits less debits on its own accounts, with the VAT split out of them added back (an entry's tax carries its sign). */
+export async function moduleTakings(module: string, from: number, to: number): Promise<{ currency: string, grossMinor: number }[]> {
+  const rows = await all<{ currency: string, gross: number }>(
+    `SELECT e.currency, -sum(e.amount_minor + e.tax_minor) AS gross
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE a.module = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY e.currency ORDER BY e.currency`, module, from, to)
+  return rows.map(r => ({ currency: r.currency, grossMinor: Number(r.gross) }))
+}
+
+/** Credits less debits on one of a module's accounts, posting by posting, in a window of instants: for a figure by day that no performance carries. */
+export async function accountMovements(module: string, systemKey: string, from: number, to: number): Promise<{ occurredAt: number, currency: string, creditsMinor: number }[]> {
+  const rows = await all<{ occurred_at: number, currency: string, credits: number }>(
+    `SELECT p.occurred_at, e.currency, -sum(e.amount_minor) AS credits
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE a.module = ? AND a.system_key = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY p.id, e.currency`, module, systemKey, from, to)
+  return rows.map(r => ({ occurredAt: r.occurred_at, currency: r.currency, creditsMinor: Number(r.credits) }))
+}
+
+export interface Taking { module: string, systemKey: string | null, postingKind: string, currency: string, creditsMinor: number }
+
+/** A production's sealed entries posted by `asOf`, by account and kind of posting, credits less debits: what a settlement reads (Companies S2). */
+export async function productionTakings(productionId: string, asOf: number): Promise<Taking[]> {
+  const rows = await all<{ module: string, system_key: string | null, kind: string, currency: string, credits: number }>(
+    `SELECT a.module, a.system_key, p.kind, e.currency, -sum(e.amount_minor) AS credits
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE e.production_id = ? AND p.posted_at <= ? AND ${SEALED} GROUP BY a.module, a.system_key, p.kind, e.currency`, productionId, asOf)
+  return rows.map(r => ({ module: r.module, systemKey: r.system_key, postingKind: r.kind, currency: r.currency, creditsMinor: r.credits }))
 }

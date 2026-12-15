@@ -39,6 +39,7 @@ A change that touches many rows is written set-wise (Foundations U7 to U9): one 
 | (none) to open, at the desk | The first bar line added at the box office desk on an operating day, by a person with `bar.sale.sell` | The desk outlet's opening for that operating day, with the performance the desk screen is serving if it names one |
 | (none) to open, by self-service | A staff tab holder's first self-served charge at a self-service outlet that has no opening | An opening with the occasion "Self-service" |
 | open to closed | `bar.opening.manage`, or the task after `bar.openings.close-after`; no bar sale of the opening is awaiting payment; no floating tab of the opening is open or settling | Every open or parked sale of the opening is voided with the reason "not completed"; event `bar.opening.closed` |
+| open to closed, by the next show night | The first sale, tab or refusal at the outlet when its open opening is from an earlier operating day, and no floating tab there is open or settling (else refused `bar.opening.stale`, naming the tabs) | The same as a person closing it, in the same batch as the sale, tab or refusal, which then starts tonight's opening |
 
 - Closing is refused while a sale is awaiting payment, because an attempt may still succeed. The screen names the sale and the person who started it.
 - Closing is refused while a floating tab is open or settling, naming the tabs: "2 bar tabs are open: Priya 18.40, Hamlet company 42.00." Each is settled or written off first. A staff tab never blocks closing.
@@ -152,6 +153,8 @@ A refund names one part and cannot exceed it; Payments keeps the limit per part.
 - **A description of the person** is offered only when `bar.age-check.description` is on, which it is not by default: one optional field on the refusal sheet, at most 120 characters, with the guidance "Clothing, height, hair, apparent age. Do not write a name, or anything about race, religion, disability or health". The Nottingham New Theatre expects to switch it on. The description appears only on the register and in its export; it is never copied into an audit entry, an event, a notification or a report. A person with `bar.age-check.review` may erase it from a row, the audit entry for that recording who and when but not the words, and the retention sweep removes it with its row.
 - **Signing the register.** A person with `bar.age-check.review` signs the register as checked for a range of operating days. The signature records the number of refusals it covered. The console home shows a card when the register has gone unsigned for longer than `bar.age-check.review-every`.
 - The layout follows what UK licensing authorities commonly ask of a refusals log: date and time, what was refused, why, who refused, and a regular check signed by a manager. The licensing export (part 5) lists the register and the signatures.
+- **Under 18s (BAR-61, BAR-62; ruling R3-25).** The bar asks core whether a known person is under 18 on the operating day; core answers only "under 18" or "unknown", and unknown is never taken as adult or as a minor. A charge with an age-restricted line to a staff tab whose holder is under 18 is refused (`bar.tab.under-18`), at the till and from "My bar tab", and "My bar tab" never offers those drinks to that holder, whatever `bar.tabs.self-service-restricted` says. The refusal is worded kindly: it says the tab's holder is under 18 and that soft drinks and snacks can still go on the tab. It is a refused request, not an entry in the refusals register, which records customers turned away. Floating tabs and till sales stay anonymous and are not checked.
+- **A seller under 18** sees a banner in the bar panel while the basket holds an age-restricted line: each such sale needs a responsible person's approval (Licensing Act 2003, s153). It never blocks the sale, since the approval is given in person.
 
 ## Bar tabs
 
@@ -178,8 +181,9 @@ flowchart LR
   G -->|"failed or cancelled"| O
   G -->|"paid"| S["settled<br/>sales paid, income posted"]
   O -->|"written off"| W["written_off<br/>no income; stock has gone"]
+  O -->|"closed while it owes nothing"| S
   O -->|"its holder's account is merged into another with a tab"| J["joined<br/>paid with the tab it joined"]
-  N1["A staff tab runs across nights. A floating tab is settled or written off before its outlet closes."]
+  N1["A staff tab runs across nights. A floating tab is settled or written off before its outlet closes. A floating tab that owes nothing is closed instead, through settling to settled in one batch with no payment."]
   N2["A settling tab takes no charges. Settled and written_off are final. A joined tab takes no charges either."]
   N3["A tab is written off with a reason, by someone other than its opener and its holder."]
   style S stroke-width: 2px
@@ -238,7 +242,7 @@ So the link is made only for the account's owner and only by an address Identity
 
 | Step | Rule |
 | --- | --- |
-| Request | `bar.sale.refund` on a paid sale: choose lines and quantities, or an amount of goodwill against one line; choose a reason term and what happened to the goods (returned to stock, wasted, nothing to return). One batch calls `requestRefund` for the bar's part and writes one reversal row per line in requested, which reserves the quantity and amount on the line |
+| Request | `bar.sale.refund` on a paid sale: choose lines and quantities (each unit's share of what the line took, discount included), or an amount of goodwill against one line; choose a reason term and what happened to the goods (returned to stock, wasted, nothing to return). One batch calls `requestRefund` for the bar's part and writes one reversal row per line in requested, which reserves the quantity and amount on the line |
 | Approval, sending | Payments' rules: two people above the self-approve limit, back by the method that paid, cash handed back and confirmed by a person. `payments.refund.request` and `payments.refund.approve` are owner-neutral; `bar.sale.refund` gates who may start a bar refund |
 | Success | Payments calls the bar's `refunded(unit, part, refund)`. One batch moves the refund's reversals to succeeded, writes the stock movement (`sale_reversal` into the location when returned; a `sale_reversal` and a `wastage` when wasted; none otherwise) and `bar.sale.refunded`, and returns the ledger entries that reverse the income |
 | Failure or decline | The bar hears `payments.refund.failed` (and the decline through the same handler) and moves the reversals to failed, which releases the line's reserved figures. No stock or ledger effect was ever written |
@@ -328,3 +332,5 @@ Positive is a debit, negative a credit. `clearing` is cash for cash, `payments.o
 | Register rows | The retention sweep deletes them after `bar.retention.age-checks` |
 | Low stock | When a movement takes an item's total across locations below its `reorder_level`, `bar.stock-item.ran-low` is announced once, and again only after the level has risen above it |
 | Levels drift | A health check sums movements and compares with the levels; any difference is a failing check |
+
+**As built (BAR-38).** Low stock is noticed by the task `bar.watch-stock` every five minutes rather than at the movement, so a sale's batch never waits on it and the rule stays out of the selling path. The task claims a crossing by setting `bar_stock_items.ran_low_at` with a write guarded on the item still being below its level and not yet marked, so two runs announce once; it clears the mark once the total is back at or above the level (or the level is removed), and only then may the item be announced again. A dip that recovers within the five minutes is not announced. Each announcement sends `bar.stock-item-low` to every holder of `bar.stock.receive`, a message they may switch off under the topic "Bar stock running low". On the till, a product tile says **Out** in red when no size of it can be made from the outlet's stock location (less than one serving of an item in its recipe) and **Low** in amber when any size uses an item below its reorder level or is out; it stays pressable, as stock never blocks a sale. An outlet with no stock location shows neither.

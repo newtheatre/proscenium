@@ -10,6 +10,7 @@ export const membersList = defineList('membership.members', {
       label: 'Status',
       options: [
         { value: 'current', label: 'Current' },
+        { value: 'renewing', label: 'Renewing soon' },
         { value: 'in-grace', label: 'In grace' },
         { value: 'upcoming', label: 'Starts later' },
         { value: 'lapsed', label: 'Lapsed' },
@@ -17,6 +18,7 @@ export const membersList = defineList('membership.members', {
       ],
     },
     scheme: { kind: 'lookup', label: 'Scheme', lookup: { search: '/api/membership/schemes/lookup', resolve: '/api/membership/schemes/lookup' } },
+    side: { kind: 'choices', label: 'Kind of scheme', options: [{ value: 'members', label: 'Members\' scheme' }, { value: 'audience', label: 'Supporters\' scheme' }] },
   },
   sorts: {
     joined: { label: 'Joined', type: 'date', natural: 'desc' },
@@ -31,6 +33,8 @@ export const membersList = defineList('membership.members', {
   },
   views: {
     current: { label: 'Current', filters: { status: 'current,in-grace' } },
+    renewing: { label: 'Renewing soon', filters: { status: 'renewing' } },
+    grace: { label: 'In grace', filters: { status: 'in-grace' } },
     lapsed: { label: 'Lapsed', filters: { status: 'lapsed' } },
     ended: { label: 'Ended', filters: { status: 'ended' } },
     all: { label: 'Everyone' },

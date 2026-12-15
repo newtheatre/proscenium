@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { ROOT, rel } from '../lib/paths.ts'
 import type { Loaded } from '../lib/load.ts'
 import { allRoutes } from './routes.ts'
-import { abilityList, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
+import { abilityList, areaLabelKey, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
 import { impliedAbility } from '../../layers/core/kit/abilities.ts'
 
 export function walk(dir: string, extensions = ['.ts', '.vue']): string[] {
@@ -149,6 +149,7 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     const contributed = (point: string) => ((m.manifest.contributes ?? {}) as Record<string, any[]>)[point] ?? []
     for (const entry of contributed('core.navigation')) if (!entry.label) need(entryLabelKey(entry.id), 'the navigation entry\'s label')
     for (const group of contributed('core.navigation-group')) need(groupLabelKey(id, group.id), 'the navigation group\'s label')
+    for (const area of contributed('core.navigation-area')) need(areaLabelKey(area.id), 'the navigation area\'s label')
     // A module with settings and no group of its own gets one named for it, which needs a label.
     for (const action of contributed('core.quick-action')) {
       const name = String(action.id).slice(id.length + 1)
@@ -157,6 +158,15 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     }
     for (const tab of contributed('core.record-tab')) need(`${id}.record-tabs.${String(tab.id).slice(id.length + 1)}.label`, 'the record tab\'s label')
     for (const source of contributed('core.search-source')) need(`${id}.records.${String(source.record).slice(id.length + 1)}`, 'the name of the kind of record the search finds')
+    // A module may name any kind of record it declares: the audit log says it rather than the code.
+    for (const [type, { module }] of (registry.records ?? new Map()) as Map<string, { module: string }>) if (module === id) keys.delete(`${id}.records.${type.slice(id.length + 1)}`)
+    // The Figures catalogue explains every figure to a new reader, so none may go without (REP-17).
+    for (const point of ['core.measure', 'core.person-measure']) {
+      for (const figure of Object.values<{ label: string }>(m.handlers?.contributions?.[point] ?? {})) {
+        need(figure.label, 'the figure\'s name')
+        need(`${figure.label}.help`, 'what the figure counts, for the Figures catalogue')
+      }
+    }
     const hasSettings = [...(registry.settings as Map<string, any>).values()].some(s => s.module === id)
     if (hasSettings && id !== 'core' && !contributed('core.navigation-group').length && !contributed('core.navigation').some((e: any) => e.group)) need(groupLabelKey(id, id), 'the label of the console group its settings page sits in')
     const sections = new Set<string>()
@@ -221,16 +231,18 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
     for (const file of moduleFiles(m)) {
       const text = readFileSync(file, 'utf8')
       for (const [, name] of text.matchAll(/(?:can|requireAbility)\([^,]+,\s*['"]([^'"]+)['"]/g)) required.add(name!)
-      // A requirement source's guards: the kit checks them on every check and holder() call.
-      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A requirement source's guards, and a document kind's sign-off and create abilities: checked through can().
+      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility|signOffAbility|createAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A figure names the ability its reader needs; core checks it on every read.
+      if (/contributions\/core\.(?:person-)?measure\//.test(file)) for (const [, name] of text.matchAll(/\bability:\s*['"]([^'"]+)['"]/g)) required.add(name!)
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
-  // Overriding an ability's freshness is for the kit's own settings saves alone (Foundations, 17 November).
+  // Overriding an ability's freshness is the kit's alone: settings saves (17 November) and `fresh: true` routes (10 December).
   for (const m of modules) {
     for (const file of moduleFiles(m)) {
       if (FRESH_OVERRIDE_HOMES.some(home => rel(file).startsWith(home))) continue
-      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit's settings saves may do`)
+      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit may do (settings saves, and routes declared fresh: true)`)
     }
   }
   for (const route of allRoutes(modules)) {
@@ -249,9 +261,9 @@ export function checkPolicyNumbers(modules: Loaded[]): string[] {
       if (file.includes('/server/db/')) continue
       lines(file).forEach((line, i) => {
         if (line.includes('not-policy') || /^\s*(\/\/|\/?\*)/.test(line)) return
-        // Strings and HTTP statuses are not policy.
+        // Strings, HTTP statuses and numbered SQL parameters (?3) are not policy.
         const stripped = line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').replace(/status(Code)?:\s*\d{3}/g, '')
-        for (const [number] of stripped.matchAll(/(?<![\w.])\d[\d_]*(\.\d+)?(?![\w])/g)) {
+        for (const [number] of stripped.matchAll(/(?<![\w.?])\d[\d_]*(\.\d+)?(?![\w])/g)) {
           if (!['0', '1', '2'].includes(number)) problems.push(`${rel(file)}:${i + 1}: the number ${number} looks like policy; make it a setting, or mark the line // not-policy: why`)
         }
       })
@@ -261,7 +273,7 @@ export function checkPolicyNumbers(modules: Loaded[]): string[] {
 }
 
 /** The route a page file answers, with dynamic parts kept as `[name]`. */
-function pageRoute(pagesDir: string, file: string): string {
+export function pageRoute(pagesDir: string, file: string): string {
   const parts = file.slice(pagesDir.length).replace(/\.vue$/, '').split('/').filter(Boolean)
   if (parts.at(-1) === 'index') parts.pop()
   return `/${parts.join('/')}`
@@ -276,7 +288,7 @@ function pageRoute(pagesDir: string, file: string): string {
  */
 export function checkNavigation(modules: Loaded[], registry: any): string[] {
   const problems: string[] = []
-  const entries: { to: string, match?: string }[] = []
+  const entries: { to: string, match?: string, menu?: string }[] = []
   for (const m of modules) {
     for (const entry of ((m.manifest.contributes ?? {}) as Record<string, any[]>)['core.navigation'] ?? []) entries.push(entry)
   }
@@ -308,7 +320,8 @@ export function checkNavigation(modules: Loaded[], registry: any): string[] {
       const prefix = `/${(dynamic === -1 ? fixed : fixed.slice(0, dynamic)).join('/')}`
       // The core settings page answers /console/<module>/settings for every module with settings.
       if (route === '/console/[module]/settings') continue
-      if (!resolveEntry(entries, prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
+      // The server's guard looks only at the entries of the page's own shell's menu.
+      if (!resolveEntry(entries.filter(e => !e.menu || e.menu === shell), prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry in the ${shell} menu; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
     }
   }
   for (const [screen, key] of screens) if (!routes.has(screen)) problems.push(`settings.${key}: its home is the screen ${screen}, which is not a page`)
@@ -442,6 +455,26 @@ export function checkChangeCounts(modules: Loaded[]): string[] {
       // statement can be stale (Foundations part 3, "the claim stamp"). Only the kit's guard reads it.
       if (rel(file).startsWith('layers/core/kit/')) continue
       for (const line of changesInSql(source)) problems.push(`${rel(file)}:${line}: reads changes() in SQL, which a search index can leave stale; stamp the row in the conditional write and read the stamp back`)
+    }
+  }
+  return problems
+}
+
+// zod's url() takes any scheme, javascript: and data: among them, and a stored link opens on someone
+// else's screen; the same line must limit it to web addresses.
+const LIMITS_SCHEME = /startsWith\(\s*['"]https?:\/\/['"]\s*\)|\.regex\(\s*\/\^https\?:/
+
+/** Lines (1-based) that accept a URL with url() and do not limit its scheme. */
+export function anySchemeUrls(source: string): number[] {
+  return source.split('\n').flatMap((line, i) => /\.url\(\s*\)/.test(line) && !LIMITS_SCHEME.test(line) && !/^\s*(\/\/|\*)/.test(line) ? [i + 1] : [])
+}
+
+export function checkWebAddresses(modules: Loaded[]): string[] {
+  const problems: string[] = []
+  for (const m of modules) {
+    for (const file of moduleFiles(m).filter(f => f.endsWith('.ts') && !f.includes('/tests/'))) {
+      for (const line of anySchemeUrls(readFileSync(file, 'utf8')))
+        problems.push(`${rel(file)}:${line}: url() accepts javascript: and data: addresses; add .startsWith('https://') or .regex(/^https?:\\/\\//i, ...) on the same line`)
     }
   }
   return problems

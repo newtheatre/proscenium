@@ -3,7 +3,7 @@
 // posted. It names no module that provides a member price: that is a requirement reference checked
 // through the kit. This file grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { bookingSchema } from './shared/import-booking'
 
@@ -17,20 +17,25 @@ export default defineModule({
   stability: 'experimental',
   requires: ['payments', 'finance'],
   // Form builder joins this list with the checkout questions (R-17), once its module id exists.
-  uses: ['front-of-house', 'communications', 'promotions', 'maintenance'],
+  uses: ['front-of-house', 'communications', 'promotions', 'maintenance', 'reports', 'companies', 'festival'],
 
   settings: defineSettings('box-office', {
     'baskets.hold-for': setting.duration({ default: '10m', min: '2m', max: '60m', change, audience: 'public', quotable: true }),
     'baskets.pay-within': setting.duration({ default: '15m', min: '5m', max: '60m', change, audience: 'public' }),
+    // The one extension a buyer may take by button in the basket's last minute (BO-24); nought offers none.
+    'baskets.extend-by': setting.duration({ default: '5m', min: '0m', max: '30m', change, audience: 'public', quotable: true }),
     'orders.desk-seat-cap': setting.integer({ default: 30, min: 1, max: 500, change, audience: 'staff' }),
     'orders.seat-cap': setting.integer({ default: 8, min: 1, max: 50, change, audience: 'public', quotable: true }),
     // What the tickets and booking terms say (/policies/tickets): the youngest a buyer may be, whether
     // tickets may be given away, whether the box office swaps tickets and until when, and how soon a
-    // refund is paid when the theatre cancels. The terms quote them; none is checked by the system.
+    // refund is paid when the theatre cancels. The terms quote them; a buyer's own swap is held to the swap cut-off.
     'orders.buyer-minimum-age': setting.integer({ default: 18, min: 13, max: 21, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'tickets.transferable': setting.boolean({ default: true, change, audience: 'public', onChange: 'confirm' }),
     'exchanges.offered': setting.boolean({ default: false, change, audience: 'public', onChange: 'confirm' }),
     'exchanges.until-before': setting.duration({ default: '24h', min: '0m', max: '30d', change, audience: 'public', quotable: true }),
+    // Buyers swapping their own tickets from the booking link, until exchanges.until-before (BO-55; shipped off, question 6).
+    'exchanges.by-buyer': setting.boolean({ default: false, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'exchanges.fee': setting.money({ default: 0, min: 0, max: 5000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'refunds.pay-within': setting.duration({ default: '14d', min: '1d', max: '30d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
     // How long after curtain the desk may still sell, for latecomers.
     'sales.desk-until-after': setting.duration({ default: '30m', min: '0m', max: '4h', change, audience: 'staff' }),
@@ -58,6 +63,12 @@ export default defineModule({
     'cancellations.until-before': setting.duration({ default: '24h', min: '0m', max: '30d', change, audience: 'public', quotable: true }),
     // Kept from each ticket when staff refund less the fee, and on every buyer's cancellation.
     'cancellations.fee': setting.money({ default: 0, min: 0, max: 5000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // The theatre cancelling gives the booking fee back too, unless switched off.
+    'cancellations.refund-fee-on-cancelled-show': setting.boolean({ default: true, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // A booking fee (BO-15): none by default; once or per paid ticket; online, and at the desk if switched on.
+    'fees.booking-fee': setting.money({ default: 0, min: 0, max: 2000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'fees.booking-fee-per': setting.choice({ default: 'order', options: ['order', 'ticket'], change, audience: 'public', onChange: 'confirm' }),
+    'fees.booking-fee-at-desk': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     // Off, a request for complimentary tickets is issued at once, with no approver (Matt, 2026-11-17).
     'comps.needs-approval': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
     'comps.per-request': setting.integer({ default: 4, min: 1, max: 50, change, audience: 'staff' }),
@@ -71,7 +82,23 @@ export default defineModule({
     // the start, then go on general sale (show walkthrough, decision 6). Nought keeps none back.
     'wheelchair.keep-seats-before': setting.duration({ default: '24h', min: '0m', max: '7d', change, audience: 'staff' }),
     'retention.holds': setting.duration({ default: '90d', min: '0d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // The waiting list for a sold-out performance (BO-60, BO-61): how long an offer holds seats, and
+    // when automatic offers stop before curtain, after which seats that come back simply go on sale.
+    'waiting-list.enabled': setting.boolean({ default: true, change, audience: 'public' }),
+    'waiting-list.offer-for': setting.duration({ default: '2h', min: '10m', max: '48h', change, audience: 'public', quotable: true }),
+    'waiting-list.stop-before': setting.duration({ default: '2h', min: '0m', max: '7d', change, audience: 'public' }),
+    'retention.waiting-list': setting.duration({ default: '30d', min: '0d', max: '365d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // The door counter (BO-73): Out for timed performances too, how long a press can be undone from
+    // the device, and the share of capacity at which it starts to warn.
+    'door.count-out': setting.boolean({ default: false, change, audience: 'staff' }),
+    'door.undo-within': setting.duration({ default: '2m', min: '0m', max: '15m', change, audience: 'staff' }),
+    'door.full-warning': setting.integer({ default: 90, min: 50, max: 100, unit: 'box-office.units.percent-of-house', change, audience: 'staff' }),
   }),
+
+  // An offer may not outlive the sale (part 7, "Rules across settings"); equal is allowed, as the defaults are.
+  settingRules: defineSettingRules('box-office', [
+    { id: 'offer-inside-sale', check: s => (s['waiting-list.offer-for'] as number) <= (s['waiting-list.stop-before'] as number) + (s['sales.close-before'] as number) },
+  ]),
 
   records: defineRecords('box-office', {
     'order': { table: 'box_office_orders', owner: 'account_id' },
@@ -93,6 +120,8 @@ export default defineModule({
     // Seeing orders includes finding them by the buyer's name or address.
     'order.view': ability({ on: 'box-office.order', owner: 'grants', implies: ['core.account.find'] }),
     'order.sell': ability({ on: 'core.performance', implies: ['order.view'] }),
+    // Staff holds (BO-36): seats kept off sale with a label, given back or sold from at the desk.
+    'hold.manage': ability({ on: 'core.performance' }),
     'order.take-payment': ability({ on: 'box-office.order', implies: ['order.view'] }),
     'order.release': ability({ on: 'box-office.order', implies: ['order.view'] }),
     // Cancelling does not imply refunding: staff with only the first cancel with no refund.
@@ -104,6 +133,8 @@ export default defineModule({
     'order.import': ability({ risk: 'privileged' }),
     // The door finds a booking by the buyer's name as well as by its reference.
     'ticket.admit': ability({ on: 'core.performance', implies: ['core.account.find'] }),
+    // Undoing a door count after the undo window, with a reason (BO-73, HC5).
+    'headcount.correct': ability({ on: 'core.performance', implies: ['ticket.admit'] }),
     // Sales reports, by grant on a production for a visiting company's manager.
     'report.view': ability({ on: 'core.production' }),
     'report.export': ability({ on: 'core.production', implies: ['report.view'] }),
@@ -113,6 +144,8 @@ export default defineModule({
     'comp.approve': ability({ on: 'box-office.comp-request', risk: 'privileged', owner: 'refuses' }),
     // Setting up passes, their prices and what they cover (BO-64).
     'pass.manage': ability({ implies: ['core.account.find'] }),
+    // The waiting list's queue for a performance, and offering seats from it by hand.
+    'waitlist.manage': ability({ on: 'core.performance' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -158,7 +191,12 @@ export default defineModule({
       'box-office.order.exchanged': event({ version: 1, payload: z.object({ orderId: z.string(), cancellationId: z.string() }), internal: false }),
       'box-office.comp-request.requested': event({ version: 1, payload: z.object({ requestId: z.string() }), internal: true }),
       'box-office.comp-request.decided': event({ version: 1, payload: z.object({ requestId: z.string(), state: z.enum(['issued', 'declined', 'withdrawn']) }), internal: true }),
+      // Once, when the people counted inside first reach the performance's capacity (BO-73).
+      'box-office.headcount.full': event({ version: 1, payload: z.object({ performanceId: z.string(), inside: z.number().int(), capacity: z.number().int() }), internal: false }),
       'box-office.order.cancelled': event({ version: 1, payload: z.object({ orderId: z.string(), cancellationId: z.string() }), internal: false }),
+      // Movement on the waiting list. Its people have no account, so nothing outside needs to hear of it.
+      'box-office.waitlist-entry.offered': event({ version: 1, payload: z.object({ entryId: z.string() }), internal: true }),
+      'box-office.waitlist-entry.lapsed': event({ version: 1, payload: z.object({ entryId: z.string() }), internal: true }),
     },
     // The decision recorded for the bookings is carried out when the core's change goes through (R-11).
     listens: {
@@ -181,8 +219,11 @@ export default defineModule({
   },
 
   tasks: {
-    // Expires baskets whose hold has lapsed and that no purchase has cleaned up on its way past.
+    // Expires lapsed baskets no purchase cleaned up, gives back ended staff holds, then moves the waiting
+    // list on: lapsed offers, the next offers, closed performances and old places.
     'box-office.sweep-holds': task({ every: '5m' }),
+    // Puts on sale each draft whose on-sale time has come and whose set-up is complete.
+    'box-office.open-sales': task({ every: '5m' }),
     // Moves ticket money from deferred to income once its performance has taken place. The one trigger for it.
     'box-office.recognise-income': task({ dailyAt: '04:10' }),
     // Releases reservations nobody has paid for, at the time the theatre set before the start.
@@ -190,16 +231,37 @@ export default defineModule({
   },
 
   contributes: {
+    // Figures for Reports (REP-02): tickets from Box office's tables, money from its own ledger accounts.
+    // Its ready-made report for Reports (REP-04), when Reports is on.
+    'reports.key': [{ id: 'box-office.ticket-type', file: 'ticket-type' }, { id: 'box-office.channel', file: 'channel' }, { id: 'box-office.pass-type', file: 'pass-type' }],
+    'reports.report': [{
+      id: 'box-office.sales-and-attendance',
+      label: 'box-office.ready-made.sales-and-attendance',
+      description: 'box-office.ready-made.sales-and-attendance.description',
+      area: 'box-office',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['box-office.tickets-sold', 'box-office.tickets-reserved', 'box-office.tickets-comp', 'box-office.admitted', 'box-office.capacity', 'box-office.capacity-filled', 'box-office.face-value', 'box-office.gross', 'box-office.net'],
+      chart: 'bar',
+      ability: 'box-office.report.view',
+      order: 10,
+    }],
+    // Setting up Box office (part 5): the ticket types it sells, and prices for them, which selling needs.
+    'core.setup-step': [{ id: 'box-office.ticket-types', file: 'ticket-types' }, { id: 'box-office.prices', file: 'prices' }],
+    'core.measure': ['tickets-sold', 'tickets-reserved', 'tickets-comp', 'tickets-issued', 'face-value', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
     'maintenance.open-address': [
       { id: 'box-office.order-page', prefix: '/book/order/' },
       { id: 'box-office.order-link', prefix: '/api/box-office/orders/link' },
+      { id: 'box-office.waiting-list-page', prefix: '/book/waiting-list/' },
+      { id: 'box-office.waiting-list', prefix: '/api/box-office/waiting-list/' },
       { id: 'box-office.confirm-page', prefix: '/book/confirm/' },
       { id: 'box-office.confirm', prefix: '/api/box-office/reservations/confirm' },
     ],
     // Tickets, as a kind of item a promotion can apply to or require.
-    'promotions.target': [{ id: 'box-office.ticket', file: 'ticket' }],
+    'promotions.target': [{ id: 'box-office.ticket', file: 'ticket' }, { id: 'box-office.pass', file: 'pass' }],
     // The box office's lines of the privacy notice's "what we hold" table (/policies/privacy).
     // The terms a buyer agrees to by booking. Their text is content/policies/tickets/*.md.
     'core.policy': [
@@ -208,6 +270,7 @@ export default defineModule({
     'core.privacy-record': [
       { id: 'box-office.orders', holds: 'Your bookings: what you booked, what you paid, exchanges and cancellations, and when a ticket was scanned', why: 'To supply what you bought, and because the law requires records of sales', basis: 'To carry out our contract with you, and a legal duty (tax and accounting law)', keptFor: 'For as long as tax and accounting law requires', order: 100 },
       { id: 'box-office.holds', holds: 'Tickets held in a basket and never bought', why: 'To keep seats from being sold twice, and to spot misuse', basis: 'Our legitimate interests in selling tickets fairly', keptFor: 'box-office.retention.holds', order: 110 },
+      { id: 'box-office.waiting-list', holds: 'Your email address and how many seats you want, when you join the waiting list for a sold-out performance', why: 'To offer you seats that come back', basis: 'Your request to join the waiting list', keptFor: 'box-office.retention.waiting-list', order: 120 },
     ],
     // The ticket types whose rules Box office itself fixes. Companion tickets are for people on the
     // access scheme, up to the companions it allows them (core.access-scheme:companions); complimentary
@@ -229,6 +292,47 @@ export default defineModule({
     ],
     // Box office owns its part of a payment: it makes the sale real when the money arrives.
     'payments.settlement': [{ id: 'box-office' }],
+    // Practice mode (BO-77): the door on a house mostly sold, a sale at the desk, and the sample set behind them.
+    'core.practice-scenario': [
+      {
+        id: 'box-office.door-scan',
+        version: 2,
+        label: 'box-office.practice.door-scan',
+        summary: 'box-office.practice.door-scan-summary',
+        minutes: 10,
+        needs: ['box-office'],
+        samples: ['core.tonight', 'box-office.sold-house'],
+        start: '/live/door/{tonight}',
+        routes: ['/live/door'],
+        abilities: ['box-office.ticket.admit', 'box-office.order.view', 'box-office.order.release'],
+        tasks: [
+          { id: 'admit-five', label: 'box-office.practice.admit-five' },
+          { id: 'by-name', label: 'box-office.practice.by-name' },
+          { id: 'refuse-tomorrow', label: 'box-office.practice.refuse-tomorrow' },
+          { id: 'release-unpaid', label: 'box-office.practice.release-unpaid' },
+        ],
+      },
+      {
+        id: 'box-office.desk-sale',
+        version: 2,
+        label: 'box-office.practice.desk-sale',
+        summary: 'box-office.practice.desk-sale-summary',
+        minutes: 10,
+        needs: ['box-office', 'payments'],
+        samples: ['core.tonight', 'payments.float', 'box-office.sold-house'],
+        start: '/live/till',
+        routes: ['/live/till'],
+        // membership.card.check lets the till check a practice member's card; it means nothing while Membership is off.
+        abilities: ['box-office.order.sell', 'box-office.order.take-payment', 'payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'membership.card.check'],
+        tasks: [
+          { id: 'card-two', label: 'box-office.practice.card-two' },
+          { id: 'reserve', label: 'box-office.practice.reserve' },
+          { id: 'member-ticket', label: 'box-office.practice.member-ticket', when: 'memberTicket' },
+        ],
+      },
+    ],
+    'core.practice-sample': [{ id: 'box-office.sold-house', file: 'sold-house' }, { id: 'box-office.door-counts', file: 'door-counts' }],
+    'core.practice-check': [{ id: 'box-office.door-scan', file: 'door-scan' }, { id: 'box-office.desk-sale', file: 'desk-sale' }],
     // Box office's part of the night report, when Front of house is on.
     'front-of-house.report-section': [{ id: 'box-office.attendance', file: 'attendance' }],
     // Who is coming to a performance needing help, for the duty manager's Needs tonight panel.
@@ -246,7 +350,13 @@ export default defineModule({
       onForExisting: 'box-office.on-the-night-switched-on',
     }],
     // Front of house's headline numbers for a performance, on the Tonight hub and the front of house board.
-    'core.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
+    'core.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.inside', file: 'inside' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
+    // So a steward on shift for one of a booking's performances may open it (0009).
+    'front-of-house.worked-at': [{ id: 'box-office.order', file: 'order' }],
+    // BO-74: the door's figures for Festival's control and attendance, and the planners Box office tells itself.
+    'festival.headcount': [{ id: 'box-office.door', file: 'door' }],
+    'festival.told-elsewhere': [{ id: 'box-office.ticket-holders', file: 'ticket-holders' }],
+    'festival.sheet-section': [{ id: 'box-office.door', file: 'door' }],
     'front-of-house.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
     // Tonight's ticket sales and the next performances' seats, on the console home's grid.
     'core.home-figure': [{ id: 'box-office.sales', file: 'sales' }, { id: 'box-office.seats', file: 'seats' }],
@@ -254,16 +364,27 @@ export default defineModule({
     'core.quick-action': [{ id: 'box-office.door', to: '/live/door', icon: 'i-lucide-scan-line', ability: 'box-office.ticket.admit', keywords: 'box-office.quick-actions.door.keywords', order: 20 }],
     // Its panel in the till: a reservation to take payment for, or tickets to sell at the desk.
     'payments.desk-basket': [{ id: 'box-office' }],
+    // BO-75: a company's named guests get complimentary tickets.
+    'companies.guest-issuer': [{ id: 'box-office', file: 'box-office' }],
+    // Companies part 13: a company's asks are complimentary ticket requests like any other.
+    'companies.comp-issuer': [{ id: 'box-office', file: 'box-office' }],
     // A performance with bookings is not cancelled, rescheduled or moved until someone decides what happens to them.
     'core.change-guard': [{ id: 'box-office' }],
+    // N7: who booked, for a notice from Communications about a performance or a production.
+    'communications.audience-source': [
+      { id: 'box-office.ticket-holders-of-performance', file: 'ticket-holders-of-performance' },
+      { id: 'box-office.ticket-holders-of-production', file: 'ticket-holders-of-production' },
+      { id: 'box-office.waiting-list-of-performance', file: 'waiting-list-of-performance' },
+    ],
     'core.change-impact': [{ id: 'box-office' }],
     // The booking button on the public pages: on sale, a few left, sold out, not yet, or closed.
     'core.booking-action': [{ id: 'box-office' }],
+    'core.navigation-area': [{ id: 'box-office.orders', group: 'box-office', icon: 'i-lucide-receipt', order: 20 }],
     'core.navigation': [
       { id: 'box-office.sell', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/sell', icon: 'i-lucide-ticket', ability: 'box-office.order.view', order: 10 },
-      { id: 'box-office.orders', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/orders', icon: 'i-lucide-receipt', ability: 'box-office.order.view', order: 20 },
-      { id: 'box-office.performances', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/performances', icon: 'i-lucide-calendar', ability: 'box-office.performance.manage', order: 30 },
-      { id: 'box-office.reports', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/reports/sales', icon: 'i-lucide-chart-column', ability: 'box-office.report.view', order: 38 },
+      { id: 'box-office.orders', menu: 'console', area: 'box-office.orders', group: 'box-office', section: 'everyday', to: '/console/box-office/orders', icon: 'i-lucide-receipt', ability: 'box-office.order.view', order: 20 },
+      { id: 'box-office.performances', menu: 'console', unlistedFor: 'core.productions', group: 'box-office', section: 'everyday', to: '/console/box-office/performances', icon: 'i-lucide-calendar', ability: 'box-office.performance.manage', order: 30 },
+      { id: 'box-office.reports', menu: 'console', unlisted: true, area: 'box-office.orders', group: 'box-office', section: 'everyday', to: '/console/box-office/reports/sales', icon: 'i-lucide-chart-column', ability: 'box-office.report.view', order: 38 },
       { id: 'box-office.passes', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/passes', icon: 'i-lucide-id-card', ability: 'box-office.pass.manage', order: 37 },
       { id: 'box-office.comps', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/comps', icon: 'i-lucide-gift', ability: 'box-office.comp.request', order: 35, count: 'box-office.comps-waiting' },
       // The door in live mode: the camera reads tickets one after another (Matt's option B, 2026-11-17).
@@ -293,10 +414,13 @@ export default defineModule({
     'core.record-resolver': [{ id: 'box-office.comp-request', file: 'comp-request' }, { id: 'box-office.order', file: 'order' }],
     // Orders found by reference or buyer in the command palette.
     'core.search-source': [{ id: 'box-office.orders', record: 'box-office.order', ability: 'box-office.order.view', route: '/api/box-office/search', shells: ['console'] }],
-    // The Tickets tab and fact on a production's page (show walkthrough, decision 1).
+    // The Tickets section of a production's Dates tab, and its fact (show walkthrough, decision 1; UI-46).
     'core.record-tab': [
-      { id: 'box-office.production', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTickets', order: 10 },
+      { id: 'box-office.production', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTickets', order: 10, within: 'dates' },
       { id: 'box-office.account', record: 'core.account', ability: 'box-office.order.view', component: 'BoxOfficeAccountTab', order: 20 },
+      // UI-48: the night's sales and its door, as tabs on the performance's own page.
+      { id: 'box-office.performance', record: 'core.performance', ability: 'box-office.performance.manage', onRecord: true, component: 'BoxOfficePerformanceTickets', order: 10 },
+      { id: 'box-office.door', record: 'core.performance', ability: 'box-office.ticket.admit', onRecord: true, component: 'BoxOfficePerformanceDoor', order: 15 },
     ],
     'core.record-fact': [{ id: 'box-office.production-tickets', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTicketsFact', order: 10 }],
     // Comps requests waiting for a decision, on the console home of whoever may decide them.
@@ -323,6 +447,15 @@ export default defineModule({
         { slug: 'membership-shown', label: 'Membership shown in person' },
         { slug: 'proof-shown', label: 'Proof shown in person' },
         { slug: 'manager-decision', label: 'Manager\'s decision' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'box-office.headcount-correction',
+      label: 'Reasons for correcting a door count',
+      terms: [
+        { slug: 'counted-twice', label: 'Counted twice' },
+        { slug: 'wrong-button', label: 'Pressed the wrong button' },
+        { slug: 'wrong-performance', label: 'Counted on the wrong performance' },
         { slug: 'other', label: 'Other' },
       ],
     }, {
@@ -441,18 +574,75 @@ export default defineModule({
         },
       },
     }, {
+      // Companies part 13 (CO-49): the contact who asked for a company, once an approver decides.
+      id: 'box-office.company-comps-issued',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets approved: {{ show }}',
+          body: 'The box office at {{ theatre }} has approved the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nThe tickets have been emailed to {{ forName }}.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
+      id: 'box-office.company-comps-declined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets not given: {{ show }}',
+          body: 'The box office at {{ theatre }} has declined the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nNo tickets have been sent. If you would like to know why, get in touch with the box office.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
+      // To the address on a waiting-list place (BO-60, BO-61), through notifyAddress: a place has no account.
+      id: 'box-office.waiting-list-joined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      variables: { show: 'text' as const, when: 'text' as const, seats: 'text' as const, offerFor: 'text' as const, leave: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You are on the waiting list: {{ show }}, {{ when }}',
+          body: 'You are on the waiting list for **{{ show }}**, {{ when }}, for {{ seats }}.\n\nIf seats come back, we offer them to the people waiting in the order they joined. When it is your turn we email you, and the seats are held for you for {{ offerFor }}.\n\nThere is nothing to pay unless you take the seats.\n\n[Leave the waiting list]({{ leave }})',
+        },
+      },
+    }, {
+      id: 'box-office.waiting-list-offer',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      // The link holds the seats for whoever has it, so it is sealed.
+      variables: { show: 'text' as const, when: 'text' as const, seats: 'text' as const, until: 'text' as const, link: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Seats for you: {{ show }}, {{ when }}',
+          body: 'Good news: seats have come back for **{{ show }}**, {{ when }}.\n\nWe are holding {{ seats }} for you until **{{ until }}**.\n\n[Book the seats]({{ link }})\n\nIf you do not book them by then, they go to the next person waiting. If you no longer want them, you need do nothing.',
+        },
+      },
+    }, {
       id: 'box-office.order-confirmed',
       category: 'transactional' as const,
       side: 'audience' as const,
       channels: ['email' as const],
       lane: 'prompt' as const,
-      // The link shows the tickets, whose codes let their holder in, and changes the booking, so it is sealed.
-      // The email never carries a door code itself: a QR on the page is what the door scans.
-      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, link: 'sealed' as const },
+      // The link shows the tickets and changes the booking, so it is sealed. `booking` is the reference as a
+      // QR code, admitting everyone on it in one scan as a typed reference does; drawn for two or more tickets.
+      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, booking: 'text' as const, link: 'sealed' as const },
       wording: {
         'en-GB': {
           subject: 'Your tickets: {{ show }}, {{ when }}',
-          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket\'s code is below, to be scanned at the door. They are on that page too: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.',
+          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ qr booking }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket also has a code of its own, to be scanned at the door. The codes are on that page: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.',
         },
       },
     }, {
@@ -462,11 +652,11 @@ export default defineModule({
       channels: ['email' as const],
       lane: 'prompt' as const,
       // The confirmation for a buyer who has never signed in: the same, with core's link that opens their account.
-      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, link: 'sealed' as const, account: 'sealed' as const },
+      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, booking: 'text' as const, link: 'sealed' as const, account: 'sealed' as const },
       wording: {
         'en-GB': {
           subject: 'Your tickets: {{ show }}, {{ when }}',
-          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket\'s code is below, to be scanned at the door. They are on that page too: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.\n\nWant to see all your bookings in one place? [Open your account]({{ account }}). There is no password: the link signs you in, once, and works until you first sign in.',
+          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ qr booking }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket also has a code of its own, to be scanned at the door. The codes are on that page: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.\n\nWant to see all your bookings in one place? [Open your account]({{ account }}). There is no password: the link signs you in, once, and works until you first sign in.',
         },
       },
     }, {

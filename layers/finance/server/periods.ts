@@ -80,6 +80,15 @@ export async function missingPeriods(date: string): Promise<{ id: string, label:
   return out
 }
 
+/** Whether `from` to `to` is whole periods, as the periods stand or as the settings will make them once a posting adds them. */
+export async function isWholePeriods(from: string, to: string): Promise<boolean> {
+  const months = await lengthInMonths()
+  const starts = await useSetting('finance.year.starts') as string
+  if (periodContaining(from, months, starts).startsOn === from && periodContaining(to, months, starts).endsOn === to) return true
+  const bounds = await first<{ n: number }>('SELECT (SELECT count(*) FROM finance_periods WHERE starts_on = ?) + (SELECT count(*) FROM finance_periods WHERE ends_on = ?) AS n', from, to)
+  return bounds?.n === 2
+}
+
 /** Adds the missing periods to the unit, ignoring any another unit has added meanwhile. */
 export function addPeriods(unit: UnitView, periods: { id: string, label: string, startsOn: string, endsOn: string }[]): void {
   if (!periods.length) return
@@ -103,6 +112,15 @@ export function closedSql(alias: string): string {
  */
 export const PERIOD_FOR_DATE = `(SELECT p.id FROM finance_periods p WHERE p.ends_on >= ? AND NOT ${closedSql('p')} ORDER BY p.starts_on LIMIT 1)`
 
+/**
+ * SQL true when a fact dated `dateSql` and recorded at `atSql` was filed in one of the whole periods
+ * from `?` to `?`: the period PERIOD_FOR_DATE chose then, with the closes of that moment (ruling R1).
+ */
+export function filedWithinSql(dateSql: string, atSql: string): string {
+  const closedThen = `coalesce((SELECT c.action FROM finance_period_closes c WHERE c.period_id = fp.id AND c.at <= ${atSql} ORDER BY c.at DESC, c.id DESC LIMIT 1), 'reopen') = 'close'`
+  return `(SELECT fp.starts_on FROM finance_periods fp WHERE fp.ends_on >= ${dateSql} AND NOT ${closedThen} ORDER BY fp.starts_on LIMIT 1) BETWEEN ? AND ?`
+}
+
 export interface PeriodState { id: string, label: string, startsOn: string, endsOn: string, closed: boolean }
 
 export async function listPeriods(): Promise<PeriodState[]> {
@@ -120,4 +138,20 @@ export async function isPeriodOpen(date: string | number): Promise<boolean> {
   const day = typeof date === 'number' ? await localDate(date) : date
   const r = await first<{ closed: number }>(`SELECT ${closedSql('p')} AS closed FROM finance_periods p WHERE p.starts_on <= ? AND p.ends_on >= ?`, day, day)
   return !r || r.closed !== 1
+}
+
+/** The finance year, from finance.year.starts, that holds a London date: a department budget's year (Budgets, BC-06). */
+export async function financeYearOf(date: string): Promise<{ startsOn: string, endsOn: string }> {
+  return periodContaining(date, YEAR, await useSetting('finance.year.starts') as string)
+}
+
+/** Whether every day from `from` to `to` lies in a period that is closed now. */
+export async function rangeClosed(from: string, to: string): Promise<boolean> {
+  const rows = await all<PeriodRow & { closed: number }>(`SELECT p.*, ${closedSql('p')} AS closed FROM finance_periods p WHERE p.ends_on >= ? AND p.starts_on <= ? ORDER BY p.starts_on`, from, to)
+  let cursor = from
+  for (const r of rows) {
+    if (r.starts_on > cursor || r.closed !== 1) return false
+    cursor = addDays(r.ends_on, 1)
+  }
+  return cursor > to
 }

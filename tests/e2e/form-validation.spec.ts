@@ -62,3 +62,48 @@ test('the server says the same thing in the same words', async ({ request }) => 
   expect(response.status()).toBe(422)
   expect((await response.json()).fields.externalBookingUrl).toBe('Enter a web address, such as https://example.org.')
 })
+
+// Foundations review 4.2: an error left until the field lost focus went on the first press of Save,
+// moving the button from under the pointer, so that press did nothing.
+test('a field\'s error goes as it is put right, so the first press of Save counts', async ({ page }) => {
+  await visit(page, `/console/programme/productions/${productionId}?tab=details`)
+  const title = page.getByRole('textbox', { name: /^Title/ })
+  await title.fill('')
+  await page.getByRole('button', { name: 'Save production' }).click()
+  await expect(page.getByText('This is needed.')).toBeVisible()
+  await title.fill('The Checked Play')
+  await expect(title).toBeFocused()
+  await expect(page.getByText('This is needed.')).toBeHidden()
+  await page.getByRole('button', { name: 'Save production' }).click()
+  await expect(page.getByText('Production saved', { exact: true })).toBeVisible()
+})
+
+test('a form built from fields clears a field\'s error as it is put right', async ({ page }) => {
+  await visit(page, '/console/programme/productions')
+  await page.getByRole('button', { name: 'New production' }).click()
+  const panel = page.getByRole('dialog', { name: 'New production' })
+  await panel.getByRole('button', { name: 'Create production' }).click()
+  await expect(panel.getByText('This is needed.')).toBeVisible()
+  const title = panel.getByRole('textbox', { name: /^Title/ })
+  await title.fill(`The Mended Play ${Date.now().toString(36)}`)
+  await expect(title).toBeFocused()
+  await expect(panel.getByText('This is needed.')).toBeHidden()
+})
+
+test('a form being saved locks its fields until the answer comes (interface review 3.4)', async ({ page }) => {
+  await visit(page, `/console/programme/productions/${productionId}?tab=details`)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(url => url.pathname === `/api/core/productions/${productionId}`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    await held
+    await route.continue()
+  })
+  const title = page.getByRole('textbox', { name: /^Title/ })
+  await title.fill('The Locked Play')
+  await page.getByRole('button', { name: 'Save production' }).click()
+  await expect(title).toBeDisabled()
+  release()
+  await expect(page.getByText('Production saved', { exact: true })).toBeVisible()
+  await expect(title).toBeEnabled()
+})

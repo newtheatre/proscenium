@@ -1,5 +1,5 @@
 // The members list and ending (tab 5, "Members" and "A membership"; tab 4, "Ending"): one row per
-// membership with its status worked out from today, filtered by status and scheme, searched by
+// membership with its status worked out from today, filtered by status, scheme and kind of scheme, searched by
 // member number; staff end one with a note; a holder ends their own only where the scheme allows.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { person } from '../../../../tests/integration/helpers'
@@ -35,6 +35,25 @@ describe('the members list', () => {
     const byNumber = await members(`q=${encodeURIComponent(current.rows[0]!.number!)}&view=all`)
     expect(byNumber.rows.map(r => r.id)).toContain(joined.membershipId)
     expect((await req('GET', '/api/membership/members', undefined, person([]))).status).toBe(403)
+  })
+
+  it('has views for renewing soon and in grace, and filters by the kind of scheme', async () => {
+    const id = await open({ renewalOpensDays: 30, graceDays: 30 })
+    const add = async (name: string, startsOn: string, endsOn: string) => (await req('POST', `/api/membership/schemes/${id}/members`, { address: `${name.toLowerCase().replace(' ', '.')}@example.org`, name, startsOn, endsOn })).body.membershipId as string
+    const soon = await add('Soon Ending', '2026-01-01', '2026-12-01')
+    const later = await add('Later Ending', '2026-01-01', '2027-06-30')
+    const grace = await add('Just Ended', '2025-11-01', '2026-11-10')
+    const renewing = await members(`scheme=${id}&view=renewing`)
+    expect(renewing.rows.map(r => r.id)).toEqual([soon])
+    expect(renewing.rows[0]).toMatchObject({ status: 'current' })
+    expect((await members(`scheme=${id}&view=grace`)).rows.map(r => r.id)).toEqual([grace])
+    expect((await members(`scheme=${id}`)).rows.map(r => r.id).sort()).toEqual([soon, later, grace].sort())
+
+    const supporters = await open({ side: 'audience' })
+    const friend = (await req('POST', `/api/membership/schemes/${supporters}/members`, { address: 'friend@example.org', name: 'A Friend' })).body.membershipId as string
+    const audience = await members('view=all&side=audience')
+    expect(audience.rows.map(r => r.id)).toContain(friend)
+    expect(audience.rows.map(r => r.id)).not.toContain(soon)
   })
 })
 

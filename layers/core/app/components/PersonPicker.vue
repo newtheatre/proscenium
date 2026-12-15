@@ -1,12 +1,13 @@
 <!-- The person picker (identity spec part 6, rule 3; `searchAccounts`): a person is chosen, never
-     typed. It searches by name or full address as the user types, two characters or more, and shows
+     typed. It searches by name or full address as the user types, three characters or more, and shows
      only a name and enough to tell two people apart, never contact details. Unclaimed accounts are
      found too. The value is the chosen account's id. Needs core.account.search, unless `endpoint`
      names a module's own search for one narrow screen, under its own ability. -->
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 
-export interface PickedPerson { id: string, label: string, name: string | null, since: number, claimed: boolean, disabled: boolean }
+/** `note` is a module search's word on the person for its screen. A search that shows names only leaves out `since`. */
+export interface PickedPerson { id: string, label: string, name: string | null, since?: number, claimed?: boolean, disabled?: boolean, note?: string }
 
 const props = defineProps<{
   placeholder?: string
@@ -28,8 +29,9 @@ const failed = ref<false | 'error' | 'refused'>(false)
 
 const { monthYear: year } = useDates()
 const describe = (p: PickedPerson) => [
-  p.claimed ? t('core.picker.since', { date: year(p.since) }) : t('core.picker.unclaimed'),
+  p.since === undefined ? null : p.claimed ? t('core.picker.since', { date: year(p.since) }) : t('core.picker.unclaimed'),
   p.disabled ? t('core.picker.disabled') : null,
+  p.note ?? null,
 ].filter(Boolean).join(', ')
 
 const items = computed(() => {

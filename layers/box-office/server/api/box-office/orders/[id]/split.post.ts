@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { splitReservation } from '../../../../desk'
+import { splitReservation } from '../../../../desk-reservation'
 
 export default defineRoute({
   ability: 'box-office.order.take-payment',

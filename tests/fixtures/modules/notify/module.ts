@@ -44,6 +44,16 @@ export default defineModule({
       variables: { shift: 'text' },
       wording: { 'en-GB': { subject: 'Your shift: {{ shift }}', body: 'You are on the rota for {{ shift }}.' } },
     }, {
+      // An optional message that may wait for a person's digest (C-33).
+      id: 'notify.news-item',
+      category: 'optional',
+      side: 'members',
+      channels: ['email', 'inbox'],
+      topic: 'notify.news',
+      digest: true,
+      variables: { headline: 'text' },
+      wording: { 'en-GB': { subject: 'News: {{ headline }}', body: '{{ headline }} is announced.' } },
+    }, {
       // A link that signs someone in: sealed at rest, sent by email only.
       id: 'notify.invite',
       category: 'transactional',
@@ -52,6 +62,8 @@ export default defineModule({
       variables: { link: 'sealed' },
       wording: { 'en-GB': { subject: 'You are invited', body: 'Join the team.\n\n[Accept the invitation]({{ link }})' } },
     }],
-    'core.notification-topic': [{ id: 'notify.rota', side: 'members' }],
+    'core.notification-topic': [{ id: 'notify.rota', side: 'members' }, { id: 'notify.news', side: 'members' }],
+    // Not a real handler: it notes who each erasure was, for the erasure scan run after every file.
+    'core.erasure-handler': [{ id: 'notify.watch', file: 'watch' }],
   },
 })

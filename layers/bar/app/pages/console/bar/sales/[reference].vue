@@ -4,7 +4,9 @@
      reason and what happened to the goods. The button names the amount. Payments decides whether a
      second person must approve it. -->
 <script setup lang="ts">
-type State = 'open' | 'awaiting_payment' | 'paid' | 'void'
+import { quantityRefundMinor } from '../../../../../shared/refund-share'
+
+type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
 interface Reversal { id: string, state: 'requested' | 'succeeded' | 'failed', quantity: number, amountMinor: number, reason: string, stockOutcome: string, at: number }
 interface Line { id: string, label: string, quantity: number, unitMinor: number, amountMinor: number, reversedQuantity: number, reversedMinor: number, packaged: boolean, reversals: Reversal[] }
 interface AgeCheck { outcome: 'not_needed' | 'id_checked' | 'self_attested' | 'refused', reason: string | null, product: string | null, scope: 'restricted' | 'all' | null, idType: string | null, at: number }
@@ -17,14 +19,30 @@ const { money } = await useMoney()
 const { dateTime, day } = useDates()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { confirm } = useConfirm()
 const reference = computed(() => String(route.params.reference))
-const { data, status, error, refresh } = await useAPI<{ sale: Sale, ageChecks: AgeCheck[], canRefund: boolean }>(() => `/api/bar/sales/${reference.value}`, { key: `bar:sale:${reference.value}` })
+const { data, status, error, refresh } = await useAPI<{ sale: Sale, ageChecks: AgeCheck[], canRefund: boolean, canTakeOff?: boolean }>(() => `/api/bar/sales/${reference.value}`, { key: `bar:sale:${reference.value}` })
 const { data: reasons } = await useAPI<{ terms: { id: string, label: string }[] }>('/api/core/vocabularies/bar.refund-reason/terms', { key: 'bar:refund-reasons', default: () => ({ terms: [] }) })
 
 const trail = computed(() => [{ label: t('bar.navigation.sales.label'), to: '/console/bar/sales' }])
 const stateTone = (s: State) => s === 'paid' ? 'success' as const : s === 'void' ? 'neutral' as const : 'warning' as const
 const left = (l: Line) => l.amountMinor - l.reversedMinor
 const refundable = computed(() => data.value?.sale.state === 'paid' && data.value.sale.lines.some(l => left(l) > 0))
+
+// A sale on a tab that should not be there comes off it: void, with what it took back in stock (BAR-25).
+async function takeOff() {
+  const sale = data.value!.sale
+  const ok = await confirm({ verb: t('bar.screens.sale.take-off.verb'), thing: t('bar.screens.sale.take-off.thing', { reference: sale.reference }), consequence: t('bar.screens.sale.take-off.consequence', { amount: money(sale.totalMinor) }), button: t('bar.screens.sale.take-off.button') })
+  if (!ok) return
+  try {
+    await $api(`/api/bar/sales/${sale.reference}/take-off` as string, { method: 'POST', body: {} })
+    toast.add({ title: t('bar.screens.sale.take-off.done', { amount: money(sale.totalMinor) }), color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, color: 'error' })
+  }
+}
 
 // The refund panel: per line a quantity, or with "goodwill" an amount; then the reason and the goods.
 const form = ref<{ lines: Record<string, { quantity: number, goodwill: boolean, goodwillMinor: number | null }>, reasonTermId: string | undefined, stockOutcome: 'returned' | 'wasted' | 'none' } | null>(null)
@@ -42,7 +60,7 @@ function startRefund() {
 const amountOf = (l: Line) => {
   const f = form.value?.lines[l.id]
   if (!f) return 0
-  return f.goodwill ? (f.goodwillMinor ?? 0) : f.quantity * l.unitMinor
+  return f.goodwill ? (f.goodwillMinor ?? 0) : f.quantity ? quantityRefundMinor(l, f.quantity) : 0
 }
 const total = computed(() => (data.value?.sale.lines ?? []).reduce((s, l) => s + amountOf(l), 0))
 const reasonItems = computed(() => (reasons.value?.terms ?? []).map(r => ({ value: r.id, label: r.label })))
@@ -110,6 +128,14 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
         :label="t('bar.screens.sale.refund')"
         @click="startRefund()"
       />
+      <UButton
+        v-if="data?.canTakeOff"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-list-x"
+        :label="t('bar.screens.sale.take-off.button')"
+        @click="takeOff()"
+      />
     </template>
     <DataBoundary
       :data="data"
@@ -131,7 +157,6 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
         />
         <PageSection :title="t('bar.screens.sale.lines')">
           <RecordList
-            flush
             :label="t('bar.screens.sale.lines')"
           >
             <RecordListItem
@@ -149,7 +174,6 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
           :title="t('bar.screens.sale.age-checks')"
         >
           <RecordList
-            flush
             :label="t('bar.screens.sale.age-checks')"
           >
             <RecordListItem

@@ -3,7 +3,7 @@
 // one found in the till's own box. Reads only.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
-import { deskAccessApplication } from '../../../../desk'
+import { deskAccessApplication } from '../../../../desk-holder'
 
 export default defineRoute({
   // Selling is asked of the performance named, inside.

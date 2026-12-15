@@ -140,7 +140,8 @@ describe('a venue\'s public page', () => {
     await ok('POST', `/api/core/venues/${gone.venueId}/archive`, {})
     const { status, body } = await visit('/api/public-site/venues')
     expect(status, JSON.stringify(body)).toBe(200)
-    const listed = body.venues.find((v: { id: string }) => v.id === at.venueId)
+    const { marks, ...listed } = body.venues.find((v: { id: string }) => v.id === at.venueId)
+    expect(marks).toEqual([])
     expect(listed).toMatchObject({ address: { lines: ['2 Quay Street'], locality: 'Nottingham', postcode: 'NG2 2BB' }, access: [{ label: 'Step-free access' }] })
     expect(body.venues.map((v: { id: string }) => v.id)).not.toContain(gone.venueId)
 

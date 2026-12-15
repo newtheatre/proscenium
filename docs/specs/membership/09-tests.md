@@ -40,6 +40,7 @@ Real units of work against local D1. Each case states what must be in the databa
 | `activation-twice` | `markPaid` and `markVerified` raced as two batches activate once; the second finds that the guard did not pass and refuses cleanly |  |
 | `one-open-application` | A second application for the same scheme returns the first (J3) |  |
 | `join-refused-when-current` | Outside the renewal window the refusal carries the date renewal opens |  |
+| `join-race-one-membership` | Two joins sent at once leave one active membership; the other is refused with `membership.join.already-held` on the insert |  |
 | `payment-not-offered-before-checks` | A charge cannot be paid while verification or approval is unmet (A2) |  |
 | `application-expires-only-on-applicant` | The sweep expires an application waiting on the applicant and leaves one waiting on staff (J5) |  |
 | `member-number-unique-under-race` | Twenty first activations at once give twenty distinct numbers (I7) | Yes |
@@ -159,6 +160,7 @@ The four marked never-regress guard invariants I9 and I10.
 | Integration | `entry-ended-matches-nothing`, typed or presented | V10, MEM-57 |
 | Integration | `entry-added-by-hand-verifies` | V19 |
 | Integration | `list-check-one-entry`: checking a reference answers yes or no, until when and in whose name, records a read, and returns no list | V19, I9 |
+| Integration | `list-find-by-name`: a name search matches every word, is refused to a checker, records a read without the name, and removes an entry by id, keeping a used one ended and nameless | V19, MEM-57 |
 | Integration | `list-reimport-keeps-ids`: entries whose reference is unchanged keep their ids, and names are replaced | V11, V18 |
 | Integration | `holder-end-forbidden-by-scheme`: the route refuses, not only the button | `holder_may_end` |
 | Integration | `presented-entry-met`: a reference on the list answers met with evidence, until and a summary | V8, V10 |
@@ -176,6 +178,7 @@ The four marked never-regress guard invariants I9 and I10.
 | End to end | `member-ticket-by-student-id`: a buyer with no membership account buys a member ticket with a student ID, and a second for a friend with the friend's | MEM-58, V14, with Box office |
 | End to end | `reference-buyer-later-joins`: the same person joins, is verified at once, and the members' area appears | V9, MEM-06 |
 | Integration | `reference-answer-names-holder-account`: a reference whose membership belongs to an account answers met with holderAccountId, the surviving account after a merge; an unclaimed entry answers with evidence alone; nothing the buyer is sent contains the id | V11, X2 |
+| Integration | `setup-steps-done`: the first-scheme step is done only once a scheme is open (a draft does not count); the verification step is to do until a scheme is open, then done when every open scheme's verifier is set up (staff or none at once; a list only while its list exists; a domain check only with a domain), ruling 19 | MEM-45 |
 | End to end | `card-scan-at-door`: a steward scans a membership card on the door page and sees the summary; nobody is admitted by it | MEM-51, with Box office |
 
 The kit's rate limit on typed values, the limit of tickets per holder, the field itself and the door's handling of a failed check are tested by Foundations and Box office.

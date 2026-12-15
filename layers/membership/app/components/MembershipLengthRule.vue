@@ -18,6 +18,7 @@ watch(month, (m) => {
 <template>
   <div class="space-y-4">
     <UFormField
+      name="lengthRule"
       :label="t('membership.screens.scheme.length-rule')"
       required
     >
@@ -28,6 +29,7 @@ watch(month, (m) => {
     </UFormField>
     <UFormField
       v-if="rule === 'fixed'"
+      name="fixedEndDay"
       :label="t('membership.screens.scheme.fixed-end')"
       :help="t('membership.screens.scheme.fixed-end-help')"
       required

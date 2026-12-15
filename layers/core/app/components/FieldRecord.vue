@@ -28,14 +28,23 @@ watch([model, source], async ([id]) => {
 const term = ref('')
 const found = ref<Found[]>([])
 const searching = ref(false)
+const failed = ref(false)
+// The words last searched for, so "nothing matches" waits for the answer to what is typed now.
+const answered = ref('')
+const MIN = 2 // not-policy: two letters before a search is sent
 watchDebounced(term, async (q) => {
   found.value = []
-  if (!source.value || q.trim().length < 2) return // not-policy: two letters before a search is sent
+  failed.value = false
+  if (!source.value || q.trim().length < MIN) return
   searching.value = true
   try {
-    const { ids } = await $api<{ ids: string[] }>(source.value.route, { query: { q } }).catch(() => ({ ids: [] as string[] }))
+    const { ids } = await $api<{ ids: string[] }>(source.value.route, { query: { q } })
     const records = await resolve(ids)
     if (term.value === q) found.value = records
+    answered.value = q
+  }
+  catch {
+    if (term.value === q) failed.value = true
   }
   finally {
     searching.value = false
@@ -61,7 +70,11 @@ const items = computed(() => {
       :placeholder="t('core.record-field.search')"
       class="min-w-64"
       @update:model-value="model = $event ?? null"
-    />
+    >
+      <template #empty>
+        {{ failed ? t('core.record-field.failed') : term.trim().length < MIN ? t('core.record-field.type-more') : answered !== term ? t('core.loading') : t('core.record-field.none') }}
+      </template>
+    </USelectMenu>
     <IconButton
       v-if="model"
       icon="i-lucide-x"

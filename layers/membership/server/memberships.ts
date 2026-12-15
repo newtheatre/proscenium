@@ -24,7 +24,8 @@ export async function todayOrNull(): Promise<string | null> {
 }
 
 // D1 and D4 as SQL: active, started, and not past the end plus the scheme's grace. ?2 is today.
-const CURRENT = 'm.state = \'active\' AND m.starts_on <= ?2 AND (m.ends_on IS NULL OR date(m.ends_on, \'+\' || s.grace_days || \' days\') >= ?2)'
+const currentOn = (day: string) => `m.state = 'active' AND m.starts_on <= ${day} AND (m.ends_on IS NULL OR date(m.ends_on, '+' || s.grace_days || ' days') >= ${day})`
+const CURRENT = currentOn('?2')
 
 export interface CurrentMembership {
   id: string
@@ -143,6 +144,8 @@ export interface ActiveInput {
   renewsId?: string | null
   /** False to send no welcome email, as for members brought in by an import. */
   welcome?: boolean
+  /** J4 on the insert: refuse with this when the person already holds the scheme on the start day. */
+  unlessHeld?: { code: string, reason: string }
 }
 
 /**
@@ -173,12 +176,13 @@ export async function writeActive(unit: UnitView, input: ActiveInput): Promise<{
   const at = nowMs()
   const id = newId('mshp')
   const endsOn = input.endsOn !== undefined ? input.endsOn : endsOnFor(input.scheme, input.startsOn, input.count)
+  const held = `SELECT 1 FROM membership_memberships m JOIN membership_schemes s ON s.id = m.scheme_id WHERE m.account_id IN (${accountScopeSql('?2')}) AND m.scheme_id = ?3 AND ${currentOn('?8')}`
   unit.add({
     sql: `INSERT INTO membership_memberships (id, account_id, scheme_id, length_option_id, realm, state, origin, renews_id, starts_on, ends_on,
             needs_verification, needs_approval, needs_payment, activated_at, added_by, note, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?)`,
-    params: [id, input.accountId, input.scheme.id, input.lengthOptionId, input.scheme.side, input.origin, input.renewsId ?? null, input.startsOn, endsOn, at, input.addedBy ?? null, input.note ?? null, at, at],
-  }).expect(1)
+          SELECT ?1, ?2, ?3, ?4, ?5, 'active', ?6, ?7, ?8, ?9, 0, 0, 0, ?10, ?11, ?12, ?10, ?10${input.unlessHeld ? ` WHERE NOT EXISTS (${held})` : ''}`,
+    params: [id, input.accountId, input.scheme.id, input.lengthOptionId, input.scheme.side, input.origin, input.renewsId ?? null, input.startsOn, endsOn, at, input.addedBy ?? null, input.note ?? null],
+  }).expect(1, input.unlessHeld)
   writeNumber(unit, input.accountId, input.startsOn, at)
   unit.announce('membership.membership.started', { membershipId: id, schemeId: input.scheme.id, accountId: input.accountId }, { record: ['membership.membership', id] })
   if (input.welcome !== false && input.origin !== 'renewed' && !input.renewsId) await welcome(unit, input.scheme, input.accountId, id, endsOn)

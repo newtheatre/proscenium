@@ -58,7 +58,7 @@ Order 3 comes early on purpose. Front of house, Bar and Spaces can be built agai
 | TR-30 | Three example courses to copy during setup | Wording to be written with a real theatre |
 | TR-31 | Marking attendance without a connection | Question 9 |
 | TR-32 | Sessions open to people who are not yet members, listed on a public page | Question 2 |
-| TR-33 | Questions at sign-up, through the form slot `training.session-signup` | The slot is declared in the first release; the screen work waits |
+| TR-33 | Questions at sign-up, through a form slot for session sign-up | Neither the slot nor the screen is built yet |
 | TR-34 | Add a place to my calendar | Rests on core's calendar helper |
 
 ## What other workstreams' stories wait on these

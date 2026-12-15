@@ -63,10 +63,10 @@ describe('the booking button from Box office', () => {
     await setting('box-office.availability.seats-left', 'count')
   })
 
-  it('says sold out when no seat is free', async () => {
+  it('says sold out when no seat is free, with the way onto the waiting list (BO-06)', async () => {
     const h = await house(2)
     expect((await buy(h, 2)).ok).toBe(true)
-    expect((await answers(h))[h.performanceId]).toEqual({ state: 'sold-out' })
+    expect((await answers(h))[h.performanceId]).toEqual({ state: 'sold-out', waitingList: expect.stringMatching(new RegExp(`/${h.performanceId}/waiting-list$`)) })
   })
 
   it('says closed when sales are paused', async () => {

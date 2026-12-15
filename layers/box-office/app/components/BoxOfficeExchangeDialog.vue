@@ -14,6 +14,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ exchanged: [] }>()
 
 const { t } = useT()
+const exchangeForm = useFormRef('exchangeForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { dateTime } = useDates()
@@ -123,6 +124,7 @@ async function exchange() {
     <template #body>
       <UForm
         id="box-office-exchange"
+        ref="exchangeForm"
         class="space-y-4"
         :state="form"
         novalidate
@@ -188,6 +190,7 @@ async function exchange() {
         v-else
         type="submit"
         form="box-office-exchange"
+        :loading="exchangeForm?.loading"
         :label="t('box-office.order.exchange.button')"
         :disabled="!quote"
       />

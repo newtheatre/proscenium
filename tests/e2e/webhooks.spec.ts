@@ -47,6 +47,12 @@ test.describe('someone who looks after webhooks', () => {
     await expect(page.getByText('Leave empty to keep sending to hooks.example.org')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Delivery log' })).toBeVisible()
     await noViolations(page)
+    // The page's actions sit by its title: a test and Pause as buttons, a new secret and Delete behind More.
+    await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible()
+    await page.getByRole('button', { name: 'More actions' }).first().click()
+    await expect(page.getByRole('menuitem', { name: 'Make a new secret' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+    await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: 'Pause' }).click()
     await expect(page.getByText('Paused. Events are not sent')).toBeVisible()

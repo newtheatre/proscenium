@@ -140,9 +140,11 @@ const SCALE = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '90
  */
 export function themeCss(tokens: BrandTokens): string {
   const shared = `--brand-radius:${tokens.radius};--ui-radius:${tokens.radius};--brand-display-font:${tokens.displayFont}`
+  // A printout is light whatever the screen's mode (main.css), so it inks in the light primary.
+  const ink = `--brand-ink:${fillUnder(tokens.light.link, '#ffffff', tokens.light.background, HOVER_ALPHA)}`
   const faces = tokens.fontFaces ? `${tokens.fontFaces}\n` : ''
   // The body font is the public shell's alone, as the heading font is (main.css); the device's own sets nothing.
   const body = tokens.bodyFont ? `body.public-shell{font-family:${tokens.bodyFont}}\n` : ''
   // html:root and html.dark outrank the bundled stylesheet's :root and .dark, whatever the order.
-  return `${faces}html:root{${shared};${block(tokens.light, tokens.neutral, '#ffffff')}}\nhtml.dark{${block(tokens.dark, tokens.neutral, tokens.neutral[n900]!)}}\n${body}`
+  return `${faces}html:root{${shared};${ink};${block(tokens.light, tokens.neutral, '#ffffff')}}\nhtml.dark{${block(tokens.dark, tokens.neutral, tokens.neutral[n900]!)}}\n${body}`
 }

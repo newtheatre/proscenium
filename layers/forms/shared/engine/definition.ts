@@ -2,7 +2,7 @@
 // Whether it makes sense to publish (a condition that points nowhere, a circle of calculations) is
 // `checkDefinition`'s job, so a draft may be saved while it still has problems.
 import { z } from 'zod'
-import { CALCULATION_TYPES, DATA_CLASSES, DEFAULT_LIMITS, FORMAT, FUNCTIONS, MOVERS, OPERATORS, OTHER, PASS_MARKS, QUESTION_TYPES, REVIEW_MODES, RULES, STAGE_KINDS } from './types'
+import { CALCULATION_TYPES, DATA_CLASSES, DEFAULT_LIMITS, FORMAT, FUNCTIONS, MARKING_OPERANDS, MARKING_SHOWS, MOVERS, OPERATORS, OTHER, PASS_MARKS, QUESTION_TYPES, REVIEW_MODES, RULES, STAGE_KINDS } from './types'
 import type { Condition, Definition, Expression, Group, Limits, Question } from './types'
 
 const id = z.string().regex(/^[\w-]{1,64}$/)
@@ -28,6 +28,7 @@ const operand = z.union([
   z.strictObject({ today: z.literal(true) }),
   z.strictObject({ option: id }),
   z.strictObject({ value: literal }),
+  z.strictObject({ marking: z.enum(MARKING_OPERANDS) }),
 ])
 
 const comparison = z.strictObject({
@@ -51,6 +52,17 @@ const rule = z.strictObject({
   message: z.string().max(300).optional(),
 })
 
+const feedback = z.string().max(500)
+const answerKey = z.strictObject({
+  correct: z.union([
+    z.array(z.string().min(1).max(300)).max(50),
+    z.boolean(),
+    z.strictObject({ min: z.number().optional(), max: z.number().optional() }),
+  ]),
+  points: z.number().int().min(0).max(100).optional(),
+  feedback: z.strictObject({ right: feedback.optional(), wrong: feedback.optional() }).optional(),
+})
+
 const question = z.strictObject({
   kind: z.literal('question'),
   id,
@@ -69,6 +81,7 @@ const question = z.strictObject({
   dataClass: z.enum(DATA_CLASSES),
   peopleInvolved: z.boolean().optional(),
   openSearch: z.boolean().optional(),
+  answer: answerKey.optional(),
 }) satisfies z.ZodType<Question>
 
 const group = z.strictObject({
@@ -88,6 +101,7 @@ const item = z.discriminatedUnion('kind', [
   group,
   z.strictObject({ kind: z.literal('row'), id, items: z.tuple([question, question]) }),
   z.strictObject({ kind: z.literal('content'), id, text: z.string().max(10000), visibleWhen: condition.optional() }),
+  z.strictObject({ kind: z.literal('respondent'), id, label: z.string().max(300).optional(), help: text.optional() }),
 ])
 
 const expression: z.ZodType<Expression> = z.lazy(() => z.union([
@@ -110,10 +124,11 @@ const definition = z.strictObject({
   })).min(1),
   calculations: z.array(z.strictObject({ id, key, type: z.enum(CALCULATION_TYPES), expression, label: z.string().max(300).optional(), page: id.optional() })).max(100).optional(),
   endings: z.array(z.strictObject({ id, title: z.string().max(300), message: text.optional(), submits: z.boolean() })).max(30).optional(),
+  marking: z.strictObject({ passMark: z.number().int().min(0).optional(), show: z.enum(MARKING_SHOWS) }).optional(),
   presentation: z.strictObject({ introduction: text.optional(), submitLabel: z.string().max(60).optional(), confirmation: text.optional(), progress: z.boolean().optional() }).optional(),
   workflow: z.strictObject({
     stages: z.array(z.strictObject({ key, name: z.string().max(100), kind: z.enum(STAGE_KINDS), status: z.string().max(100).optional(), review: review.optional() })).min(1).max(20),
-    transitions: z.array(z.strictObject({ key, from: key, to: key, label: z.string().max(100), who: z.enum(MOVERS), needsReason: z.boolean().optional(), actions: z.array(z.strictObject({ id: key, action: z.string().min(1).max(100), map: z.record(z.string().max(100), z.string().max(100)) })).max(10).optional() })).max(60),
+    transitions: z.array(z.strictObject({ key, from: key, to: key, label: z.string().max(100), who: z.enum(MOVERS), when: condition.optional(), needsReason: z.boolean().optional(), actions: z.array(z.strictObject({ id: key, action: z.string().min(1).max(100), map: z.record(z.string().max(100), z.string().max(100)) })).max(10).optional() })).max(60),
   }).optional(),
 }) satisfies z.ZodType<Definition>
 
@@ -166,10 +181,11 @@ export function conditionsOf(def: Definition): { condition: Condition, path: (st
         if (it.kind === 'group' && it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
         it.items.forEach((q, j) => ofQuestion(q, [...path, 'items', j]))
       }
-      else if (it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
+      else if (it.kind === 'content' && it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
     })
   })
   def.calculations?.forEach((c, i) => inExpression(c.expression, ['calculations', i, 'expression'], c.id))
+  def.workflow?.transitions.forEach((t, i) => t.when && out.push({ condition: t.when, path: ['workflow', 'transitions', i, 'when'], owner: `move:${t.key}` }))
   return out
 }
 
@@ -215,7 +231,7 @@ export function parseDefinition(input: unknown, limits: Limits = DEFAULT_LIMITS)
         seeKey(it.key, path)
         limit('repeatEntries', (it.max ?? 0) > limits.repeatEntries, [...path, 'max'])
       }
-      if (it.kind !== 'content') it.items.forEach((q, j) => seeQuestion(q, [...path, 'items', j]))
+      if (it.kind === 'row' || it.kind === 'group') it.items.forEach((q, j) => seeQuestion(q, [...path, 'items', j]))
     })
   })
   def.calculations?.forEach((c, i) => {

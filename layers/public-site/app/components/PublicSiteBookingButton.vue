@@ -4,7 +4,8 @@
      language. `when` names the performance for a screen reader, so a page of "Book" buttons can be
      told apart. The theatre's own outside link says whose site it opens, with `company` for a
      visiting show, and that it opens in a new tab. When the answer names a drawer, the button opens
-     it over the page with `title` (the show's name) at its head; with scripts off the link is followed. -->
+     it over the page with `title` (the show's name) at its head; with scripts off the link is followed.
+     With no answer and `turnUp` (a production marked free with no booking), it says to just turn up. -->
 <script setup lang="ts">
 interface Booking {
   state: 'available' | 'limited' | 'sold-out' | 'not-yet' | 'closed'
@@ -17,7 +18,7 @@ interface Booking {
   external?: true
   drawer?: string
 }
-const props = defineProps<{ booking: Booking | null, when: string, size?: 'sm' | 'md' | 'lg', company?: string | null, title?: string }>()
+const props = defineProps<{ booking: Booking | null, when: string, size?: 'sm' | 'md' | 'lg', company?: string | null, title?: string, turnUp?: boolean }>()
 const { t } = useT()
 const { dateTime } = useDates()
 
@@ -48,8 +49,12 @@ function book(event: MouseEvent) {
 </script>
 
 <template>
+  <span
+    v-if="!booking && turnUp"
+    class="text-sm font-medium"
+  >{{ t('public-site.booking.turn-up') }}</span>
   <div
-    v-if="booking"
+    v-else-if="booking"
     class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
   >
     <span

@@ -3,11 +3,12 @@
 // against a race: a period closes only once every earlier one is closed, and a close or a reopen
 // must follow the opposite state.
 import { sql } from 'drizzle-orm'
-import { all, first, newId, nowMs, Refusal, today, usePoint, useContext, theatreTimeZone, type UnitView } from '#kit'
-import { instantOfLocal, previousDate } from '#kit/clock'
+import { all, first, newId, nowMs, Refusal, today, usePoint, useContext, type UnitView } from '#kit'
 import { assertTerm } from '#modules/core'
 import { closedSql, getPeriod, type PeriodState } from './periods'
-import type { PeriodCloseCheck } from './points/period-close-check'
+import { rangeOf } from './reports'
+import { DEBITS_AND_CREDITS } from './sealed'
+import type { PeriodBounds, PeriodCloseCheck } from './points/period-close-check'
 
 export interface Blocker { sentence: string, to?: string, module: string }
 
@@ -24,26 +25,40 @@ export async function closeBlockers(period: PeriodState): Promise<Blocker[]> {
   const totals = await periodTotals(period.id)
   if (totals.debitsMinor !== totals.creditsMinor) out.push({ module: 'finance', sentence: 'The period\'s debits and credits differ. Report this as a fault.' })
 
-  const zone = await theatreTimeZone()
-  const bounds = {
-    id: period.id,
-    startsOn: period.startsOn,
-    endsOn: period.endsOn,
-    startsAt: instantOfLocal(period.startsOn, '00:00', zone),
-    endsAt: instantOfLocal(previousDate(period.endsOn, -1), '00:00', zone),
-  }
+  const bounds = await boundsOf(period)
   for (const check of await usePoint<PeriodCloseCheck>('finance.period-close-check')) {
-    for (const blocker of await check.value.blockers(bounds)) out.push({ ...blocker, module: check.module })
+    for (const blocker of await check.value.blockers?.(bounds) ?? []) out.push({ ...blocker, module: check.module })
   }
   return out
 }
 
+/** What other modules want the treasurer to know before closing `period`; none of it stops the close. */
+export async function closeWarnings(period: PeriodState): Promise<Blocker[]> {
+  if (period.closed) return []
+  const bounds = await boundsOf(period)
+  const out: Blocker[] = []
+  for (const check of await usePoint<PeriodCloseCheck>('finance.period-close-check')) {
+    for (const warning of await check.value.warnings?.(bounds) ?? []) out.push({ ...warning, module: check.module })
+  }
+  return out
+}
+
+async function boundsOf(period: PeriodState): Promise<PeriodBounds> {
+  return { id: period.id, startsOn: period.startsOn, endsOn: period.endsOn, ...await rangeOf(period.startsOn, period.endsOn) }
+}
+
 /** The sealed debits and credits posted into a period, each a positive figure. */
 export async function periodTotals(periodId: string): Promise<{ debitsMinor: number, creditsMinor: number }> {
-  const row = await first<{ debits: number, credits: number }>(`SELECT coalesce(sum(CASE WHEN e.amount_minor > 0 THEN e.amount_minor END), 0) AS debits,
-      coalesce(sum(CASE WHEN e.amount_minor < 0 THEN -e.amount_minor END), 0) AS credits
+  const row = await first<{ debits: number, credits: number }>(`SELECT ${DEBITS_AND_CREDITS}
     FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_seals s ON s.posting_id = p.id WHERE p.period_id = ?`, periodId)
   return { debitsMinor: row?.debits ?? 0, creditsMinor: row?.credits ?? 0 }
+}
+
+/** Every period's sealed debits and credits in one read, for the Periods screen. */
+export async function allPeriodTotals(): Promise<Map<string, { debitsMinor: number, creditsMinor: number }>> {
+  const rows = await all<{ period_id: string, debits: number, credits: number }>(`SELECT p.period_id, ${DEBITS_AND_CREDITS}
+    FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_seals s ON s.posting_id = p.id GROUP BY p.period_id`)
+  return new Map(rows.map(r => [r.period_id, { debitsMinor: r.debits, creditsMinor: r.credits }]))
 }
 
 /**
@@ -54,9 +69,7 @@ function closeRow(unit: UnitView, periodId: string, action: 'close' | 'reopen', 
   const { actor } = useContext()
   const reason = reasonTermId ? sql`HAVING ${assertTerm(reasonTermId, 'finance.reopen-reason')}` : sql``
   unit.add(sql`INSERT INTO finance_period_closes (id, period_id, action, by, at, debits_minor, credits_minor, reason_term_id)
-      SELECT ${newId('pcl')}, ${periodId}, ${action}, ${actor.accountId ?? null}, ${nowMs()},
-        coalesce(sum(CASE WHEN e.amount_minor > 0 THEN e.amount_minor END), 0),
-        coalesce(sum(CASE WHEN e.amount_minor < 0 THEN -e.amount_minor END), 0), ${reasonTermId}
+      SELECT ${newId('pcl')}, ${periodId}, ${action}, ${actor.accountId ?? null}, ${nowMs()}, ${sql.raw(DEBITS_AND_CREDITS)}, ${reasonTermId}
       FROM finance_postings p JOIN finance_seals s ON s.posting_id = p.id JOIN finance_entries e ON e.posting_id = p.id
       WHERE p.period_id = ${periodId} ${reason}`)
     .expect(1, reasonTermId ? { code: 'finance.period.reason-unknown', reason: 'Choose a reason from the list.' } : {})

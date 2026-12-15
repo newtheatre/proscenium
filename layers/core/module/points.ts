@@ -24,8 +24,12 @@ export const points = {
       match: z.string().optional(),
       // A page reached from another page: it keeps its own ability and address, and is not in the menu.
       unlisted: z.boolean().optional(),
+      // Another entry of the same menu that leads to the same work: whoever may open it is not shown this one (UI-45).
+      unlistedFor: z.string().optional(),
       // A tab of a module's page in Admin: the console entries or groups whose settings window shows it.
       settingsIn: z.array(z.string()).min(1).optional(),
+      // A console entry drawn as a tab of an area (core.navigation-area) instead of a sidebar entry (UI-42).
+      area: z.string().optional(),
       // An account entry where somebody who is not a member learns how to become one: the members' area sends them there.
       forNonMembers: z.boolean().optional(),
     }).strict()
@@ -35,6 +39,7 @@ export const points = {
       .refine(e => e.menu !== 'admin' || e.group !== undefined || e.to === '/admin', { message: 'an admin entry names one of the admin groups; only the Overview, /admin, has none', path: ['group'] })
       .refine(e => e.menu !== 'account' || e.group === undefined || e.group === 'theatre' || e.group === 'account', { message: "an account entry's group is 'theatre' or 'account'", path: ['group'] })
       .refine(e => e.attention === undefined || e.menu === 'account', { message: 'only an account entry marks things that need the person', path: ['attention'] })
+      .refine(e => e.area === undefined || (e.menu === 'console' && e.section !== 'setup'), { message: 'only an everyday console entry may be a tab of an area', path: ['area'] })
       .refine(e => e.settingsIn === undefined || (e.menu === 'admin' && e.to.startsWith('/admin/modules/')), { message: "only a tab of a module's page in Admin names where the settings window shows it", path: ['settingsIn'] }),
   }),
   // A console group is declared once, by the module that owns it. A theatre's own module places its
@@ -49,6 +54,17 @@ export const points = {
       order: z.number().int().optional(),
       before: z.string().optional(),
       after: z.string().optional(),
+    }).strict(),
+  }),
+  // Several console entries under one sidebar entry (UI-42): the area is declared once, by the module
+  // that owns it, in one console group; entries of any module name it with `area`.
+  'core.navigation-area': point({
+    kind: 'data',
+    schema: z.object({
+      id: z.string(),
+      group: z.string(),
+      icon: z.string(),
+      order: z.number().int().optional(),
     }).strict(),
   }),
   // A record type the command palette can search: the module's own search route takes `q` and
@@ -94,6 +110,18 @@ export const points = {
       hideEmpty: z.boolean().optional(),
     }).strict().refine(e => !e.hideEmpty || e.count !== undefined, { message: 'hideEmpty needs a count', path: ['hideEmpty'] }),
   }),
+  // A button at the top of a shell's pages, such as Governance's "Send feedback", drawn by the module's
+  // own component. `shellsSetting` names a list setting whose values narrow the shells it shows in.
+  'core.shell-tool': point({
+    kind: 'data',
+    schema: z.object({
+      id: z.string(),
+      component: z.string(),
+      shells: z.array(z.enum(['account', 'members', 'console', 'admin', 'live'])).min(1),
+      ability: ability.optional(),
+      shellsSetting: z.string().optional(),
+    }).strict(),
+  }),
   // A card on a home page: one fact and one action, drawn by the module's own component. Cards are
   // sorted overdue, today, information, and a card whose count is zero is not shown.
   'core.home-card': point({
@@ -115,9 +143,14 @@ export const points = {
       id: z.string(),
       record: z.string(),
       ability,
+      onRecord: z.boolean().optional(), // shown only where the ability holds on this very record, not on any record (F-38)
       component: z.string(),
       order: z.number().int(),
       count: z.string().optional(),
+      // Drawn as a section of the owner's tab of this id rather than as a tab of its own (UI-46).
+      within: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
+      // Stands in the place of the owner's tab of this id, which is then not drawn (UI-47).
+      replaces: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
     }).strict(),
   }),
   // One fact another module adds to a record's summary strip, after the owner's own. Read-only: the
@@ -140,6 +173,11 @@ export const points = {
   // A registered count, shown beside a menu entry or on a card. A module registers its own; another
   // module's is named by it. The contribution says how to count for the person asking.
   'core.count': point({ kind: 'code', contract: 'count' }),
+  // A figure a module answers about its own records, as keys and numbers, read only through
+  // readMeasure so core checks the question, the reader and the answer (Reports spec, M1 to M11).
+  'core.measure': point({ kind: 'code', contract: 'measure' }),
+  // Figures per person, members-side only, read by Reports alone with every read audited (R3-27).
+  'core.person-measure': point({ kind: 'code', contract: 'person-measure' }),
   // A figure beside each of tonight's performances on the Tonight hub (sold, in, taken at the tills),
   // read for one performance and left out for anyone without its ability there.
   'core.tonight-figure': point({ kind: 'code', contract: 'tonight-figure' }),
@@ -151,11 +189,17 @@ export const points = {
   // What the person has coming (a performance they hold tickets for, a shift they are on), for My
   // account's Upcoming card, so core lists other modules' things without importing them.
   'core.upcoming': point({ kind: 'code', contract: 'upcoming' }),
-  'core.setup-step': point({
-    kind: 'data',
-    schema: z.object({ id: z.string(), required: z.boolean(), to: z.string().startsWith('/'), order: z.number().int().optional() }).strict(),
-  }),
+  // The bar on public and members' pages while the person is on shift (UI-05); the first answer wins.
+  'core.on-shift-bar': point({ kind: 'code', contract: 'on-shift-bar' }),
+  // Short billing lines on a production's public page, such as "By arrangement with" (C-75). Public data only.
+  'core.public-lines': point({ kind: 'code', contract: 'public-lines' }),
+  // A short note under a field on one of core's records, such as a company name another module keeps in step.
+  'core.field-note': point({ kind: 'code', contract: 'field-note' }),
+  // A switched-on module's first steps, after core's own on "Get your theatre ready" (M6).
+  'core.setup-step': point({ kind: 'code', contract: 'setup-step' }),
   'core.health-check': point({ kind: 'code', contract: 'health-check' }),
+  // A season's own public words (C-67), such as a festival's "event" for production.
+  'core.public-wording': point({ kind: 'code', contract: 'public-wording' }),
   // The per-record credentials a record in use lacks, for its module's "Set up" card.
   'core.credential-use': point({ kind: 'code', contract: 'credential-use' }),
   // A role made the first time its module is switched on, so a fresh install has the usual ones. The

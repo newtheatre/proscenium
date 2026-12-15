@@ -27,6 +27,8 @@ interface Season {
   summary: string | null
   archived: boolean
   productions: Production[]
+  /** The season's own words (C-67). */
+  wording?: Record<string, string> | null
 }
 
 const { t } = useT()
@@ -36,13 +38,18 @@ const slug = computed(() => String(route.params.slug))
 const { data } = await useAPI<Season>(() => `/api/public-site/seasons/${encodeURIComponent(slug.value)}`, { key: `public-site:season:${slug.value}` })
 if (!data.value) throw createError({ statusCode: 404, statusMessage: t('public-site.season.not-found'), fatal: true })
 const season = computed(() => data.value!)
+const { Word } = usePublicWords(() => season.value.wording)
 
+// The origin is read here, during setup: inside the head callback the request is no longer to hand.
+const origin = useRequestURL().origin
 useSeoMeta({
   title: () => season.value.name,
   description: () => markdownText(season.value.summary) || undefined,
+  ogTitle: () => season.value.name,
+  ogDescription: () => markdownText(season.value.summary) || undefined,
+  ogType: 'website',
+  ogUrl: () => new URL(`/seasons/${season.value.slug}`, origin).toString(),
 })
-// The origin is read here, during setup: inside the head callback the request is no longer to hand.
-const origin = useRequestURL().origin
 useHead(() => ({
   link: [{ key: 'canonical', rel: 'canonical', href: new URL(`/seasons/${season.value.slug}`, origin).toString() }],
 }))
@@ -52,7 +59,7 @@ useHead(() => ({
   <PageFrame
     v-if="data"
     :title="season.name"
-    :description="span(season.startsOn, season.endsOn)"
+    :description="t('public-site.season.kind', { dates: span(season.startsOn, season.endsOn) })"
     width="full"
   >
     <MarkdownText
@@ -86,7 +93,7 @@ useHead(() => ({
       v-else
       icon="i-lucide-calendar"
       :title="t('public-site.season.empty')"
-      :description="t('public-site.season.empty-description')"
+      :description="t('public-site.season.empty-description', { Productions: Word('productions') })"
     />
   </PageFrame>
 </template>

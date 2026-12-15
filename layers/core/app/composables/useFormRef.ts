@@ -2,6 +2,8 @@
 // runs, so a Save drawn outside the form (a dialogue's footer, with `form=`) takes `:loading="ref?.loading"`.
 export interface FormHandle {
   setErrors: (errors: { name?: string, message: string }[]) => void
+  /** Clears one field's errors, or every error with no name. */
+  clear: (name?: string) => void
   loading: boolean
 }
 

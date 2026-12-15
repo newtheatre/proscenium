@@ -451,6 +451,28 @@ describe('changing, confirming and leaving (ID-42, ID-44)', () => {
     expect(row!.review_due).toBeGreaterThan(Date.now() + 364 * 86400_000)
   })
 
+  it('asks everyone whose review is due in one sweep, however many', async () => {
+    const { browser, accountId, need } = await applicant()
+    await browser.post('/api/core/me/access', { needs: [{ term: need.distance }], companions: 0 })
+    await (await reviewer()).browser.post(`/api/core/access-scheme/${accountId}/decision`, { action: 'accept' })
+    const columns = (await rows<{ name: string }>('SELECT name FROM pragma_table_info(\'core_access_profiles\')')).map(c => c.name)
+    const others = Array.from({ length: 29 }, (_, i) => `acc_sweepmany${String(i).padStart(13, '0')}`)
+    for (const other of others) {
+      await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, \'Sam Sweep\', \'self\', 0)').bind(other).run()
+      await env.DB.prepare(`INSERT INTO core_access_profiles (${columns.join(', ')}) SELECT ${columns.map(c => (c === 'account_id' ? '?' : c)).join(', ')} FROM core_access_profiles WHERE account_id = ?`).bind(other, accountId).run()
+    }
+    const everyone = [accountId, ...others]
+    await env.DB.prepare('UPDATE core_access_profiles SET review_due = 1 WHERE account_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(everyone)).run()
+    await inContext(async () => {
+      const unit = createUnit()
+      await sweepAccessScheme(unit)
+      await unit.commit()
+    })
+    const asked = await rows<{ n: number }>('SELECT count(DISTINCT account_id) AS n FROM core_notifications WHERE type_key = \'core.access-review-due\' AND account_id IN (SELECT value FROM json_each(?))', JSON.stringify(everyone))
+    expect(asked[0]!.n).toBe(everyone.length)
+    expect(await rows('SELECT DISTINCT reminders FROM core_access_profiles WHERE account_id IN (SELECT value FROM json_each(?))', JSON.stringify(everyone))).toEqual([{ reminders: 1 }])
+  })
+
   it('a rejected application is deleted after keep-rejected', async () => {
     const { browser, accountId, need } = await applicant()
     await browser.post('/api/core/me/access', { needs: [{ term: need.distance }], companions: 0 })

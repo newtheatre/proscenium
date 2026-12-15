@@ -130,7 +130,7 @@ The gate (MEM-01, 06, 07, 08, 11, 18, 24, 35) needs only Foundations, Identity a
 | --- | --- | --- | --- |
 | MEM-47 | As a member I renew automatically from a stored card | Needs a provider capability for stored methods and consent wording | Later |
 | MEM-48 | As a family or a company we hold one membership between several people | One membership with several holders, a lead holder and a limit | Later |
-| MEM-50 | As a committee we see joiners, renewals and retention by year | Reports from `membershipSummary`, by scheme | Later |
+| MEM-50 | As a committee we see joiners, renewals and retention by year | Met by Reports' Membership report and Membership's figures (Reports REP-22), by month and scheme | First |
 | MEM-52 | As a member I cancel inside the cooling-off period and am refunded without asking | A self-service refund up to the setting, through Payments | Later |
 | MEM-54 | As a theatre we cap a scheme and keep a waiting list | A capacity on the scheme, enforced in the activation batch | Later |
 | MEM-55 | As a publicity officer I write to all current members of a scheme | The source membership.scheme-holders on communications.audience-source, returning account ids only | Later |

@@ -41,6 +41,9 @@ export const charges = defineTable('membership_fees_charges', {
   membershipId: col.ref('membership_memberships'),
   priceId: col.ref('membership_fees_prices'),
   amountMinor: col.minor('amount_minor').notNull(),
+  // What a promotion took off the price, and its saving's reference; amount_minor is what is owed.
+  discountMinor: col.minor('discount_minor').notNull().default(0),
+  promoRedemptionId: col.internal(text('promo_redemption_id')),
   currency: col.currency('currency').notNull(),
   taxCode: col.internal(text('tax_code').notNull()),
   state: col.internal(text('state', { enum: CHARGE_STATES }).notNull()),

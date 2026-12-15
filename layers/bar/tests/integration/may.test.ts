@@ -1,5 +1,5 @@
-// What the viewer may do in the bar: Stock's tabs show only what a person may open, and Outlets
-// shows the price lists to whoever may change prices. An ability held but needing a fresh sign-in
+// What the viewer may do in the bar: Stock's tabs show only what a person may open, Outlets shows
+// the price lists to whoever may change prices, and an outlet's page its openings to a sales reader. An ability held but needing a fresh sign-in
 // still counts, as it does for the menu.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
@@ -27,7 +27,12 @@ describe('what the viewer may do in the bar', () => {
     expect((await may(person(['bar.stock.count']))).body).toEqual({
       stock: { levels: true, deliveries: false, counts: true },
       setup: { outlets: false, prices: false },
+      sales: { view: false },
     })
+  })
+
+  it("gives someone who reads bar sales an outlet's openings", async () => {
+    expect((await may(person(['bar.outlet.manage', 'bar.sale.view'], { reassertedAt: NOW }))).body.sales).toEqual({ view: true })
   })
 
   it('gives someone who receives stock the deliveries, and someone with nothing no tab', async () => {

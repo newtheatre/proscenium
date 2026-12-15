@@ -13,6 +13,8 @@ const office = person('acc_officeboss', 'Office Boss', ['payments.session.open',
 const producer = person('acc_compproducer', 'Pat Producer', ['box-office.comp.request'])
 const canceller = person('acc_deskcanceller', 'Cass Canceller', ['box-office.order.view', 'box-office.order.cancel', 'box-office.order.refund'])
 const approver = person('acc_compapprover', 'Alex Approver', ['box-office.comp.request', 'box-office.comp.approve'])
+const deskComper = person('acc_deskcomper', 'Dee Desk', ['box-office.order.view', 'box-office.order.take-payment', 'box-office.comp.request'])
+const figures = person('acc_compfigures', 'Fran Figures', ['box-office.comp.request', 'box-office.report.view', 'box-office.order.view'])
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const key = () => ({ 'idempotency-key': crypto.randomUUID() })
 // Names are unique to a run, so a retry in a fresh worker can set the stage again.
@@ -167,6 +169,8 @@ test('Sell sells tickets at the desk for cash', async ({ page }) => {
     // On paper only the tickets show: the buttons stay on screen.
     await printout.emulateMedia({ media: 'print' })
     await expect(printout.getByRole('button', { name: 'Print' })).toBeHidden()
+    await expect(printout.getByText(/^Printed /)).toBeVisible()
+    await expect(printout.getByRole('heading', { level: 1, name: `Tickets for ${reference}` })).toHaveCount(1)
     await expect(tickets).toHaveCount(2)
     await printout.close()
   })
@@ -314,18 +318,60 @@ test('the till in live mode shows each panel as a tab over one basket', async ({
   await context.close()
 })
 
+/** Presses Undo on the toast with this title. */
+async function undoToast(page: Page, title: string) {
+  await page.getByRole('region', { name: /Notifications/ }).getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Undo' }).click()
+}
+
+/** Holds every seat left for the performance in baskets, as buyers online would, until `release`. */
+async function fillTheHouse(page: Page) {
+  const rows = (await (await page.request.get('/api/box-office/desk/performances')).json()).performances.find((p: { performanceId: string }) => p.performanceId === performanceId).rows as { bandId: string, ticketTypeId: string, free: number }[]
+  const row = rows.find(r => r.bandId === premium.bandId)!
+  const held: { orderId: string, token: string }[] = []
+  for (let left = row.free; left > 0; left -= 8) {
+    const response = await page.request.post('/api/box-office/baskets', { data: { performanceId, lines: [{ bandId: row.bandId, ticketTypeId: premium.ticketTypeId, quantity: Math.min(8, left) }] }, headers: key() })
+    expect(response.ok(), await response.text()).toBe(true)
+    held.push(await response.json())
+  }
+  return {
+    release: async () => {
+      for (const b of held) await page.request.post(`/api/box-office/baskets/${b.orderId}/release`, { data: {}, headers: { ...key(), 'x-basket-token': b.token } })
+    },
+  }
+}
+
 test('the till in live mode collects a reservation, changed to who came, and takes payment', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 }) // a tablet held upright, as at a desk
   await visit(page, '/live/till')
   await page.getByLabel(/^Booking reference, desk code, name or pass/).fill(amending)
   await page.getByRole('button', { name: 'Find' }).click()
   await expect(page.getByText('To pay: £24.00')).toBeVisible()
-  // One of them wants the dearer seat, and the other could not come.
-  await page.getByRole('combobox', { name: 'Kind of ticket for line 1' }).click()
-  await page.getByRole('option', { name: new RegExp(premiumName) }).click()
-  await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  // One of them wants the dearer seat, and the other could not come. Each change offers Undo.
+  const retypeToPremium = async () => {
+    await page.getByRole('combobox', { name: 'Kind of ticket for line 1' }).click()
+    await page.getByRole('option', { name: new RegExp(premiumName) }).click()
+    await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  }
+  await retypeToPremium()
+  await undoToast(page, `Changed to ${premiumName}`)
+  await expect(page.getByText('To pay: £24.00')).toBeVisible()
+  await retypeToPremium()
   await page.getByRole('button', { name: `Remove ${typeName}` }).click()
   await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  await undoToast(page, `${typeName} removed`)
+  await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  // Undo puts a ticket back only while its seat is free: with the house full, it says the seat has gone.
+  await page.getByRole('button', { name: `Remove ${typeName}` }).click()
+  await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  const filled = await fillTheHouse(page)
+  try {
+    await undoToast(page, `${typeName} removed`)
+    await expect(page.getByText('The seat has gone, so the ticket could not be put back.', { exact: true })).toBeVisible()
+    await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  }
+  finally {
+    await filled.release() // later tests sell seats for this performance
+  }
   await expect(payButton(page, '£15.00')).toBeEnabled()
   await noViolations(page)
   await cash(page).click()
@@ -362,6 +408,8 @@ test.describe('the box office console', () => {
 
     await visit(page, '/console/box-office/performances')
     await expect(page.getByRole('heading', { level: 1, name: 'Ticket set-up' })).toBeVisible()
+    // Box office staff who cannot open Productions keep Ticket set-up in the sidebar (UI-45).
+    await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Ticket set-up', exact: true })).toBeVisible()
     await noViolations(page)
 
     await visit(page, `/console/box-office/performances/${performanceId}`)
@@ -387,6 +435,8 @@ test.describe('the box office console', () => {
       if (/hydrat/i.test(message.text())) mismatches.push(message.text())
     }
     page.on('console', listen)
+    await visit(page, '/console/box-office/orders')
+    await expect(page.getByRole('link', { name: 'Sales report' })).toHaveAttribute('href', /\/console\/(reports\/box-office\.sales-and-attendance|box-office\/reports\/sales)$/)
     await visit(page, '/console/box-office/reports/sales')
     await expect(page.getByRole('heading', { level: 1, name: 'Sales report' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Download as CSV' })).toBeVisible()
@@ -452,13 +502,13 @@ test.describe('the box office console', () => {
     await page.getByLabel('Name', { exact: true }).fill(`Spring ${stamp}`)
     // A character a code cannot hold is named beside the field; a space is left out when it is saved.
     await page.getByRole('textbox', { name: 'Code', exact: true }).fill('half price!')
-    await page.getByRole('button', { name: 'Save promotion' }).click()
+    await page.getByRole('button', { name: 'Create promotion' }).click()
     await expect(page.getByText('Use only letters, numbers, hyphens and underscores.')).toBeVisible()
     await page.getByRole('textbox', { name: 'Code', exact: true }).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`)
     await page.getByRole('spinbutton', { name: 'Percentage off' }).fill('15')
     await page.getByRole('spinbutton', { name: 'Uses in all' }).fill('40')
     await noViolations(page)
-    await page.getByRole('button', { name: 'Save promotion' }).click()
+    await page.getByRole('button', { name: 'Create promotion' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Promotions' })).toBeVisible()
     await expect(page.getByText(`Spring ${stamp} added.`).first()).toBeVisible()
     const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Actions for Spring ${stamp}` }) })
@@ -473,6 +523,44 @@ test.describe('the box office console', () => {
     await page.locator('button', { hasText: 'Undo' }).last().click()
     await expect(page.getByText(`Spring ${stamp}`, { exact: true })).toBeVisible()
     await noViolations(page)
+  })
+
+  test('a promotion that needs something else in the sale keeps it when it is changed', async ({ page }) => {
+    await visit(page, '/console/promotions/new')
+    await page.getByLabel('Name', { exact: true }).fill(`Bundle ${stamp}`)
+    await page.getByRole('textbox', { name: 'Code', exact: true }).fill(`PAIR${stamp}`)
+    await page.getByRole('button', { name: 'Add something it needs' }).click()
+    await page.getByRole('spinbutton', { name: 'How many' }).fill('2')
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Create promotion' }).click()
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Actions for Bundle ${stamp}` }) })
+    await expect(row.getByText('10% off · on Tickets · only with 2 × Tickets', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: `Actions for Bundle ${stamp}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByRole('spinbutton', { name: 'How many' })).toHaveValue('2')
+    await page.getByRole('button', { name: 'Save promotion' }).click()
+    await expect(row.getByText('10% off · on Tickets · only with 2 × Tickets', { exact: true })).toBeVisible()
+  })
+
+  test('a code promotion starts with a batch of single-use codes, and another batch is made from its page', async ({ page }) => {
+    await visit(page, '/console/promotions/new')
+    await page.getByLabel('Name', { exact: true }).fill(`Flyers ${stamp}`)
+    await page.getByRole('checkbox', { name: 'Also make a batch of single-use codes' }).check()
+    await page.getByRole('spinbutton', { name: 'How many codes' }).fill('3')
+    await page.getByRole('textbox', { name: 'Starting with' }).fill('flyer')
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Create promotion' }).click()
+    await page.getByRole('button', { name: `Actions for Flyers ${stamp}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByText('3 codes starting FLYER')).toBeVisible()
+    await expect(page.getByText(/^0 used, 3 left\. Made /)).toBeVisible()
+    await page.getByRole('button', { name: 'Make a batch of codes' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('spinbutton', { name: 'How many codes' }).fill('2')
+    await noViolations(page)
+    await dialog.getByRole('button', { name: 'Make codes' }).click()
+    await expect(page.getByText('2 codes', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Download' })).toHaveCount(2)
   })
 })
 
@@ -527,20 +615,93 @@ test.describe('complimentary tickets', () => {
     await form.getByRole('button', { name: 'Send request' }).click()
     await expect(form).toBeHidden()
     await expect(asking.getByText('Request sent').first()).toBeVisible()
-    await expect(asking.getByText('For Rita Reviewer').first()).toBeVisible()
+    await expect(asking.getByText('1 ticket for Rita Reviewer').first()).toBeVisible()
     await askingContext.close()
 
     const decidingContext = await browser.newContext(as(approver))
     const deciding = await decidingContext.newPage()
     await visit(deciding, '/console/box-office/comps')
-    await expect(deciding.getByRole('heading', { name: 'Waiting for a decision' })).toBeVisible()
+    // The request waits under its performance, beside how much of that performance's limit is given.
+    const night = deciding.getByRole('region', { name: /^The Desk Show, / }).filter({ hasText: 'Rita Reviewer' })
+    await expect(night.getByText(/ given$/).first()).toBeVisible()
+    await expect(night.getByText(/asked for/).first()).toBeVisible()
     await noViolations(deciding)
-    await deciding.getByRole('button', { name: 'Approve and send' }).first().click()
-    // The approver is told who was sent what, and finds it again under Decided by you.
+    await night.getByRole('button', { name: 'Approve and send' }).first().click()
+    // The approver is told who was sent what, and finds it given under the same performance.
     await expect(deciding.getByText('Sent 1 complimentary ticket to Rita Reviewer').first()).toBeVisible()
-    await deciding.getByRole('button', { name: /^Decided by you \(\d+\)$/ }).click()
-    await expect(deciding.getByText(/For Rita Reviewer/).first()).toBeVisible()
+    await expect(night.getByText(/approved by /).first()).toBeVisible()
+    await expect(night.getByRole('button', { name: 'Approve and send' })).toHaveCount(0)
     await noViolations(deciding)
     await decidingContext.close()
+  })
+
+  test('tickets made free on a booking at the desk show under their performance, with the booking', async ({ browser, playwright }) => {
+    const base = { baseURL: 'http://localhost:8788' }
+    const settings = await playwright.request.newContext({ ...base, ...as(owner) })
+    const needsApproval = (value: boolean) => settings.put('/api/core/settings', { data: { changes: [{ key: 'box-office.comps.needs-approval', value }], confirm: true } })
+    const buyer = await playwright.request.newContext({ ...base, extraHTTPHeaders: {} })
+    const basket = await post(buyer, '/api/box-office/baskets', { performanceId, lines: [{ ...premium, quantity: 1 }] })
+    const reserved = await post(buyer, `/api/box-office/baskets/${basket.orderId}/reserve`, { expectedTotalMinor: basket.totalMinor, email: `desk.comp.${stamp}@example.org`, name: 'Desk Comp' }, { 'x-basket-token': basket.token })
+    await buyer.dispose()
+    const desk = await playwright.request.newContext({ ...base, ...as(deskComper) })
+    const reasons = (await (await desk.get('/api/core/vocabularies/box-office.comp-reason/terms')).json()).terms as { id: string, label: string }[]
+    const lineIds = (await (await desk.get(`/api/box-office/desk/orders?q=${reserved.reference}`)).json()).orders[0].lines.map((l: { id: string }) => l.id)
+    // The till makes a ticket free only where comps need no approval; the setting goes back after.
+    expect((await needsApproval(false)).ok()).toBe(true)
+    try {
+      await post(desk, `/api/box-office/orders/${reserved.orderId}/comp-lines`, { lineIds, reasonTermId: reasons.find(r => r.label === 'Cast')!.id })
+    }
+    finally {
+      expect((await needsApproval(true)).ok()).toBe(true)
+      await settings.dispose()
+      await desk.dispose()
+    }
+
+    // Whoever sees the show's figures finds it, though they neither gave nor decided it. The screen itself needs comp.request.
+    const context = await browser.newContext(as(figures))
+    const page = await context.newPage()
+    await visit(page, '/console/box-office/comps')
+    const night = page.getByRole('region', { name: /^The Desk Show, / }).filter({ hasText: `on booking ${reserved.reference}` })
+    await expect(night.getByText('1 ticket for Desk Comp')).toBeVisible()
+    await noViolations(page)
+    await context.close()
+  })
+})
+
+test.describe('setting up passes', () => {
+  test.use(as(manager))
+
+  test('a pass is made and changed on a page of its own, not in a window', async ({ page }) => {
+    const name = `Page pass ${stamp}`
+    await visit(page, '/console/box-office/passes')
+    await page.getByRole('link', { name: 'New pass' }).click()
+    await expect(page).toHaveURL(/\/console\/box-office\/passes\/new$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'New pass' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // A long form says at the top what needs putting right, as well as beside each field.
+    await page.getByRole('button', { name: 'Create pass' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: /^Please check/ })).toBeVisible()
+    const what = page.getByRole('region', { name: 'What it covers' })
+    const prices = page.getByRole('region', { name: 'Prices' })
+    await what.getByLabel('Name', { exact: true }).fill(name)
+    // The form checks the name a moment after typing; a menu opened before that finishes is closed by it.
+    await expect(what.getByText('This is needed.')).toHaveCount(0)
+    await what.getByRole('button', { name: 'Shows' }).click()
+    await page.getByRole('option', { name: 'The Desk Show' }).first().click()
+    await page.keyboard.press('Escape')
+    await prices.getByLabel('Name', { exact: true }).fill('Adult')
+    await prices.getByLabel('Price', { exact: true }).fill('25')
+    for (const group of ['What it covers', 'Prices', 'Using it', 'Selling it']) await expect(page.getByRole('heading', { name: group })).toBeVisible()
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Create pass' }).click()
+
+    // Saving goes back to the list, where Edit opens the pass's own page.
+    await expect(page).toHaveURL(/\/console\/box-office\/passes$/)
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: `Actions for ${name}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await expect(prices.getByLabel('Name', { exact: true })).toHaveValue('Adult')
+    await noViolations(page)
   })
 })

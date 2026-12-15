@@ -2,13 +2,14 @@
 import { z } from 'zod'
 import { changeSetting, defineRoute, newId, nowMs, refuse, sealColumn, useSetting } from '#kit'
 import { normaliseOrigin, requestUrl } from '#kit/origin'
+import { localDateOf } from '#kit/clock'
 import { clearTicket, readTicket, requireSetupNeeded, writeOwner } from '../../../identity/setup'
 import { digest, normaliseRecoveryCode } from '../../../identity/crypto'
 import { startSession } from '../../../identity/sessions'
 import { ensureModuleDefaults } from '../../../identity/defaults'
 import { switchOnAtSetup } from '#kit/modules-store'
 
-export default defineRoute({
+export default defineRoute({ practice: 'refuse',
   public: true,
   rateLimit: 'sign-in',
   input: z.object({ code: z.string().max(40) }), // not-policy: a recovery code is eleven characters
@@ -33,6 +34,8 @@ export default defineRoute({
     await changeSetting(unit, 'core.locale.time-zone', ticket.theatre.timeZone, { confirm: true })
     await changeSetting(unit, 'core.organisation.country', ticket.theatre.country)
     if (ticket.theatre.contactEmail) await changeSetting(unit, 'core.organisation.contact-email', ticket.theatre.contactEmail)
+    // The archive starts on the day of setup, in the zone just chosen; the theatre can move it back.
+    await changeSetting(unit, 'public-site.archive.from', localDateOf(nowMs(), ticket.theatre.timeZone))
   }
   // Modules a new site starts with (maintenance mode, so the site stays closed until the Owner opens it).
   await switchOnAtSetup(unit)

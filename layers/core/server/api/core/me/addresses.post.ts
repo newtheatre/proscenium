@@ -12,5 +12,6 @@ export default defineRoute({
 }, async (event, { input, unit, actor }) => {
   await requireFresh(actor)
   const { id } = await addAddress(unit, event, actor.accountId!, input.address)
+  unit.audit({ action: 'update', record: ['core.account', actor.accountId!], detail: { addressAdded: id } })
   return { id }
 })

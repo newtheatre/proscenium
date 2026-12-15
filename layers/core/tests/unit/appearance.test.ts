@@ -2,8 +2,21 @@
 // page's server render shares between the routes it calls (kit/route.ts).
 import { describe, expect, it } from 'vitest'
 import type { H3Event } from 'h3'
-import { modeToApply } from '../../shared/appearance'
+import { liveMode, modeToApply } from '../../shared/appearance'
 import { requestCache } from '../../kit/route'
+
+describe('the mode live mode is served in', () => {
+  it('is dark while core.appearance.live-dark is on, and light once it is off', () => {
+    expect(liveMode({ chosen: false, liveDark: true })).toBe('dark')
+    expect(liveMode({ chosen: false, liveDark: undefined })).toBe('dark')
+    expect(liveMode({ chosen: false, liveDark: false })).toBe('light')
+  })
+
+  it('keeps a mode the person chose themselves', () => {
+    expect(liveMode({ chosen: true, liveDark: true })).toBeUndefined()
+    expect(liveMode({ chosen: true, liveDark: false })).toBeUndefined()
+  })
+})
 
 describe('the mode a request is served in', () => {
   it('gives a first-time visitor the site owner\'s starting mode', () => {

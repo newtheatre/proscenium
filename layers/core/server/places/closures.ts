@@ -2,9 +2,9 @@
 // blocking closure refuses a performance scheduled inside it; a public holiday (C-19, imported
 // later from core.holiday-feed) only warns. An all-day closure runs over whole operating days, so
 // a show that ends at 00:30 belongs to the evening it started, as everywhere else.
-// Listing the performances a new closure covers, as a warning, arrives with the programme slice.
+// A new blocking closure lists the performances already scheduled inside it, which it leaves alone.
 import { sql, type SQL } from 'drizzle-orm'
-import { all, first, newId, nowMs, refuse, TIME_ZONE_REMEDY } from '#kit'
+import { all, first, newId, nowMs, refuse, TIME_ZONE_REMEDY, useDb } from '#kit'
 import type { UnitView } from '#kit'
 import { instantOfLocal } from '#kit/clock'
 import { dayBounds, dayRule } from '../calendar'
@@ -75,12 +75,59 @@ export function assertNoBlockingClosure(spaceId: string | SQL, from: number | SQ
     AND (c.venue_id IS NULL OR (c.space_id IS NULL AND c.venue_id = (SELECT venue_id FROM core_spaces WHERE id = ${spaceId})) OR c.space_id = ${spaceId}))`
 }
 
-export async function createClosure(unit: UnitView, input: ClosureInput, actorId: string | null): Promise<string> {
+/**
+ * The same predicate for something kept at a venue rather than in a space, such as a van: no blocking
+ * closure of that venue or of the whole theatre covers any of [from, to). With no venue, only the
+ * whole theatre's closures count.
+ */
+export function assertNoVenueClosure(venueId: string | null | SQL, from: number | SQL, to: number | SQL): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM core_closures c WHERE c.blocks_performances = 1 AND c.starts_at < ${to} AND c.ends_at > ${from}
+    AND (c.venue_id IS NULL OR (c.space_id IS NULL AND c.venue_id = ${venueId})))`
+}
+
+/**
+ * The active spaces one closure covers, as a statement fragment for a set-wise write: its own space,
+ * every space of its venue, or every space when it is the whole theatre's. Worked out when the
+ * statement runs, never from ids read beforehand.
+ */
+export function closureSpaces(closureId: string | SQL): SQL {
+  return sql`SELECT s.id FROM core_spaces s JOIN core_closures c ON c.id = ${closureId}
+    WHERE s.state = 'active' AND (c.venue_id IS NULL OR (c.space_id IS NULL AND s.venue_id = c.venue_id) OR s.id = c.space_id)`
+}
+
+/** The same spaces as a read, for showing. */
+export async function closureSpaceIds(closureId: string): Promise<string[]> {
+  return (await useDb().all<{ id: string }>(closureSpaces(closureId))).map(r => r.id)
+}
+
+async function scope(input: ClosureInput): Promise<{ venueId: string | null, spaceId: string | null }> {
   const venueId = input.venueId ?? null
   const spaceId = input.spaceId ?? null
   if (spaceId && !venueId) refuse('core.closure.scope', 'Choose the venue the space is in.', { status: 422 })
   if (venueId && !await first('SELECT 1 FROM core_venues WHERE id = ?', venueId)) refuse('core.venue.not-found', 'There is no such venue.', { status: 404 })
   if (spaceId && !await first('SELECT 1 FROM core_spaces WHERE id = ? AND venue_id = ?', spaceId, venueId)) refuse('core.space.not-found', 'There is no such space in this venue.', { status: 404 })
+  return { venueId, spaceId }
+}
+
+export interface CoveredPerformance { id: string, productionId: string, title: string, startsAt: number, spaceName: string, venueName: string }
+
+const COVERS_LISTED = 20 // not-policy: how many a warning lists before "and n more"
+
+/** The scheduled performances a closure would block, for the warning before it is saved (C-18). Saving changes none of them. */
+export async function closureCovers(input: ClosureInput): Promise<{ performances: CoveredPerformance[], more: number }> {
+  const { venueId, spaceId } = await scope(input)
+  const { startsAt, endsAt } = await period(input)
+  if (input.blocksPerformances === false) return { performances: [], more: 0 }
+  const reach = spaceId ? sql`p.space_id = ${spaceId}` : venueId ? sql`p.venue_id = ${venueId}` : sql`1`
+  const found = await useDb().all<CoveredPerformance & { total: number }>(sql`SELECT p.id, p.production_id AS productionId, pr.title, p.starts_at AS startsAt, s.name AS spaceName, v.name AS venueName, count(*) OVER () AS total
+    FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id JOIN core_spaces s ON s.id = p.space_id JOIN core_venues v ON v.id = p.venue_id
+    WHERE p.state = 'scheduled' AND p.starts_at < ${endsAt} AND p.ends_at > ${startsAt} AND ${reach}
+    ORDER BY p.starts_at, p.id LIMIT ${COVERS_LISTED}`)
+  return { performances: found.map(({ total: _total, ...p }) => p), more: Math.max(0, (found[0]?.total ?? 0) - found.length) }
+}
+
+export async function createClosure(unit: UnitView, input: ClosureInput, actorId: string | null): Promise<string> {
+  const { venueId, spaceId } = await scope(input)
   const { startsAt, endsAt } = await period(input)
   const id = newId('clo')
   const blocks = input.blocksPerformances ?? true

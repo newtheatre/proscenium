@@ -129,7 +129,7 @@ describe('notification choices (FH-6)', () => {
   it('lists the optional topics of the person\'s sides, and switches one off on both channels', async () => {
     const { browser, accountId } = await member()
     const listed = (await browser.get('/api/core/me/notifications')).body.topics
-    expect(listed).toContainEqual({ id: 'core.credits', module: 'core', side: 'members', on: true })
+    expect(listed).toContainEqual({ id: 'core.credits', module: 'core', side: 'members', on: true, digestible: true, digest: 'immediate' })
     expect((await browser.put('/api/core/me/notifications/core.credits', { on: false })).status).toBe(200)
     expect(await rows('SELECT channel, enabled FROM core_notification_preferences WHERE account_id = ? AND topic_key = \'core.credits\' ORDER BY channel', accountId))
       .toEqual([{ channel: 'email', enabled: 0 }, { channel: 'inbox', enabled: 0 }])

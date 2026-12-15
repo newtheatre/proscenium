@@ -5,6 +5,7 @@
 interface Period { id: string, label: string, startsOn: string, endsOn: string }
 
 const { t } = useT()
+const words = useFinanceWords()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const props = defineProps<{ periods: Period[], /** The period the ledger is filtered to, if any. */ periodId?: string }>()
@@ -25,12 +26,7 @@ async function download() {
   refusal.value = null
   try {
     const csv = await $api<string>(href.value, { responseType: 'text' })
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `ledger-${form.from}-to-${form.to}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    saveTextFile(csv, `ledger-${form.from}-to-${form.to}.csv`, 'text/csv')
   }
   catch (e) {
     refusal.value = toRefusal(e)
@@ -59,7 +55,7 @@ async function download() {
       <USelectMenu
         v-model="period"
         value-key="value"
-        :items="[...periods].reverse().map(p => ({ value: p.id, label: p.label }))"
+        :items="[...periods].reverse().map(p => ({ value: p.id, label: words.period(p) }))"
         :placeholder="t('finance.screens.export.period-placeholder')"
         class="sm:w-64"
       />

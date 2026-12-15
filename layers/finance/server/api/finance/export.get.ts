@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { setResponseHeader } from 'h3'
 import { defineRoute, refuse } from '#kit'
-import { EXPORT_COLUMNS, exportRows, rangeOf, toCsv } from '../../reports'
+import { EXPORT_COLUMNS, exportRows, ledgerRangeOf, toCsv } from '../../reports'
 
 export default defineRoute({
   ability: 'finance.ledger.export',
@@ -11,7 +11,7 @@ export default defineRoute({
   input: z.object({ from: z.iso.date(), to: z.iso.date() }),
 }, async (event, { input }) => {
   if (input.to < input.from) refuse('finance.export.backwards', 'The last day is before the first.', { status: 422, fields: { to: 'finance.export.backwards' } })
-  const rows = await exportRows(await rangeOf(input.from, input.to))
+  const rows = await exportRows(await ledgerRangeOf(input.from, input.to))
   setResponseHeader(event, 'content-type', 'text/csv; charset=utf-8')
   setResponseHeader(event, 'content-disposition', `attachment; filename="ledger-${input.from}-to-${input.to}.csv"`)
   return toCsv(rows, EXPORT_COLUMNS)

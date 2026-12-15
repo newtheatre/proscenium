@@ -94,7 +94,7 @@ async function readSession(event: H3Event): Promise<CurrentSession | null> {
   const idle = await useSetting('core.sessions.idle-limit') as number
   if (row.last_seen_at + idle * 1000 <= at) return null // not-policy: seconds to milliseconds
   if (at - row.last_seen_at > SEEN_EVERY) {
-    await useContext().env.DB.prepare('UPDATE core_sessions SET last_seen_at = ? WHERE id = ? AND ended_at IS NULL').bind(at, row.id).run()
+    await useContext().env.DB.prepare('UPDATE core_sessions SET last_seen_at = ? WHERE id = ? AND ended_at IS NULL').bind(at, row.id).run() // outside-unit: a session's last-seen time, stamped on every request
   }
   const methods = JSON.parse(row.methods) as Method[]
   return { id: row.id, accountId: row.account_id, methods, assurance: row.assurance, reassertedAt: row.reasserted_at, limited: methods.includes('recovery') }

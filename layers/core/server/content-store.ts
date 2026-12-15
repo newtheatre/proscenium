@@ -28,7 +28,7 @@ export async function mendContentStore(db: D1Database, cache: KVNamespace | unde
       continue
     }
     if (at - Number(first) < STUCK) continue
-    await db.prepare('DELETE FROM _content_info WHERE id = ? AND NOT ready').bind(row.id).run()
+    await db.prepare('DELETE FROM _content_info WHERE id = ? AND NOT ready').bind(row.id).run() // outside-unit: Nuxt Content's own cache table
     await cache.delete(mark)
     log.warn('core.content.load-cleared', { collection })
     cleared.push(collection)

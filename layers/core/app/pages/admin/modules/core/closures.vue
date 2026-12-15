@@ -5,6 +5,7 @@
 
 interface Closure { id: string, venueId: string | null, spaceId: string | null, kind: 'closure' | 'public_holiday', title: string, startsAt: number, endsAt: number, allDay: boolean, blocksPerformances: boolean, source: 'manual' | 'feed' }
 interface Place { id: string, name: string, spaces: { id: string, name: string }[] }
+interface Covered { performances: { id: string, title: string, startsAt: number, spaceName: string, venueName: string }[], more: number }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -28,7 +29,11 @@ function where(c: Closure): string {
 const WHOLE = 'theatre'
 const DAY = 10 // not-policy: the length of a date, as 2027-09-01
 const adding = ref(false)
+const closureForm = useFormRef('closureForm')
 const form = reactive({ scope: WHOLE, title: '', allDay: true, days: { start: '', end: '' }, from: null as number | null, to: null as number | null, blocksPerformances: true })
+// Performances already scheduled inside the closure are listed once and then saved over, untouched (C-18).
+const covered = ref<Covered | null>(null)
+watch(form, () => { covered.value = null }, { deep: true })
 const scopes = computed(() => [
   { value: WHOLE, label: t('core.closures.whole-theatre') },
   ...(data.value?.places ?? []).flatMap(v => [
@@ -39,15 +44,27 @@ const scopes = computed(() => [
 function openAdd() {
   Object.assign(form, { scope: WHOLE, title: '', allDay: true, days: { start: '', end: '' }, from: null, to: null, blocksPerformances: true })
   refusal.value = null
+  covered.value = null
   adding.value = true
 }
-async function add() {
-  refusal.value = null
+function closureBody() {
   const [venueId, spaceId] = form.scope === WHOLE ? [null, null] : [form.scope.split('/')[0]!, form.scope.split('/')[1] ?? null]
   // The route takes days, or local dates and times in the theatre's time zone.
   const [from, to] = form.allDay ? [form.days.start, form.days.end || form.days.start] : [dates.toLocal(form.from), dates.toLocal(form.to)]
+  return { venueId, spaceId, title: form.title, allDay: form.allDay, from, to, blocksPerformances: form.blocksPerformances }
+}
+async function add() {
+  refusal.value = null
+  const body = closureBody()
   try {
-    const { id } = await $api<{ id: string }>('/api/core/closures', { method: 'POST', body: { venueId, spaceId, title: form.title, allDay: form.allDay, from, to, blocksPerformances: form.blocksPerformances } })
+    if (!covered.value?.performances.length) {
+      const found = await $api<Covered>('/api/core/closures/covers', { method: 'POST', body })
+      if (found.performances.length) {
+        covered.value = found
+        return
+      }
+    }
+    const { id } = await $api<{ id: string }>('/api/core/closures', { method: 'POST', body })
     adding.value = false
     await refresh()
     offer(t('core.closures.added'), async () => {
@@ -148,6 +165,7 @@ async function remove(c: Closure) {
       <template #body>
         <UForm
           id="new-closure"
+          ref="closureForm"
           :state="form"
           :validate="() => needs({ title: form.title, ...(form.allDay ? { days: form.days.start } : { from: form.from, to: form.to }) })"
           class="space-y-4"
@@ -214,13 +232,36 @@ async function remove(c: Closure) {
             :label="t('core.closures.blocks-performances')"
             :description="t('core.closures.description-turn-off-to')"
           />
+          <UAlert
+            v-if="covered?.performances.length"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="t('core.closures.covers.title', { count: covered.performances.length + covered.more })"
+          >
+            <template #description>
+              <p>{{ t('core.closures.covers.description') }}</p>
+              <ul class="mt-2 list-disc space-y-1 ps-5">
+                <li
+                  v-for="p in covered.performances"
+                  :key="p.id"
+                >
+                  {{ t('core.closures.covers.performance', { title: p.title, when: dates.dateTime(p.startsAt), place: `${p.spaceName}, ${p.venueName}` }) }}
+                </li>
+                <li v-if="covered.more">
+                  {{ t('core.closures.covers.more', { count: covered.more }) }}
+                </li>
+              </ul>
+            </template>
+          </UAlert>
         </UForm>
       </template>
       <template #footer>
         <UButton
           type="submit"
           form="new-closure"
-          :label="t('core.closures.add-closure')"
+          :loading="closureForm?.loading"
+          :label="covered?.performances.length ? t('core.closures.covers.add-anyway') : t('core.closures.add-closure')"
         />
       </template>
     </UModal>

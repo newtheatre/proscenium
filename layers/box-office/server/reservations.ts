@@ -10,22 +10,25 @@
 // the address it was sent to, it works once, and it ends with the basket. The account is found or
 // made only when the link is pressed, so a mistyped address leaves nothing behind.
 import { applyHeldCovers } from './pass-covers'
-import { assertMayReserve, passSalesMinor, passSalesOn, sendNewPasses, settlePassSales } from './pass-sales'
+import { assertMayReserve, passSalesOn, sendNewPasses, settlePassSales } from './pass-sales'
 import { getPass, movePass, sendPass } from './pass-holding'
 import { stampTerms } from './terms'
 import { sql } from 'drizzle-orm'
-import { all, first, inAccountScope, isEnabled, nowMs, refuse, useContext, useDb, useSetting, type UnitView } from '#kit'
+import { all, first, inAccountScope, isEnabled, nowMs, refuse, useContext, useSetting, type UnitView } from '#kit'
 import { canSendClaimLink, claimLink, findOrCreateAccount, getPerformance, getProduction, getVenue, notify, notifyAddress, latecomersAt, placeName, type LatecomerRule } from '#modules/core'
 import { methodsFor } from '#modules/payments'
 import { cancelLines } from './cancel'
-import { cancellations } from './db/schema'
 import { hashOf, newDeskCode, randomToken } from './codes'
 import { confirmOrder, type Confirmed } from './confirm'
 import { siteUrl } from './links'
 import { lineKey, unnamedLines, withSections } from './line-names'
-import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
+import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, sayMoney, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
+import { orderFor, type OrderKey } from './order-key'
+import { buyerExchangeTerms, type BuyerExchangeTerms } from './buyer-exchange'
 import { releaseTime, salesOf } from './setup'
 import { doorCodesForOrder, ticketNumbers } from './tickets'
+import { extrasOn, type ExtraLine } from './extras'
+import { feeMinorOf } from './fees'
 
 export type PaymentTiming = 'pay-now' | 'reserve' | 'buyer-chooses'
 
@@ -91,6 +94,7 @@ export async function requestReservation(unit: UnitView, input: ReserveInput): P
   const at = nowMs()
   unit.add(sql`UPDATE box_office_orders SET confirm_token_hash = ${await hashOf(token)}, confirm_expires_at = expires_at, confirm_email = ${input.email}, confirm_name = ${input.name ?? null}, updated_at = ${at}
     WHERE id = ${order.id} AND state = 'basket' AND expires_at > ${at}`).expect(1, RAN_OUT)
+  unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { confirmAsked: true } })
   const words = await wordsFor(order, lines, order.total_minor)
   await notifyAddress(unit, 'box-office.reservation-confirm', {
     address: input.email,
@@ -139,7 +143,7 @@ async function checkBasket(order: OrderRow, expectedTotalMinor: number): Promise
       refuse('box-office.reservation.not-offered', 'These tickets are paid for when you book.', { status: 409, remedy: 'Go on to payment.' })
   }
   if (order.total_minor !== expectedTotalMinor)
-    refuse('box-office.order.total-changed', 'The total has changed since you last saw it.', { status: 409, remedy: 'Check the basket and try again.' })
+    refuse('box-office.order.total-changed', `The total is now ${await sayMoney(order.total_minor, order.currency)}, not ${await sayMoney(expectedTotalMinor, order.currency)}.`, { status: 409, remedy: 'Check the basket and try again.' })
   const most = await useSetting('box-office.reservations.max-tickets-per-order') as number
   if (lines.length > most) refuse('box-office.reservation.too-many', `At most ${most} tickets can be reserved in one booking.`, { status: 422, remedy: 'Reserve fewer, or ask the box office about a group.' })
   return lines
@@ -182,6 +186,7 @@ async function reserve(unit: UnitView, order: OrderRow, lines: LineRow[], accoun
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL, booked_with = ${address ?? null}
     WHERE id = ${order.id} AND state = 'basket' AND expires_at > ${at} AND total_minor = ${order.total_minor}`)
     .expect(1, RAN_OUT)
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], subject: accountId, detail: { to: 'reserved' } })
   // Every seat of the basket is still held: none lapsed and was taken while the buyer read their email.
   unit.add(sql`UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL
     WHERE state = 'held' AND displaced_for_id IS NULL AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${order.id})`)
@@ -223,6 +228,10 @@ export interface OrderView {
    * and the last moment to do it. Null when they may not, and the box office changes the booking.
    */
   buyerCancel: { feeMinor: number, until: number } | null
+  /** The booking fee in the total (BO-15), when there is one. */
+  bookingFeeMinor?: number
+  /** Whether the buyer may swap tickets here (BO-55), on what terms and to which performances. Null when the box office does it. */
+  buyerExchange?: BuyerExchangeTerms | null
   /** The buyer has never signed in, so the page may offer to open their account. Says nothing else about them. */
   accountUnclaimed?: boolean
   /**
@@ -238,6 +247,8 @@ export interface OrderView {
    * so one can be sent on to someone else (Matt, 18 November). Never who else holds one.
    */
   passes?: { id: string, name: string, priceName: string, code: string | null, buyers: boolean }[]
+  /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
+  extras?: ExtraLine[]
 }
 
 /** What the booking is for, so a page can lead with it. venueSlug is set when the venue has a public page. */
@@ -309,21 +320,6 @@ export async function buyerCancelTerms(order: Pick<OrderRow, 'state' | 'sold_by'
 }
 
 /**
- * How a booking is opened: by the token in the link from its messages, or by its id for the signed-in
- * person whose booking it is (through the account scope, so a booking on an account merged into
- * theirs opens too). Anyone else gets what a wrong link gets, so an id tells them nothing.
- */
-export type OrderKey = { token: string } | { orderId: string, accountId: string | null }
-
-async function orderFor(key: OrderKey): Promise<OrderRow | null> {
-  if ('token' in key) return key.token ? await first<OrderRow>(`${ORDER} WHERE link_token_hash = ? AND state <> 'basket'`, await hashOf(key.token)) : null
-  if (!key.orderId || !key.accountId) return null
-  const own = await useDb().get<{ id: string }>(sql`SELECT id FROM box_office_orders
-    WHERE id = ${key.orderId} AND state <> 'basket' AND ${inAccountScope('account_id', key.accountId)}`)
-  return own ? await first<OrderRow>(`${ORDER} WHERE id = ?`, own.id) : null
-}
-
-/**
  * An order, for whoever holds the link from its message or for its signed-in owner, in any state it
  * reaches after the basket. No name or address shown.
  */
@@ -341,11 +337,14 @@ export async function orderByLink(key: OrderKey): Promise<OrderView | null> {
     releaseAt: order.release_at,
     lines: await lineViews(lines),
     buyerCancel: await buyerCancelTerms(order, lines),
+    bookingFeeMinor: await feeMinorOf(order.id),
+    buyerExchange: await buyerExchangeTerms(order, lines),
     // Only where the booking's email could carry the link that opens it, so the page never promises one that did not come.
     accountUnclaimed: order.account_id ? await canSendClaimLink(order.account_id) : false,
     tickets: await ticketsToShow(order),
     show: await showOf(lines.length ? lines : await everyLine(order.id)),
     passes: await passesBought(order),
+    extras: await extrasOn(order.intent_id),
   }
 }
 
@@ -379,75 +378,28 @@ export async function sendPassFromLink(unit: UnitView, key: OrderKey, passId: st
  * refunded. A paid booking can be cancelled here only on the terms of buyerCancelTerms, and the
  * price less the cancellation fee goes back the way it was paid.
  */
-export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: string[]): Promise<OrderView> {
+export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: string[], expectedRefundMinor?: number): Promise<OrderView> {
   const order = await orderFor(key)
   if (!order) refuse('box-office.order.not-found', 'This link does not open a booking.', { status: 404 })
-  if (order.state === 'confirmed' && await buyerCancelTerms(order, await liveLines(order.id))) {
-    const done = await cancelLines(unit, order.id, { lineIds, refund: 'less-fee', by: null, kind: 'customer' })
-    const kept = (await liveLines(order.id)).filter(l => !lineIds || !lineIds.includes(l.id))
-    return {
-      orderId: order.id,
-      reference: order.reference,
-      state: done.state,
-      currency: order.currency,
-      totalMinor: done.totalMinor,
-      amountDueMinor: 0,
-      releaseAt: null,
-      lines: done.state === 'cancelled' ? [] : await lineViews(kept),
-      buyerCancel: done.state === 'cancelled' ? null : await buyerCancelTerms(order, kept),
-      // Read before the cancellation is written, so only the tickets kept are shown.
-      tickets: done.state === 'cancelled' ? [] : await ticketsToShow(order, kept.map(l => l.id)),
-      show: await showOf(await liveLines(order.id)),
-    }
-  }
-  if (order.state !== 'reserved')
-    refuse('box-office.order.cancel-at-desk', 'This booking cannot be changed from here.', { status: 409, remedy: 'Ask the box office.' })
   const lines = await liveLines(order.id)
-  const chosen = lineIds ? lines.filter(l => lineIds.includes(l.id)) : lines
-  if (!chosen.length || (lineIds && chosen.length !== new Set(lineIds).size))
-    refuse('box-office.order.lines-changed', 'Those tickets are not on this reservation any more.', { status: 409, remedy: 'Reload to see what is reserved.' })
-  const changed = { code: 'box-office.order.lines-changed', reason: 'This reservation has just changed.', remedy: 'Reload to see what is reserved.' }
-  const at = nowMs()
-  const ids = JSON.stringify(chosen.map(l => l.id))
-  const kept = lines.filter(l => !chosen.includes(l))
-  // A pass paid for with this reservation stays owed on it while any ticket does.
-  const totalMinor = kept.reduce((sum, l) => sum + l.amount_minor, 0) + (kept.length ? await passSalesMinor(order.id) : 0)
-
-  unit.add(sql`UPDATE box_office_order_lines SET state = 'cancelled', updated_at = ${at}
-    WHERE order_id = ${order.id} AND state = 'live' AND id IN (SELECT value FROM json_each(${ids}))`).expect(chosen.length, changed)
-  unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'cancelled'
-    WHERE state = 'confirmed' AND id IN (SELECT claim_id FROM box_office_order_lines WHERE order_id = ${order.id} AND id IN (SELECT value FROM json_each(${ids})))`).expect(chosen.length, changed)
-  unit.add(kept.length
-    ? sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`
-    : sql`UPDATE box_office_orders SET state = 'cancelled', total_minor = ${totalMinor}, cancelled_at = ${at}, release_at = NULL, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`)
-    .expect(1, changed)
-  // Recorded as the buyer's own, with no one named, however the booking was opened.
-  const [cancellationId] = unit.insertSet(cancellations, [{ orderId: order.id, kind: 'customer', lineIds: ids, feeMinor: 0, by: null }])
-
-  unit.announce('box-office.order.cancelled', { orderId: order.id, cancellationId: cancellationId! }, { record: ['box-office.order', order.id] })
-  const words = await wordsFor(order, lines, totalMinor)
-  const left = await wordsFor(order, kept.length ? kept : lines, totalMinor)
-  await notify(unit, 'box-office.order-cancelled', {
-    to: order.account_id!,
-    variables: {
-      reference: order.reference,
-      show: words.show,
-      when: words.when,
-      cancelled: chosen.length === 1 ? '1 ticket' : `${chosen.length} tickets`,
-      remaining: kept.length ? `Still reserved: ${left.tickets}. To pay on arrival: ${left.amount}.` : 'Nothing is reserved on this booking now, and there is nothing to pay.',
-    },
-    subject: ['box-office.order', order.id],
-  })
+  const paid = order.state === 'confirmed' && !!await buyerCancelTerms(order, lines)
+  if (!paid && order.state !== 'reserved')
+    refuse('box-office.order.cancel-at-desk', 'This booking cannot be changed from here.', { status: 409, remedy: 'Ask the box office.' })
+  const kept = lines.filter(l => lineIds && !lineIds.includes(l.id))
+  const done = await cancelLines(unit, order.id, { lineIds, refund: paid ? 'less-fee' : 'none', by: null, kind: 'customer', expectedRefundMinor })
+  const gone = done.state === 'cancelled'
   return {
     orderId: order.id,
     reference: order.reference,
-    state: kept.length ? 'reserved' : 'cancelled',
+    state: done.state,
     currency: order.currency,
-    totalMinor,
-    amountDueMinor: totalMinor,
-    releaseAt: kept.length ? order.release_at : null,
-    lines: await lineViews(kept),
-    buyerCancel: null,
+    totalMinor: done.totalMinor,
+    amountDueMinor: paid || gone ? 0 : done.totalMinor,
+    releaseAt: paid || gone ? null : order.release_at,
+    lines: gone ? [] : await lineViews(kept),
+    buyerCancel: paid && !gone ? await buyerCancelTerms(order, kept) : null,
+    // Read before the cancellation is written, so only the tickets kept are shown.
+    ...(paid ? { tickets: gone ? [] : await ticketsToShow(order, kept.map(l => l.id)) } : {}),
     show: await showOf(lines),
   }
 }

@@ -17,7 +17,7 @@
 import { sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
-import { getPerformance, getSpace } from '#modules/core'
+import { getPerformance, getSpace, performanceSummaries } from '#modules/core'
 import { layoutInput, wheelchairChoice } from './input'
 
 export interface SeatingLayout { id: string, spaceId: string, name: string, seats: number | null, wheelchairSpaces: number, seatsPerSpace: number, seatsSection: string | null, usual: boolean }
@@ -457,8 +457,8 @@ export async function displacementsFor(poolIds: string[]): Promise<Displacement[
       WHERE w.performance_id IN (SELECT o.performance_id FROM box_office_pools o WHERE o.id IN (SELECT value FROM json_each(?)))`, JSON.stringify(poolIds))
   if (!rows.length) return []
   const keepFor = (await useSetting('box-office.wheelchair.keep-seats-before') as number) * 1000 // not-policy: seconds to milliseconds
-  const starts = new Map<string, number>()
-  for (const id of new Set(rows.map(r => r.performance_id))) starts.set(id, (await getPerformance(id)).startsAt)
+  const summaries = await performanceSummaries(rows.map(r => r.performance_id))
+  const starts = new Map([...summaries].map(([id, p]) => [id, p.startsAt]))
   return rows.map((r) => {
     const units = r.layout_id ? (r.seats_per_space ?? 0) : r.own_each !== null ? r.own_each : (r.displaces_band_id ? r.displaces_units : 0)
     const seatPoolId = units > 0 ? r.seat_pool : null

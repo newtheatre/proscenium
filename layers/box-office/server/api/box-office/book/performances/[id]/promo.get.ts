@@ -16,7 +16,7 @@ export default defineRoute({
   const performanceId = getRouterParam(event, 'id')!
   const found = await availability(performanceId)
   const each = found.bands.flatMap(b => b.prices.filter(p => p.amountMinor > 0).map(p => ({ bandId: b.bandId, ticketTypeId: p.ticketTypeId, amountMinor: p.amountMinor })))
-  const { discounts, priced } = await priceTickets(performanceId, each, 'online', input.code, true)
+  const { discounts, priced } = await priceTickets(performanceId, each, { channel: 'online', code: input.code, preview: true })
   const code = priced.applied.find(a => a.code)!
   const prices = each.flatMap((p, i) => discounts[i]! > 0 ? [{ bandId: p.bandId, ticketTypeId: p.ticketTypeId, amountMinor: p.amountMinor - discounts[i]! }] : [])
   return { code: code.code!, label: code.label, effect: code.effect, value: code.value, maxPerOrder: code.maxPerSale, prices }

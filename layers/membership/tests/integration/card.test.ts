@@ -2,7 +2,7 @@
 // its door shows whether the membership is current, admitting nobody and writing no scan row.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import doorCodeGet from '../../../box-office/server/api/box-office/door-codes/[kind]/[subject].get'
 import { scan } from '../../../box-office/server/door'
 import { NOV_17, applicant, ready, req, scheme } from './stage'
@@ -22,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => setClock(NOV_17))
 
 describe('membership card', () => {
-  it('is signed for the holder only, and a scan says whether it is current without admitting anybody', async () => {
+  it.skipIf(keptOff('box-office'))('is signed for the holder only, and a scan says whether it is current without admitting anybody', async () => {
     const id = await scheme({ graceDays: 10 })
     await req('POST', `/api/membership/schemes/${id}/state`, { to: 'open' })
     const who = await applicant('Card Holder')

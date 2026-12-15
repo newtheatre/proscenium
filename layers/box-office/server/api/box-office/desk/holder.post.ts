@@ -2,7 +2,7 @@
 // card, or a person found by name, and whether they qualify. Reads only: the sale checks again.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
-import { deskHolder } from '../../../desk'
+import { deskHolder } from '../../../desk-holder'
 
 export default defineRoute({
   // Selling is asked of the performance named, inside.

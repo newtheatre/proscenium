@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute, requireAbility } from '#kit'
-import { releaseReservation, unpaidFor } from '../../../../../release'
+import { releaseUnpaid, unpaidFor } from '../../../../../release'
 
 export default defineRoute({
   ability: 'signed-in',
@@ -12,13 +12,10 @@ export default defineRoute({
   rateLimit: 'write',
   idempotent: true,
   input: z.object({}).strict(),
-}, async (_event, { record, actor, unit }) => {
+}, async (_event, { record, actor }) => {
   // Asked first, so someone who may not release learns so even when there is nothing to release.
   await requireAbility(actor, 'box-office.order.release')
   const ids = await unpaidFor(record!.id!)
-  for (const id of ids) {
-    await requireAbility(actor, 'box-office.order.release', ['box-office.order', id])
-    await releaseReservation(unit.view(), id, 'staff')
-  }
-  return { released: ids }
+  for (const id of ids) await requireAbility(actor, 'box-office.order.release', ['box-office.order', id])
+  return releaseUnpaid(ids)
 })

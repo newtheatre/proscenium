@@ -137,7 +137,10 @@ function take(def: Definition, id: string): Item | null {
   return found.item
 }
 
+/** Takes an item away. The respondent item stays: only the form's setting takes it away. */
 export function removeItem(def: Definition, id: string): Definition {
+  const found = find(def, id)
+  if (found?.kind === 'item' && found.item.kind === 'respondent') return def
   const next = copy(def)
   return take(next, id) ? next : def
 }
@@ -145,6 +148,11 @@ export function removeItem(def: Definition, id: string): Definition {
 export function removePage(def: Definition, id: string): Definition {
   if (def.pages.length < 2) return def
   const next = copy(def)
+  // The respondent item outlives its page: it goes to the end of the page before, or the top of the next.
+  const at = next.pages.findIndex(p => p.id === id)
+  const kept = next.pages[at]?.items.filter(i => i.kind === 'respondent') ?? []
+  if (kept.length && at > 0) next.pages[at - 1]!.items.push(...kept)
+  else if (kept.length) next.pages[at + 1]!.items.unshift(...kept)
   next.pages = next.pages.filter(p => p.id !== id)
   for (const page of next.pages) page.routes = page.routes?.filter(r => !('page' in r.to && r.to.page === id))
   // A calculation shown on the page stays, shown nowhere, rather than pointing at nothing.

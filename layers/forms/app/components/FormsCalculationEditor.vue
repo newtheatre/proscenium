@@ -117,151 +117,153 @@ async function remove() {
       {{ t(calculation.page ? 'forms.screens.calculations.page-help' : 'forms.screens.calculations.nowhere-help') }}
     </p>
 
-    <USeparator :label="t('forms.screens.calculations.formula')" />
-    <template v-if="formula">
-      <ol class="space-y-2">
-        <li
-          v-for="(row, i) in formula.rows"
-          :key="i"
-          class="space-y-2 rounded-md border border-default p-2"
-          :data-formula-row="i"
-        >
-          <div class="flex items-center gap-2">
+    <FieldGroup :title="t('forms.screens.calculations.formula')">
+      <template v-if="formula">
+        <ol class="space-y-2">
+          <li
+            v-for="(row, i) in formula.rows"
+            :key="i"
+            class="space-y-2 rounded-md border border-default p-2"
+            :data-formula-row="i"
+          >
+            <div class="flex items-center gap-2">
+              <USelect
+                v-if="i > 0"
+                size="sm"
+                class="w-32"
+                :model-value="row.op ?? 'add'"
+                :items="signs"
+                :aria-label="t('forms.screens.calculations.op')"
+                @update:model-value="setRow(i, { ...row, op: $event as Operation })"
+              />
+              <span
+                v-else
+                class="text-sm text-muted"
+              >{{ t('forms.screens.calculations.start') }}</span>
+              <USelect
+                size="sm"
+                class="min-w-0 flex-1"
+                :model-value="kindOf(row.term)"
+                :items="kinds"
+                :aria-label="t('forms.screens.calculations.term')"
+                @update:model-value="setRow(i, { ...row, term: termOf($event as Kind) })"
+              />
+              <IconButton
+                icon="i-lucide-x"
+                size="sm"
+                :label="t('forms.screens.calculations.remove-row')"
+                :disabled="formula.rows.length < 2"
+                @click="dropRow(i)"
+              />
+            </div>
             <USelect
-              v-if="i > 0"
+              v-if="'answer' in row.term"
               size="sm"
-              class="w-32"
-              :model-value="row.op ?? 'add'"
-              :items="signs"
-              :aria-label="t('forms.screens.calculations.op')"
-              @update:model-value="setRow(i, { ...row, op: $event as Operation })"
+              :model-value="row.term.answer"
+              :items="questions"
+              :placeholder="t('forms.screens.calculations.choose')"
+              :aria-label="t('forms.screens.calculations.term-answer')"
+              @update:model-value="setRow(i, { ...row, term: { answer: $event as string } })"
             />
-            <span
-              v-else
-              class="text-sm text-muted"
-            >{{ t('forms.screens.calculations.start') }}</span>
             <USelect
+              v-else-if="'calculation' in row.term"
               size="sm"
-              class="min-w-0 flex-1"
-              :model-value="kindOf(row.term)"
-              :items="kinds"
-              :aria-label="t('forms.screens.calculations.term')"
-              @update:model-value="setRow(i, { ...row, term: termOf($event as Kind) })"
+              :model-value="row.term.calculation"
+              :items="others"
+              :placeholder="t('forms.screens.calculations.choose')"
+              :aria-label="t('forms.screens.calculations.term-calculation')"
+              @update:model-value="setRow(i, { ...row, term: { calculation: $event as string } })"
             />
-            <IconButton
-              icon="i-lucide-x"
+            <template v-else-if="'value' in row.term">
+              <FieldMoney
+                v-if="isAmount(row, i)"
+                size="sm"
+                :model-value="row.term.value"
+                :aria-label="t('forms.screens.calculations.term-value')"
+                @update:model-value="setRow(i, { ...row, term: { value: $event ?? 0 } }, `row:${i}`)"
+              />
+              <FieldNumber
+                v-else
+                size="sm"
+                :model-value="row.term.value"
+                :step="0.01"
+                :aria-label="t('forms.screens.calculations.term-value')"
+                @update:model-value="setRow(i, { ...row, term: { value: $event ?? 0 } }, `row:${i}`)"
+              />
+            </template>
+            <USelect
+              v-else-if="row.term.fn === 'sum'"
               size="sm"
-              :label="t('forms.screens.calculations.remove-row')"
-              :disabled="formula.rows.length < 2"
-              @click="dropRow(i)"
+              :model-value="`${row.term.group}/${row.term.of}`"
+              :items="totals"
+              :placeholder="t('forms.screens.calculations.choose')"
+              :aria-label="t('forms.screens.calculations.term-sum')"
+              @update:model-value="setRow(i, { ...row, term: { fn: 'sum', group: String($event).split('/')[0]!, of: String($event).split('/')[1]! } })"
             />
-          </div>
-          <USelect
-            v-if="'answer' in row.term"
-            size="sm"
-            :model-value="row.term.answer"
-            :items="questions"
-            :placeholder="t('forms.screens.calculations.choose')"
-            :aria-label="t('forms.screens.calculations.term-answer')"
-            @update:model-value="setRow(i, { ...row, term: { answer: $event as string } })"
-          />
-          <USelect
-            v-else-if="'calculation' in row.term"
-            size="sm"
-            :model-value="row.term.calculation"
-            :items="others"
-            :placeholder="t('forms.screens.calculations.choose')"
-            :aria-label="t('forms.screens.calculations.term-calculation')"
-            @update:model-value="setRow(i, { ...row, term: { calculation: $event as string } })"
-          />
-          <template v-else-if="'value' in row.term">
-            <FieldMoney
-              v-if="isAmount(row, i)"
-              size="sm"
-              :model-value="row.term.value"
-              :aria-label="t('forms.screens.calculations.term-value')"
-              @update:model-value="setRow(i, { ...row, term: { value: $event ?? 0 } }, `row:${i}`)"
-            />
-            <FieldNumber
+            <USelect
               v-else
               size="sm"
-              :model-value="row.term.value"
-              :step="0.01"
-              :aria-label="t('forms.screens.calculations.term-value')"
-              @update:model-value="setRow(i, { ...row, term: { value: $event ?? 0 } }, `row:${i}`)"
+              :model-value="row.term.group"
+              :items="groups"
+              :placeholder="t('forms.screens.calculations.choose')"
+              :aria-label="t('forms.screens.calculations.term-count')"
+              @update:model-value="setRow(i, { ...row, term: { fn: 'count', group: $event as string } })"
             />
-          </template>
-          <USelect
-            v-else-if="row.term.fn === 'sum'"
-            size="sm"
-            :model-value="`${row.term.group}/${row.term.of}`"
-            :items="totals"
-            :placeholder="t('forms.screens.calculations.choose')"
-            :aria-label="t('forms.screens.calculations.term-sum')"
-            @update:model-value="setRow(i, { ...row, term: { fn: 'sum', group: String($event).split('/')[0]!, of: String($event).split('/')[1]! } })"
-          />
-          <USelect
-            v-else
-            size="sm"
-            :model-value="row.term.group"
-            :items="groups"
-            :placeholder="t('forms.screens.calculations.choose')"
-            :aria-label="t('forms.screens.calculations.term-count')"
-            @update:model-value="setRow(i, { ...row, term: { fn: 'count', group: $event as string } })"
-          />
-        </li>
-      </ol>
-      <UButton
-        :label="t('forms.screens.calculations.add-row')"
-        icon="i-lucide-plus"
-        size="sm"
+          </li>
+        </ol>
+        <UButton
+          :label="t('forms.screens.calculations.add-row')"
+          icon="i-lucide-plus"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          @click="addRow"
+        />
+        <USwitch
+          :model-value="formula.blankAsNothing"
+          :label="t('forms.screens.calculations.blank')"
+          :description="t(formula.blankAsNothing ? 'forms.screens.calculations.blank-yes' : 'forms.screens.calculations.blank-no')"
+          @update:model-value="write({ ...formula, blankAsNothing: $event })"
+        />
+        <div class="rounded-md bg-elevated/50 p-2 text-sm">
+          <p
+            class="font-medium"
+            data-formula-sentence
+          >
+            = {{ sentence }}
+          </p>
+          <p
+            v-if="formula.rows.some((r, i) => i > 0 && (r.op === 'multiply' || r.op === 'divide')) && formula.rows.some((r, i) => i > 0 && (r.op === 'add' || r.op === 'subtract'))"
+            class="text-muted"
+          >
+            {{ t('forms.screens.calculations.order') }}
+          </p>
+        </div>
+      </template>
+      <UAlert
+        v-else
         color="neutral"
-        variant="soft"
-        @click="addRow"
+        variant="subtle"
+        icon="i-lucide-braces"
+        :title="t('forms.screens.calculations.written')"
+        :description="t('forms.screens.calculations.written-help')"
+        :actions="[{ label: t('forms.screens.calculations.start-again'), color: 'neutral', variant: 'outline', onClick: startAgain }]"
       />
-      <USwitch
-        :model-value="formula.blankAsNothing"
-        :label="t('forms.screens.calculations.blank')"
-        :description="t(formula.blankAsNothing ? 'forms.screens.calculations.blank-yes' : 'forms.screens.calculations.blank-no')"
-        @update:model-value="write({ ...formula, blankAsNothing: $event })"
-      />
-      <div class="rounded-md bg-elevated/50 p-2 text-sm">
-        <p
-          class="font-medium"
-          data-formula-sentence
-        >
-          = {{ sentence }}
-        </p>
-        <p
-          v-if="formula.rows.some((r, i) => i > 0 && (r.op === 'multiply' || r.op === 'divide')) && formula.rows.some((r, i) => i > 0 && (r.op === 'add' || r.op === 'subtract'))"
-          class="text-muted"
-        >
-          {{ t('forms.screens.calculations.order') }}
-        </p>
-      </div>
-    </template>
-    <UAlert
-      v-else
-      color="neutral"
-      variant="subtle"
-      icon="i-lucide-braces"
-      :title="t('forms.screens.calculations.written')"
-      :description="t('forms.screens.calculations.written-help')"
-      :actions="[{ label: t('forms.screens.calculations.start-again'), color: 'neutral', variant: 'outline', onClick: startAgain }]"
-    />
-    <FormsProblemBadge :at="calculation.id" />
+      <FormsProblemBadge :at="calculation.id" />
+    </FieldGroup>
 
-    <USeparator :label="t('forms.screens.details.data')" />
-    <UFormField
-      :label="t('forms.screens.details.key')"
-      :help="t('forms.screens.calculations.key-help')"
-    >
-      <UInput
-        :model-value="calculation.key"
-        class="font-mono"
-        @update:model-value="edit((c) => { c.key = text($event).toLowerCase().replace(/[^a-z\d_]/g, '_') }, 'key')"
-      />
-    </UFormField>
+    <FieldGroup :title="t('forms.screens.details.data')">
+      <UFormField
+        :label="t('forms.screens.details.key')"
+        :help="t('forms.screens.calculations.key-help')"
+      >
+        <UInput
+          :model-value="calculation.key"
+          class="font-mono"
+          @update:model-value="edit((c) => { c.key = text($event).toLowerCase().replace(/[^a-z\d_]/g, '_') }, 'key')"
+        />
+      </UFormField>
+    </FieldGroup>
     <UButton
       :label="t('forms.screens.calculations.remove')"
       icon="i-lucide-trash-2"

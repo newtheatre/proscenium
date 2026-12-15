@@ -183,6 +183,23 @@ describe('FH-16: following the performance', () => {
     expect(await notes('front-of-house.shift-cancelled', lee.accountId!)).toHaveLength(1)
   })
 
+  it('puts the shifts the cancellation cancelled back to draft when the performance is reinstated', async () => {
+    const p = await performance()
+    const steward = await duty('Steward')
+    const a = await shift(p.id, steward, 2)
+    const b = await shift(p.id, await duty('Bar'), 2)
+    await req('POST', `/api/front-of-house/shifts/${a}/sign-up`, {}, volunteer())
+    expect((await req('POST', `/api/front-of-house/shifts/${b}/cancel`, { reason: 'Bar closed' })).status).toBe(200)
+    const [illness] = (await inContext(() => listTerms('core.cancel-reason'))).filter(t => t.slug === 'illness')
+    expect((await req('POST', `/api/core/performances/${p.id}/cancel`, { reasonTermId: illness!.id })).status).toBe(200)
+    await deliver()
+    const back = await req('POST', `/api/core/performances/${p.id}/reinstate`, {})
+    expect(back.status, JSON.stringify(back.body)).toBe(200)
+    await deliver()
+    expect(await shiftRow(a)).toMatchObject({ state: 'draft', places_taken: 0 })
+    expect(await shiftRow(b)).toMatchObject({ state: 'cancelled', cancelled_reason: 'Bar closed' })
+  })
+
   it('tells people the new time when the performance is rescheduled', async () => {
     const p = await performance()
     const id = await shift(p.id, await duty('Steward'), 2)

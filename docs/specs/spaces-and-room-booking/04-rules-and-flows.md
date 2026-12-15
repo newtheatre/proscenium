@@ -29,7 +29,7 @@ A booking has eight states, and only a Confirmed booking occupies time. Every ru
 | Confirmed | Bumped | The system | Rules B2, L1, L2 |
 | Confirmed | Completed | The sweep task | `ends_at` has passed |
 
-No other move exists. A final state is never left: a declined request that should have been allowed is asked for again. Each move is one conditional update that names the state it expects, and the unit goes on only if the update changed something, tested as above nought and never as an exact number (D1's count includes rows written by triggers and indexes), so two people acting at once cannot both succeed. Each move writes a `spaces_booking_events` row and announces its event in the same unit of work.
+No other move exists, except the Undo of a plain confirm (rule A4), which puts a Confirmed booking back to Requested within a minute of the confirm, before its booker is told. A final state is never left: a declined request that should have been allowed is asked for again. Each move is one conditional update that names the state it expects, and the unit goes on only if the update changed something, tested as above nought and never as an exact number (D1's count includes rows written by triggers and indexes), so two people acting at once cannot both succeed. Each move writes a `spaces_booking_events` row and announces its event in the same unit of work.
 
 ## Asking for a booking
 
@@ -50,7 +50,7 @@ The checks run in this order, and the first failure is the one reported.
 
 **P10, override.** A person holding `spaces.booking.override` may pass P5 to P9 by giving a reason. The reason is stored on the booking and the act is audited. An override never passes P1 to P4 or C1.
 
-**P11, on behalf.** A person holding `spaces.booking.manage` may make a booking for another member. Rules P2 to P9 are checked against the person the booking is for, so staff cannot hand someone a purpose they could not choose themselves, except by override.
+**P11, on behalf.** A person holding `spaces.booking.manage` may make a booking for another member. Rules P2 to P9 are checked against the person the booking is for, with one exception: a `staff` purpose (P2) is checked against the person making the booking, since choosing a staff-only purpose for someone, such as a get-in, is a staff decision. Otherwise staff cannot hand someone a booking they could not make themselves, except by override.
 
 **P12, capacity is advice.** If `attendees` is above the space's default capacity the form warns and the approver sees it. It never refuses: the capacity of a room for a rehearsal is not its seated capacity.
 
@@ -86,7 +86,7 @@ A public holiday is not a blocker. It is shown on the calendar and on the reques
 
 **A3, what the approver sees.** The request, the booker, the purpose and tier, the notes, every other request for an overlapping time, every booking it would bump, and the booker's count of no-shows and late cancellations in the last 90 days.
 
-**A4, deciding.** Confirm runs rule C2 again at that moment. Decline needs a note, which is sent to the booker. Either may carry a note.
+**A4, deciding.** Confirm runs rule C2 again at that moment. Decline needs a note, which is sent to the booker. Either may carry a note. A plain request (it bumps nothing, is not a date of a series, replaces no booking, is for a room the theatre runs and no other module owns it) is confirmed in one tap with Undo: the booker is told once the Undo has passed, and the Undo, by whoever confirmed it, puts it back to Requested.
 
 **A5, telling people.** A new request notifies the approvers of that bookable. Requests still open after `spaces.requests.remind-after` are listed in one reminder a day, not one message each. The decision notifies the booker.
 
@@ -132,7 +132,7 @@ A public holiday is not a blocker. It is shown on the calendar and on the reques
 
 **R5, rules apply to each occurrence.** Opening hours and closures are checked per date.
 
-**R6, changing a series.** Three scopes: this occurrence, this and later ones, or all that have not started. Past occurrences never change. A change of time runs R4 again for the occurrences in scope.
+**R6, changing a series.** Three scopes: this occurrence, this and later ones, or all that have not started. Past occurrences never change. A change of time runs R4 again for the occurrences in scope. Each occurrence keeps its day; one left out keeps its time. A Confirmed occurrence whose new time needs a decision keeps its time until the change is confirmed (X3), and the change is decided as one, as the series was (A7).
 
 **R7, cancelling a series** cancels every occurrence that has not started and marks the series Ended.
 
@@ -178,6 +178,6 @@ A public holiday is not a blocker. It is shown on the calendar and on the reques
 | --- | --- | --- |
 | `spaces.sweep-bookings` | Every 15 minutes | Confirmed past its end becomes Completed. Requested past its start becomes Expired. Series with nothing left become Ended. Applies L7 |
 | `spaces.send-reminders` | Every 15 minutes | Sends the booker one reminder when the start is `spaces.reminders.before` away. Skipped if that setting is zero |
-| `spaces.remind-approvers` | Daily at 09:00 | One message per approver listing requests open longer than `spaces.requests.remind-after` |
+| `spaces.remind-approvers` | Daily at 09:00 | One message per approver counting requests open longer than `spaces.requests.remind-after`, a series once |
 
 Each is safe to run twice: every step is a conditional update, and `reminded_at` guards the reminder.

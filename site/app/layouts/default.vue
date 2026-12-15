@@ -6,10 +6,15 @@
      What's on gets the house's photo band above upstream's page. -->
 <script setup lang="ts">
 const { t } = useT()
-const { data: brand } = await useBrand()
-const { data: navigation } = await useAsyncData('core:navigation', () => queryCollection('navigation').first())
+// Fetched together, not one after another: the page's own data waits for all of them.
+const [{ data: brand }, { data: navigation }, { data: settings }, { data: policies }, { data: setup }] = await Promise.all([
+  useBrand(),
+  useAsyncData('core:navigation', () => queryCollection('navigation').first()),
+  usePublicSettings(),
+  useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) }),
+  useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' }),
+])
 const route = useRoute()
-const { data: settings } = await usePublicSettings()
 
 // The brand's tokens are set by app.vue for every shell; the heading font is the public shell's alone.
 useHead({ bodyAttrs: { class: 'public-shell' } })
@@ -23,7 +28,11 @@ const pastShows = computed(() => settings.value?.['public-site.archive.public']?
 const roll = computed(() => settings.value?.['awards.roll.public']?.value === true)
 // The header leaves out what's on, since Book tickets beside it goes there, and the roll of honour,
 // which the house keeps to the footer (Matt, 2026-11-19).
+// A module's entries come first while it reshapes the site (C-72), such as a festival's Events and Venues.
+const shape = usePublicShape()
+const added = (entries: PublicMenuEntry[] | undefined) => (entries ?? []).map(e => ({ label: t(e.labelKey), to: e.to }))
 const links = computed(() => [
+  ...added(shape.value?.menu),
   ...(pastShows.value ? [{ label: t('core.public.past-shows'), to: '/shows' }] : []),
   ...(navigation.value?.header ?? []),
 ].map(l => ({ label: l.label, to: l.to, target: external(l.to), active: route.path === l.to || route.path.startsWith(`${l.to}/`) })))
@@ -46,11 +55,11 @@ const headerItems = computed(() => headerNames.value.flatMap((name) => {
 }))
 
 // The footer in columns: seeing a show, the theatre's own pages, and every policy the site has.
-const { data: policies } = await useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) })
 const columns = computed(() => [
   {
     label: 'Visit',
     links: [
+      ...added(shape.value?.footer),
       { label: t('core.public.whats-on'), to: '/whats-on' },
       ...(pastShows.value ? [{ label: t('core.public.past-shows'), to: '/shows' }] : []),
       { label: 'Venues', to: '/venues' },
@@ -64,7 +73,6 @@ const year = new Date().getFullYear()
 
 const onSetup = computed(() => route.path === '/setup')
 const whatsOn = computed(() => route.path === '/whats-on')
-const { data: setup } = await useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' })
 const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value.signedIn)
 </script>
 
@@ -79,6 +87,7 @@ const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value
       :title="t('core.public.setup-needed.title')"
       :actions="[{ label: t('core.public.setup-needed.action'), to: '/setup', color: 'neutral', variant: 'outline', trailingIcon: 'i-lucide-arrow-right' }]"
     />
+    <OnShiftBar v-if="!onSetup" />
     <!-- .dark goes on the header itself: a wrapper would be its sticky containing block and stop it sticking. -->
     <UHeader
       :title="name"

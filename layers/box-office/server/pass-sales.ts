@@ -170,7 +170,11 @@ export interface PlannedPass {
   buy: PassBuy
   /** The pass as it will be, so its first entry can be taken in the same batch. */
   judged: JudgedPass
+  /** Its price, and what it is sold for once any promotion has taken something off. */
+  listMinor: number
   amountMinor: number
+  /** Its price is only for some people (a member's), as a ticket's requirement makes it. */
+  reduced: boolean
   /** What tickets already paid for put towards it, taken off what is paid for it here. */
   creditMinor: number
   currency: string
@@ -217,7 +221,9 @@ export async function planPassBuys(buys: readonly PassBuy[], performanceId: stri
     const named = type.holder === 'named' || (type.holder === 'auto' && price.requirementRefs.length > 0)
     out.push({
       buy,
+      listMinor: price.amountMinor,
       amountMinor: price.amountMinor,
+      reduced: price.requirementRefs.length > 0,
       creditMinor: 0,
       currency: type.currency,
       judged: { passId: newId('pass'), passTypeId: type.id, name: type.name, priceName: price.name, accountId: buyer.channel === 'online' ? holder ?? buyer.account : holder ?? buy.accountId ?? null, named, once: type.perShow === 'once', owedMinor: price.amountMinor, left: type.uses },
@@ -228,14 +234,15 @@ export async function planPassBuys(buys: readonly PassBuy[], performanceId: stri
 
 /**
  * Writes each new pass and its sale line on the order. The pass is nobody's yet: it becomes the
- * buyer's when the order is reserved or confirmed. Returns what the lines add to the total.
+ * buyer's when the order is reserved or confirmed. A line's discount is a promotion's and any credit
+ * from tickets it covers. Returns the lines' ids, in the passes' order.
  */
-export async function addPassSales(unit: UnitView, orderId: string, planned: readonly PlannedPass[], issuedBy: string | null): Promise<number> {
-  if (!planned.length) return 0
-  const lineIds = unit.insertSet(orderLines, planned.map(p => ({ orderId, kind: 'pass_sale', listMinor: p.amountMinor, discountMinor: p.creditMinor, amountMinor: p.amountMinor - p.creditMinor, state: 'live' })))
+export async function addPassSales(unit: UnitView, orderId: string, planned: readonly PlannedPass[], issuedBy: string | null): Promise<string[]> {
+  if (!planned.length) return []
+  const lineIds = unit.insertSet(orderLines, planned.map(p => ({ orderId, kind: 'pass_sale', listMinor: p.listMinor, discountMinor: p.listMinor - p.amountMinor + p.creditMinor, amountMinor: p.amountMinor - p.creditMinor, state: 'live' })))
   for (const [i, p] of planned.entries())
-    await issuePass(unit, { id: p.judged.passId, passTypeId: p.judged.passTypeId, passPriceId: p.buy.passPriceId, accountId: p.judged.accountId, paid: false, issued: false, orderLineId: lineIds[i]!, issuedBy })
-  return planned.reduce((sum, p) => sum + p.amountMinor - p.creditMinor, 0)
+    await issuePass(unit, { id: p.judged.passId, passTypeId: p.judged.passTypeId, passPriceId: p.buy.passPriceId, accountId: p.judged.accountId, paid: false, issued: false, orderLineId: lineIds[i]!, issuedBy, amountMinor: p.amountMinor })
+  return lineIds
 }
 
 const LIVE_ORDER = (at: number) => `(o.state IN ('awaiting_payment', 'reserved') OR (o.state = 'basket' AND o.expires_at > ${Math.trunc(at)}))`

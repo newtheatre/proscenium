@@ -3,6 +3,7 @@
 // module or for one of its records (a scope). A credential is never read from the Worker (Matt, 19
 // November: nothing the site can hold is set on the Worker). Neither is ever logged or returned to a
 // browser. Special-category columns use the same key.
+import { isPractice } from './practice/gate'
 import { useContext } from './context'
 import { useRegistry } from './registry'
 import { nowMs } from './clock'
@@ -72,10 +73,12 @@ async function storedRows(moduleId: string, name: string, scope: string): Promis
  */
 export async function credential(name: string, scope = ''): Promise<string | null> {
   const manifest = ownerOf(name)
+  // No provider key, token or webhook secret reaches practice code (Practice mode, part 2).
+  if (isPractice()) return null
   if (manifest.secrets?.[name]) return workerSecret(name)
   const [row] = await storedRows(manifest.id, name, scope)
   if (!row) return null
-  useContext().env.DB.prepare('UPDATE core_credentials SET last_used_at = ? WHERE module_id = ? AND name = ? AND scope = ?').bind(nowMs(), manifest.id, name, row.scope).run().catch(() => {})
+  useContext().env.DB.prepare('UPDATE core_credentials SET last_used_at = ? WHERE module_id = ? AND name = ? AND scope = ?').bind(nowMs(), manifest.id, name, row.scope).run().catch(() => {}) // outside-unit: when a credential was last used, stamped on read
   return open(row.ciphertext)
 }
 
@@ -155,7 +158,7 @@ export async function setCredential(unit: UnitView, name: string, value: string,
       ON CONFLICT (module_id, name, scope) DO UPDATE SET ciphertext = excluded.ciphertext, key_version = excluded.key_version, set_at = excluded.set_at, set_by = excluded.set_by, hint = excluded.hint, last_used_at = NULL`,
     params: [manifest.id, name, scope, await seal(value), at, options.by, hint],
   })
-  unit.audit({ action: 'update', record: options.record, detail: { credential: name, ...(scope ? { scope } : {}) } })
+  unit.audit({ action: 'update', record: options.record ?? ['core.credential', name], detail: { credential: name, ...(scope ? { scope } : {}) } })
 }
 
 /** Removes a saved credential. Anything that reads it then finds it unset. */
@@ -163,7 +166,7 @@ export function clearCredential(unit: UnitView, name: string, options: { scope?:
   const manifest = credentialOf(name)
   const scope = options.scope ?? ''
   unit.add({ sql: 'DELETE FROM core_credentials WHERE module_id = ? AND name = ? AND scope = ?', params: [manifest.id, name, scope] })
-  unit.audit({ action: 'delete', record: options.record, detail: { credential: name, ...(scope ? { scope } : {}) } })
+  unit.audit({ action: 'delete', record: options.record ?? ['core.credential', name], detail: { credential: name, ...(scope ? { scope } : {}) } })
 }
 
 /**
@@ -188,7 +191,7 @@ export async function adoptWorkerSecrets(): Promise<string[]> {
         sql: "INSERT INTO core_credentials (module_id, name, scope, ciphertext, key_version, set_at, set_by, hint) VALUES (?, ?, '', ?, 1, ?, NULL, ?) ON CONFLICT (module_id, name, scope) DO NOTHING",
         params: [m.manifest.id, name, await seal(value), nowMs(), hintOf(value)],
       })
-      unit.audit({ action: 'update', detail: { credential: name, from: 'worker-secret' } })
+      unit.audit({ action: 'update', record: ['core.credential', name], detail: { credential: name, from: 'worker-secret' } })
       await unit.commit()
       moved.push(name)
     }

@@ -7,11 +7,13 @@
 // the settling unit queues, one for each row with somewhere to send it, each in a unit of its own; an
 // owner with something to show the buyer (Box office's tickets) adds its link to that receipt, so
 // nobody gets two emails.
-import { all, createUnit, first, log, newId, nowMs, refuse, type UnitView } from '#kit'
+import { all, createUnit, first, log, moneyFormatter, newId, nowMs, refuse, useSetting, wordsFrom, type UnitView } from '#kit'
 import { notify, notifyAddress } from '#modules/core'
+import { unitShares } from '../shared/till'
 import { getIntent, partsOf, settlements, type IntentRow, type PartRow } from './intents'
 import type { SummaryLine } from './points/desk-basket'
 import type { Destination, ReceiptLink, Settlement } from './points/settlement'
+import catalogue from '../i18n/en-GB.json'
 
 /** One person's share of the sale, as the till sends it: how many of each summary line are theirs. */
 export interface SplitInput { items: { basket: string, line: number, quantity: number }[] }
@@ -22,13 +24,6 @@ export interface SplitRow { id: string, intent_id: string, position: number, amo
 
 /** One panel of the sale, as the split works it out: its summary lines and whose part it made. */
 export interface SplitPanel { basket: string, owner: { module: string, record: string }, lines: SummaryLine[] }
-
-/** The amount of each of a line's `quantity` units, the first ones taking the odd pennies. */
-export function unitShares(amountMinor: number, quantity: number): number[] {
-  const each = Math.floor(amountMinor / quantity)
-  const over = amountMinor - each * quantity
-  return Array.from({ length: quantity }, (_, i) => each + (i < over ? 1 : 0))
-}
 
 /** How many separate things a sale holds: a split needs at least two. */
 export const itemCount = (panels: Pick<SplitPanel, 'lines'>[]) => panels.reduce((n, p) => n + p.lines.reduce((m, l) => m + (l.quantity ?? 1), 0), 0)
@@ -140,8 +135,9 @@ export function claimSplit(unit: UnitView, split: SplitRow, attemptId: string, r
     .expect(1, { code: 'payments.till.person-paid', reason: `Person ${split.position} has already paid.` })
 }
 
-const METHOD: Record<string, string> = { cash: 'Cash', card_attested: 'Card', card_reader: 'Card', card_online: 'Card', other_attested: 'Other' }
-const money = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units; every currency sold here has two decimals
+const say = wordsFrom(catalogue)
+const CARD = 'payments.receipt.method.card'
+const METHOD: Record<string, string> = { cash: 'payments.receipt.method.cash', card_attested: CARD, card_reader: CARD, card_online: CARD }
 const destinationOf = (row: SplitRow): Destination | null => (row.receipt_account_id ? { accountId: row.receipt_account_id } : row.receipt_to ? { email: row.receipt_to } : null)
 
 /**
@@ -152,6 +148,8 @@ const destinationOf = (row: SplitRow): Destination | null => (row.receipt_accoun
  */
 export async function sendReceipts(unit: UnitView, intent: IntentRow, parts: PartRow[], rows: SplitRow[], handlers: Map<string, Settlement>, paidBy: Map<string, string[]>): Promise<number> {
   let sent = 0
+  const money = await moneyFormatter(intent.currency)
+  const list = new Intl.ListFormat((await useSetting('core.locale.language') as string | null) ?? 'en-GB')
   for (const row of rows.filter(r => r.receipt_sent_at === null && destinationOf(r))) {
     const items = JSON.parse(row.items) as SplitItem[]
     const to = destinationOf(row)!
@@ -162,17 +160,18 @@ export async function sendReceipts(unit: UnitView, intent: IntentRow, parts: Par
       if (!mine.length || !handler?.receiptLink || link) continue
       link = await handler.receiptLink(unit, { id: part.id, intentId: intent.id, record: part.owner_record, amountMinor: part.amount_minor, currency: intent.currency }, { position: row.position, to, items: mine.map(i => ({ line: i.line, key: i.key, quantity: i.quantity })) })
     }
-    const methods = [...new Set((paidBy.get(row.id) ?? []).map(m => METHOD[m] ?? 'Other'))]
+    const methods = [...new Set((paidBy.get(row.id) ?? []).map(m => say(METHOD[m] ?? 'payments.receipt.method.other')))]
     const variables = {
       items: items.map(i => `${i.quantity} × ${i.label}`).join(', '),
-      amount: money(row.amount_minor, intent.currency),
-      method: methods.join(' and ') || 'Other',
+      amount: money(row.amount_minor),
+      method: list.format(methods) || say('payments.receipt.method.other'),
       ...(link ? { linkText: link.label, link: link.url } : {}),
     }
     const type = link ? 'payments.till-receipt-link' : 'payments.till-receipt'
     if (to.accountId) await notify(unit, type, { to: to.accountId, variables, subject: ['payments.intent', intent.id], dedupeKey: `till-receipt:${row.id}` })
     else await notifyAddress(unit, type, { address: to.email!, variables, record: ['payments.intent', intent.id], dedupeKey: `till-receipt:${row.id}` })
     unit.add({ sql: 'UPDATE payments_till_splits SET receipt_sent_at = ?, receipt_to = NULL WHERE id = ? AND receipt_sent_at IS NULL', params: [nowMs(), row.id] }).expect(1, { code: 'payments.till.receipt-sent', reason: 'That receipt has been sent already.' })
+    unit.audit({ action: 'update', record: ['payments.intent', intent.id], detail: { receiptSent: row.position } })
     sent++
   }
   return sent

@@ -89,8 +89,8 @@ Foundations amended the id format on 16 November: every id is `<prefix>_<26 char
 | `box_office_passes` | `pass` | `finance_periods` | `fpe` |
 | `box_office_pass_redemptions` | `psr` | `finance_period_closes` | `pcl` |
 | `box_office_comp_requests` | `comp` | `finance_tax_codes` | `tax` |
-| `box_office_pass_covers` | `pcv` |  |  |
-| `box_office_waitlist_entries` | `wle` |  |  |
+| `box_office_pass_covers` | `pcv` | `payments_payees` | `ppy` |
+| `box_office_waitlist_entries` | `wle` | `payments_disbursements` | `pdb` |
 
 `payments_intent_parts` has the prefix `pip`. With it, the list above is the final table list for the three modules.
 
@@ -112,7 +112,8 @@ One row per performance the box office sells. It is the box office's own view of
 | `hold_minutes` | integer | null means the setting; CHECK > 0 | Internal | keep |
 | `payment_timing` | text | `pay-now`, `reserve`, `buyer-chooses`; null means the setting | Public | keep |
 | `change_decision` | text | null, `refund_all`, `offer_exchange` or `keep`: what happens to tickets when the core cancels, reschedules or moves this performance (part 3) | Internal | keep |
-| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision` | Personal | keep reference |
+| `change_decision_kind` | text | null, `cancel`, `reschedule` or `move`: the change `change_decision` was made for. It holds only for a change of the same kind, rescheduling and moving counting as one (one edit can do both); any other change asks again | Internal | keep |
+| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision`; who decided is also kept in the audit, since the next decision overwrites these | Personal | keep reference |
 
 The time doors open is the core's `doors_at`, read through the performance service whenever scanning needs it. No copy is kept here, so a rescheduled performance cannot leave a stale one.
 
@@ -145,6 +146,7 @@ Who a ticket is for: "Full price", "Concession", "Companion". Site-wide, so repo
 | `proof_note` | text | shown to the buyer and the door, such as "Bring student ID" | Public | keep |
 | `needs_paid_ticket` | integer | boolean; a companion ticket needs a paid ticket in the same order | Internal | keep |
 | `active` | integer | boolean | Internal | keep |
+| `tax_code` | text | BO-78: null, or the Finance tax code its prices include; null follows `finance.tax.default-code`. Offered only while the theatre is registered for VAT | Internal | keep |
 | `managed_by` | text | null, or `<module>.<id>` for a type a module declares through `box-office.ticket-type` (part 5); unique when set. Its kind, requirements, `needs_paid_ticket`, `max_per_holder` and `recheck_at_entry` follow the declaration. Companion and complimentary types exist only this way | Internal | keep |
 | `sort` | integer | default 0; the order every list shows types in, the name breaking a tie. Set by dragging rows on the Ticket types screen, saved whole through `PUT /api/box-office/ticket-types/order`; a new type goes last | Internal | keep |
 
@@ -222,7 +224,7 @@ Enforced in the database:
 | `state` | text | `basket`, `reserved`, `awaiting_payment`, `confirmed`, `cancelled`, `expired` | Internal | keep |
 | `account_id` | account (subject) | required to confirm or reserve an online or phone order; null for a basket not yet checked out and for an anonymous desk sale. Declared `unlinked: 'staff'` | Personal | keep reference |
 | `signed_in` | boolean | false when the order was made without signing in | Internal | keep |
-| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear |
+| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear Not built: see part 5, "Access needs", as built (BO-19). |
 | `currency` | currency | not null | Internal | keep |
 | `total_minor` | minor units | at least 0; the sum of live lines, rewritten in the same batch as any line change | Internal | keep |
 | `sold_by` | account (actor) | desk and phone orders | Personal | keep reference |
@@ -414,6 +416,7 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `state` | text | `requested`, `approved`, `declined`, `issued`, `withdrawn` | Internal | keep |
 | `decided_by` | account (actor) | **CHECK (decided\_by IS NULL OR decided\_by <> requested\_by)** | Personal | keep reference |
 | `order_id` | ref | set when issued | Internal | keep |
+| `company_ref`, `company_name`, `company_allowance` | text, integer | the company a contact asked for, its name and its allowance per production then (Companies part 13); the company's allowance counts its rows for one production. `withdrawn` also covers issued tickets the company cancelled | Internal | keep |
 
 ## Box office: waiting list
 
@@ -427,11 +430,14 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `contact_email` | email | not null; stored trimmed and lower-cased; the row's subject | Personal | delete row |
 | `state` | text | `waiting`, `offered`, `accepted`, `lapsed`, `left`, `closed` | Internal | keep |
 | `offer_hold_id` | ref | the hold that keeps the seats while the offer is open | Internal | keep |
-| `offer_token_hash` | text | opens the offer from its email | Internal | clear |
+| `offer_token_hash` | text | opens the offer from its email; kept once the offer is taken or lapses, so its page can say so | Internal | clear |
 | `offer_expires_at` | timestamp |  | Internal | keep |
+| `leave_token_hash` | text | opens the place from the joining email, to see it and leave | Internal | clear |
 | `joined_at` | timestamp | the order of the queue | Internal | keep |
 
-A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+One place for an address at a performance while it is waiting or offered (a partial unique index). A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+
+As built (BO-60, BO-61): the hold of kind `waitlist_offer` belongs to an order, as every hold but a staff one must (`box_office_holds_owner`). An offer therefore writes an order of its own in `basket` state with no lines, no account and no basket token, expiring with the offer. The basket sweep leaves such an order to the waiting list. Taking the offer turns that hold into the basket's (kind `basket`) and writes the lines on that order; an offer that lapses, closes or is given up expires the order. `leave_token_hash` is not in the table above as first specified: the joining email needs a link to leave by.
 
 ## Box office: seating plans (designed now, built in the allocated-seating phase)
 
@@ -515,7 +521,7 @@ One person's turn at a till, from opening to cashing up.
 | `variance_note` | text | required when counted differs from expected; max 200 | Personal free text | blank |
 | `currency` | text |  | Internal | keep |
 
-Unique index on `opened_by` where state is not `closed`: a person has one open session.
+Unique index on `opened_by` where state is `open`: a person has one open session. A session being counted does not block the next one, so cashing up after the show never holds up the next show's till.
 
 ### `payments_intents` (guarded)
 
@@ -545,6 +551,7 @@ One row per thing an intent pays for. An ordinary ticket order is an intent with
 | `amount_minor` | integer | CHECK > 0 | Internal | keep |
 | `refunded_minor` | integer | default 0; **CHECK (refunded\_minor >= 0 AND refunded\_minor <= amount\_minor)**; trigger-kept | Internal | keep |
 | `settled_at` | integer | set in the settle batch | Internal | keep |
+| `sold_vat` | text | JSON, set in the same statement that marks the part settled (paid, attested, received or kept): what the owner's sale posted for each tax code it named, as the gross, the VAT and the code (`none` while the theatre was not registered). Null for a part settled before ruling R2, 5 December 2026 | Internal | keep |
 
 Enforced in the database:
 
@@ -569,6 +576,7 @@ One try at collecting an intent by one method. A split payment is several attemp
 | `fee_minor` | integer | the provider's fee once known; null until then | Internal | keep |
 | `refunded_minor` | integer | default 0; **CHECK (refunded\_minor >= 0 AND refunded\_minor <= amount\_minor)**; trigger-kept | Internal | keep |
 | `tendered_minor` | integer | cash only, for the change calculation | Internal | keep |
+| `card_entry` | text | `contactless`, `chip` or `other`, as the provider reported how the card was presented, or `contactless` when the seller ticked it on a card machine or SumUp app payment (PAY-09); null when nobody said | Internal | keep |
 | `answered_by` | text | account; who attested, for attested methods | Personal | keep reference |
 | `failure_code` | text | a code from a fixed list, never the provider's free text | Internal | keep |
 | `started_at`, `answered_at` | integer |  | Internal | keep |
@@ -576,7 +584,7 @@ One try at collecting an intent by one method. A split payment is several attemp
 Enforced in the database:
 
 - Unique index on `reader_id` where state is `started` or `pending`: a reader runs one payment at a time.
-- Trigger on state: `started` may move to `pending`, `succeeded`, `failed` or `cancelled`; `pending` to `succeeded`, `failed`, `cancelled` or `unknown`; `unknown` to `succeeded` or `failed` only. `succeeded`, `failed` and `cancelled` are final. A `pending` attempt becomes `cancelled` only on the provider's word that it stopped (part 3).
+- Trigger on state: `started` may move to `pending`, `succeeded`, `failed`, `cancelled` or `unknown` (a start the provider never answered is genuinely unknown); `pending` to `succeeded`, `failed`, `cancelled` or `unknown`; `unknown` to `succeeded` or `failed` only. `succeeded`, `failed` and `cancelled` are final. A `pending` attempt becomes `cancelled` only on the provider's word that it stopped (part 3).
 - Trigger on the intent: the sum of succeeded attempts never exceeds the intent's amount.
 
 ### `payments_attempt_events` (append-only)
@@ -598,7 +606,7 @@ Everything that was heard about an attempt, in the order it was heard.
 
 | Column | Type | Constraints | Class | On erasure |
 | --- | --- | --- | --- | --- |
-| `attempt_id` | text | the payment being refunded; a refund always goes back the way the money came | Internal | keep |
+| `attempt_id` | text | the payment being refunded; a refund goes back the way the money came, except a refund paid another way (`paid_by`) | Internal | keep |
 | `part_id` | ref `payments_intent_parts` | not null; the part being refunded, which names the owner | Internal | keep |
 | `amount_minor` | integer | CHECK > 0 | Internal | keep |
 | `state` | text | `requested`, `approved`, `sent`, `succeeded`, `failed`, `declined` | Internal | keep |
@@ -609,10 +617,25 @@ Everything that was heard about an attempt, in the order it was heard.
 | `approved_by` | text | account; **CHECK (approved\_by IS NULL OR requested\_by IS NULL OR approved\_by <> requested\_by OR amount\_minor <= self\_approve\_limit\_minor)** | Personal | keep reference |
 | `decline_reason_term_id` | ref `core_terms` | required for `declined`; from the refund decline reasons | Internal | keep |
 | `fee_returned_minor` | integer | provider fee handed back, if any | Internal | keep |
+| `retry_of` | ref `payments_refunds` | nullable; the failed refund this one replaces (ruling 4, 1 December 2026). **Unique where not null** (`payments_refunds_retried_once`), so a failed refund is replaced once | Internal | keep |
+| `paid_by` | text | nullable; `bank-transfer`, `cheque`, `petty-cash` or `parent-body` when the refund was paid another way and recorded as succeeded | Internal | keep |
 
-One trigger keeps both counters. A refund entering `approved` adds its amount to its part's `refunded_minor` and to its attempt's `refunded_minor`; one entering `failed` subtracts it from both. Nothing else moves them: a `declined` refund was never approved, so it was never counted. The CHECKs on the part and on the attempt therefore refuse a refund that would take either total past what was paid, however two refunds race.
+One trigger keeps both counters. A refund entering `approved` adds its amount to its part's `refunded_minor` and to its attempt's `refunded_minor`, whether it is updated to `approved` or inserted already approved (a retry, or a one-step request at or under the self-approve limit); one entering `failed` subtracts it from both, and so does an approved refund withdrawn because the payment is kept (it goes to `declined`). Nothing else moves them: a `declined` refund that was never approved was never counted. The CHECKs on the part and on the attempt therefore refuse a refund that would take either total past what was paid, however two refunds race.
 
 The CHECK on `approved_by` is what makes the self-approve limit real. The requester may be the approver only when the amount is at or under the limit stored on that refund. The limit is a copy, so the database needs no setting to judge it and a later change to the setting cannot loosen a refund already requested. With the limit at zero, which is how it ships, the CHECK is the plain two-person rule.
+
+### `payments_refund_vat` (append-only)
+
+Each refund's share of its part's sold VAT per tax code (ruling R2, 5 December 2026), so the last refund of a part takes what is left. One row per refund; written with the refund's entries.
+
+| Column | Type | Constraints | Class | On erasure |
+| --- | --- | --- | --- | --- |
+| `refund_id` | ref `payments_refunds` | not null; **unique** | Internal | keep |
+| `part_id` | ref `payments_intent_parts` | not null | Internal | keep |
+| `shares` | text | not null; JSON, per tax code, the gross and VAT this refund returns | Internal | keep |
+| `created_at` | integer | not null | Internal | keep |
+
+The table holds no personal data and has no subject.
 
 ### `payments_webhook_events` (plain, with a retention sweep)
 
@@ -626,6 +649,40 @@ The CHECK on `approved_by` is what makes the self-approve limit real. The reques
 | `received_at`, `handled_at` | integer |  | Internal | keep |
 
 The event body is not stored. The handler keeps the id and type, then asks the provider for the current state of the payment, so nothing personal from a provider's payload rests in the database. The table is not append-only: `attempt_id` and `handled_at` are filled in after the row is written, and the task `payments.prune-webhooks` deletes rows older than the retention setting.
+
+### `payments_payees` (plain, sealed, with a keep-for sweep)
+
+Bank details of the people and companies the theatre pays back (Invoices and exports, part 4, P-A1). One row per party.
+
+| Column | Type | Constraints | Class | On erasure |
+| --- | --- | --- | --- | --- |
+| `party_module`, `party_id` | text | not null; **unique together**. `core` and an account id for a person; `companies` and a company id | Internal | keep |
+| `account_id` | text | the person's account, null for a company; moves on a merge | Account | keep the row |
+| `account_name`, `sort_code`, `account_number` | text | sealed with the core key; null once cleared | Personal | clear |
+| `last_digits` | text | the account number's last two digits, for the masked view; null once cleared | Personal | clear |
+| `last_used_on` | text | London date of the last payment to it | Internal | keep |
+| `created_at`, `updated_at` | integer |  | Internal | keep |
+
+Nobody sees the details in full but a holder of `payments.payee.read`, and every such read writes an audit entry naming only the payee's id. Everyone else, the person included, sees the name's first letter and the last two digits. `last_digits` is not in the P-A1 amendment: the masked view needs it without opening the sealed number. A person clears their own details from My account; the task `payments.prune-payees` clears details unused for `payments.payees.keep-for`. Clearing keeps the row so payments already made still name it.
+
+### `payments_disbursements` (append-only)
+
+Money the theatre paid out against an owner module's record, such as a claim or a bill (P-A1). Payments records it after a person has paid it; it never initiates a payment.
+
+| Column | Type | Constraints | Class | On erasure |
+| --- | --- | --- | --- | --- |
+| `method` | text | `bank-transfer`, `cheque`, `theatre-card`, `petty-cash` or `parent-body` | Internal | keep |
+| `amount_minor`, `currency` | integer, text | amount above zero | Internal | keep |
+| `owner_module`, `owner_record` | text | the record paid, such as a claim | Internal | keep |
+| `payee_id` | text | the bank details used, if any | Internal | keep |
+| `paid_on` | text | London date; not after today | Internal | keep |
+| `reference` | text | bank reference or cheque number, at most 40 characters | Internal | keep |
+| `reverses_id` | text | **unique**: the row this reverses, once only | Internal | keep |
+| `posting_id` | text | not null | Internal | keep |
+| `by` | text | who recorded it; null for the system | Account | keep, alias on merge |
+| `created_at` | integer |  | Internal | keep |
+
+Recording one calls the owner's `payments.disbursement` handler, which marks its record paid and returns its debits (the payable cleared), and posts one transfer with the purpose `disbursement`: those debits, and a credit on the method's account. A bank transfer, cheque or the theatre's card pays from `payments.bank`, petty cash from `payments.cash`, and the parent body from `payments.parent-body` (what a students' union holds for the theatre). A mistake is undone by a reversing row, a reversal of the posting and the handler's `reversed`, which marks the record owed again.
 
 ## Finance: the ledger
 
@@ -647,10 +704,10 @@ Finance ships no accounts of its own. Each module declares the accounts it posts
 
 | Module | Accounts it declares |
 | --- | --- |
-| Box office | `box-office.ticket-income`, `box-office.deferred-ticket-income`, `box-office.booking-fee-income`, `box-office.donation-income`, `box-office.pass-liability` |
+| Box office | `box-office.ticket-income`, `box-office.deferred-ticket-income`, `box-office.booking-fee-income`, `box-office.donation-income`, `box-office.pass-income` (a pass is income when paid: Matt, 18 November 2026; ruling R5 of 5 December 2026) |
 | Payments | `payments.cash` (cash in tills), `payments.card-clearing` (one per provider account, by `scope`), `payments.other` (money taken some other way at the desk), `payments.bank`, `payments.provider-fees`, `payments.cash-variance`, `payments.unfulfilled` |
 
-A trigger refuses an entry whose posting's `source_module` is not the account's `module`, except that Payments may write the entries an owner returned for its own part (part 4). To let the trigger judge that, finance\_entries has one more column than the table of columns shows: for\_module (text, null, Internal, keep), which Payments sets to the part's owner. The trigger requires the account's module to equal for\_module when it is set and the posting's source\_module otherwise, and for\_module may differ from source\_module only when source\_module is payments. A declared account's code starts as its system key, such as box-office.ticket-income, until the treasurer recodes it.
+A trigger refuses an entry whose posting's `source_module` is not the account's `module`, except that Payments may write the entries an owner returned for its own part (part 4). To let the trigger judge that, finance\_entries has one more column than the table of columns shows: for\_module (text, null, Internal, keep), which Payments sets to the part's owner. The trigger requires the account's module to equal for\_module when it is set and the posting's source\_module otherwise, and for\_module may differ from source\_module only when source\_module is payments or invoicing (Invoices and exports, part 4, F-A1). A declared account's code starts as its system key, such as box-office.ticket-income, until the treasurer recodes it.
 
 ### `finance_postings` (append-only)
 
@@ -664,6 +721,7 @@ A trigger refuses an entry whose posting's `source_module` is not the account's 
 | `occurred_at` | integer | when the fact happened | Internal | keep |
 | `posted_at` | integer | when it was written | Internal | keep |
 | `posted_by` | text | account; null for the system | Personal | keep reference |
+| `purpose` | text | null, or why a `transfer` was posted: `expense`, `disbursement`, `bill`, `invoice`, `credit_note`, `write_off`. Checked in `postEntries`, carried by a reversal. Added by the Budgets and claims amendment (its part 4) so no kind is added and the table is never rebuilt | Internal | keep |
 
 No memo column: a free-text field in an append-only table could never be erased.
 
@@ -678,6 +736,7 @@ No memo column: a free-text field in an append-only table could never be erased.
 | `production_id`, `performance_id` | text | null when not attributable | Internal | keep |
 | `tax_code` | text | `finance_tax_codes`; default `none` | Internal | keep |
 | `tax_minor` | integer | the tax part of the amount; 0 for `none` | Internal | keep |
+| `budget_line_id` | text | null, or the Budgets line this entry is spent against; opaque to Finance, like `production_id`. `balances` filters by it | Internal | keep |
 
 ### `finance_seals` (append-only)
 
@@ -722,19 +781,24 @@ Closing is a row, not a flag. The newest row for a period says whether it is clo
 | `code` | text | primary key; `none` always exists | Internal | keep |
 | `label` | text |  | Internal | keep |
 | `rate_basis_points` | integer | CHECK >= 0 | Internal | keep |
-| `active` | integer | boolean | Internal | keep |
+| `active` | integer | boolean; a code that is not active is no longer offered, and stays on what uses it | Internal | keep |
+| `in_scope` | integer | boolean; false for `none` and `outside`, which never go on a VAT return | Internal | keep |
 
-The first release ships only `none`. The columns exist so that a VAT-registered theatre can be supported later without a migration of the ledger.
+Rows shipped (amendment F-A2, Invoices and exports part 4): `none` (no tax), `standard` (2000 basis points), `reduced` (500), `zero`, `exempt` and `outside`. A trigger refuses changing a code's code, rate or scope once any entry uses it, and refuses deleting a used code; `none` never changes. A new rate is a new code, and the old one is made inactive. The Tax codes screen (Admin, Modules, Finance) adds and changes codes under `finance.settings.manage`.
+
+An entry's `tax_code` and `tax_minor` describe its net amount: `tax_minor` is the VAT on it, signed like the entry, and the VAT itself is a separate entry on Finance's own accounts `finance.vat-output` (liability) and `finance.vat-input` (asset), written with `for_module` = `finance`. Other modules read tax through `taxTotals(range)` and entry rows through `entryRows(range, { afterId, limit })`, never from these tables.
+
+VAT on sales (FIN-07, stories BO-78 and BAR-60). Till and ticket prices include VAT. An owner's settle, kept or refund entries name the tax code inside them (`OwnerEntry.taxCode`), and Payments splits them through Finance's `splitVat`: each entry becomes its net amount with the VAT as its `tax_minor`, and one entry per code goes on `finance.vat-output` (sales and refunds) or `finance.vat-input` (money paid out). A refund's entries are not split at today's registration and rates: each code's VAT is its share of the sale's own VAT to date (`sold_vat`, kept in `payments_refund_vat`), less what earlier refunds took, shared across the entries by Finance's `splitVatGiven` (ruling R2); a part settled before that, or a code the sale never had, splits afresh through `splitVat`. A bar product or ticket type names its code, or follows `finance.tax.default-code`; a pass sold and a cheaper exchange's difference follow the usual code. While `finance.tax.registered` is off no code is recorded at all. Deferred ticket income therefore holds money without its VAT: Box office grosses it up at each code when deciding how much of a refund comes off deferred income, and its own transfers (a cancellation fee kept, an exchange carried to another performance, a ticket's money moved onto a pass) move net amounts, since the VAT was accounted for when the ticket was paid. A stopped code stays on what uses it, so postings accept any known code; only the screens stop offering it.
 
 ## Where the lessons came from
 
 | Design choice | Source |
 | --- | --- |
-| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
-| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
-| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
-| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
-| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
+| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
+| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
+| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
+| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
+| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
 | Baskets and waiting-list places count against capacity while they last | pretix counts paid and pending orders, unexpired cart positions, blocking vouchers and the waiting list against a quota ([pretix concepts](https://docs.pretix.eu/dev/development/concepts.html)) |
 | An idempotency key on every call to a provider | Stripe: retries with the same key return the saved result, and keys may be pruned after 24 hours ([Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)) |
 | Webhook events stored by provider event id and never trusted for order | Stripe: endpoints "might occasionally receive the same event more than once" and delivery order is not guaranteed ([Stripe webhooks](https://docs.stripe.com/webhooks)) |

@@ -34,7 +34,7 @@ export default defineRoute({
   const forIntent = (id: string): DescribedOwner[] => parts.filter(p => p.intent_id === id).map(p => owners.get(`${p.owner_module}:${p.owner_record}`)!)
   const failed = await all<{ id: string, amount_minor: number, currency: string, method: string, updated_at: number }>(
     `SELECT r.id, r.amount_minor, i.currency, a.method, r.updated_at FROM payments_refunds r JOIN payments_attempts a ON a.id = r.attempt_id
-      JOIN payments_intents i ON i.id = a.intent_id WHERE r.state = 'failed' ORDER BY r.updated_at`)
+      JOIN payments_intents i ON i.id = a.intent_id WHERE r.state = 'failed' AND NOT EXISTS (SELECT 1 FROM payments_refunds n WHERE n.retry_of = r.id) ORDER BY r.updated_at`)
   // Refunds waiting for a second person, shown only to someone who may approve them.
   const waiting = (await can(actor, 'payments.refund.approve')).allowed
     ? await all<{ id: string, amount_minor: number, currency: string, method: string, created_at: number }>(
@@ -48,6 +48,6 @@ export default defineRoute({
     unknown: unknown.map(a => ({ id: a.id, intentId: a.intent_id, method: a.method, amountMinor: a.amount_minor, currency: a.currency, providerRef: a.provider_ref, provider: a.label, waitingMs: now - a.started_at, abandoned: a.intent_state === 'cancelled' || a.intent_state === 'expired', owners: forIntent(a.intent_id), mayKeep })),
     unfulfilled: unfulfilled.map(i => ({ id: i.id, amountMinor: i.amount_minor, currency: i.currency, sinceMs: now - i.updated_at, owners: forIntent(i.id), keepRefundId: mayKeep ? keepable.get(i.id) ?? null : null })),
     waitingRefunds: waiting.map(r => ({ id: r.id, amountMinor: r.amount_minor, currency: r.currency, method: r.method, sinceMs: now - r.created_at })),
-    failedRefunds: failed.map(r => ({ id: r.id, amountMinor: r.amount_minor, currency: r.currency, method: r.method, sinceMs: now - r.updated_at })),
+    failedRefunds: failed.map(r => ({ id: r.id, amountMinor: r.amount_minor, currency: r.currency, method: r.method, sinceMs: now - r.updated_at, mayAct: mayKeep })),
   }
 })

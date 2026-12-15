@@ -7,7 +7,11 @@ import { sendReminders } from '../../server/reminders'
 import { env, inContext, rows } from '../../../../tests/integration/helpers'
 import { duty, notes, performance, ready, req, setting, shift, shiftRow, volunteer, MINUTE } from './stage'
 
-beforeAll(ready)
+// Shadowing at sign-up has its own tests (shadowing.test.ts); here an unmet requirement refuses.
+beforeAll(async () => {
+  await ready()
+  await setting('front-of-house.shifts.shadow-places', 0)
+})
 afterEach(() => setClock(undefined))
 
 const HOUR = 60 * MINUTE

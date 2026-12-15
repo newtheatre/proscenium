@@ -9,6 +9,7 @@ import { Browser, deliver, env, grantDirectly, leaveIdentity, mailbox, reset, si
 import { inContext, rows, sent, setModule } from '../../../../../tests/integration/helpers'
 import { restartStalledMerges } from '../../../server/identity/merge-move'
 import { closeMerges } from '../../../server/identity/merge-undo'
+import { reviewQueue } from '../../../server/identity/access-scheme'
 
 // Front of house brings a real merge handler, so it is on here as it would be on any theatre whose
 // rows it holds; a describe below switches it off.
@@ -41,6 +42,16 @@ async function twoAccounts() {
 const mergeOf = async (mergedAccountId: string) => (await rows<{ id: string, completed_at: number | null }>('SELECT id, completed_at FROM core_account_merges WHERE merged_account_id = ?', mergedAccountId))[0]!
 
 describe('stage two of a merge', () => {
+  it('completes when both accounts hold a row a person has once per account, such as a calendar feed address', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    for (const a of [survivorId, mergedAccountId])
+      await env.DB.prepare('INSERT INTO calendar_feed_tokens (account_id, token_hash, generation, created_at) VALUES (?, ?, 1, 0)').bind(a, `hash-${a}`).run()
+    expect((await admin.browser.post('/api/core/accounts/merge', { survivorId, mergedAccountId })).status).toBe(200)
+    await deliver()
+    expect((await mergeOf(mergedAccountId)).completed_at).not.toBeNull()
+    expect(await rows('SELECT count(*) AS n FROM calendar_feed_tokens WHERE account_id IN (?, ?)', survivorId, mergedAccountId)).toEqual([{ n: 2 }])
+  })
+
   it('moves another module\'s rows in the background; readers find them through the scope meanwhile', async () => {
     const { admin, survivorId, mergedAccountId } = await twoAccounts()
     const till = await tillSession(mergedAccountId)
@@ -199,7 +210,12 @@ describe('a merge on a theatre that never switched front of house on', () => {
 
   it('waits for front of house while one of its move columns still names the account', async () => {
     const { admin, survivorId, mergedAccountId } = await twoAccounts()
-    await env.DB.prepare('INSERT INTO front_of_house_calendar_feeds (account_id, token_hash, generation, created_at) VALUES (?, ?, 1, ?)').bind(mergedAccountId, newId('tok'), Date.now()).run()
+    const [dutyId, shiftId, at] = [newId('dty'), newId('shf'), Date.now()]
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO front_of_house_duties (id, name, call_before_minutes, stay_after_minutes, created_at, updated_at) VALUES (?, ?, 60, 30, ?, ?)').bind(dutyId, `Steward ${dutyId.slice(-6)}`, at, at),
+      env.DB.prepare('INSERT INTO front_of_house_shifts (id, duty_id, title, places, call_at, ends_at, window_opens_at, window_closes_at, created_at, updated_at) VALUES (?, ?, \'Open day\', 1, ?, ?, ?, ?, ?, ?)').bind(shiftId, dutyId, at, at + 1, at, at + 1, at, at),
+      env.DB.prepare('INSERT INTO front_of_house_assignments (id, shift_id, account_id, state, source, created_at, updated_at) VALUES (?, ?, ?, \'worked\', \'sign-up\', ?, ?)').bind(newId('asg'), shiftId, mergedAccountId, at, at),
+    ])
     expect((await admin.browser.post('/api/core/accounts/merge', { survivorId, mergedAccountId })).status).toBe(200)
     expect(await deliver()).toContain('deferred')
     const merge = await mergeOf(mergedAccountId)
@@ -313,5 +329,108 @@ describe('undoing a merge, and closing it', () => {
     expect(await rows('SELECT count(*) AS n FROM core_account_merge_items WHERE merge_id = ?', merge.id)).toEqual([{ n: 0 }])
     expect(await rows('SELECT name, merged_into_id FROM core_accounts WHERE id = ?', mergedAccountId)).toEqual([{ name: null, merged_into_id: survivorId }])
     expect((await admin.browser.post(`/api/core/accounts/merges/${merge.id}/undo`, {})).body.code).toBe('core.merge.cannot-undo')
+  })
+})
+
+describe('an access application, notification choices and sign-in on a merge', () => {
+  async function profile(accountId: string, status: 'submitted' | 'accepted' | 'rejected') {
+    await env.DB.prepare('INSERT INTO core_access_profiles (account_id, status, payload, pending, submitted_at, submitted_via, decided_at, updated_at) VALUES (?, ?, ?, ?, 1, \'self\', ?, 1)')
+      .bind(accountId, status, status === 'accepted' ? '{}' : null, status === 'submitted' ? '{}' : null, status === 'submitted' ? null : 1).run()
+  }
+  async function choice(accountId: string, topic: string, enabled: boolean) {
+    await env.DB.prepare('INSERT INTO core_notification_preferences (account_id, topic_key, channel, side, enabled, digest) VALUES (?, ?, \'email\', \'audience\', ?, \'immediate\')')
+      .bind(accountId, topic, enabled ? 1 : 0).run()
+  }
+  const statusOf = async (accountId: string) => (await rows<{ status: string }>('SELECT status FROM core_access_profiles WHERE account_id = ?', accountId))[0]?.status ?? null
+  const choicesOf = async (accountId: string) => rows('SELECT topic_key, enabled FROM core_notification_preferences WHERE account_id = ? ORDER BY topic_key', accountId)
+  async function merged(admin: Awaited<ReturnType<typeof twoAccounts>>['admin'], survivorId: string, mergedAccountId: string) {
+    expect((await admin.browser.post('/api/core/accounts/merge', { survivorId, mergedAccountId })).status).toBe(200)
+    await deliver()
+    return mergeOf(mergedAccountId)
+  }
+  async function undone(admin: Awaited<ReturnType<typeof twoAccounts>>['admin'], mergeId: string) {
+    expect((await admin.browser.post(`/api/core/accounts/merges/${mergeId}/undo`, {})).status).toBe(200)
+    await deliver()
+  }
+  async function closed(mergeId: string) {
+    await env.DB.prepare('UPDATE core_account_merges SET undo_until = 1 WHERE id = ?').bind(mergeId).run()
+    await inContext(async () => {
+      const unit = createUnit()
+      await closeMerges(unit.view())
+      await unit.commit()
+    })
+  }
+
+  it('keeps the application further along, sets the other aside, and an undo gives each back', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    await profile(survivorId, 'rejected')
+    await profile(mergedAccountId, 'accepted')
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await statusOf(survivorId)).toBe('accepted')
+    expect(await statusOf(mergedAccountId)).toBe('rejected')
+
+    await undone(admin, merge.id)
+    expect(await statusOf(survivorId)).toBe('rejected')
+    expect(await statusOf(mergedAccountId)).toBe('accepted')
+  })
+
+  it('leaves a set-aside application out of the reviewers\' queue, and deletes it when the window closes', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    await profile(survivorId, 'accepted')
+    await profile(mergedAccountId, 'submitted')
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await statusOf(survivorId)).toBe('accepted')
+    expect(await statusOf(mergedAccountId)).toBe('submitted')
+    expect(await inContext(() => reviewQueue())).toEqual([])
+
+    await closed(merge.id)
+    expect(await rows('SELECT account_id FROM core_access_profiles WHERE account_id IN (?, ?)', survivorId, mergedAccountId)).toEqual([{ account_id: survivorId }])
+  })
+
+  it('lets an opt-out win, and an undo gives each its own choices while the opt-out stays on both', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    await choice(survivorId, 'shows', true)
+    await choice(mergedAccountId, 'shows', false)
+    await choice(mergedAccountId, 'offers', false)
+    await choice(mergedAccountId, 'news', true)
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await choicesOf(survivorId)).toEqual([{ topic_key: 'news', enabled: 1 }, { topic_key: 'offers', enabled: 0 }, { topic_key: 'shows', enabled: 0 }])
+
+    await undone(admin, merge.id)
+    expect(await choicesOf(mergedAccountId)).toEqual([{ topic_key: 'news', enabled: 1 }, { topic_key: 'offers', enabled: 0 }, { topic_key: 'shows', enabled: 0 }])
+    expect(await choicesOf(survivorId)).toEqual([{ topic_key: 'offers', enabled: 0 }, { topic_key: 'shows', enabled: 0 }])
+  })
+
+  it('keeps the survivor\'s pins, gives it the other account\'s it lacks, and a pin both hold stays once (UI-49)', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    const pin = (accountId: string, entry: string, position: number) => env.DB.prepare('INSERT INTO core_navigation_pins (account_id, entry_id, position) VALUES (?, ?, ?)').bind(accountId, entry, position).run()
+    const pinsOf = (accountId: string) => rows('SELECT entry_id, position FROM core_navigation_pins WHERE account_id = ? ORDER BY position, entry_id', accountId)
+    await pin(survivorId, 'core.productions', 0)
+    await pin(survivorId, 'core.people', 1)
+    await pin(mergedAccountId, 'core.people', 0)
+    await pin(mergedAccountId, 'box-office.orders', 1)
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await pinsOf(survivorId)).toEqual([{ entry_id: 'core.productions', position: 0 }, { entry_id: 'box-office.orders', position: 1 }, { entry_id: 'core.people', position: 1 }])
+    // The pin both held is set aside on the merged account, not duplicated on the survivor.
+    expect(await pinsOf(mergedAccountId)).toEqual([{ entry_id: 'core.people', position: 0 }])
+
+    await undone(admin, merge.id)
+    expect(await pinsOf(survivorId)).toEqual([{ entry_id: 'core.productions', position: 0 }, { entry_id: 'core.people', position: 1 }])
+    expect(await pinsOf(mergedAccountId)).toEqual([{ entry_id: 'core.people', position: 0 }, { entry_id: 'box-office.orders', position: 1 }])
+  })
+
+  it('keeps the survivor\'s authenticator and sharing choice, and an undo gives the other account its own', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    for (const a of [survivorId, mergedAccountId]) {
+      await env.DB.prepare('INSERT INTO core_authenticators (id, account_id, secret_sealed, last_step, confirmed_at, created_at) VALUES (?, ?, \'x\', 0, 1, 1)').bind(newId('aut'), a).run()
+      await env.DB.prepare('INSERT INTO core_access_shares (account_id, purpose, created_at) VALUES (?, \'box-office.on-the-night\', 1)').bind(a).run()
+    }
+    const [own] = await rows<{ id: string }>('SELECT id FROM core_authenticators WHERE account_id = ?', survivorId)
+    const merge = await merged(admin, survivorId, mergedAccountId)
+    expect(await rows('SELECT id FROM core_authenticators WHERE account_id = ?', survivorId)).toEqual([own])
+
+    await undone(admin, merge.id)
+    expect(await rows('SELECT count(*) AS n FROM core_authenticators WHERE account_id = ?', mergedAccountId)).toEqual([{ n: 1 }])
+    expect(await rows('SELECT count(*) AS n FROM core_access_shares WHERE account_id = ?', mergedAccountId)).toEqual([{ n: 1 }])
   })
 })

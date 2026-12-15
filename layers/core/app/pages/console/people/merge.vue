@@ -99,7 +99,7 @@ async function merge() {
           <div
             v-for="[side, heading] in ([[preview.survivor, 'core.merge.kept'], [preview.mergedAccount, 'core.merge.merged']] as const)"
             :key="side.id"
-            class="space-y-1 rounded-lg border border-default p-4"
+            class="space-y-1"
           >
             <p class="text-sm text-muted">
               {{ t(heading) }}

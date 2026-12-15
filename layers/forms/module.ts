@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { STAGE_KINDS } from './shared/engine/types'
+import { SLOT_PATH } from './shared/slot-paths'
 import { tables } from './server/db/schema'
 
 const change = 'forms.settings.manage'
@@ -60,8 +61,10 @@ export default defineModule({
     'form.create': ability(),
     // The draft saves itself as the author works, so each save is not an audit entry; a change to
     // the form's own fields is, and so is every publish.
-    'form.edit': ability({ on: 'forms.form', owner: 'grants', audit: false }),
+    'form.edit': ability({ on: 'forms.form', owner: 'grants' }),
     'form.publish': ability({ on: 'forms.form', implies: ['form.edit'] }),
+    // Correct answers, points and the pass mark (FB-513): apart from editing, so more people may edit wording than marking.
+    'form.mark': ability({ on: 'forms.form', implies: ['form.edit'], audit: false }),
     // Responses are read form by form: these are granted on the form, never on one response.
     'response.read': ability({ on: 'forms.form', owner: 'grants', audit: false }),
     // Moving a response between its form's stages; never one's own response (a guard in the service).
@@ -93,9 +96,15 @@ export default defineModule({
         limit: z.number().int().min(1).optional(),
         // A forms.source that names the subject's records.
         source: z.string().optional(),
+        // With no source, the record is named by the title its type's core.record-resolver gives; only where answerers may read it.
+        named: z.boolean().optional(),
         // Custom fields: a form attached for every record of the type, filled in on each record's page by whoever holds `edit` on it.
         mode: z.enum(['submission', 'record']).optional(),
         edit: z.string().optional(),
+        // The host lists a response itself once an outcome action has made a record from it; My forms leaves it out.
+        listedByHost: z.boolean().optional(),
+        // The host's page for a record, as a console or Admin address with {subject} for the record, so a place links back.
+        to: z.string().regex(SLOT_PATH, 'a console or Admin address, with nothing to fill in but {subject}').optional(),
       }),
     }),
     // Something a module does once a response has taken a move, such as issuing the award.
@@ -150,6 +159,8 @@ export default defineModule({
     ],
     'core.record-resolver': [{ id: 'forms.form', file: 'form' }, { id: 'forms.response', file: 'response' }, { id: 'forms.template', file: 'template' }],
     'core.erasure-handler': [{ id: 'forms', file: 'answers' }],
+    // A form whose live version moved a response round the system's own moves until the chain stopped (FB-514, AT3).
+    'core.health-check': [{ id: 'forms.system-loops', file: 'system-loops' }],
     // Responses are found by reference from the palette; the route answers only those the person may read.
     'core.search-source': [{ id: 'forms.responses', record: 'forms.response', ability: ['forms.response.read', 'forms.form.edit'], route: '/api/forms/search', shells: ['console'] }],
     // File answers: held in core's store under their response, checked as any upload is, and read only
@@ -166,9 +177,10 @@ export default defineModule({
     ],
     'core.count': [{ id: 'forms.mine', file: 'mine' }],
     // What forms tells people. Nothing anybody wrote is in a message: it says what happened and where to read the rest.
+    // A message about one response opens that response: My forms leaves out one listed elsewhere, such as a call proposal.
     'core.notification-type': [
       {
-        id: 'forms.received', ...notice, variables: { form: text, reference: text, link: text }, link: '/account/forms',
+        id: 'forms.received', ...notice, variables: { form: text, reference: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'We have your response: {{ form }}', body: '{{ theatre }} has received your response to **{{ form }}**. Your reference is {{ reference }}.\n\n[See what you sent]({{ link }})' } },
       },
       {
@@ -176,11 +188,11 @@ export default defineModule({
         wording: { 'en-GB': { subject: 'We have your response: {{ form }}', body: '{{ theatre }} has received your response to **{{ form }}**. Your reference is {{ reference }}. Quote it if you get in touch about your response.' } },
       },
       {
-        id: 'forms.returned', ...notice, variables: { form: text, reference: text, status: text, link: text }, link: '/account/forms',
+        id: 'forms.returned', ...notice, variables: { form: text, reference: text, status: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'Changes needed: {{ form }}', body: '{{ theatre }} has sent your response to **{{ form }}** ({{ reference }}) back to you for changes.\n\n[See what is asked and make your changes]({{ link }})' } },
       },
       {
-        id: 'forms.status', ...notice, variables: { form: text, reference: text, status: text, link: text }, link: '/account/forms',
+        id: 'forms.status', ...notice, variables: { form: text, reference: text, status: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: '{{ status }}: {{ form }}', body: 'Your response to **{{ form }}** ({{ reference }}) is now: **{{ status }}**.\n\n[See your response]({{ link }})' } },
       },
       {
@@ -206,7 +218,7 @@ export default defineModule({
         wording: { 'en-GB': { subject: 'Closing soon: {{ form }}', body: '**{{ form }}** closes on {{ closes }}, and your answers have not been sent yet.\n\n[Finish and send them]({{ link }})' } },
       },
       {
-        id: 'forms.returned-reminder', ...notice, variables: { form: text, reference: text, link: text }, link: '/account/forms',
+        id: 'forms.returned-reminder', ...notice, variables: { form: text, reference: text, link: text, response: text }, link: '/account/forms/{{ response }}',
         wording: { 'en-GB': { subject: 'Still waiting for your changes: {{ form }}', body: 'Your response to **{{ form }}** ({{ reference }}) is still back with you for changes.\n\n[See what is asked and make your changes]({{ link }})' } },
       },
       {

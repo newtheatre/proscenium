@@ -32,7 +32,7 @@ export async function currentVersion(policyId: string): Promise<PolicyVersion | 
       sql: `INSERT OR IGNORE INTO core_policy_versions (id, policy, number, hash, title, body, created_at)
         SELECT ?, ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, ? FROM core_policy_versions WHERE policy = ?`,
       params: [newId('pvn'), policyId, hash, resolved.policy.title, body, nowMs(), policyId],
-    }).commit()
+    }).audit({ action: 'create', record: ['core.policy', policyId], detail: { hash } }).commit()
   }
   const found = await find()
   return found ? toVersion(found) : null

@@ -95,12 +95,13 @@ test.describe('an audience account', () => {
 test.describe('someone in the console without the ability for one screen', () => {
   test.use(as(reader))
 
-  test('is told why and what would let them through', async ({ page }) => {
+  test('is told why and what would let them through, inside the console with its menu', async ({ page }) => {
     const response = await visit(page, '/console/gallery/denied')
     expect(response?.status()).toBe(403)
     await expect(page.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeVisible()
     await expect(page.getByRole('alert')).toContainText('You do not have permission to do this.')
-    await expect(page.getByRole('alert')).toContainText('Ask an administrator for this permission.')
+    await expect(page.getByRole('alert')).toContainText('It needs the permission “Administer the gallery”. Ask an administrator for it.')
+    await expect(page.getByRole('navigation', { name: 'Console' })).toBeVisible()
     await noViolations(page)
   })
 
@@ -132,6 +133,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await noViolations(page)
     })
 
+    test('a page\'s scrolling body takes keyboard focus, named for the page, so it scrolls with no control in it', async ({ page }) => {
+      await visit(page, '/console/gallery/steps')
+      const body = page.getByRole('region', { name: 'Sample steps' })
+      await expect(body).toHaveAttribute('tabindex', '0')
+      await body.focus()
+      await expect(body).toBeFocused()
+    })
+
     test('the list page: filters in the address, Back restores them, export says what it holds', async ({ page }) => {
       await visit(page, '/console/gallery/list')
       await expect(page.getByRole('heading', { level: 1, name: 'Sample list' })).toBeVisible()
@@ -144,7 +153,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page).toHaveURL(/status=draft/)
       await expect(page.getByText('20 in all').first()).toBeVisible()
       await expect(page.getByRole('button', { name: /Remove the filter Status: Draft/ })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Export 20 rows as CSV' })).toHaveAttribute('href', /status=draft&format=csv/)
+      // The export is fetched through $api, so a route that asks for a fresh sign-in can confirm first.
+      const [exported] = await Promise.all([page.waitForRequest(/format=csv/), page.getByRole('button', { name: 'Export 20 rows as CSV' }).click()])
+      expect(exported.url()).toMatch(/status=draft&format=csv/)
       await page.goBack()
       await expect(page).not.toHaveURL(/status=draft/)
       await expect(page.getByText('60 in all').first()).toBeVisible()
@@ -224,6 +235,23 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page).toHaveURL(/\/console\/gallery\/form/)
     })
 
+    test('a hand-built form in FormFrame gets the summary, the save bar and the leave guard', async ({ page }) => {
+      await visit(page, '/console/gallery/hand-form')
+      await page.getByLabel('Name').fill('Ha')
+      await page.getByRole('button', { name: 'Save booking' }).click()
+      const summary = page.getByRole('alert').filter({ hasText: 'Please check' })
+      await expect(summary).toContainText('Give a name of at least 3 characters.')
+      await summary.getByRole('link', { name: 'Name' }).click()
+      await expect(page.getByLabel('Name')).toBeFocused()
+      await noViolations(page)
+      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Sample list' }).click()
+      await expect(page.getByRole('dialog')).toContainText('Leave this page?')
+      await page.getByRole('dialog').getByRole('button', { name: 'Go back' }).click()
+      await page.getByRole('button', { name: 'Cancel' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^Leave/ }).click()
+      await expect(page).toHaveURL(/\/console\/gallery\/list/)
+    })
+
     test('a confirmation names the thing and the consequence, repeats the verb, and returns focus', async ({ page }) => {
       await visit(page, '/console/gallery/feedback')
       const opener = page.getByRole('button', { name: 'Cancel a performance' })
@@ -246,6 +274,49 @@ for (const scheme of ['light', 'dark'] as const) {
       // The toast is announced twice (once for screen readers); the real button is the one Reka marks.
       await page.locator('button[data-reka-toast-announce-exclude]', { hasText: 'Undo' }).click()
       await expect(page.getByTestId('answer')).toHaveText('restored')
+    })
+
+    test('an empty state that is being filled spins and is announced', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const working = page.getByRole('status').filter({ hasText: 'Preparing your export' })
+      await expect(working).toHaveAttribute('aria-busy', 'true')
+      await expect(working.locator('[data-slot="avatar"]')).toHaveClass(/animate-spin/)
+    })
+
+    test('a list that is all of a section meets the card\'s edges with no frame of its own', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample lone list' })
+      const list = section.getByRole('list', { name: 'Lone list' })
+      const card = (await section.boundingBox())!
+      const box = (await list.boundingBox())!
+      expect(Math.abs(box.x - card.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x + box.width - (card.x + card.width))).toBeLessThanOrEqual(1)
+      expect(await list.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px')
+    })
+
+    test('headed groups of rows sit in one card, and a menu item that cannot be chosen says why', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample team' })
+      await expect(section.getByRole('list', { name: 'Front of house' })).toContainText('Rosa Diaz')
+      await expect(section.getByRole('list', { name: 'Stage' })).toContainText('Sam Okafor')
+      await section.getByRole('button', { name: 'Actions for Rosa Diaz' }).click()
+      const remove = page.getByRole('menuitem', { name: /Remove/ })
+      await expect(remove).toContainText('Rosa is on tonight\'s rota.')
+      await expect(remove).toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Escape')
+      await noViolations(page)
+    })
+
+    test('a choice row is a button, a figure that needs someone says so, and a flush list keeps the gap under the words above it', async ({ page }) => {
+      await visit(page, '/console/gallery/feedback')
+      const section = page.getByRole('region', { name: 'Sample choices' })
+      await expect(section.getByRole('definition').filter({ hasText: 'Needs attention' })).toContainText('3')
+      const above = (await section.getByTestId('above-list').boundingBox())!
+      const list = (await section.getByRole('list', { name: 'Pass holders' }).boundingBox())!
+      expect(list.y).toBeGreaterThanOrEqual(above.y + above.height + 12)
+      await section.getByRole('button', { name: /Rosa Diaz/ }).click()
+      await expect(page.getByTestId('answer')).toHaveText('picked Rosa')
+      await noViolations(page)
     })
 
     test('a failed first load shows only the reason and Retry, or the way back when a retry cannot help', async ({ page }) => {
@@ -271,8 +342,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Continue' }).click()
       await expect(page.getByText('The Lantern will be set up with 100 seats.')).toBeVisible()
       await noViolations(page)
-      await page.getByRole('button', { name: 'Back' }).click()
-      await page.getByRole('button', { name: 'Back' }).click()
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
       await expect(page.getByLabel('Theatre name')).toHaveValue('The Lantern')
       await expect(page.getByRole('button', { name: 'Set up my theatre' })).toHaveCount(0)
     })
@@ -301,13 +372,22 @@ for (const scheme of ['light', 'dark'] as const) {
       const title = page.getByLabel('Show title', { exact: true })
       await title.fill('Macbeth')
       await expect(page.getByText('1 change')).toBeVisible()
+      // A quoted setting states the change and asks first (journey 10, step 3); Go back saves nothing.
       await page.getByRole('button', { name: 'Save changes' }).click()
+      const asking = page.getByRole('dialog', { name: 'Save this change?' })
+      await expect(asking).toContainText('Show title goes from Hamlet to Macbeth.')
+      await expect(asking).toContainText('Public pages that quote it will show the new value at once.')
+      await asking.getByRole('button', { name: 'Go back' }).click()
+      await expect(page.getByText('Saved 1 change')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Save changes' }).click()
+      await asking.getByRole('button', { name: 'Save the change' }).click()
       await expect(page.getByText('Saved 1 change').first()).toBeVisible()
       await visit(page, '/console/gallery/list?settings=gallery') // waits for hydration, as a bare reload does not
       await expect(page.getByLabel('Show title', { exact: true })).toHaveValue('Macbeth')
       await expect(page.getByText('Default: Hamlet.')).toBeVisible()
       await page.getByRole('button', { name: /Reset Show title to its default/ }).click()
       await page.getByRole('button', { name: 'Save changes' }).click()
+      await asking.getByRole('button', { name: 'Save the change' }).click()
       await expect(page.getByText('Saved 1 change').first()).toBeVisible()
     })
 

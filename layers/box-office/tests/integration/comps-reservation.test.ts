@@ -151,3 +151,43 @@ describe('making a reservation complimentary', () => {
     expect((await comp(orderId)).body.code).toBe('box-office.desk.not-reserved')
   })
 })
+
+describe('the Complimentary tickets screen', () => {
+  const figures = person(['box-office.comp.request', 'box-office.report.view'])
+  const bystander = person(['box-office.comp.request'])
+  type Given = { id: string, orderId: string, route: string, reference: string, decidedBy: string | null, state: string, quantity: number, performanceId: string }
+  const given = async (actor = figures) => (await req('GET', '/api/box-office/comps', undefined, actor)).body.given as Given[]
+
+  it('lists tickets made complimentary at the desk with every other comp given, for whoever sees the show\'s figures', async () => {
+    await set('box-office.comps.needs-approval', false)
+    try {
+      const { orderId, reference } = await reserve(1)
+      expect((await comp(orderId)).body.issued).toBe(true)
+      expect((await given()).find(r => r.orderId === orderId)).toMatchObject({ state: 'issued', route: 'booking', reference, decidedBy: null, quantity: 1, performanceId: h.performanceId })
+      // The seller who gave them finds them too; somebody else who only asks for comps does not.
+      expect((await given(seller)).some(r => r.orderId === orderId)).toBe(true)
+      expect((await given(bystander)).some(r => r.orderId === orderId)).toBe(false)
+    }
+    finally {
+      await set('box-office.comps.needs-approval', true)
+    }
+  })
+
+  it('says a request was asked for and approved, and how many the performance has given against its limit', async () => {
+    await set('box-office.comps.per-performance', 50)
+    try {
+      const asked = await req('POST', '/api/box-office/comps', { performanceId: h.performanceId, quantity: 1, email: 'reviewer@example.org', name: 'A Reviewer', reasonTermId: reason }, seller)
+      expect(asked.status, JSON.stringify(asked.body)).toBe(200)
+      const screen = (await req('GET', '/api/box-office/comps', undefined, approver)).body
+      const [{ total }] = await rows<{ total: number }>('SELECT sum(quantity) AS total FROM box_office_comp_requests WHERE performance_id = ? AND state IN (\'approved\', \'issued\')', h.performanceId)
+      expect(screen.cap).toBe(50)
+      expect(screen.waiting.find((r: { id: string }) => r.id === asked.body.requestId)).toMatchObject({ givenSoFar: total, route: 'asked' })
+      const approved = await req('POST', `/api/box-office/comps/${asked.body.requestId}/approve`, {}, approver)
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200)
+      expect((await given()).find(r => r.id === asked.body.requestId)).toMatchObject({ route: 'asked', orderId: approved.body.orderId, decidedBy: expect.any(String) })
+    }
+    finally {
+      await set('box-office.comps.per-performance', null)
+    }
+  })
+})

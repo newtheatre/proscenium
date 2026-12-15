@@ -5,7 +5,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
-import { attest, confirmRefund, declineRefund, openSession } from '../../../payments/server/services'
+import { attest, confirmRefund, declineRefund, openSession, requestRefund } from '../../../payments/server/services'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import saleGet from '../../server/api/bar/sales/[reference]/index.get'
@@ -13,6 +13,8 @@ import refundPost from '../../server/api/bar/sales/[reference]/refund.post'
 import salesGet from '../../server/api/bar/sales/index.get'
 import standardListener from '../../server/listeners/standard-price-list'
 import refundFailed from '../../server/listeners/refund-failed'
+import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
+import { postEntries } from '../../../finance/server/ledger'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
 const NOW = Date.UTC(2026, 10, 17, 21) // not-policy: a test's moment
@@ -88,7 +90,8 @@ describe('refunding a bar sale', () => {
 
   it('refuses someone who may not refund, a changed total and a reason off the list', async () => {
     expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 200 }, seller)).status).toBe(403)
-    expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 150 })).body.code).toBe('bar.refund.total-changed')
+    const changed = (await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 150 })).body
+    expect([changed.code, changed.reason]).toEqual(['bar.refund.total-changed', 'The refund comes to £2.00, not £1.50.'])
     expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 200, reasonTermId: 'trm_nope' })).body.code).toBe('bar.refund.bad-reason')
     expect(await reversals()).toEqual([])
   })
@@ -134,9 +137,52 @@ describe('refunding a bar sale', () => {
     expect(again.status, JSON.stringify(again.body)).toBe(200)
   })
 
+  it('spreads a refund made from Payments\' own screens over the lines, so the bar\'s figures see it (money pass, R7)', async () => {
+    const before = await income()
+    const listed = async () => (await send('GET', `/api/bar/sales?q=${reference.slice(2)}`, undefined)).body.rows[0].refundedMinor
+    const shown = await listed()
+    const partId = (await rows<{ part_id: string }>('SELECT part_id FROM bar_sales WHERE reference = ?', reference))[0]!.part_id
+    // Left on the lines: 500 of the bitter and 200 of the nuts, so 600 takes all of one and some of the other.
+    const asked = await commit(unit => requestRefund(unit.view(), { partId, amountMinor: 600, requestedBy: manager.accountId! }))
+    await commit(unit => confirmRefund(unit.view(), asked.refundId, manager.accountId!))
+    const written = await rows<{ state: string, quantity: number, amount_minor: number, stock_outcome: string }>('SELECT state, quantity, amount_minor, stock_outcome FROM bar_sale_reversals WHERE refund_id = ?', asked.refundId)
+    expect(written).toHaveLength(2)
+    expect(written.reduce((sum, r) => sum + r.amount_minor, 0)).toBe(600)
+    expect(written.every(r => r.state === 'succeeded' && r.quantity === 0 && r.stock_outcome === 'none')).toBe(true)
+    expect(await income()).toBe(before + 600)
+    expect(await listed()).toBe(shown + 600)
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+  })
+
+  it('agrees with the ledger: sales less refunds made, and names both figures when they part (R5)', async () => {
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+    const other = (await rows<{ id: string }>("SELECT id FROM finance_accounts WHERE module <> 'bar' LIMIT 1"))[0]!.id
+    await commit(async unit => inContext(() => postEntries(unit.view(), { key: 'test:bar-apart', source: { module: 'finance', type: 'finance.correction', id: 'test' }, kind: 'correction', entries: [{ account: { key: 'bar.income' }, amountMinor: -100 }, { account: other, amountMinor: 100 }] })))
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'failing', sentence: 'Bar income is 4.00 GBP in the ledger but bar sales come to 3.00 GBP.' })
+  })
+
   it('keeps a reversal fixed once written', async () => {
     await expect(env.DB.prepare("UPDATE bar_sale_reversals SET quantity = 9 WHERE state = 'succeeded'").run()).rejects.toThrow(/only moves from requested/)
     await expect(env.DB.prepare("UPDATE bar_sale_reversals SET state = 'requested' WHERE state = 'succeeded'").run()).rejects.toThrow(/only moves from requested/)
     await expect(env.DB.prepare('DELETE FROM bar_sale_reversals').run()).rejects.toThrow(/never deleted/)
+  })
+})
+
+describe('refunding a discounted line by quantity (cross-module ruling R7)', () => {
+  it('gives back each unit\'s share of what was taken, so the whole line can be refunded unit by unit', async () => {
+    const discounter = person(['payments.session.open', 'payments.attempt.attest', 'bar.sale.sell', 'bar.sale.discount'], { reassertedAt: NOW })
+    await commit(unit => openSession(unit.view(), { accountId: discounter.accountId!, pointLabel: 'Bar', floatMinor: 0 }))
+    const complaint = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'bar.discount-reason' AND slug = 'complaint'"))[0]!.id
+    const lines = [{ variantId: stock.ale, quantity: 2, discount: { amountMinor: 200, reasonTermId: complaint } }]
+    const sold = await send('POST', '/api/payments/till/sale', { panels: [{ basket: 'bar', input: { outletId: stock.outlet, clientKey: 'refund-2-xxxxxxx', lines, expectedTotalMinor: 800 } }] }, discounter)
+    expect(sold.status, JSON.stringify(sold.body)).toBe(200)
+    await inContext(() => attest({ intentId: sold.body.intentId, providerAccountId: cash, method: 'cash' }), discounter)
+    const ref = (await rows<{ reference: string }>("SELECT reference FROM bar_sales WHERE client_key = 'refund-2-xxxxxxx'"))[0]!.reference
+    const lineId = (await send('GET', `/api/bar/sales/${ref}`, undefined)).body.sale.lines[0].id
+    const give = (expectedTotalMinor: number) => send('POST', `/api/bar/sales/${ref}/refund`, { reasonTermId: stock.reason, stockOutcome: 'returned', lines: [{ lineId, quantity: 1 }], expectedTotalMinor })
+    expect((await give(500)).body).toMatchObject({ code: 'bar.refund.total-changed', reason: 'The refund comes to £4.00, not £5.00.' })
+    expect((await give(400)).body).toMatchObject({ amountMinor: 400 })
+    expect((await give(400)).body).toMatchObject({ amountMinor: 400 })
+    expect(await rows('SELECT sum(amount_minor) AS total FROM bar_sale_reversals WHERE sale_line_id = ?', lineId)).toEqual([{ total: 800 }])
   })
 })

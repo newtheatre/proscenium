@@ -51,12 +51,19 @@ test('a response moves through stages, goes back for changes and returns as a ne
   await expect(stages.getByText('This form has no stages.')).toBeVisible()
   await stages.getByRole('button', { name: 'Add review stages' }).click()
   await expect(stages.getByLabel('Name of stage 1')).toHaveValue('Received')
+  // Stages and moves are a tab each, so the window holds one list at a time.
+  await expect(stages.getByLabel('Wording of move 2')).toHaveCount(0)
+  await axe(page)
+  await stages.getByRole('tab', { name: 'Moves' }).click()
   await expect(stages.getByLabel('Wording of move 2')).toHaveValue('Return for changes')
   await axe(page)
+  await stages.getByRole('tab', { name: 'Stages' }).click()
 
-  // A stage with no name is a problem, listed with the rest and shown beside the stage.
+  // A stage with no name is a problem, listed with the rest, shown beside the stage and counted on its tab.
   await stages.getByLabel('Name of stage 2').fill('')
   await expect(stages.getByText('Needs a name.')).toBeVisible()
+  await expect(stages.getByRole('tab', { name: /^Stages\s*1$/ })).toBeVisible()
+  await stages.getByRole('tab', { name: 'Moves' }).click()
   await stages.getByRole('button', { name: 'Close' }).last().click()
   await expect(page.getByRole('button', { name: '1 problem' })).toBeVisible()
   await page.getByRole('button', { name: '1 problem' }).click()

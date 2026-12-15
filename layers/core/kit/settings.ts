@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { DeclarationError } from './refusal'
 import { DURATION_UNITS, formatDuration, isDuration, parseDuration, type DurationUnit } from './duration'
 import { catalogueValues, isCatalogue, type Catalogue } from './catalogues'
+import { dayInWords, minorFormatter } from './formats'
 
 export type Audience = 'public' | 'signed-in' | 'staff'
 
@@ -18,6 +19,8 @@ interface Common {
   since?: string
   /** What the screen asks before saving: a written reason, or a second confirmation. */
   onChange?: 'reason' | 'confirm'
+  /** A confirmed choice or duration: a GET route, asked with `?value=`, answering `{ notes: { [value]: sentence } }`, which the confirmation adds for the value chosen. */
+  confirmNotes?: string
   /** Another module this setting only applies while it is on, such as 'membership-fees'; the settings screens leave it out while that module is off. */
   whenModule?: string
   /**
@@ -56,7 +59,7 @@ export interface SettingEntry<V = unknown, K extends string = string> extends Co
   readonly __value?: V
 }
 
-const KINDS = ['boolean', 'integer', 'money', 'duration', 'time', 'text', 'choice', 'list', 'reference', 'custom', 'colour', 'rate'] as const
+const KINDS = ['boolean', 'integer', 'money', 'duration', 'time', 'date', 'text', 'choice', 'list', 'reference', 'custom', 'colour', 'rate'] as const
 
 /** A rate as written: a count in a period, `{ count: 10, per: '10m' }`. Read with `per` in seconds. */
 export interface RateInput { count: number, per: string }
@@ -88,6 +91,8 @@ export const setting = {
   duration: <const O extends Common & WithDefault<string> & { min?: string, max?: string, units?: readonly DurationUnit[] }>(o: O) => ({ kind: 'duration', ...o }) as SettingEntry<Value<number, O>, 'duration'> & O,
   /** HH:MM in the theatre's time zone; limits written the same way. */
   time: <const O extends Common & WithDefault<string> & { min?: string, max?: string }>(o: O) => ({ kind: 'time', ...o }) as SettingEntry<Value<string, O>, 'time'> & O,
+  /** A day, YYYY-MM-DD, such as the archive's first day; limits written the same way. */
+  date: <const O extends Common & WithDefault<string> & { min?: string, max?: string }>(o: O) => ({ kind: 'date', ...o }) as SettingEntry<Value<string, O>, 'date'> & O,
   text: <const O extends Common & WithDefault<string> & { maxLength: number, minLength?: number, multiline?: boolean }>(o: O) => ({ kind: 'text', ...o }) as SettingEntry<Value<string, O>, 'text'> & O,
   choice,
   list: <const O extends Common & WithDefault<readonly string[]> & { of: 'text' | 'choice', options?: readonly string[], catalogue?: Catalogue, maxLength?: number, choices?: string }>(o: O) => ({ kind: 'list', ...o }) as SettingEntry<Value<string[], O>, 'list'> & O,
@@ -105,6 +110,9 @@ const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 /** A choice's option may also be a number, such as a page size of 25. */
 const OPTION = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+/** A real day written YYYY-MM-DD: 2027-02-30 is not one. */
+const isDay = (v: unknown): v is string => typeof v === 'string' && DATE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)
 const COLOUR = /^#[0-9a-f]{6}$/i
 const SCREEN = /^\/(admin|console)(\/[a-z0-9-]+)+$/
 
@@ -158,6 +166,7 @@ function checkEntry(key: string, entry: SettingEntry) {
       throw new DeclarationError(f('options'), 'a choice lists its options, each kebab-case or a number, or names a catalogue')
   }
   else if (entry.catalogue !== undefined) throw new DeclarationError(f('catalogue'), 'only a choice, or a list of choices, names a catalogue')
+  if (entry.confirmNotes !== undefined && !((entry.kind === 'choice' || entry.kind === 'duration') && entry.onChange === 'confirm' && typeof entry.confirmNotes === 'string' && entry.confirmNotes.startsWith('/api/'))) throw new DeclarationError(f('confirmNotes'), "only a choice or a duration with onChange: 'confirm' names a route for its confirmation's notes, such as /api/festival/site/shape-notes")
   if (entry.choices !== undefined && !(entry.kind === 'list' && entry.of === 'text' && typeof entry.choices === 'string' && entry.choices.startsWith('/api/'))) throw new DeclarationError(f('choices'), 'only a list of text names a route to pick its values from, such as /api/core/policies/choices')
   if (entry.onChange !== undefined && !['reason', 'confirm'].includes(entry.onChange)) throw new DeclarationError(f('onChange'), "is 'reason' or 'confirm'")
   if ('scope' in entry) throw new DeclarationError(f('scope'), 'is gone: say where a group of settings is shown in the manifest\'s settingGroups')
@@ -166,6 +175,9 @@ function checkEntry(key: string, entry: SettingEntry) {
   if (entry.kind === 'text' && entry.minLength !== undefined && !(Number.isInteger(entry.minLength) && entry.minLength >= 0 && entry.minLength <= entry.maxLength!)) throw new DeclarationError(f('minLength'), 'a whole number no larger than maxLength')
   if (entry.kind === 'time') {
     for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !(typeof entry[limit] === 'string' && TIME.test(entry[limit]))) throw new DeclarationError(f(limit), 'a time limit is written like 08:00')
+  }
+  if (entry.kind === 'date') {
+    for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !isDay(entry[limit])) throw new DeclarationError(f(limit), 'a date limit is written like 2027-09-01')
   }
   if (entry.kind === 'duration') {
     for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !isDuration(entry[limit])) throw new DeclarationError(f(limit), 'a duration limit is written like 30m, 2h or 14d')
@@ -209,6 +221,12 @@ export function validateSettingValue(entry: SettingEntry, raw: unknown): Validat
       if (typeof entry.min === 'string' && raw < entry.min) return { ok: false, reason: `must be ${entry.min} or later`, limit: 'min' }
       if (typeof entry.max === 'string' && raw > entry.max) return { ok: false, reason: `must be ${entry.max} or earlier`, limit: 'max' }
       return { ok: true, value: raw }
+    case 'date':
+      if (!isDay(raw)) return { ok: false, reason: 'must be a date such as 2027-09-01' }
+      // YYYY-MM-DD strings sort as days do.
+      if (typeof entry.min === 'string' && raw < entry.min) return { ok: false, reason: `must be ${entry.min} or later`, limit: 'min' }
+      if (typeof entry.max === 'string' && raw > entry.max) return { ok: false, reason: `must be ${entry.max} or earlier`, limit: 'max' }
+      return { ok: true, value: raw }
     case 'text':
       if (typeof raw !== 'string') return { ok: false, reason: 'must be text' }
       if (entry.minLength && raw.length < entry.minLength) return { ok: false, reason: `must be at least ${entry.minLength} ${entry.minLength === 1 ? 'character' : 'characters'}`, limit: 'minLength' }
@@ -226,7 +244,8 @@ export function validateSettingValue(entry: SettingEntry, raw: unknown): Validat
     case 'colour':
       return typeof raw === 'string' && COLOUR.test(raw) ? { ok: true, value: raw.toLowerCase() } : { ok: false, reason: 'must be a colour such as #1d4ed8' }
     case 'rate': {
-      const r = raw as { count?: unknown, per?: unknown }
+      // A value saved before F-36 is a whole number a minute, and still reads as one.
+      const r = (Number.isInteger(raw) ? { count: raw, per: 60 } : raw) as { count?: unknown, per?: unknown } // not-policy: the old settings were per minute
       if (!r || typeof r !== 'object' || typeof r.count !== 'number' || !Number.isInteger(r.count)) return { ok: false, reason: 'must be a whole number of times in a period, such as 10 in 10m' }
       if (r.count < RATE_COUNT.min || r.count > RATE_COUNT.max) return { ok: false, reason: `must be between ${RATE_COUNT.min} and ${RATE_COUNT.max.toLocaleString('en-GB')} times`, limit: 'count' }
       let per: number
@@ -265,12 +284,13 @@ export function formatSetting(entry: SettingEntry, value: unknown, options: { un
   switch (entry.kind) {
     case 'boolean': return value ? 'yes' : 'no'
     case 'duration': return formatDuration(value as number)
-    case 'money': return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((value as number) / 100) // not-policy: minor units per pound
+    case 'money': return minorFormatter(currency)(value as number)
     case 'integer': return unitLabel ? `${value} ${unitLabel}` : String(value)
     case 'time': {
       const [h, m] = (value as string).split(':').map(Number) as [number, number]
       return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` // not-policy: a twelve-hour clock
     }
+    case 'date': return dayInWords(value as string)
     case 'list': return (value as string[]).join(', ')
     case 'rate': {
       const { count, per } = value as Rate

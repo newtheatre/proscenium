@@ -56,7 +56,7 @@ describe('forms inside a host\'s page', () => {
   it('lists what is attached to the record, with whether this person can answer it now', async () => {
     const asMember = await inContext(() => slotForms(SLOT, show, actorOf(member)), actorOf(member))
     expect(asMember.forms).toHaveLength(1)
-    expect(asMember.forms[0]).toMatchObject({ formId, title: 'Feedback on the show', state: 'open', asksEmail: false, draft: null, version: 1 })
+    expect(asMember.forms[0]).toMatchObject({ formId, title: 'Feedback on the show', state: 'open', guest: false, draft: null, version: 1 })
     expect(asMember.forms[0]!.definition!.workflow).toBeUndefined()
     // Signed out, this one is for people with an account.
     expect((await inContext(() => slotForms(SLOT, show, { kind: 'anonymous' } as Actor))).forms[0]).toMatchObject({ state: 'sign-in', definition: null })

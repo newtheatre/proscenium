@@ -10,6 +10,7 @@ interface Layout { id: string, spaceId: string, name: string, seats: number | nu
 interface Listing { rows: Layout[], spaces: { id: string, name: string, capacity: number | null }[] }
 
 const { t } = useT()
+const layoutForm = useFormRef('layoutForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
@@ -136,7 +137,6 @@ const actions = (l: Layout) => [[
           >
             <RecordList
               :label="t('box-office.layouts.of-space', { space: g.space.name })"
-              flush
             >
               <RecordListItem
                 v-for="l in g.layouts"
@@ -177,6 +177,7 @@ const actions = (l: Layout) => [[
       <template #body>
         <UForm
           id="seating-layout-form"
+          ref="layoutForm"
           :schema="layoutInput"
           :state="form"
           class="space-y-4"
@@ -261,6 +262,7 @@ const actions = (l: Layout) => [[
         <UButton
           type="submit"
           form="seating-layout-form"
+          :loading="layoutForm?.loading"
           :label="editId ? t('box-office.layouts.save') : t('box-office.layouts.add')"
         />
       </template>

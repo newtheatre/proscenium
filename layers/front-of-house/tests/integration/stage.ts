@@ -8,6 +8,7 @@ import addPerformance from '../../../core/server/api/core/productions/[id]/perfo
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
 import patchPerformance from '../../../core/server/api/core/performances/[id]/index.patch'
 import cancelPerformance from '../../../core/server/api/core/performances/[id]/cancel.post'
+import reinstatePerformance from '../../../core/server/api/core/performances/[id]/reinstate.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import dutiesPost from '../../server/api/front-of-house/duties/index.post'
 import dutiesGet from '../../server/api/front-of-house/duties/index.get'
@@ -26,6 +27,8 @@ import shiftsApply from '../../server/api/front-of-house/performances/[id]/shift
 import shiftsPublishAll from '../../server/api/front-of-house/performances/[id]/shifts/publish.post'
 import occasionPost from '../../server/api/front-of-house/shifts/index.post'
 import bulkPublish from '../../server/api/front-of-house/shifts/publish.post'
+import occasionBulk from '../../server/api/front-of-house/shifts/bulk.post'
+import performancesPublish from '../../server/api/front-of-house/performances/publish.post'
 import shiftPatch from '../../server/api/front-of-house/shifts/[id]/index.patch'
 import publishPost from '../../server/api/front-of-house/shifts/[id]/publish.post'
 import unpublishPost from '../../server/api/front-of-house/shifts/[id]/unpublish.post'
@@ -44,8 +47,9 @@ import openShiftsGet from '../../server/api/front-of-house/open-shifts.get'
 import myShiftsGet from '../../server/api/front-of-house/me/shifts.get'
 import calendarGet from '../../server/api/front-of-house/assignments/[id]/calendar.ics.get'
 import feedGet from '../../server/api/front-of-house/calendar/[token].get'
-import feedPost from '../../server/api/front-of-house/me/calendar/index.post'
-import feedReset from '../../server/api/front-of-house/me/calendar/reset.post'
+import feedPost from '../../../calendar-feed/server/api/calendar-feed/me/index.post'
+import feedReset from '../../../calendar-feed/server/api/calendar-feed/me/reset.post'
+import calendarFeedGet from '../../../calendar-feed/server/routes/calendar/[file].get'
 import checkInPost from '../../server/api/front-of-house/assignments/[id]/check-in.post'
 import timingsPost from '../../server/api/front-of-house/performances/[id]/timings.post'
 import timingDelete from '../../server/api/front-of-house/performances/[id]/timings/[kind].delete'
@@ -90,6 +94,24 @@ import rotaGet from '../../server/api/front-of-house/rota.get'
 import performanceRotaGet from '../../server/api/front-of-house/performances/[id]/rota.get'
 import peopleSearch from '../../server/api/front-of-house/incident-people/index.get'
 import personRedact from '../../server/api/front-of-house/incident-people/[id]/redact.post'
+import crewCallsGet from '../../server/api/front-of-house/crew-calls/index.get'
+import crewCallsPost from '../../server/api/front-of-house/crew-calls/index.post'
+import crewCallGet from '../../server/api/front-of-house/crew-calls/[id]/index.get'
+import crewCallPatch from '../../server/api/front-of-house/crew-calls/[id]/index.patch'
+import crewCallState from '../../server/api/front-of-house/crew-calls/[id]/state.post'
+import crewCallMine from '../../server/api/front-of-house/crew-calls/[id]/mine.get'
+import perksGet from '../../server/api/front-of-house/crew-calls/[id]/perks/index.get'
+import perksPeople from '../../server/api/front-of-house/crew-calls/[id]/perks/people.get'
+import handoutsGet from '../../server/api/front-of-house/crew-calls/[id]/handouts/index.get'
+import handoutsPost from '../../server/api/front-of-house/crew-calls/[id]/handouts/index.post'
+import handoutUndo from '../../server/api/front-of-house/crew-calls/[id]/handouts/[handoutId]/undo.post'
+import handoutCalls from '../../server/api/front-of-house/handout-calls.get'
+import gridGet from '../../server/api/front-of-house/grid.get'
+import batchesGet from '../../server/api/front-of-house/batches/index.get'
+import batchesPost from '../../server/api/front-of-house/batches/index.post'
+import batchesBulk from '../../server/api/front-of-house/batches/bulk.post'
+import batchRemove from '../../server/api/front-of-house/batches/[id]/remove.post'
+import shiftCopy from '../../server/api/front-of-house/shifts/[id]/copy.post'
 import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const handle = server({
@@ -98,6 +120,7 @@ export const handle = server({
   'POST /api/core/performances/:id/schedule': schedulePerformance,
   'PATCH /api/core/performances/:id': patchPerformance,
   'POST /api/core/performances/:id/cancel': cancelPerformance,
+  'POST /api/core/performances/:id/reinstate': reinstatePerformance,
   'POST /api/core/venues': createVenue,
   'POST /api/front-of-house/duties': dutiesPost,
   'GET /api/front-of-house/duties': dutiesGet,
@@ -116,6 +139,8 @@ export const handle = server({
   'POST /api/front-of-house/performances/:id/shifts/publish': shiftsPublishAll,
   'POST /api/front-of-house/shifts': occasionPost,
   'POST /api/front-of-house/shifts/publish': bulkPublish,
+  'POST /api/front-of-house/shifts/bulk': occasionBulk,
+  'POST /api/front-of-house/performances/publish': performancesPublish,
   'PATCH /api/front-of-house/shifts/:id': shiftPatch,
   'POST /api/front-of-house/shifts/:id/publish': publishPost,
   'POST /api/front-of-house/shifts/:id/unpublish': unpublishPost,
@@ -132,8 +157,9 @@ export const handle = server({
   'POST /api/front-of-house/assignments/:id/cover': coverPost,
   'GET /api/front-of-house/assignments/:id/calendar.ics': calendarGet,
   'GET /api/front-of-house/calendar/:token': feedGet,
-  'POST /api/front-of-house/me/calendar': feedPost,
-  'POST /api/front-of-house/me/calendar/reset': feedReset,
+  'POST /api/calendar-feed/me': feedPost,
+  'POST /api/calendar-feed/me/reset': feedReset,
+  'GET /calendar/:file': calendarFeedGet,
   'GET /api/front-of-house/open-shifts': openShiftsGet,
   'GET /api/front-of-house/me/shifts': myShiftsGet,
   'POST /api/front-of-house/assignments/:id/check-in': checkInPost,
@@ -180,6 +206,24 @@ export const handle = server({
   'POST /api/front-of-house/incidents/:id/actions/:actionId/resolve': actionResolve,
   'POST /api/front-of-house/incidents/:id/close': incidentClose,
   'POST /api/front-of-house/incidents/:id/reopen': incidentReopen,
+  'GET /api/front-of-house/crew-calls': crewCallsGet,
+  'POST /api/front-of-house/crew-calls': crewCallsPost,
+  'GET /api/front-of-house/crew-calls/:id': crewCallGet,
+  'PATCH /api/front-of-house/crew-calls/:id': crewCallPatch,
+  'POST /api/front-of-house/crew-calls/:id/state': crewCallState,
+  'GET /api/front-of-house/crew-calls/:id/mine': crewCallMine,
+  'GET /api/front-of-house/crew-calls/:id/perks': perksGet,
+  'GET /api/front-of-house/crew-calls/:id/perks/people': perksPeople,
+  'GET /api/front-of-house/crew-calls/:id/handouts': handoutsGet,
+  'POST /api/front-of-house/crew-calls/:id/handouts': handoutsPost,
+  'POST /api/front-of-house/crew-calls/:id/handouts/:handoutId/undo': handoutUndo,
+  'GET /api/front-of-house/handout-calls': handoutCalls,
+  'GET /api/front-of-house/grid': gridGet,
+  'GET /api/front-of-house/batches': batchesGet,
+  'POST /api/front-of-house/batches': batchesPost,
+  'POST /api/front-of-house/batches/bulk': batchesBulk,
+  'POST /api/front-of-house/batches/:id/remove': batchRemove,
+  'POST /api/front-of-house/shifts/:id/copy': shiftCopy,
 })
 
 export type Person = ReturnType<typeof person>
@@ -232,7 +276,7 @@ export async function performance(): Promise<Made> {
   return { id: made.body.id, startsAt, endsAt: row!.ends_at, venueId: venue.body.venueId, spaceId: venue.body.spaceId }
 }
 
-export async function duty(name: string, options: { isLead?: boolean, requirements?: string[] } = {}): Promise<string> {
+export async function duty(name: string, options: { isLead?: boolean, sellsAlcohol?: boolean, requirements?: string[] } = {}): Promise<string> {
   const made = await req('POST', '/api/front-of-house/duties', { name: `${name} ${++dutyCount}`, callBeforeMinutes: 60, stayAfterMinutes: 30, ...options })
   expect(made.status, JSON.stringify(made.body)).toBe(200)
   return made.body.dutyId

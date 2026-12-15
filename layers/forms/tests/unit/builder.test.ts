@@ -90,6 +90,30 @@ describe('editing', () => {
   })
 })
 
+describe('the respondent item', () => {
+  const asked = (): Definition => ({ format: 1, pages: [
+    { id: 'p1', title: 'One', items: [q('a'), { kind: 'respondent', id: 'who' }, { kind: 'group', id: 'g', key: 'g', label: 'Group', items: [q('g1')] }] },
+    { id: 'p2', title: 'Two', items: [q('c')] },
+  ] })
+  it('cannot be removed, copied, paired or put in a repeating group', () => {
+    const def = asked()
+    expect(removeItem(def, 'who')).toBe(def)
+    expect(duplicate(def, 'who')).toBeNull()
+    expect(pair(def, 'who', 'a')).toBe(def)
+    expect(pair(def, 'a', 'who')).toBe(def)
+    expect(moveItem(def, 'who', 'g', 0)).toBe(def)
+  })
+  it('moves anywhere else, to any page', () => {
+    expect(order(moveItem(asked(), 'who', 'p1', 0))).toEqual(['who a g(g1)', 'c'])
+    expect(order(moveItem(asked(), 'who', 'p2', 1))).toEqual(['a g(g1)', 'c who'])
+  })
+  it('outlives the page it is on: to the end of the page before, or the top of the next', () => {
+    const later = moveItem(asked(), 'who', 'p2', 1)
+    expect(order(removePage(later, 'p2'))).toEqual(['a g(g1) who'])
+    expect(order(removePage(asked(), 'p1'))).toEqual(['who c'])
+  })
+})
+
 describe('what can never be reached', () => {
   const is = (answer: string, value: string): Condition => ({ left: { answer }, op: 'is', right: { value } })
   it('decides only what is certain', () => {

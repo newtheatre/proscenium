@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { assignBuyer } from '../../../../desk'
+import { assignBuyer } from '../../../../desk-receipts'
 import { fromRequest } from '../../../../links'
 
 export default defineRoute({

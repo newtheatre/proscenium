@@ -15,7 +15,7 @@ Columns follow the foundations format. All are changed by `forms.settings.manage
 | `forms.limits.condition-depth` | integer | 3 | 1 to 5 | staff | How deeply condition groups nest |
 | `forms.limits.review-criteria` | integer | 10 | 1 to 30 | staff | Most scoring criteria on one form |
 | `forms.uploads.file-size` | integer (megabytes) | 10 | 1 to 100 | public | Largest single uploaded file |
-| `forms.uploads.files-per-response` | integer | 10 | 1 to 50 | public | Most files on one response |
+| `forms.limits.files-per-response` | integer | 20 | 1 to 100 | staff | Most files on one response |
 | `forms.uploads.types` | list of choice | PDF, images, common document formats | The platform's list | public | File types a form may accept |
 | `forms.drafts.keep-for` | duration | 30d | 1d to 365d | signed-in | How long an untouched draft response is kept |
 | `forms.drafts.reminder-before` | duration | 7d | 1d to 30d | staff | How long before deletion the reminder goes |
@@ -68,7 +68,7 @@ The columns are the foundations format. An ability that acts on `forms.form` can
 | `forms.form.publish` | `forms.form` | normal | ignored | `form.edit` | Publish, pause, close and archive; attach to `forms.link` | `administrator` |
 | `forms.form.share` | `forms.form` | normal | grants |  | Grant and remove the per-form abilities on a form | The form's creator, as owner |
 | `forms.response.read` | `forms.response` | normal | grants | `core.account.find` | See responses and results, except restricted answers. The submitter always sees their own | Granted per form |
-| `forms.response.manage` | `forms.response` | normal | refuses | `response.read` | Move responses along transitions marked for managers, message submitters, answer on someone's behalf, withdraw | Granted per form |
+| `forms.response.move` | `forms.response` | normal | refuses | `response.read` | Move responses between their form's stages; never one's own | Granted per form |
 | `forms.response.decide` | `forms.response` | normal | refuses | `response.read` | Perform a transition to an approved or declined stage | Granted per form |
 | `forms.response.export` | `forms.form` | privileged | ignored | `response.read` | Build and download an export | Granted per form |
 | `forms.response.read-special` | `forms.response` | privileged | ignored | `response.read` | See special-category answers, one response at a time. Declares `audit: 'read'`, so each view is recorded | `welfare-lead` only |

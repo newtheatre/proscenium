@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, setClock } from '#kit'
 import { ERASED } from '#kit/db'
-import { inContext, rows } from '../../../../tests/integration/helpers'
+import { deliver, inContext, person, rows } from '../../../../tests/integration/helpers'
 import { eraseAccount } from '../../../core/server/identity/erasure'
 import expireApplications from '../../server/tasks/expire-applications'
 import sweepLists from '../../server/tasks/sweep-lists'
@@ -59,6 +59,22 @@ describe('erasure', () => {
 })
 
 describe('the sweeps', () => {
+  it('discards every members export made before a member is erased, and leaves them when someone who never joined is (R11)', async () => {
+    const exporter = person(['membership.membership.export'], { reassertedAt: NOV_17 })
+    const id = await scheme()
+    await req('POST', `/api/membership/schemes/${id}/state`, { to: 'open' })
+    const member = await applicant('Exported Member')
+    expect((await req('POST', `/api/membership/schemes/${id}/join`, {}, member)).status).toBe(200)
+    expect((await req('POST', '/api/membership/members/export', { scheme: id, view: 'current' }, exporter)).status).toBe(200)
+    await deliver()
+    const exports = () => rows<{ state: string }>("SELECT state FROM core_files WHERE slot = 'membership.members-export' AND owner_id = ?", exporter.accountId)
+    expect(await exports()).toEqual([{ state: 'ready' }])
+    await erase((await applicant('Never Joined')).accountId!)
+    expect(await exports()).toEqual([{ state: 'ready' }])
+    await erase(member.accountId!)
+    expect(await exports()).toEqual([{ state: 'deleted' }])
+  })
+
   it('expires an application only once its own deadline has passed', async () => {
     setClock(NOV_17)
     const id = await scheme()

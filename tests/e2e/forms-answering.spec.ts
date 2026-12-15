@@ -83,11 +83,12 @@ test('a shared form is answered without an account, and the author reads the res
   await axe(visitor)
   // What is required is asked for in words, by the question.
   await visitor.getByRole('button', { name: 'Send' }).click()
-  await expect(visitor.getByText('Answer this question.')).toBeVisible()
+  await expect(visitor.getByText('Answer this question.').first()).toBeVisible()
   await visitor.getByLabel('Who are you nominating?').fill('Grace Hopper')
   await visitor.getByLabel('Why do they deserve it?').fill('She ran the get-in single-handed.')
+  // The address is one of the form's own questions, asked because the visitor is signed out.
   await visitor.getByRole('button', { name: 'Send' }).click()
-  await expect(visitor.getByText('Enter your email address.')).toBeVisible()
+  await expect(visitor.getByText('Answer this question.')).toHaveCount(1)
   await visitor.getByLabel('Your email address').fill(`visitor-${run}@example.com`)
   // Answers survive the page being opened again before they are sent.
   await visitor.waitForTimeout(1500)
@@ -153,6 +154,33 @@ test('somebody signed in has their answers kept, and finds them under My forms',
   await mine.getByRole('link', { name: new RegExp(`Feedback ${run}`) }).click()
   await expect(mine.getByText('Alan Turing')).toBeVisible()
   await axe(mine)
+
+  // A response that cannot be fetched says why and offers Try again, rather than "not found".
+  await visit(mine, '/account/forms')
+  await mine.route('**/api/forms/mine/*', route => route.abort())
+  await mine.getByRole('link', { name: new RegExp(`Feedback ${run}`) }).click()
+  const failed = mine.getByRole('alert')
+  await expect(failed.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await axe(mine)
+  await mine.unroute('**/api/forms/mine/*')
+  await failed.getByRole('button', { name: 'Try again' }).click()
+  await expect(mine.getByText('Alan Turing')).toBeVisible()
+})
+
+test('a form, a response or a review that is not there says so and offers the way back', async ({ browser }) => {
+  const mine = await as(browser, member)
+  await visit(mine, '/account/forms/rsp_not_there')
+  const response = mine.getByRole('alert').filter({ hasText: 'There is no response here' })
+  await expect(response.getByRole('link', { name: 'Back to Forms' })).toHaveAttribute('href', '/account/forms')
+  await expect(mine.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await axe(mine)
+  await visit(mine, '/account/forms/review/fra_not_there')
+  const review = mine.getByRole('alert').filter({ hasText: 'There is no review here' })
+  await expect(review.getByRole('link', { name: 'Back to Forms' })).toHaveAttribute('href', '/account/forms')
+  const visitor = await as(browser, null)
+  await visit(visitor, `/forms/not-there-${run}`)
+  await expect(visitor.getByRole('alert').filter({ hasText: 'There is no form here' })).toBeVisible()
+  await axe(visitor)
 })
 
 test.describe('on a phone', () => {

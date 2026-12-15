@@ -1,7 +1,8 @@
 <!-- A booking, leading with what it is for: the production, when, where (with the venue's page and
      "Add to calendar"), when latecomers are let in, the tickets and the total, then what to show. A confirmed booking shows each
-     ticket's code to be scanned at the door; a reservation shows the box office code, which finds it
-     at the desk to be paid for. Used on Your booking, the confirmation screen and after booking. -->
+     ticket's code to be scanned at the door, after one code for the whole booking when it has several; a reservation shows the box office code, which finds it
+     at the desk to be paid for. A booking fee, and anything paid for beside the tickets such as a gift, has its own line
+     and counts in the total. Used on Your booking, the confirmation screen and after booking. -->
 <script setup lang="ts">
 import type { BookingView } from '../utils/booking'
 
@@ -18,6 +19,8 @@ const { money } = await useMoney()
 
 const show = computed(() => props.booking.show ?? null)
 const lines = computed(() => groupedBookingLines(props.booking.lines))
+const extras = computed(() => props.booking.extras ?? [])
+const totalMinor = computed(() => props.booking.totalMinor + extras.value.reduce((sum, e) => sum + e.amountMinor, 0))
 const free = computed(() => props.booking.state === 'confirmed' && props.booking.totalMinor === 0)
 const reserved = computed(() => props.booking.state === 'reserved' || props.booking.state === 'awaiting_payment')
 const tickets = computed(() => props.booking.state === 'confirmed' ? props.booking.tickets ?? [] : [])
@@ -30,13 +33,8 @@ function addToCalendar() {
   if (!show.value) return
   const when = dateTime(show.value.startsAt)
   const description = t('box-office.booking.calendar-description', { reference: props.booking.reference, when })
-  const file = bookingCalendar(show.value, props.booking.reference, window.location.href, description)
-  const url = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${props.booking.reference}.ics`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000) // not-policy: long enough for the download to start
+  const file = calendarFile([bookingEvent(show.value, props.booking.reference, window.location.href, description)], 'Box office')
+  saveTextFile(file, `${props.booking.reference}.ics`, 'text/calendar;charset=utf-8')
 }
 </script>
 
@@ -122,11 +120,26 @@ function addToCalendar() {
           class="flex justify-between gap-4 py-2"
         >
           <span>{{ ticketsLine(t, line.count, line.label) }}</span>
-          <span>{{ price(line.amountMinor) }}</span>
+          <span class="tabular-nums">{{ price(line.amountMinor) }}</span>
+        </li>
+        <li
+          v-if="booking.bookingFeeMinor"
+          class="flex justify-between gap-4 py-2"
+        >
+          <span>{{ t('box-office.basket.booking-fee') }}</span>
+          <span class="tabular-nums">{{ money(booking.bookingFeeMinor, booking.currency) }}</span>
+        </li>
+        <li
+          v-for="extra in extras"
+          :key="`extra ${extra.label}`"
+          class="flex justify-between gap-4 py-2"
+        >
+          <span>{{ extra.label }}</span>
+          <span class="tabular-nums">{{ money(extra.amountMinor, booking.currency) }}</span>
         </li>
         <li class="flex justify-between gap-4 py-2 font-semibold">
           <span>{{ allDue ? t('box-office.manage.total-due') : t('box-office.basket.total') }}</span>
-          <span>{{ price(booking.totalMinor) }}</span>
+          <span class="tabular-nums">{{ price(totalMinor) }}</span>
         </li>
       </ul>
       <p
@@ -171,6 +184,13 @@ function addToCalendar() {
       <p class="text-sm text-muted">
         {{ t('box-office.booking.tickets.help') }}
       </p>
+      <BoxOfficeTicketCode
+        v-if="tickets.length > 1"
+        class="max-w-sm"
+        :value="booking.reference"
+        :title="t('box-office.booking.tickets.everyone')"
+        :number="booking.reference"
+      />
       <ul class="grid gap-4 sm:grid-cols-2">
         <li
           v-for="(ticket, i) in tickets"

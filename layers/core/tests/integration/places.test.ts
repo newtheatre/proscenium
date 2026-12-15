@@ -14,9 +14,10 @@ import patchSpace from '../../server/api/core/venues/[id]/spaces/[space]/index.p
 import deleteSpace from '../../server/api/core/venues/[id]/spaces/[space]/index.delete'
 import archiveSpace from '../../server/api/core/venues/[id]/spaces/[space]/archive.post'
 import spaceImpact from '../../server/api/core/venues/[id]/spaces/[space]/impact.get'
-import { assertSpaceManaged, getSpace, listSpaces, placeName } from '../../server/places/service'
+import { addSpace as addSpaceIn, assertSpaceManaged, getSpace, listSpaces, placeName, updateSpace } from '../../server/places/service'
 import { sql } from 'drizzle-orm'
-import { useDb } from '#kit'
+import { createUnit, useDb } from '#kit'
+import type { UnitView } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 
@@ -149,6 +150,32 @@ describe('spaces', () => {
     await rows('UPDATE core_terms SET retired_at = 1 WHERE id = ?', kind)
     expect((await call(handle, 'PATCH', `/api/core/venues/${venueId}/spaces/${spaceId}`, { actor: admin, body: { name: 'Main house', kindTermId: kind } })).status).toBe(200)
     await rows('UPDATE core_terms SET retired_at = NULL WHERE id = ?', kind)
+  })
+})
+
+describe('two people naming a space at once (core review 1.10)', () => {
+  const saveWhile = (save: (unit: UnitView) => Promise<unknown>, meanwhile: () => Promise<void>) => inContext(async () => {
+    const unit = createUnit()
+    await save(unit.view())
+    await meanwhile()
+    await unit.commit()
+  })
+
+  it('tells the second to add a name that it is taken', async () => {
+    const { venueId } = await venue()
+    const kindTermId = (await read(venueId)).kinds[0]!.id
+    const other = () => call(handle, 'POST', `/api/core/venues/${venueId}/spaces`, { actor: admin, body: { name: 'Loft', kindTermId } }).then(r => expect(r.status).toBe(200))
+    await expect(saveWhile(unit => addSpaceIn(unit, venueId, { name: 'loft', kindTermId }), other)).rejects.toMatchObject({ code: 'core.space.name-taken' })
+    expect((await read(venueId)).venue.spaces.filter(s => s.name.toLowerCase() === 'loft')).toHaveLength(1)
+  })
+
+  it('tells the second to rename to a name that it is taken, and lets a space keep its own', async () => {
+    const { venueId, spaceId } = await venue()
+    const kindTermId = (await read(venueId)).kinds[0]!.id
+    const other = () => call(handle, 'POST', `/api/core/venues/${venueId}/spaces`, { actor: admin, body: { name: 'Cellar', kindTermId } }).then(r => expect(r.status).toBe(200))
+    await expect(saveWhile(unit => updateSpace(unit, venueId, spaceId, { name: 'Cellar' }), other)).rejects.toMatchObject({ code: 'core.space.name-taken' })
+    const own = (await read(venueId)).venue.spaces.find(s => s.id === spaceId)!.name
+    expect((await call(handle, 'PATCH', `/api/core/venues/${venueId}/spaces/${spaceId}`, { actor: admin, body: { name: own.toUpperCase() } })).status).toBe(200)
   })
 })
 

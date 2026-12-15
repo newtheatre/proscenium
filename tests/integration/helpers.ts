@@ -45,6 +45,14 @@ export async function deliver(): Promise<string[]> {
   return outcomes
 }
 
+/** The modules this run keeps off (TEST_MODULES_OFF, the soft-dependency run in scripts/soft-dependencies.ts). */
+export function modulesKeptOff(): string[] {
+  return String((workerEnv as { TEST_MODULES_OFF?: string }).TEST_MODULES_OFF ?? '').split(',').map(s => s.trim()).filter(Boolean)
+}
+
+/** Whether this run keeps a module off: a test of what a soft link adds skips itself with `it.skipIf(keptOff(id))`. */
+export const keptOff = (id: string): boolean => modulesKeptOff().includes(id)
+
 export async function setModule(id: string, on: boolean): Promise<void> {
   await env.DB.prepare('INSERT INTO core_modules (module_id, enabled) VALUES (?, ?) ON CONFLICT (module_id) DO UPDATE SET enabled = excluded.enabled').bind(id, on ? 1 : 0).run()
 }

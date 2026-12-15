@@ -61,7 +61,7 @@ Rules across settings:
 | Ability | Record type | Risk | Fresh | Audit | Allows |
 | --- | --- | --- | --- | --- | --- |
 | `communications.list.read` | communications.list | low | no |  | See lists and their counts |
-| `communications.list.manage` | communications.list | elevated | no | write | Create, edit and archive a list; publish consent wording |
+| `communications.list.manage` | communications.list | elevated | no | write | Create, edit, archive and unarchive a list; publish consent wording |
 | `communications.subscriber.read` | communications.list | elevated | no | read | See who is on a list and a campaign's recipients |
 | `communications.subscriber.manage` | communications.list | elevated | no | write | Add or remove one person, with a statement |
 | `communications.subscriber.import` | communications.list | privileged | yes | write | Import a file of subscribers. Later |

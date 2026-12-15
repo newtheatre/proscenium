@@ -176,7 +176,7 @@ Rules:
 | --- | --- | --- | --- |
 | Term | Always allowed. It leaves pickers and stays on old records. | Always allowed, if the label is still unique. | Only if nothing has ever pointed at it. |
 | Venue | Refused while a future scheduled performance uses it. | Always allowed. | Only if it has never had a performance. |
-| Space | Same as venue. | Always allowed. | Same as venue. The last space of a venue cannot be deleted. |
+| Space | Same as venue. | Always allowed. | Same as venue, and only while no other module's record names it (a training session, a room booking, a festival slot: any column declared with `col.ref('core_spaces')`), refused as `core.space.in-use` with "Archive it instead". The last space of a venue cannot be deleted. |
 | Sender identity | Refused for `default`. Routing that pointed at it falls back to `default`. | Always allowed. | Never, once used. |
 
 ## Changes with a wide reach
@@ -184,7 +184,7 @@ Rules:
 Before a person cancels, withdraws, reschedules or moves something public, they see what depends on it and must confirm. Proscenium calls this the blast radius. Here it is two points that other modules fill:
 
 - **`core.change-impact`** (data). Each module returns counts in plain words for a given record and change: "42 tickets across 31 orders", "6 volunteers on the rota". Core shows them all on the confirmation.
-- **`core.change-guard`** (code). A module may refuse the change with a reason: "Refund or move the 42 tickets first". Core runs every guard inside the batch and stops on the first refusal. A refusal may carry a link to the module's own screen where the matter is settled, or one question with its options and the module's own route to post the answer to, such as Box office's choice between refunding and exchanging the tickets of a performance about to be cancelled. The window making the change asks the question and posts the answer to that route, under the module's own ability, before it makes the change. Core never stores or interprets the answer (integration ruling R-11, as amended on Matt's approval of 21 November 2026).
+- **`core.change-guard`** (code). A module may refuse the change with a reason: "Refund or move the 42 tickets first". Core runs every guard inside the batch and stops on the first refusal. A refusal may carry a link to the module's own screen where the matter is settled, or one question with its options and the module's own route to post the answer to, such as Box office's choice between refunding and exchanging the tickets of a performance about to be cancelled. The window making the change asks the question and posts the answer to that route, under the module's own ability, before it makes the change. Core never stores or interprets the answer (integration ruling R-11, as amended on Matt's approval of 21 November 2026). Publishing a production is also put to the guards, as the change `publish` with no new values, after core's own publishing rules pass; Productions uses it to stop an own production being published before its rights are secured (PD-23).
 
 With no other module switched on, both points are empty and the change goes straight through.
 

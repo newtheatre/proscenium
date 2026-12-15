@@ -4,15 +4,24 @@
      its name, logos and colours are the brand's (C-35). -->
 <script setup lang="ts">
 const { t } = useT()
-const { data: brand } = await useBrand()
-const { data: navigation } = await useAsyncData('core:navigation', () => queryCollection('navigation').first())
+// Fetched together, not one after another: the page's own data waits for all of them.
+const [{ data: brand }, { data: navigation }, { data: settings }, { data: policies }, { data: setup }] = await Promise.all([
+  useBrand(),
+  useAsyncData('core:navigation', () => queryCollection('navigation').first()),
+  usePublicSettings(),
+  useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) }),
+  useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' }),
+])
 const route = useRoute()
-const { data: settings } = await usePublicSettings()
 
 const name = computed(() => brand.value?.name ?? t('core.public.default-name'))
 // The heading font is the public shell's alone (main.css); the staff shells stay calm.
 useHead({ bodyAttrs: { class: 'public-shell' } })
+// A module's entries come first while it reshapes the site (C-72), such as a festival's Events and Venues.
+const shape = usePublicShape()
+const added = (entries: PublicMenuEntry[] | undefined) => (entries ?? []).map(e => ({ label: t(e.labelKey), to: e.to }))
 const links = computed(() => [
+  ...added(shape.value?.menu),
   { label: t('core.public.whats-on'), to: '/whats-on' },
   // The archive of past shows, unless the theatre keeps it private (public-site.archive.public).
   ...(settings.value?.['public-site.archive.public']?.value === true ? [{ label: t('core.public.past-shows'), to: '/shows' }] : []),
@@ -40,15 +49,14 @@ const headerItems = computed(() => headerNames.value.flatMap((name) => {
 }))
 // The footer: the theatre's own links, then every policy the site has (a module that is on adds its
 // own), so a new policy is linked without anyone editing the menu.
-const { data: policies } = await useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) })
 const footer = computed(() => [
+  ...added(shape.value?.footer).map(l => ({ ...l, target: undefined })),
   ...(navigation.value?.footer ?? []).map(l => ({ label: l.label, to: l.to, target: /^https:/.test(l.to) ? '_blank' : undefined })),
   ...(policies.value?.policies ?? []).map(p => ({ label: p.title, to: `/policies/${p.id}`, target: undefined })),
 ])
 // Until the first Owner is made the site has nothing to show: every page points to setup, and
 // setup itself is drawn without the site's links or a way to sign in.
 const onSetup = computed(() => route.path === '/setup')
-const { data: setup } = await useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' })
 const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value.signedIn)
 </script>
 
@@ -63,6 +71,7 @@ const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value
       :title="t('core.public.setup-needed.title')"
       :actions="[{ label: t('core.public.setup-needed.action'), to: '/setup', color: 'neutral', variant: 'outline', trailingIcon: 'i-lucide-arrow-right' }]"
     />
+    <OnShiftBar v-if="!onSetup" />
     <UHeader
       :title="name"
       :toggle="!onSetup"

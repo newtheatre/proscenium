@@ -97,7 +97,7 @@ The rules of `payments.settlement` the bar relies on:
 
 | Point | Kind | A contribution is | Release |
 | --- | --- | --- | --- |
-| `bar.report` | data | A report another module adds to the bar's Reports screen | Later |
+| `bar.report` | data | Withdrawn: Bar contributes its figures and a ready-made report to Reports instead (Reports REP-21) | Withdrawn |
 
 The bar declares no point for a per-person condition. Who may sell at an outlet and who may have a price list are requirement references checked through the kit's `requirements.check`, with `core.requirement` providers from Training, Membership and any declared fact.
 
@@ -110,7 +110,7 @@ The bar declares no point for a per-person condition. Who may sell at an outlet 
 | `core.home-card` | Console home: "2 stocktakes awaiting approval", "Foyer bar has been open since yesterday", "6 items are low", "2 bar tabs are still open at the foyer bar", "The refusals register has not been signed for 9 days" |
 | `core.quick-action` | "Open the till", "Record a delivery", "Record wastage" |
 | `core.record-tab` | On a performance record: "Bar", with the opening's takings and top sellers, for a person with `bar.report.view` |
-| `core.setup-step` | Add a first outlet; add products and prices; choose income accounts; set opening stock (optional) |
+| `core.setup-step` | Add a first product (required, done once a product is on sale); add a first outlet (required, done once an outlet is active); add a price list (optional); let someone besides the Owner sell (optional, done once another person holds `bar.sale.sell`) |
 | `core.health-check` | Stock levels equal the sum of movements (expect zero differences); no bar sale awaiting payment for more than an hour; no opening open for more than a day; every active variant has a price on Standard |
 | `core.record-resolver` | Titles and links for bar sale (its reference), bar tab, opening, product, stock item, delivery, stocktake |
 | `core.search-source` | Products and stock items by name; a bar sale by reference |
@@ -124,6 +124,8 @@ The bar declares no point for a per-person condition. Who may sell at an outlet 
 | `finance.system-account` | `{ key: 'income', name: 'Bar income', kind: 'income' }`. Finance prefixes the module, so the account is `accountFor('bar.income')` |
 | `front-of-house.tonight-figure` | Bar takings for tonight's openings |
 | `front-of-house.report-section` | A bar section for the night report: takings by outlet, refusals, floating tabs written off |
+
+**As built (BAR-45).** The Bar tab on a performance shows the takings of the openings that traded for it, less refunds that went through (as Reports counts them), by outlet, with the five top sellers by number sold and the count of sales refused; it is listed only where the person holds `bar.report.view` on that performance. Front of house's figure is the same takings, for `bar.sale.view`; the night report's section gives the takings, each outlet's share and the refusals. The palette searches products (for `bar.product.manage`), stock items (for `bar.stock.view`, opening the levels list found by the name) and sales by the start of their reference (for `bar.sale.view`). The four health checks are built as listed: a stock level that differs from its movements is failing, the other three are warnings. Two departures from the table: an opening is not picked from tonight's performances by hand, because an outlet opens with its first sale or refusal (part 6); it trades for the day's performance that is next to end at that moment (else the day's last), at the outlet's venue when the outlet has a space, and for none on a day without one. Floating tabs written off join the night report's section with bar tabs.
 
 `core.merge-handler`: one step, for the single once-only row the bar has, a person's live staff tab. Staff columns are `alias` and are left alone; `bar_tabs.holder_account` is `move`. The step runs in the merge's handler stage, before the move stage. If both accounts hold a live staff tab, the move would break the rule of one live staff tab per holder, so the step joins the tabs first. A sale's `tab_id` is set once, so no sale row is re-pointed; the balance moves instead. In one unit the absorbed account's tab becomes `joined` with `joined_to` naming the survivor's tab, and the survivor's tab total rises by the absorbed tab's total. That is one guarded update: the trigger that keeps a tab's total adds a joined tab's total to the tab it names, and takes it off again if joined\_to is cleared, so no later statement has to know whether the join won. From then on the survivor's tab is the only live one: settling it pays, in the same statement, every sale on it and on each tab joined to it; writing it off leaves them all `on_tab`; and its statement, on the record and on "My bar tab", reads across them. A tab already joined to the absorbed tab is re-pointed to the survivor's. The joined tab may stand over its limit; it then takes no charges until it is paid. If either tab is settling, the step answers "not yet" and the staged merge tries again. The step is safe to repeat: a tab already joined is left as it is.
 
@@ -203,7 +205,7 @@ None. "My bar tab" is in the members' area and is guarded by `bar.tab.hold`. A p
 | Foundations | `core.requirement` with `whenUnavailable`; a subject with both an account and an email; `col.freeText` in a table with a retention; id prefixes | Agreed; the 21 prefixes are registered |
 | Core domain | Ten vocabularies; `operatingDayOf`; a file slot on a product; transactional messages | Matches its specification |
 | Identity | `verifiedAddressDigests`; the person picker; a fact with `standing: true` opening the members' area | Agreed |
-| Front of house | The fact `front-of-house.on-shift`, on a performance, true for a confirmed assignment. It does not tell a bar shift from a steward's, so a theatre that maps it to `bar.sale.sell` lets every confirmed volunteer sell. A theatre that wants it narrower uses a role, or the outlet's sell requirement | As specified by Front of house |
+| Front of house | The fact `front-of-house.on-shift`, on a performance, true for a confirmed assignment. It does not tell a bar shift from a steward's, so a theatre that maps it to `bar.sale.sell` lets every confirmed volunteer sell. A theatre that wants it narrower uses a role, or the outlet's sell requirement. The bar tells Front of house where an outlet is worked (`front-of-house.worked-at`): at any performance in the venue of its space, so on-shift holds at an outlet only for someone on shift in that venue now, and never at an outlet with no space | As specified by Front of house |
 | Training | A requirement source `training`, so an outlet can name a competency as its sell requirement | Through `core.requirement`; nothing bar-specific |
 | Membership | A requirement source `membership`, for the later story BAR-56 | Later |
 | Form builder | Nothing in the first release. A cellar checklist could later use a form slot on an opening |  |

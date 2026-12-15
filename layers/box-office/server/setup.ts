@@ -57,6 +57,12 @@ export async function salesOf(performanceId: string): Promise<SalesRecord | null
   return row ? toSales(row) : null
 }
 
+/** The sales records of many performances in one read; one not sold here is left out. */
+export async function salesOfMany(performanceIds: readonly string[]): Promise<Map<string, SalesRecord>> {
+  const rows = await all<SalesRow>('SELECT * FROM box_office_performance_sales WHERE performance_id IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(performanceIds)]))
+  return new Map(rows.map(r => [r.performance_id, toSales(r)]))
+}
+
 export async function poolsOf(performanceId: string): Promise<Pool[]> {
   const rows = await all<{ id: string, band_id: string, name: string, kind: string, capacity: number, claimed: number }>(
     `SELECT o.id, o.band_id, b.name, b.kind, o.capacity, o.claimed FROM box_office_pools o JOIN box_office_bands b ON b.id = o.band_id
@@ -242,6 +248,12 @@ export async function openSales(unit: UnitView, performanceId: string): Promise<
   }).expect(1, { code: 'box-office.sales.not-ready', reason: 'This performance could not be put on sale: it is already on sale or closed, or its set-up changed a moment ago.', remedy: 'Reload and check the list of what is missing.' })
   unit.announce('box-office.performance.opened', { performanceId }, { record: ['core.performance', performanceId] })
   unit.audit({ action: 'state', record: ['core.performance', performanceId], detail: { to: 'on_sale' } })
+}
+
+/** Drafts whose on-sale time has come, for the task that opens them (part 4, draft to on sale). */
+export async function dueDrafts(at: number): Promise<string[]> {
+  return (await all<{ performance_id: string }>(`SELECT s.performance_id FROM box_office_performance_sales s JOIN core_performances p ON p.id = s.performance_id
+    WHERE s.state = 'draft' AND s.on_sale_at <= ?1 AND p.state = 'scheduled' AND p.starts_at > ?1`, at)).map(r => r.performance_id)
 }
 
 /** On sale to paused. New baskets are refused; baskets already open can still be paid. */

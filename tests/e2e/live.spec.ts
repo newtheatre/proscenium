@@ -41,6 +41,22 @@ test.describe('someone who can work tonight', () => {
     await expect(page).toHaveURL(/\/live$/)
     await noViolations(page)
   })
+
+  test('each of tonight\'s performances is a section, headed by its name, with its figures', async ({ page }) => {
+    const startsAt = Date.now() + 3_600_000
+    await page.route('**/api/core/live/tonight', route => route.fulfill({ json: { performances: [{ id: 'perf_hub', title: 'Hub Play', label: 'Matinee', startsAt, venue: 'Main House', figures: [{ id: 'sold', label: 'Sold', value: 42, state: 'ok' }, { id: 'in', label: 'In', value: 3, state: 'attention', to: '/live/gallery' }] }], next: null } }))
+    // Opened from the console, so the hub reads tonight in the browser, where the answer above stands in.
+    await visit(page, '/console')
+    await page.getByRole('button', { name: /Open the menu for/ }).click()
+    await page.getByRole('menuitem', { name: 'Tonight' }).click()
+    const show = page.getByRole('region', { name: 'Hub Play, Matinee' })
+    await expect(show.getByRole('heading', { level: 2, name: 'Hub Play, Matinee' })).toBeVisible()
+    await expect(show.getByText('Main House')).toBeVisible()
+    await expect(show.getByRole('definition').filter({ hasText: '42' })).toBeVisible()
+    await expect(show.getByRole('link', { name: '3' })).toHaveAttribute('href', '/live/gallery')
+    await expect(page.getByRole('heading', { level: 2, name: 'Screens' })).toBeVisible()
+    await noViolations(page)
+  })
 })
 
 test.describe('someone with nothing to do tonight', () => {

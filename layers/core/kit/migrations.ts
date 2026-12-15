@@ -18,6 +18,11 @@ export function installMigrations(migrations: Migration[], version = release): v
   release = version
 }
 
+/** One value for the whole migration bundle: a practice store made from another ends (rule S7). */
+export async function bundleHash(): Promise<string> {
+  return checksum(bundle.map(m => `${m.owner}/${m.name}:${m.checksum}`).join('\n'))
+}
+
 export function splitStatements(sql: string): string[] {
   return sql.split('--> statement-breakpoint').map(s => s.trim()).filter(Boolean)
 }
@@ -50,8 +55,8 @@ export async function applyMigrations(db = useContext().env.DB): Promise<string[
   const pending = (await pendingMigrations(db)).sort((a, b) => order[a.owner] - order[b.owner] || a.name.localeCompare(b.name))
   for (const m of pending) {
     const started = nowMs()
-    const statements = splitStatements(m.sql).map(s => db.prepare(s))
-    statements.push(db.prepare('INSERT INTO core_migrations (owner, name, checksum, applied_at, duration_ms, release) VALUES (?, ?, ?, ?, ?, ?)').bind(m.owner, m.name, m.checksum, started, 0, release))
+    const statements = splitStatements(m.sql).map(s => db.prepare(s)) // outside-unit: the updater applies migrations before any unit can run
+    statements.push(db.prepare('INSERT INTO core_migrations (owner, name, checksum, applied_at, duration_ms, release) VALUES (?, ?, ?, ?, ?, ?)').bind(m.owner, m.name, m.checksum, started, 0, release)) // outside-unit: the updater applies migrations before any unit can run
     try {
       await db.batch(statements)
     }

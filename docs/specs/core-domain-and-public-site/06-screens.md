@@ -49,9 +49,9 @@ Moving a screen changes no ability. A person sees Admin when they hold at least 
 | Screen | Address | Who sees it | Shows |
 | --- | --- | --- | --- |
 | Home | `/` | Everyone | The theatre's own page from `site/content/index.md`. The starter uses `hero` and `whats-on`. |
-| What's on | `/whats-on` | Everyone | Published productions with a scheduled performance still to come, soonest first. Filter by category, season, venue and month. |
-| Production | `/whats-on/<slug>` while current, `/shows/<slug>` once past | Everyone | See the wireframe. |
-| Season | `/seasons/<slug>` | Everyone | One published or archived season's productions |
+| What's on | `/whats-on` | Everyone | Published productions with a scheduled performance still to come, soonest first. Filter by category, season, collection, venue and month; a filter shows only when it offers a real choice. |
+| Production | `/whats-on/<slug>` while current, `/shows/<slug>` once past | Everyone | See the wireframe. Its eyebrow names the season as a link to the season's page, then the category as plain text (1 December 2026). |
+| Season | `/seasons/<slug>` | Everyone | One published or archived season's productions. Its lead reads "Season · " and the dates, so it is told apart from a collection's page |
 | Archive | `/shows` | Everyone | Past productions by year, with search across title, company and credited names |
 | Venue | `/venues/<slug>` | Everyone | Address, map link, getting here with each space's finding-it note beneath, access, photos, what is on there. A place is named "space, venue" here and on a production's dates |
 | News | `/news`, `/news/<slug>` | Everyone | Posts from `site/content/news/` |
@@ -78,9 +78,11 @@ Proscenium's inbox has no unread count and never marks a message read, by its ow
 | --- | --- | --- |
 | Productions | `core.production.view` | A table: title, season, state, next performance, performances count. Opens on the view "Coming up" (not over, not withdrawn or cancelled; soonest first, what has no dates yet last), with "Drafts", "Past" (newest first) and "All" beside it (Matt, 21 November 2026). Filters for state, season, category. "New production". |
 | Production | `core.production.view` on it | See the wireframe. The page follows the interface specification's Record convention. Tabs: Overview, Details, Dates, Credits, Media, Advisories and access, then any tab another module adds through `core.record-tab`, such as Box office's tickets or the form builder's custom fields. |
+| Performance | `core.production.view` on it | A record page at `/console/programme/performances/<id>` (30 November 2026): when (or the opening hours of a drop-in), doors, where, the production and seats as facts; tabs Overview, Line-up and credits and Reports, then any tab another module adds on `core.performance`. It is the night's hub (UI-48, 10 December 2026): Reports holds only other modules' sections (Productions' show report, then Front of house's night report) and is absent when the viewer may open neither; Box office adds Tickets and Door list, Front of house adds Rota, the Bar adds Bar and Communications adds Messages. With every module on an owner sees Overview, Line-up and credits, Reports, Tickets, Door list, Rota, Bar and Messages. The date itself is changed on the production's Dates tab, whose row menu opens this page. |
+| Season | `core.production.view` | A record page at `/console/programme/seasons/<id>` (30 November 2026): its dates and productions, then any tab another module adds on `core.season`. Naming, dating and publishing stay on Seasons: its Edit season button opens Seasons with that season's dialog (`?edit=<id>`). Reached from Seasons, a production's season fact and Seasons' row menu; its trail is Seasons. |
 | Add dates | `core.performance.schedule` | Two ways in one dialog: a single date, or a run (first date, last date, days of the week, times). A run shows every date it will create, with clashes and closures marked, before anything is saved. A long run is created by a job, and the dialog shows its progress (C-04). |
 | Calendar | `core.production.view` | Month, week and day views of performances and closures, by venue and space. Drag to reschedule a draft; a scheduled performance opens the reschedule dialog instead. |
-| Seasons | `core.season.manage` | A list with dates and states. Edit, publish, archive. |
+| Seasons | `core.production.view` to read, `core.season.manage` to change | A console list at `/console/programme/seasons`, listed in Programme beside Productions (Matt, 1 December 2026; it was a tab of Admin's Core module, whose old address now redirects). Dates and states; edit, publish, archive, each with Undo. Its lead says what a season is for: when productions are on, one each, and what works from it. |
 | Change confirmation | Whoever makes the change | For cancel, withdraw, reschedule and move: what will change, each module's impact line, the reason picker, and any refusal with its reason. |
 
 ## Console: places
@@ -89,7 +91,7 @@ Proscenium's inbox has no unread count and never marks a message read, by its ow
 | --- | --- | --- |
 | Venues | `core.venue.manage` | Venues with their spaces nested, a space the theatre does not run marked as such. Add, edit, archive. |
 | Venue | `core.venue.manage` | Address, public text, access text, photos, and its spaces. Each space has its capacity and kind, a switch for whether the theatre runs it (on by default), and a short note on finding it. There is no such switch on the venue |
-| Closures | `core.closure.manage` | A list and a small calendar. Add a closure for the theatre, a venue or a space. Public holidays shown, greyed, from the feed. |
+| Closures | `core.closure.manage` | A list and a small calendar. Add a closure for the theatre, a venue or a space. A blocking closure over performances already scheduled lists them and asks before it is saved; they are left as they are. Public holidays shown, greyed, from the feed. |
 
 ## Site and brand (Admin, except Files)
 
@@ -105,8 +107,8 @@ Proscenium's inbox has no unread count and never marks a message read, by its ow
 
 | Screen | Who sees it | Shows |
 | --- | --- | --- |
-| Message types | `core.template.edit` | Every declared type, grouped by module: category, side, channels, whether the wording is the shipped default or the theatre's own |
-| Template editor | `core.template.edit` | Subject and body beside a live preview with sample data, in the brand. The variables available, each insertable. "Send me a test". Save as draft, publish, revert to the shipped wording. Past versions. |
+| Message types (Message wording, `/admin/modules/core/messages`) | `core.template.edit` | Every type with shipped wording of a module that is on, grouped by module: side, category, channels, the subject in use, whether the wording is the shipped default or the theatre's own, and a waiting draft. A type whose words a person writes each time (N1), such as a notice or a round-up, is not listed. |
+| Template editor (`/admin/modules/core/messages/<type>`) | `core.template.edit` | Subject, body and button words beside a live preview with sample values, in the brand, as email, plain text and inbox. The variables available, each insertable at the cursor. "Send me a test". Save as draft, discard it, publish, go back to the shipped wording. Past versions, each of which can be copied into the editor. |
 | Senders | `core.sender.manage` | Sender identities and which topics use which. Whether the sending domain is verified. |
 | Delivery log | `core.delivery.read` | Deliveries, newest first: type, channel, state, time. The recipient shows only to someone who may see that person. Filter by state, type and date. Retry a failed one. |
 | Delivery health | `core.delivery.read` | Counts for the last day and week: sent, retrying, failed, bounced. Anything stuck. The suppression list, with "lift" for an address suppressed by mistake. |

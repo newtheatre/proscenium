@@ -1,0 +1,27 @@
+# 9. Questions for Matt
+
+Matt answered all ten on 24 November 2026. Nine went as recommended. Question 8 did not: Matt chose C, live eligibility at the moment of voting, and the register, turnout figures, Reports measure, screens, stories and tests now follow that. Question 1's answer (B) puts the meeting stories in the first release.
+
+| # | Question | Options | Decision (recommendation and reason) |
+| --- | --- | --- | --- |
+| 1 | How does NNT elect its committee today, and how should it? | A. All in the room at the general meeting, paper or hands. B. Online voting that closes at the general meeting, with paper ballots in the room on the same register. C. Online only. D. The students' union's own election system, so this module is not needed for the committee | **B.** Members who cannot attend still vote, the meeting keeps its moment, and the register stops anyone voting twice. If the answer is D, Elections drops to later for NNT and serves motions and other theatres |
+| 2 | Which STV rules? | A. Scottish STV (the 2007 Order). B. Meek STV. C. ERS97 (the Electoral Reform Society's 1997 rules) | **A.** Published in law, deterministic, explainable on paper and widely used for UK student and society elections. Meek is later (EL-45) for anyone whose constitution names it |
+| 3 | Is "secret from everyone using the app, not from whoever holds the Cloudflare account and its database history" good enough? | A. Yes, as specified. B. Also hold ballots in a Durable Object and release them to D1 in shuffled batches, so a database snapshot links a voter to no fewer than the minimum group | **A** for the first release. The account holder can already change the code; batching adds a moving part to the one path that must never fail. Revisit if a theatre's constitution demands more |
+| 4 | Can a voter change their vote before voting closes? | A. No. B. Yes, the latest paper counts | **A.** Changing a vote needs a link from voter to ballot, which is exactly what secrecy removes. Paper ballots cannot be changed either |
+| 5 | Should re-open nominations be on by default? | A. Yes. B. No, the returning officer adds it | **A.** It is standard in UK student elections and stops an unopposed candidate being elected against members' wishes |
+| 6 | Who should see results by default? | A. Members (those who meet the electorate). B. The public | **A.** The committee itself is public through Governance's committee page once terms start; vote figures stay with members unless the theatre chooses |
+| 7 | What do NNT's rules say about notice, voting time and challenges? | Values from the constitution, or the proposed defaults: 7 days' notice, at least 24 hours of voting, 48 hours to challenge | **Ship the proposed defaults** and change them in Admin once the constitution is checked. They are floors; each election sets its own times above them |
+| 8 | When is eligibility to vote fixed? | A. Frozen when nominations close. B. Frozen when voting opens. C. Live: anyone entitled at the moment they vote | **A** was recommended. Matt chose C: eligibility is checked when the paper opens and again just before the cast, a membership started during voting counts, and the number entitled at close (eligible_at_close) is the base for turnout and a quorum share |
+| 9 | Can members with no account vote? NNT's union list allows members with no account (Membership's list entries) | A. No: voting needs an account and a membership linked to it. B. Later, a one-time voting link per entitled member by email (EL-46). C. Paper only | **A now, B later.** Voting needs a person, not a student ID; the union list rarely holds email addresses. The register tab shows how many entitled members have no account so the returning officer can chase them |
+| 10 | Should a members' vote on an honour (a fellowship) run through Elections? | A. Later, through an `awards.type` subject (EL-44); the committee's own decision stays a forms review. B. Never: honours are always the committee's | **A.** It costs nothing now and keeps the door open for a constitution that puts honours to the membership |
+
+## How NNT elects its committee today (Matt, 24 November 2026)
+
+Voting is in person at the general meeting, with STV rankings collected on a Google form, which works badly. Anyone may nominate themselves until a few days before the election. There are no manifestos; each candidate speaks for 3 minutes at the meeting. Matt will raise the method at the next constitutional review, so nothing here hard-codes today's practice.
+
+How the spec fits it:
+
+- **Late self-nomination.** Nominations close at whatever time each election's timetable sets; only the gap between nominations closing and voting opening has a floor. NNT's setup closes nominations a few days before the meeting. Supporters are optional (0 by default).
+- **No manifestos.** Setting `elections.nominations.manifesto-length` at 0 turns manifestos off; NNT ships with 0.
+- **Timed speeches.** Speeches happen in the room, outside the system. Each contest has an optional speaking time in minutes, shown on the candidates page and in the returning officer's running order for the meeting; NNT's setup uses 3 minutes. It is a display field, not a rule the system enforces.
+- **Online ballot closing at the meeting (question 1).** Still fits: the paper opens after nominations close, members who cannot attend vote online, and those in the room vote on paper or a phone after the speeches, before voting closes. The STV ranking replaces the Google form.

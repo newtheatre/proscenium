@@ -1,0 +1,1 @@
+ALTER TABLE `bar_stock_items` ADD `ran_low_at` integer;

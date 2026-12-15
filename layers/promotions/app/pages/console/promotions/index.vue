@@ -3,41 +3,7 @@
      applies to, and is limited by uses, dates and where it is sold. Each is made and changed on a
      page of its own. Retired promotions fold away. -->
 <script setup lang="ts">
-type Effect = 'percent_off' | 'amount_off' | 'set_price' | 'multi_buy' | 'basket_amount_off'
-type Trigger = 'automatic' | 'code' | 'staff'
-type Channel = 'all' | 'online' | 'till'
-type Scope = Record<string, string>
-interface Field { id: string, label: string, options: { value: string, label: string, parent?: string }[], parent?: string, needsParent?: boolean }
-interface Kind { kind: string, label: string, fields: Field[] }
-interface Code { id: string, code: string, maxUses: number | null, used: number, active: boolean, note: string | null }
-interface Target { role: 'applies' | 'requires', kind: string, scope: Scope, quantity: number, words: string | null }
-interface Promotion {
-  id: string
-  name: string
-  label: string
-  trigger: Trigger
-  effect: Effect
-  value: number
-  buyQuantity: number | null
-  freeQuantity: number | null
-  channel: Channel
-  validFrom: number | null
-  validUntil: number | null
-  schedule: Window[] | null
-  minSpendMinor: number | null
-  maxUses: number | null
-  used: number
-  countBy: 'item' | 'sale'
-  maxPerSale: number | null
-  combines: boolean
-  notWithRequirements: boolean
-  needsReason: boolean
-  active: boolean
-  note: string | null
-  codes: Code[]
-  targets: Target[]
-}
-interface Listing { rows: Promotion[], kinds: Kind[] }
+interface Listing { rows: Promotion[], kinds: PromotionKind[] }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -47,8 +13,6 @@ const { money } = await useMoney()
 const { dateTime } = useDates()
 const { data, status, error, refresh } = await useAPI<Listing>('/api/promotions', { key: 'promotions:list' })
 
-/** A window of the week a promotion runs in: ISO weekdays (1 is Monday) and times as HH:MM. */
-interface Window { days: number[], from: string, until: string }
 const kindOf = (kind: string) => data.value?.kinds.find(k => k.kind === kind)
 const active = computed(() => (data.value?.rows ?? []).filter(p => p.active))
 const retired = computed(() => (data.value?.rows ?? []).filter(p => !p.active))
@@ -68,10 +32,13 @@ function effectWords(p: Pick<Promotion, 'effect' | 'value' | 'buyQuantity' | 'fr
 }
 // The codes and the count of uses are drawn apart from this line: codes as badges, uses where the row ends.
 function describe(p: Promotion) {
-  const on = p.targets.filter(x => x.role === 'applies').map(x => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)).join('; ')
+  const said = (x: PromotionTarget) => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)
+  const on = p.targets.filter(x => x.role === 'applies').map(said).join('; ')
+  const needs = p.targets.filter(x => x.role === 'requires').map(x => (x.quantity > 1 ? t('promotions.words.times', { count: x.quantity, what: said(x) }) : said(x))).join('; ')
   return [
     effectWords(p),
     on ? t('promotions.words.on', { what: on }) : null,
+    needs ? t('promotions.words.with', { what: needs }) : null,
     p.trigger === 'code' ? null : t(`promotions.words.${p.trigger}`),
     p.needsReason ? t('promotions.words.needs-reason') : null,
     p.channel !== 'all' ? t(`promotions.channel.${p.channel}`) : null,
@@ -109,6 +76,7 @@ const actions = (p: Promotion) => [[
     ? { label: t('promotions.retire'), icon: 'i-lucide-archive', onSelect: () => setActive(p, false) }
     : { label: t('promotions.restore'), icon: 'i-lucide-archive-restore', onSelect: () => setActive(p, true) },
 ]]
+const row = (p: Promotion) => ({ id: p.id, name: p.name, description: describe(p), uses: usesOf(p), codes: codesOf(p), actions: actions(p) })
 </script>
 
 <template>
@@ -143,39 +111,11 @@ const actions = (p: Promotion) => [[
           v-if="active.length"
           :label="t('promotions.navigation.promotions.label')"
         >
-          <RecordListItem
+          <PromotionsListRow
             v-for="p in active"
             :key="p.id"
-            :name="p.name"
-            :description="describe(p)"
-          >
-            <template
-              v-if="codesOf(p).length"
-              #below
-            >
-              <ul
-                class="flex flex-wrap gap-1.5"
-                :aria-label="t('promotions.field.codes')"
-              >
-                <li
-                  v-for="c in codesOf(p)"
-                  :key="c.id"
-                >
-                  <UBadge
-                    :label="c.maxUses !== null ? t('promotions.words.code-uses', { code: c.code, used: c.used, max: c.maxUses }) : c.code"
-                    color="neutral"
-                    variant="subtle"
-                    class="font-mono"
-                  />
-                </li>
-              </ul>
-            </template>
-            <span class="text-sm text-muted tabular-nums">{{ usesOf(p) }}</span>
-            <RowActions
-              :items="actions(p)"
-              :label="t('promotions.actions', { name: p.name })"
-            />
-          </RecordListItem>
+            v-bind="row(p)"
+          />
         </RecordList>
         <CollapsibleDivider
           v-model:open="retiredOpen"
@@ -183,40 +123,12 @@ const actions = (p: Promotion) => [[
           :count="retired.length"
         >
           <RecordList :label="t('promotions.retired-heading')">
-            <RecordListItem
+            <PromotionsListRow
               v-for="p in retired"
               :key="p.id"
-              :name="p.name"
-              :description="describe(p)"
+              v-bind="row(p)"
               muted
-            >
-              <template
-                v-if="codesOf(p).length"
-                #below
-              >
-                <ul
-                  class="flex flex-wrap gap-1.5"
-                  :aria-label="t('promotions.field.codes')"
-                >
-                  <li
-                    v-for="c in codesOf(p)"
-                    :key="c.id"
-                  >
-                    <UBadge
-                      :label="c.maxUses !== null ? t('promotions.words.code-uses', { code: c.code, used: c.used, max: c.maxUses }) : c.code"
-                      color="neutral"
-                      variant="subtle"
-                      class="font-mono"
-                    />
-                  </li>
-                </ul>
-              </template>
-              <span class="text-sm text-muted tabular-nums">{{ usesOf(p) }}</span>
-              <RowActions
-                :items="actions(p)"
-                :label="t('promotions.actions', { name: p.name })"
-              />
-            </RecordListItem>
+            />
           </RecordList>
         </CollapsibleDivider>
       </div>

@@ -7,7 +7,7 @@ import type { DropdownMenuItem, TableColumn, TableRow } from '@nuxt/ui'
 import { activeFilterCount, filterChipText, listDefaults, type ColumnDef, type FilterDef, type ListDeclaration, type ListOption, type ListResult, type SortDef } from '../../shared/list'
 
 /** The older, flatter way a page names its columns and filters; it is read as a declaration. */
-export interface ListColumn { key: string, label: string, sortable?: boolean, /** What it sorts, which words its directions ("Lowest first"). Text by default. */ sortType?: SortDef['type'], /** Survives on a phone's card. */ card?: boolean }
+export interface ListColumn { key: string, label: string, sortable?: boolean, /** What it sorts, which words its directions ("Lowest first"). Text by default. */ sortType?: SortDef['type'], /** Survives on a phone's card. */ card?: boolean, /** Amounts, counts or levels, on the right edge. */ figure?: boolean }
 export interface ListFilter { name: string, label: string, options: { value: string, label: string }[], primary?: boolean }
 export interface BulkAction { label: string, icon?: string, run: (rows: any[]) => void | Promise<void> }
 
@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
   filters?: ListFilter[]
   rowKey?: string
   /** Row click opens the record. */
-  rowTo?: (row: Row) => string
+  rowTo?: (row: Row) => string | undefined
   /** What a row is called to a screen reader: "Order 4F7K2". */
   rowLabel: (row: Row) => string
   rowActions?: (row: Row) => DropdownMenuItem[]
@@ -36,6 +36,8 @@ const props = withDefaults(defineProps<{
   canExport?: boolean
   /** The most rows one export may hold. */
   exportCeiling?: number
+  /** The export is made in the background: Export sends the query to the route by POST, and the file comes later. */
+  exportQueued?: boolean
   sort?: string
   order?: 'asc' | 'desc'
   empty: { title: string, description: string, icon?: string, help?: string }
@@ -50,7 +52,7 @@ const props = withDefaults(defineProps<{
   subRowsAllTo?: (row: Row) => string
   subRowLabel?: (row: Row) => string
   subRowTo?: (row: Row) => string
-}>(), { description: undefined, trail: undefined, subRows: undefined, subRowsNoun: undefined, subRowsTotal: undefined, subRowsAllTo: undefined, subRowLabel: undefined, subRowTo: undefined, list: undefined, filterOptions: undefined, columns: () => [], filters: () => [], rowKey: 'id', rowTo: undefined, rowActions: undefined, bulkActions: undefined, exportRoute: undefined, canExport: false, exportCeiling: 10_000, sort: undefined, order: 'asc', width: 'standard' }) // not-policy: the row ceiling's default
+}>(), { description: undefined, trail: undefined, subRows: undefined, subRowsNoun: undefined, subRowsTotal: undefined, subRowsAllTo: undefined, subRowLabel: undefined, subRowTo: undefined, list: undefined, filterOptions: undefined, columns: () => [], filters: () => [], rowKey: 'id', rowTo: undefined, rowActions: undefined, bulkActions: undefined, exportRoute: undefined, canExport: false, exportCeiling: 10_000, exportQueued: false, sort: undefined, order: 'asc', width: 'standard' }) // not-policy: the row ceiling's default
 
 defineSlots<{
   'primary'?: () => unknown
@@ -84,7 +86,7 @@ const decl = computed<ListDeclaration>(() => {
   const columns: Record<string, ColumnDef> = {}
   for (const c of props.columns) {
     if (c.sortable) sorts[c.key] = { label: c.label, type: c.sortType ?? 'text' }
-    columns[c.key] = { label: c.label, sort: c.sortable ? c.key : undefined, card: c.card, always: c === props.columns[0] }
+    columns[c.key] = { label: c.label, sort: c.sortable ? c.key : undefined, card: c.card, figure: c.figure, always: c === props.columns[0] }
   }
   const filters: Record<string, FilterDef> = {}
   for (const f of props.filters) filters[f.name] = { kind: 'choice', label: f.label, options: f.options }
@@ -127,6 +129,8 @@ function onSearch(value: string) {
   timer = setTimeout(() => set({ search: value }, { replace: true }), 300) // not-policy: a typing pause
 }
 onBeforeUnmount(() => clearTimeout(timer))
+// A pause ending after a row's link is followed would replace that navigation with this list's.
+onBeforeRouteLeave(() => clearTimeout(timer))
 
 // One panel holds every filter; a chip for each one that is on says so and opens the panel.
 const panel = ref(false)
@@ -192,7 +196,7 @@ const rowId = (row: Row) => String(row[props.rowKey])
 const tableColumns = computed<TableColumn<Row>[]>(() => [
   ...(expandable.value ? [{ id: 'expand', enableSorting: false }] : []),
   ...(props.bulkActions ? [{ id: 'select', enableSorting: false }] : []),
-  ...shown.value.map(c => ({ id: c.key, accessorFn: (row: Row) => row[c.key], header: c.label, enableSorting: !!c.sort })),
+  ...shown.value.map(c => ({ id: c.key, accessorFn: (row: Row) => row[c.key], header: c.label, enableSorting: !!c.sort, meta: c.figure ? figureColumn : undefined })),
   ...extra.value.map(c => ({ id: c.key, header: c.label, enableSorting: false })),
   ...(props.rowActions ? [{ id: 'actions', enableSorting: false }] : []),
 ])
@@ -255,6 +259,28 @@ const exportHref = computed(() => {
   return `${props.exportRoute}?${params}`
 })
 const exportBlocked = computed(() => total.value > props.exportCeiling)
+const toast = useToast()
+const { toRefusal } = useRefusal()
+const { download } = useDownload()
+/** A direct export: fetched through $api, so one that asks for a fresh sign-in can confirm first. */
+async function downloadExport() {
+  try {
+    await download(exportHref.value!, `${props.exportRoute!.split('/').filter(Boolean).slice(1, -1).join('-') || 'export'}.csv`)
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+  }
+}
+/** A background export: the same query, sent to be made, and the person told what follows. */
+async function queueExport() {
+  try {
+    await $api(props.exportRoute!, { method: 'POST', body: Object.fromEntries(new URL(exportHref.value!, 'http://list').searchParams) })
+    toast.add({ title: t('core.list.export-queued'), description: t('core.list.export-queued-help'), color: 'success' })
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+  }
+}
 
 const cardColumns = computed(() => Object.entries(decl.value.columns).filter(([, c]) => c.card).map(([key, c]) => ({ key, ...c })))
 // A card's title already says the row's name, so a column holding the same words is not said twice.
@@ -266,7 +292,8 @@ function cardColumnsOf(row: Row) {
   }).slice(0, 4)
 }
 function open(_event: Event, row: TableRow<Row>) {
-  if (props.rowTo) void navigateTo(props.rowTo(row.original))
+  const to = props.rowTo?.(row.original)
+  if (to) void navigateTo(to)
 }
 // A right click on a table row opens what its ellipsis menu offers: the same items, read when asked.
 const rowMenuItems = shallowRef<ReturnType<typeof rowMenu>>([])
@@ -575,8 +602,8 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
                   </template>
                   <template v-else>
                     <ULink
-                      v-if="rowTo && i === 0"
-                      :to="rowTo(row.original)"
+                      v-if="i === 0 && rowTo?.(row.original)"
+                      :to="rowTo?.(row.original)"
                       class="font-medium text-highlighted hover:underline"
                     >
                       <slot
@@ -661,8 +688,8 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
                       @update:model-value="toggle(row, $event === true)"
                     />
                     <ULink
-                      v-if="rowTo"
-                      :to="rowTo(row)"
+                      v-if="rowTo?.(row)"
+                      :to="rowTo?.(row)"
                       class="-my-2 min-w-0 truncate py-2 font-medium text-highlighted hover:underline"
                     >
                       {{ rowLabel(row) }}
@@ -778,14 +805,22 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
               {{ t('core.list.export-too-many', { total, ceiling: exportCeiling }) }}
             </p>
             <UButton
-              v-else
-              :href="exportHref"
-              external
-              download
+              v-else-if="exportQueued"
               color="neutral"
               variant="outline"
               icon="i-lucide-download"
+              loading-auto
               :label="t('core.list.export', { total, count: total })"
+              @click="queueExport"
+            />
+            <UButton
+              v-else
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-download"
+              loading-auto
+              :label="t('core.list.export', { total, count: total })"
+              @click="downloadExport"
             />
             <p
               v-if="!exportBlocked"

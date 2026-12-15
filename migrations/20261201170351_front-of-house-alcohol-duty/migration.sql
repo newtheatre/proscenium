@@ -1,0 +1,1 @@
+ALTER TABLE `front_of_house_duties` ADD `sells_alcohol` integer DEFAULT false NOT NULL;

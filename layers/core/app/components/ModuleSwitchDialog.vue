@@ -34,6 +34,9 @@ const screenGroups = computed(() => {
 // Switching off a module others need switches those off first, listed so nothing goes quietly.
 const dependants = computed(() => props.on ? [] : dependantsOf(props.module, props.modules))
 const blocked = computed(() => props.on && blocking.value.length > 0)
+// Off: how many people would be left with nothing that opens the members' area (MEM-46).
+const { data: impact } = useAPI<{ losesMembersArea: number | null, complete: boolean }>(() => `/api/core/modules/${encodeURIComponent(props.module.id)}/impact`, { key: `core:module-impact:${props.module.id}`, immediate: !props.on, lazy: true, server: false })
+const losing = computed(() => props.on ? null : impact.value?.losesMembersArea ?? null)
 </script>
 
 <template>
@@ -106,6 +109,13 @@ const blocked = computed(() => props.on && blocking.value.length > 0)
           variant="subtle"
           icon="i-lucide-key-round"
           :description="t('core.modules.dialog.secret-blocks', { names: listOf(blocking) })"
+        />
+        <UAlert
+          v-if="losing"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-users"
+          :description="t(impact?.complete ? 'core.modules.dialog.loses-area' : 'core.modules.dialog.loses-area-at-least', { count: losing })"
         />
         <div v-if="!on && dependants.length">
           <p>{{ t('core.modules.dialog.also-off', { count: dependants.length }) }}</p>

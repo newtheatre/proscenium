@@ -15,6 +15,7 @@ import { findOrCreateAccount } from './guests'
 import { holdersOf } from './holders'
 import { hasStanding } from './standings'
 import { z } from 'zod'
+import { notSetAsideSql } from '#kit/accounts'
 import { DERIVED, WHEELCHAIR } from '../../shared/access-scheme'
 import type { VERIFIED_METHODS } from '../db/identity'
 
@@ -109,6 +110,7 @@ export async function markOptionsSeen(unit: UnitView, accountId: string): Promis
   const at = nowMs()
   unit.add({ sql: 'UPDATE core_access_profiles SET options_seen_at = ?, updated_at = ? WHERE account_id = ?', params: [at, at, accountId] })
     .expect(1, { code: 'core.not-found', reason: 'There is no application.' })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { accessOptionsSeen: true } })
 }
 
 const NOT_FOUND = (): never => refuse('core.not-found', 'There is no such page.', { status: 404 })
@@ -270,6 +272,28 @@ export async function decide(unit: UnitView, actor: Actor, accountId: string, de
   await notify(unit, 'core.access-application-decided', { to: accountId, variables: { scheme: await schemeName() } })
 }
 
+/**
+ * Somebody already accepted on the scheme, as a decision leaves them, for a practice sample set
+ * (practice mode part 4): the needs by slug that the list still has, sharing as applying agrees,
+ * and nobody told. False when none of the slugs is on the list.
+ */
+export async function acceptedForPractice(unit: UnitView, accountId: string, slugs: readonly string[], companions: 0 | 1 | 2): Promise<boolean> {
+  const terms = await listTerms(NEEDS_VOCABULARY)
+  const needs = slugs.flatMap(slug => terms.filter(t => t.slug === slug).map(t => ({ term: t.id })))
+  if (!needs.length) return false
+  const at = nowMs()
+  const reviewAfter = await useSetting('core.access-scheme.review-after') as number
+  unit.add({
+    sql: 'INSERT INTO core_access_profiles (account_id, status, payload, submitted_at, submitted_via, decided_at, review_due, updated_at) VALUES (?, \'accepted\', ?, ?, \'staff\', ?, ?, ?)',
+    params: [accountId, await sealApp({ needs, companions }), at, at, at + reviewAfter * 1000, at], // not-policy: seconds to milliseconds
+  })
+  for (const { value } of await purposes()) {
+    if (value.agreedOnApplying) unit.add({ sql: 'INSERT OR IGNORE INTO core_access_shares (account_id, purpose, created_at) VALUES (?, ?, ?)', params: [accountId, value.id, at] })
+  }
+  unit.audit({ action: 'create', record: ['core.account', accountId], detail: { accessApplication: 'practice' } })
+  return true
+}
+
 /** Marks an accepted application verified, or removes the mark (ID-41). The person is told. */
 export async function setVerified(unit: UnitView, actor: Actor, accountId: string, method: VerifiedMethod | null): Promise<void> {
   const row = await profileOf(accountId)
@@ -297,6 +321,7 @@ export async function confirmStillRight(unit: UnitView, accountId: string): Prom
   const at = nowMs()
   unit.add({ sql: 'UPDATE core_access_profiles SET review_due = ?, reminders = 0, updated_at = ? WHERE account_id = ? AND status = \'accepted\'', params: [at + reviewAfter * 1000, at, accountId] }) // not-policy: seconds to milliseconds
     .expect(1, { code: 'core.access.not-accepted', reason: 'There is no accepted application to confirm.' })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { accessConfirmed: true } })
 }
 
 /** A person's own view of their application, in full: it is their own record. */
@@ -400,7 +425,7 @@ export async function accessNeedsFor(unit: UnitView, actor: Actor, accountId: st
     if (!term || (purpose.uses !== 'all' && !purpose.uses.includes(term.slug))) continue
     needs.push({ key: term.slug, label: term.label, ...(purpose.note && need.note ? { note: need.note } : {}) })
   }
-  unit.audit({ action: 'read', ability, record: ['core.account', accountId], detail: { purpose: purposeId, ...(record ? { about: `${record[0]}:${record[1]}` } : {}) } })
+  unit.audit({ action: 'read', ability, record: ['core.account', accountId], detail: { purpose: purposeId, ...(record ? { aboutType: record[0], aboutId: record[1] } : {}) } })
   return { needs, companions: companionsInForce(row, app, !!(await useSetting('core.access-scheme.companions-need-verified'))) }
 }
 
@@ -434,7 +459,7 @@ export async function reviewQueue() {
   const rows = await all<{ account_id: string, status: string, submitted_at: number, submitted_via: string, name: string | null }>(
     `SELECT p.account_id, p.status, p.submitted_at, p.submitted_via, a.name AS name
        FROM core_access_profiles p JOIN core_accounts a ON a.id = p.account_id
-      WHERE p.status = 'submitted' OR (p.status = 'accepted' AND p.pending IS NOT NULL)
+      WHERE (p.status = 'submitted' OR (p.status = 'accepted' AND p.pending IS NOT NULL)) AND ${notSetAsideSql('core_access_profiles', 'p.rowid')}
       ORDER BY p.submitted_at`,
   )
   return rows.map(r => ({
@@ -550,15 +575,15 @@ export async function sweepAccessScheme(unit: UnitView): Promise<void> {
   const keepRejected = await useSetting('core.access-scheme.keep-rejected') as number
   const gap = await useSetting('core.access-scheme.reply-within') as number
   unit.add({ sql: 'DELETE FROM core_access_profiles WHERE status = \'rejected\' AND decided_at <= ?', params: [at - keepRejected * 1000] }) // not-policy: seconds to milliseconds
-  const due = await all<ProfileRow>('SELECT * FROM core_access_profiles WHERE status = \'accepted\' AND pending IS NULL AND review_due <= ? ORDER BY review_due LIMIT 20', at) // not-policy: a batch per run
+  const due = await all<ProfileRow>(`SELECT * FROM core_access_profiles p WHERE status = 'accepted' AND pending IS NULL AND review_due <= ? AND ${notSetAsideSql('core_access_profiles', 'p.rowid')} ORDER BY review_due LIMIT 200`, at) // not-policy: a batch per run
   const scheme = await schemeName()
-  for (const row of due) {
-    if (row.reminders >= 2) { // not-policy: the specification's two reminders
-      unit.add({ sql: 'UPDATE core_access_profiles SET pending = payload, submitted_at = ?, updated_at = ? WHERE account_id = ? AND pending IS NULL', params: [at, at, row.account_id] })
-      continue
-    }
-    unit.add({ sql: 'UPDATE core_access_profiles SET reminders = reminders + 1, review_due = ?, updated_at = ? WHERE account_id = ?', params: [at + gap * 1000, at, row.account_id] }) // not-policy: seconds to milliseconds
-    await notify(unit, 'core.access-review-due', { to: row.account_id, variables: { scheme }, dedupeKey: `${row.account_id}:${row.review_due}:${row.reminders}` })
+  // The second reminder unanswered: the application goes to the queue. Set-wise, so a batch is a few statements.
+  const queued = due.filter(row => row.reminders >= 2).map(row => row.account_id) // not-policy: the specification's two reminders
+  const asked = due.filter(row => row.reminders < 2) // not-policy: the specification's two reminders
+  if (queued.length) unit.add({ sql: 'UPDATE core_access_profiles SET pending = payload, submitted_at = ?, updated_at = ? WHERE pending IS NULL AND account_id IN (SELECT value FROM json_each(?))', params: [at, at, JSON.stringify(queued)] })
+  if (asked.length) {
+    unit.add({ sql: 'UPDATE core_access_profiles SET reminders = reminders + 1, review_due = ?, updated_at = ? WHERE account_id IN (SELECT value FROM json_each(?))', params: [at + gap * 1000, at, JSON.stringify(asked.map(row => row.account_id))] }) // not-policy: seconds to milliseconds
+    await notify(unit, 'core.access-review-due', { to: asked.map(row => ({ accountId: row.account_id, dedupeKey: `${row.account_id}:${row.review_due}:${row.reminders}` })), variables: { scheme } })
   }
   await flagWaiting(unit, at, gap, scheme)
 }
@@ -569,21 +594,18 @@ export async function sweepAccessScheme(unit: UnitView): Promise<void> {
  */
 async function flagWaiting(unit: UnitView, at: number, replyWithin: number, scheme: string): Promise<void> {
   const late = await all<{ account_id: string }>(
-    `SELECT account_id FROM core_access_profiles
-      WHERE flagged_at IS NULL AND pending IS NOT NULL AND (status = 'submitted' OR status = 'accepted') AND submitted_at <= ?`,
+    `SELECT account_id FROM core_access_profiles p
+      WHERE flagged_at IS NULL AND pending IS NOT NULL AND (status = 'submitted' OR status = 'accepted') AND submitted_at <= ?
+        AND ${notSetAsideSql('core_access_profiles', 'p.rowid')}`,
     at - replyWithin * 1000, // not-policy: seconds to milliseconds
   )
   if (!late.length) return
-  for (const r of late) unit.add({ sql: 'UPDATE core_access_profiles SET flagged_at = ? WHERE account_id = ? AND flagged_at IS NULL', params: [at, r.account_id] })
-  for (const reviewer of await holdersOf('core.access-scheme.review')) {
-    const count = late.filter(r => r.account_id !== reviewer).length
-    if (!count) continue
-    await notify(unit, 'core.access-application-waiting', {
-      to: reviewer,
-      variables: { scheme, count: String(count) },
-      dedupeKey: `${reviewer}:${at}`,
-    })
-  }
+  unit.add({ sql: 'UPDATE core_access_profiles SET flagged_at = ? WHERE flagged_at IS NULL AND account_id IN (SELECT value FROM json_each(?))', params: [at, JSON.stringify(late.map(r => r.account_id))] })
+  const to = (await holdersOf('core.access-scheme.review'))
+    .map(reviewer => ({ accountId: reviewer, count: late.filter(r => r.account_id !== reviewer).length }))
+    .filter(r => r.count)
+    .map(r => ({ accountId: r.accountId, variables: { count: String(r.count) }, dedupeKey: `${r.accountId}:${at}` }))
+  if (to.length) await notify(unit, 'core.access-application-waiting', { to, variables: { scheme } })
 }
 
 /**

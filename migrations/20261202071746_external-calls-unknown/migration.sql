@@ -1,0 +1,1 @@
+CREATE INDEX `core_external_calls_unknown` ON `core_external_calls` (`idempotency_key`,`at`) WHERE phase = 'outcome' AND result = 'unknown';

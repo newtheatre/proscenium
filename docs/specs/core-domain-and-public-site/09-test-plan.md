@@ -94,7 +94,7 @@ Three tiers, as the paper sets them: **unit** (one function, no database), **int
 | Name | Tier | Set up | Must hold |
 | --- | --- | --- | --- |
 | The erased director | Integration | Erase an account that has credits, uploads, an inbox, preferences and sent notifications. | The outcomes in part 2's erasure table, each checked. The printed name stays on each credit with no link to an account, as decided on question 5. In a second run the person asked for the name to go: it is gone, and the archive search does not find it. |
-| The merged account | Integration | Merge two accounts that both have inbox items and preferences. | Nothing remains on the losing account. Where both set a preference, the survivor's stands. |
+| The merged account | Integration | Merge two accounts that both have inbox items and preferences. | Nothing remains on the losing account. Where both set a preference, the survivor's stands, and an opt-out on either wins. An undo gives each its own choices back, and an opt-out the merge carried stays on both. |
 | The suppressed ghost | Integration | Erase an account whose address was suppressed. | The suppression still blocks a later send to that address. |
 
 ## Modules on and off

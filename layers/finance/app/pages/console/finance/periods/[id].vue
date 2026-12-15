@@ -8,6 +8,7 @@ interface Held { accountId: string, code: string, name: string, currency: string
 interface Movement { accountId: string, code: string, name: string, kind: 'income' | 'expense', currency: string, amountMinor: number }
 
 const { t } = useT()
+const words = useFinanceWords()
 const { $api } = useNuxtApp()
 const route = useRoute()
 const { money, currency } = await useMoney()
@@ -15,7 +16,7 @@ const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const toast = useToast()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ period: Period, blockers: Blocker[], movement: Movement[], held?: Held[], ended?: boolean, closableFrom?: string, canClose: boolean, canReopen: boolean }>(() => `/api/finance/periods/${id.value}`, { key: `finance:period:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ period: Period, blockers: Blocker[], warnings?: Blocker[], movement: Movement[], held?: Held[], ended?: boolean, closableFrom?: string, canClose: boolean, canReopen: boolean }>(() => `/api/finance/periods/${id.value}`, { key: `finance:period:${id.value}` })
 const { dayLong: dateOf } = useDates()
 
 // The chart is in the theatre's own currency; anything in another stays in the list beneath it.
@@ -29,16 +30,17 @@ const total = (kind: Movement['kind']) => moved.value.filter(m => m.kind === kin
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const busy = ref(false)
+const reopenForm = useFormRef('reopenForm')
 async function close() {
   const p = data.value?.period
   if (!p) return
-  const ok = await confirm({ verb: t('finance.screens.period.close-verb'), thing: p.label, consequence: t('finance.screens.period.close-consequence'), button: t('finance.screens.period.close-button') })
+  const ok = await confirm({ verb: t('finance.screens.period.close-verb'), thing: words.period(p), consequence: t('finance.screens.period.close-consequence'), button: t('finance.screens.period.close-button') })
   if (!ok) return
   busy.value = true
   refusal.value = null
   try {
     await $api(`/api/finance/periods/${p.id}/close` as string, { method: 'POST', body: {} })
-    toast.add({ title: t('finance.screens.period.closed', { period: p.label }), color: 'success' })
+    toast.add({ title: t('finance.screens.period.closed', { period: words.period(p) }), color: 'success' })
     await refresh()
   }
   catch (e) {
@@ -62,26 +64,22 @@ async function openReopen() {
 async function reopen() {
   const p = data.value?.period
   if (!p || !reason.value) return
-  busy.value = true
   refusal.value = null
   try {
     await $api(`/api/finance/periods/${p.id}/reopen` as string, { method: 'POST', body: { reasonTermId: reason.value } })
     reopening.value = false
-    toast.add({ title: t('finance.screens.period.reopened', { period: p.label }), color: 'success' })
+    toast.add({ title: t('finance.screens.period.reopened', { period: words.period(p) }), color: 'success' })
     await refresh()
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
 
 <template>
   <PageFrame
-    :title="data?.period.label ?? t('finance.navigation.periods.label')"
+    :title="data ? words.period(data.period) : t('finance.navigation.periods.label')"
     width="reading"
   >
     <template
@@ -158,39 +156,10 @@ async function reopen() {
             :title="t('finance.screens.period.checklist')"
             :description="t('finance.screens.period.checklist-help')"
           >
-            <p
-              v-if="!loaded.blockers.length"
-              class="flex items-center gap-2"
-            >
-              <UIcon
-                name="i-lucide-circle-check"
-                class="text-success"
-              />
-              {{ t('finance.screens.period.ready') }}
-            </p>
-            <ul
-              v-else
-              class="space-y-2"
-            >
-              <li
-                v-for="(b, i) in loaded.blockers"
-                :key="i"
-                class="flex items-start gap-2"
-              >
-                <UIcon
-                  name="i-lucide-circle-alert"
-                  class="mt-0.5 shrink-0 text-warning"
-                />
-                <ULink
-                  v-if="b.to"
-                  :to="b.to"
-                  class="underline"
-                >
-                  {{ b.sentence }}
-                </ULink>
-                <span v-else>{{ b.sentence }}</span>
-              </li>
-            </ul>
+            <FinanceCloseChecklist
+              :blockers="loaded.blockers"
+              :warnings="loaded.warnings"
+            />
           </PageSection>
 
           <PageSection
@@ -198,7 +167,9 @@ async function reopen() {
             :title="t('finance.screens.period.held')"
             :description="t('finance.screens.period.held-help')"
           >
-            <RecordList :label="t('finance.screens.period.held')">
+            <RecordList
+              :label="t('finance.screens.period.held')"
+            >
               <RecordListItem
                 v-for="h in held"
                 :key="h.accountId"
@@ -226,7 +197,7 @@ async function reopen() {
                 :format="(value: number) => money(value)"
                 stacked
               />
-              <RecordList>
+              <RecordList :label="t('finance.screens.period.movement')">
                 <RecordListItem
                   v-for="m in loaded.movement"
                   :key="`${m.accountId}:${m.currency}`"
@@ -244,12 +215,13 @@ async function reopen() {
 
     <UModal
       v-model:open="reopening"
-      :title="t('finance.screens.period.reopen-title', { period: data?.period.label ?? '' })"
+      :title="t('finance.screens.period.reopen-title', { period: data ? words.period(data.period) : '' })"
       :description="t('finance.screens.period.reopen-help')"
     >
       <template #body>
         <UForm
           id="reopen-period"
+          ref="reopenForm"
           :state="{ reason }"
           :validate="() => needs({ reason })"
           class="space-y-4"
@@ -274,7 +246,7 @@ async function reopen() {
         <UButton
           type="submit"
           form="reopen-period"
-          :loading="busy"
+          :loading="reopenForm?.loading"
           :label="t('finance.screens.period.reopen-button')"
         />
       </template>

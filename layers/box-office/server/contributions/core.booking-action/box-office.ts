@@ -5,9 +5,10 @@
 // theatre's availability.seats-left allows (seats-left.ts), never the house's size.
 import { all, nowMs, requirements, useSetting } from '#kit'
 import type { BookingAction, BookingAnswer, PriceSummary } from '#modules/core'
-import { pricesFor, WHEELCHAIR_TYPE } from '../../prices'
+import { pricesForMany, WHEELCHAIR_TYPE } from '../../prices'
 import { sellableTypes, soldOn } from '../../ticket-types'
 import { seatsLeftRule, seatsLeftSay } from '../../seats-left'
+import { waitingListLink } from '../../waiting-list'
 
 /** Choose tickets and Check and pay, in a drawer over the show's page (BoxOfficeBookingDrawer.global.vue). */
 const DRAWER = 'BoxOfficeBookingDrawer'
@@ -43,7 +44,7 @@ async function actions(subjects: Parameters<BookingAction['actions']>[0]): Promi
     if (!sale || !slug) continue
     const link = `/book/${slug}/${subject.id}`
     const over = at >= (sale.off_sale_at ?? subject.startsAt - closeBefore)
-    if (sale.state === 'draft') {
+    if (sale.state === 'draft' || (sale.state === 'on_sale' && sale.on_sale_at !== null && at < sale.on_sale_at)) {
       if (sale.on_sale_at !== null && !over) out[subject.id] = { state: 'not-yet', opensAt: sale.on_sale_at }
       continue
     }
@@ -53,9 +54,15 @@ async function actions(subjects: Parameters<BookingAction['actions']>[0]): Promi
     }
     const house = freeOf.get(subject.id)
     const say = seatsLeftSay(rule, house?.free ?? 0, house?.capacity ?? 0)
-    out[subject.id] = say.state === 'sold-out' ? { state: 'sold-out' } : { ...say, link, drawer: DRAWER }
+    out[subject.id] = say.state === 'sold-out' ? await soldOut(subject.id, slug, at) : { ...say, link, drawer: DRAWER }
   }
   return out
+}
+
+/** BO-06: sold out, with the way onto the waiting list while it takes places. */
+async function soldOut(performanceId: string, slug: string, at: number): Promise<BookingAnswer> {
+  const waitingList = await waitingListLink(performanceId, slug, at)
+  return waitingList ? { state: 'sold-out', waitingList } : { state: 'sold-out' }
 }
 
 /** Dates looked at for each production's price: enough to find its range without reading every one. */
@@ -80,7 +87,8 @@ async function prices(productionIds: string[]): Promise<Record<string, PriceSumm
       JSON.stringify(productionIds), at, DATES_PER_PRODUCTION),
     sellableTypes(),
   ])
-  const priced = await Promise.all(dates.map(async d => ({ productionId: d.production_id, prices: await pricesFor(d.id, at) })))
+  const many = await pricesForMany(dates.map(d => d.id), at)
+  const priced = dates.map(d => ({ productionId: d.production_id, prices: many.get(d.id) ?? [] }))
 
   const lowest = new Map<string, { currency: string, byType: Map<string, number> }>()
   for (const { productionId, prices: rows } of priced) {

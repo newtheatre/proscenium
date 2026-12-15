@@ -10,7 +10,6 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 type Kind = 'standard' | 'concession' | 'companion' | 'complimentary'
-type Channel = 'all' | 'desk' | 'online'
 interface TicketType {
   id: string
   name: string
@@ -21,7 +20,8 @@ interface TicketType {
   proofNote: string | null
   needsPaidTicket: boolean
   active: boolean
-  channel: Channel
+  channel: TicketTypeChannel
+  taxCode: string | null
   sort: number
   managedBy: string | null
   available: boolean
@@ -30,6 +30,7 @@ interface TicketType {
 interface Listing { ticketTypes: TicketType[], requirementOptions: { value: string, label: string }[], requirementLabels: Record<string, string> }
 
 const { t, te } = useT()
+const typeForm = useFormRef('typeForm')
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
@@ -47,21 +48,14 @@ const labelOf = (ref: string) => {
 // `box-office.companion` is kept by box-office: the module's own name for it.
 const moduleName = (managedBy: string) => t(`${managedBy.slice(0, managedBy.lastIndexOf('.'))}.module.name`)
 
-interface FormState { name: string, kind: 'standard' | 'concession', channel: Channel, proofNote: string, requirementRefs: string[], maxPerHolder: number, active: boolean }
-const blank = (): FormState => ({ name: '', kind: 'standard', channel: 'all', proofNote: '', requirementRefs: [], maxPerHolder: 1, active: true })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const taxRegistered = useTaxRegistered()
 
-function body(f: FormState, managed: boolean) {
-  const common = { name: f.name.trim(), channel: f.channel, proofNote: f.proofNote.trim() || null }
-  if (managed) return common
-  return { ...common, kind: f.kind, requirementRefs: f.requirementRefs, ...(f.requirementRefs.length ? { maxPerHolder: f.maxPerHolder } : {}) }
-}
+const body = (f: TicketTypeFormState, managed: boolean) => ticketTypeBody(f, { managed, taxRegistered: taxRegistered.value })
 
 const url = (id: string) => `/api/box-office/ticket-types/${encodeURIComponent(id)}`
 const patch = (id: string, b: Record<string, unknown>) => $api(url(id), { method: 'PATCH', body: b })
 const create = (b: Record<string, unknown>) => $api<{ ticketTypeId: string }>('/api/box-office/ticket-types', { method: 'POST', body: b })
-// The form as it stood for a type, so a change can be put back.
-const asForm = (type: TicketType): FormState => ({ name: type.name, kind: type.kind === 'concession' ? 'concession' : 'standard', channel: type.channel, proofNote: type.proofNote ?? '', requirementRefs: [...type.requirementRefs], maxPerHolder: type.maxPerHolder, active: type.active })
 
 // Does the act, then says so with an Undo that does its reverse.
 async function run<T>(fn: () => Promise<T>, done: string, undo?: (result: T) => Promise<unknown>, onRefusal = refusal) {
@@ -84,7 +78,7 @@ async function run<T>(fn: () => Promise<T>, done: string, undo?: (result: T) => 
 // Adding a type and editing one share a dialog: `editing` is the type being edited, or null for a new one.
 const editing = ref<TicketType | null>(null)
 const adding = ref(false)
-const editForm = ref<FormState>(blank())
+const editForm = ref<TicketTypeFormState>(ticketTypeForm())
 const editRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const editOpen = computed({
   get: () => adding.value || !!editing.value,
@@ -97,13 +91,13 @@ const editOpen = computed({
 
 function startAdd() {
   editRefusal.value = null
-  editForm.value = blank()
+  editForm.value = ticketTypeForm()
   editing.value = null
   adding.value = true
 }
 function startEdit(type: TicketType) {
   editRefusal.value = null
-  editForm.value = asForm(type)
+  editForm.value = ticketTypeFormOf(type)
   adding.value = false
   editing.value = type
 }
@@ -117,7 +111,7 @@ async function save() {
   const type = editing.value
   if (!type) return add()
   const managed = !!type.managedBy
-  const before = body(asForm(type), managed)
+  const before = body(ticketTypeFormOf(type), managed)
   if (await run(() => patch(type.id, body(editForm.value, managed)), t('box-office.ticket-types.saved', { name: editForm.value.name.trim() }), () => patch(type.id, before), editRefusal)) editing.value = null
 }
 
@@ -129,7 +123,7 @@ async function remove(type: TicketType) {
   if (!await confirm({ verb: t('box-office.ticket-types.delete.verb'), thing: type.name, consequence: t('box-office.ticket-types.delete.consequence') })) return
   // Only a type nothing has used can be deleted, so undoing it makes the same type again, in its old place.
   await run(() => $api(url(type.id), { method: 'DELETE' }), t('box-office.ticket-types.deleted', { name: type.name }), async () => {
-    const { ticketTypeId } = await create({ ...body(asForm(type), false), recheckAtEntry: type.recheckAtEntry, sort: type.sort })
+    const { ticketTypeId } = await create({ ...body(ticketTypeFormOf(type), false), recheckAtEntry: type.recheckAtEntry, sort: type.sort })
     if (!type.active) await patch(ticketTypeId, { active: false })
   })
 }
@@ -199,19 +193,11 @@ function move(type: TicketType, by: -1 | 1): Promise<void> {
   return saveOrder(type)
 }
 
-async function onHandleKey(event: KeyboardEvent, type: TicketType) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, type: TicketType): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
-  // The row is drawn again in its new place, and again once the saved order comes back: keep the
-  // keyboard on its handle both times.
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${type.id}"]`)?.focus()
-  const saving = move(type, by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(type.id, () => move(type, by))
 }
 
 function actions(type: TicketType): DropdownMenuItem[] {
@@ -361,6 +347,7 @@ function describe(type: TicketType): string {
       <template #body>
         <UForm
           id="box-office-ticket-type"
+          ref="typeForm"
           class="space-y-4"
           :state="editForm"
           :validate="() => needs({ name: editForm.name })"
@@ -392,6 +379,17 @@ function describe(type: TicketType): string {
             <USelect
               v-model="editForm.channel"
               :items="channels"
+            />
+          </UFormField>
+          <UFormField
+            v-if="taxRegistered"
+            :label="t('finance.screens.tax-code-select.label')"
+            :help="t('finance.screens.tax-code-select.help')"
+            name="taxCode"
+          >
+            <FinanceTaxCodeSelect
+              v-model="editForm.taxCode"
+              usual
             />
           </UFormField>
           <UFormField
@@ -428,6 +426,12 @@ function describe(type: TicketType): string {
                 :max="50"
               />
             </UFormField>
+            <UCheckbox
+              v-if="editForm.requirementRefs.length"
+              v-model="editForm.recheckAtEntry"
+              :label="t('box-office.ticket-types.add.recheck')"
+              :description="t('box-office.ticket-types.add.recheck-help')"
+            />
           </template>
         </UForm>
       </template>
@@ -435,6 +439,7 @@ function describe(type: TicketType): string {
         <UButton
           type="submit"
           form="box-office-ticket-type"
+          :loading="typeForm?.loading"
           :label="editing ? t('box-office.ticket-types.save') : t('box-office.ticket-types.add.button')"
         />
       </template>

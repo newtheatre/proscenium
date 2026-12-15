@@ -1,6 +1,6 @@
 // The archive of past shows (C-43, C-47): one year's past productions, newest year first, or those
 // found by title, company or a public credit. "Not found" while past shows are not public, and
-// nothing before public-site.archive.from-year.
+// nothing that opened before public-site.archive.from.
 import { getQuery } from 'h3'
 import { defineRoute, refuse, useSetting } from '#kit'
 import { pastProductions } from '#modules/core'
@@ -14,6 +14,6 @@ export default defineRoute({ public: true, rateLimit: 'default' }, async (event)
   return pastProductions({
     year: Number.isInteger(year) ? year : undefined,
     q,
-    fromYear: await useSetting('public-site.archive.from-year') as number | null,
+    from: await useSetting('public-site.archive.from') as string | null,
   })
 })

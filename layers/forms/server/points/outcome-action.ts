@@ -17,10 +17,18 @@ export interface ActionInput {
   required?: boolean
   /** The question types whose answers fit. Any, when left out. */
   types?: QuestionType[]
+  /** Filled by a repeating group instead of a question: each field by a question inside it, once per entry. */
+  fields?: ActionField[]
 }
 
-/** One answer handed to an action: as stored, and as the words a person would read. */
-export interface ActionAnswer { value: Value, text: string }
+/** One thing an input filled by a repeating group asks of each entry. */
+export interface ActionField { key: string, label: string, required?: boolean, types?: QuestionType[] }
+
+/**
+ * One answer handed to an action: as stored, and as the words a person would read. A repeating
+ * group's has no value of its own; its `entries` hold each entry's answers by field key, in order.
+ */
+export interface ActionAnswer { value: Value, text: string, entries?: Record<string, ActionAnswer | undefined>[] }
 
 export interface ActionCall {
   /** One id per run. The same however many times the job is tried. */

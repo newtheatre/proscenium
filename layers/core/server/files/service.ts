@@ -3,6 +3,7 @@
 // row, at /files/<id>.
 import { all, createUnit, first, newId, nowMs, refuse, usePoint, useSetting, files as store } from '#kit'
 import type { Actor, UnitView } from '#kit'
+import type { SettingKey } from '#kit/registry-types'
 import type { FileAccess } from '../points/file-access'
 import { clean, MEDIA_TYPES, Rejected, sniff, type FileKind } from './inspect'
 
@@ -12,7 +13,7 @@ export interface FileSlot {
   ability: string
   many?: boolean
   accepts: FileKind[]
-  limit: string
+  limit: SettingKey
   access: 'public' | 'signed_in' | 'record'
   textClass: 'public' | 'internal' | 'personal'
   clean: boolean
@@ -46,11 +47,22 @@ export async function fileSlot(id: string): Promise<FileSlot | undefined> {
 
 /** The largest upload a slot takes, in bytes. */
 export async function slotLimit(slot: FileSlot): Promise<number> {
-  return (await useSetting(slot.limit as any) as number) * MEGABYTE
+  return (await useSetting(slot.limit) as number) * MEGABYTE
 }
 
 export async function fileRow(id: string): Promise<FileRow | null> {
   return first<FileRow>('SELECT * FROM core_files WHERE id = ?', id)
+}
+
+/**
+ * A ready file's bytes, for a module that stored the file itself and serves it through its own
+ * route (a report's copy, audited as an export). Null once the file is gone or expired.
+ */
+export async function storedFileBytes(id: string, owner: { type: string, id: string }): Promise<Uint8Array | null> {
+  const row = await first<{ object_key: string, expires_at: number | null }>("SELECT object_key, expires_at FROM core_files WHERE id = ? AND owner_type = ? AND owner_id = ? AND state = 'ready'", id, owner.type, owner.id)
+  if (!row || (row.expires_at !== null && row.expires_at <= nowMs())) return null
+  const object = await store.get(row.object_key)
+  return object ? new Uint8Array(await object.arrayBuffer()) : null
 }
 
 export function fileUrl(id: string): string {
@@ -69,6 +81,7 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
 export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'ready' | 'rejected'> {
   const reject = async (reason: string) => {
     unit.add({ sql: "UPDATE core_files SET state = 'rejected', rejected_reason = ? WHERE id = ? AND state = 'pending'", params: [reason, row.id] })
+    unit.audit({ action: 'update', record: ['core.file', row.id], detail: { rejected: reason } })
     unit.announce('core.file.rejected', { fileId: row.id, reason }, { record: ['core.file', row.id] })
     unit.afterCommit(() => store.delete(row.object_key))
     return 'rejected' as const
@@ -94,6 +107,7 @@ export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'re
     sql: "UPDATE core_files SET state = 'ready', media_type = ?, byte_size = ?, sha256 = ?, width = ?, height = ?, ready_at = ? WHERE id = ? AND state = 'pending'",
     params: [MEDIA_TYPES[kind], cleaned.bytes.length, await sha256(cleaned.bytes), cleaned.width, cleaned.height, nowMs(), row.id],
   }).expect(1)
+  unit.audit({ action: 'update', record: ['core.file', row.id], detail: { checked: true } })
   unit.announce('core.file.ready', { fileId: row.id, slot: row.slot }, { record: ['core.file', row.id] })
   return 'ready'
 }
@@ -121,6 +135,9 @@ export async function attachFile(unit: UnitView, fileId: string, target: { slot:
   return row
 }
 
+// Exactly the files read and announced are set aside, so two saves at once to a one-file slot cannot both land.
+const SLOT_CHANGED = { code: 'core.files.slot-changed', reason: 'Someone else changed this file at the same moment, so this change was not saved.', remedy: 'Reload the page and try again.' }
+
 async function setAsideOthers(unit: UnitView, row: FileRow, at: number) {
   const keep = await useSetting('core.files.deleted-retention') as number
   const others = await all<{ id: string }>("SELECT id FROM core_files WHERE owner_type = ? AND owner_id = ? AND slot = ? AND id != ? AND state = 'ready' AND attached_at IS NOT NULL", row.owner_type, row.owner_id, row.slot, row.id)
@@ -128,24 +145,25 @@ async function setAsideOthers(unit: UnitView, row: FileRow, at: number) {
   unit.add({
     sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?, purge_after = ? WHERE owner_type = ? AND owner_id = ? AND slot = ? AND id != ? AND state = 'ready' AND attached_at IS NOT NULL",
     params: [at, at + keep * 1000, row.owner_type, row.owner_id, row.slot, row.id], // not-policy: seconds to milliseconds
-  })
+  }).expect(others.length, SLOT_CHANGED)
 }
 
 /**
- * Puts a removed file back in use while its restore period lasts (C-24), in the caller's unit. In a
- * slot that holds one file the file it holds now is set aside in the same unit, so the owner is
- * never without one.
+ * Puts a removed file back as it was, in use or waiting, while its restore period lasts (C-24), in
+ * the caller's unit. Only a file that had passed its check comes back. In a slot that holds one file
+ * the file it holds now is set aside in the same unit, so the owner is never without one.
  */
 export async function restoreFile(unit: UnitView, fileId: string, target: { ownerType: string, ownerId: string, slots: string[] }): Promise<FileRow> {
-  const row = await first<FileRow & { purge_after: number | null }>("SELECT * FROM core_files WHERE id = ? AND state = 'deleted'", fileId)
-  if (!row || row.owner_type !== target.ownerType || row.owner_id !== target.ownerId || !target.slots.includes(row.slot) || row.attached_at === null) {
+  const row = await first<FileRow & { purge_after: number | null, ready_at: number | null }>("SELECT * FROM core_files WHERE id = ? AND state = 'deleted'", fileId)
+  if (!row || row.owner_type !== target.ownerType || row.owner_id !== target.ownerId || !target.slots.includes(row.slot) || (row.attached_at === null && row.ready_at === null)) {
     refuse('core.files.not-found', 'There is no such removed file for this place.', { status: 404 })
   }
   const at = nowMs()
   if (row.purge_after !== null && row.purge_after <= at) refuse('core.files.gone', 'This file was removed too long ago to be put back.', { status: 410 })
   const slot = await fileSlot(row.slot)
-  if (slot && !slot.many) await setAsideOthers(unit, row, at)
-  unit.add({ sql: "UPDATE core_files SET state = 'ready', deleted_at = NULL, purge_after = NULL, attached_at = ? WHERE id = ? AND state = 'deleted'", params: [at, row.id] }).expect(1)
+  const attached = row.attached_at === null ? null : at
+  if (slot && !slot.many && attached !== null) await setAsideOthers(unit, row, at)
+  unit.add({ sql: "UPDATE core_files SET state = 'ready', deleted_at = NULL, purge_after = NULL, attached_at = ? WHERE id = ? AND state = 'deleted'", params: [attached, row.id] }).expect(1)
   unit.audit({ action: 'update', record: ['core.file', row.id], detail: { restored: true } })
   unit.announce('core.file.ready', { fileId: row.id, slot: row.slot }, { record: ['core.file', row.id] })
   return row
@@ -159,6 +177,28 @@ export async function detachFile(unit: UnitView, fileId: string): Promise<void> 
   unit.add({ sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?, purge_after = ? WHERE id = ? AND state IN ('ready', 'pending')", params: [at, at + keep * 1000, fileId] }) // not-policy: seconds to milliseconds
   unit.audit({ action: 'delete', record: ['core.file', fileId] })
   if (row) unit.announce('core.file.deleted', { fileId, slot: row.slot }, { record: ['core.file', fileId] })
+}
+
+export interface DiscardFiles {
+  ownerType: string
+  /** Selects owner ids, its parameters numbered from ?1; with `except`, every owner it does not select, so it must never select NULL. */
+  owners: { sql: string, params?: unknown[], except?: boolean }
+  slot?: string
+  id?: string
+  /** Only files never attached and uploaded before this time. */
+  unattachedBefore?: number
+}
+
+/** Removes a set of owners' files in one statement, with no restore period and no core.file.deleted events; the files sweep takes the bytes. */
+export function discardFiles(unit: UnitView, files: DiscardFiles): UnitView {
+  const params = [...files.owners.params ?? []]
+  const next = (value: unknown) => `?${params.push(value)}`
+  const at = next(nowMs())
+  const where = [`owner_type = ${next(files.ownerType)}`, "state IN ('pending', 'ready', 'rejected')", `owner_id ${files.owners.except ? 'NOT IN' : 'IN'} (${files.owners.sql})`]
+  if (files.slot) where.push(`slot = ${next(files.slot)}`)
+  if (files.id) where.push(`id = ${next(files.id)}`)
+  if (files.unattachedBefore !== undefined) where.push(`attached_at IS NULL AND created_at < ${next(files.unattachedBefore)}`)
+  return unit.add({ sql: `UPDATE core_files SET state = 'deleted', deleted_at = ${at}, purge_after = ${at} WHERE ${where.join(' AND ')}`, params })
 }
 
 /**
@@ -186,13 +226,29 @@ export async function storeFile(unit: UnitView, input: { slot: string, ownerType
     sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, title, media_type, byte_size, sha256, access, state, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
     params: [id, objectKey, input.ownerType, input.ownerId, slot.id, slot.textClass, input.title ?? null, input.mediaType, input.bytes.length, await sha256(input.bytes), slot.access, at, input.expiresAt ?? null],
   })
+  pending.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
   await pending.commit()
 
   const row = { id, owner_type: input.ownerType, owner_id: input.ownerId, slot: slot.id } as FileRow
   if (!slot.many) await setAsideOthers(unit, row, at)
   unit.add({ sql: "UPDATE core_files SET state = 'ready', ready_at = ?, attached_at = ? WHERE id = ? AND state = 'pending'", params: [at, at, id] }).expect(1)
-  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
+  unit.audit({ action: 'update', record: ['core.file', id], detail: { attached: true } })
   unit.announce('core.file.ready', { fileId: id, slot: slot.id }, { record: ['core.file', id] })
+  return id
+}
+
+/** Stores a personal upload for a module's own record, pending until core.check-file passes it. */
+export async function stageUpload(unit: UnitView, input: { ownerType: string, ownerId: string, slot: string, name: string | null, bytes: Uint8Array, by: string | null }): Promise<string> {
+  const id = newId('fil', { random: true })
+  const objectKey = `files/${crypto.randomUUID()}`
+  await store.put(objectKey, input.bytes)
+  const row = [id, objectKey, input.ownerType, input.ownerId, input.slot, input.name, 'personal', input.bytes.length, await sha256(input.bytes), 'record', input.by, nowMs()]
+  unit.add({
+    sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, media_type, byte_size, sha256, access, state, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'application/octet-stream', ?, ?, ?, 'pending', ?, ?)",
+    params: row,
+  })
+  unit.enqueue('core.check-file', { fileId: id })
+  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: input.slot } })
   return id
 }
 

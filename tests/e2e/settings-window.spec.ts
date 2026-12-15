@@ -1,6 +1,6 @@
 // The console's settings window opens what belongs to the page it is opened from: on Productions,
-// the programme's settings and seasons, and nothing of People's. Seasons folds archived seasons
-// under a divider, searches from an icon, and every change can be undone from its toast.
+// the programme's settings, and nothing of People's. Seasons is a console list of its own (Matt,
+// 1 December 2026): it folds archived seasons away, searches from an icon, and undoes from its toast.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -29,12 +29,13 @@ async function noViolations(page: Page) {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
 
-test('the cog on Productions opens the programme\'s settings and seasons, and nothing of People\'s', async ({ page }) => {
+test('the cog on Productions opens the programme\'s settings, and nothing of People\'s', async ({ page }) => {
   await visit(page, '/console/programme/productions')
   await page.getByRole('link', { name: 'Programme settings' }).click()
   const window = page.getByRole('dialog')
   await expect(window.getByRole('heading', { name: 'Programme settings' })).toBeVisible()
-  await expect(window.getByRole('tab', { name: 'Seasons' })).toBeVisible()
+  await expect(window.getByRole('tab', { name: 'Run presets' })).toBeVisible()
+  await expect(window.getByRole('tab', { name: 'Seasons' })).toHaveCount(0)
   await expect(window.getByRole('tab', { name: 'People' })).toHaveCount(0)
   await expect(window.getByRole('tab', { name: 'Closures' })).toHaveCount(0)
   await visit(page, '/console/programme/calendar')
@@ -43,7 +44,7 @@ test('the cog on Productions opens the programme\'s settings and seasons, and no
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Seasons' })).toHaveCount(0)
 })
 
-test('Seasons folds archived seasons away, searches from its icon, and undoes from the toast', async ({ page, playwright }) => {
+test('Seasons, in the console, folds archived seasons away, searches from its icon, and undoes from the toast', async ({ page, playwright }) => {
   const stamp = Date.now()
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: { 'x-test-actor': JSON.stringify(programmer) } })
   for (const [name, state] of [[`Old ${stamp}`, 'archived'], [`Now ${stamp}`, 'published']] as const) {
@@ -52,8 +53,11 @@ test('Seasons folds archived seasons away, searches from its icon, and undoes fr
     if (state === 'archived') await api.post(`/api/core/seasons/${id}/state`, { data: { to: 'archived' } })
   }
   await api.dispose()
-  await visit(page, '/console/programme/productions?settings=core.productions&screen=/admin/modules/core/seasons')
-  const window = page.getByRole('dialog')
+  // The old Admin address still arrives, and the menu lists Seasons beside Productions.
+  await visit(page, '/admin/modules/core/seasons')
+  await expect(page).toHaveURL(/\/console\/programme\/seasons$/)
+  await expect(page.getByRole('link', { name: 'Seasons' }).first()).toBeVisible()
+  const window = page.locator('main')
   await expect(window.getByText(`Now ${stamp}`)).toBeVisible()
   await expect(window.getByText(`Old ${stamp}`)).toBeHidden()
   await window.getByRole('button', { name: /^Archived \(\d+\)$/ }).click()
@@ -68,7 +72,6 @@ test('Seasons folds archived seasons away, searches from its icon, and undoes fr
   // Archiving says so with an Undo, which puts the season back.
   await window.getByRole('button', { name: `Actions for Now ${stamp}` }).click()
   await page.getByRole('menuitem', { name: 'Archive' }).click()
-  // The toast sits outside the window, which hides the rest of the page from the accessibility tree.
   await page.locator('button', { hasText: 'Undo' }).click()
   await expect(page.locator('li', { hasText: 'Undone' }).first()).toBeVisible()
   await window.getByRole('searchbox', { name: 'Search seasons' }).fill('')

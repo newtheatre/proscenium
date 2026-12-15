@@ -7,6 +7,8 @@ export const records = defineRecords('core', {
   'job': record({ table: 'core_jobs' }),
   'credential': record({ table: 'core_credentials' }),
   'signing-key': record({ table: 'core_signing_keys' }),
+  // One unit record (U10): a change as the audit log shows it.
+  'change': record({ table: 'core_audit_units' }),
 })
 
 export const abilities = defineAbilities('core', {

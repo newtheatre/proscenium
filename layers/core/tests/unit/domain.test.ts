@@ -49,6 +49,14 @@ describe('brand colours (C-35)', () => {
     expect(css).toMatch(new RegExp(`html\\.dark\\{[^}]*--brand-link:${tokens.dark.link}`))
   })
 
+  it('gives both modes the light primary as the ink a printout uses, whatever the screen\'s mode', () => {
+    const tokens = tokensFor(choice('#2563eb'))
+    const css = themeCss(tokens)
+    const light = /html:root\{[^}]*--ui-primary:(#[0-9a-f]{6})/.exec(css)![1]
+    expect(css).toMatch(new RegExp(`html:root\\{[^}]*--brand-ink:${light}`))
+    expect(css).not.toMatch(/html\.dark\{[^}]*--brand-ink/)
+  })
+
   it('asks for no font file while both fonts are the device\'s own, and leaves the body font alone', () => {
     const css = themeCss(tokensFor(choice('#2563eb')))
     expect(css).not.toContain('@font-face')
@@ -247,8 +255,29 @@ describe('the operating day (C-37)', () => {
 })
 
 describe('email wording (C-27)', () => {
+  it('draws a --- paragraph as a rule, and hides a preheader at the top of the HTML only (N1)', () => {
+    const out = render({ subject: 'Hi', body: 'Above.\n\n---\n\nBelow.' }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', preheader: 'Read me first' })
+    expect(out.html).toContain('<hr')
+    expect(out.text).toBe('Above.\n\n----\n\nBelow.\n')
+    expect(out.inbox).toBe('Above.\n\nBelow.')
+    expect(out.html).toMatch(/display:none[^>]*>Read me first</)
+    expect(out.text).not.toContain('Read me first')
+  })
+
   it('lists the variables a wording uses', () => {
     expect(variablesIn('Hello {{ name }}, see {{link}} at {{ theatre }}').sort()).toEqual(['link', 'name', 'theatre'])
+  })
+
+  it('draws a lone {{ image name }} the caller gave, described, and nothing for one missing, undescribed or not https', () => {
+    const body = 'Above.\n\n{{ image hero }}\n\n{{ image gone }}\n\nBelow.'
+    const images = { hero: { url: 'https://theatre.example/files/fil_1', alt: 'The cast "on stage"' } }
+    const out = render({ subject: 'Hi', body }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', images })
+    expect(out.html).toContain('<img src="https://theatre.example/files/fil_1" alt="The cast &quot;on stage&quot;" width="560"')
+    expect(out.html.match(/<img /g)).toHaveLength(1)
+    expect(out.text).toBe('Above.\n\n[The cast "on stage"]\n\nBelow.\n')
+    expect(out.inbox).toBe('Above.\n\n[The cast "on stage"]\n\nBelow.')
+    for (const bad of [{ url: 'http://theatre.example/x.png', alt: 'A' }, { url: 'https://theatre.example/x.png', alt: ' ' }])
+      expect(render({ subject: 'Hi', body }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', images: { hero: bad } }).html).not.toContain('<img')
   })
 
   it('draws a lone {{ qr name }} as a QR code of table cells in HTML, and leaves it out of the text', () => {

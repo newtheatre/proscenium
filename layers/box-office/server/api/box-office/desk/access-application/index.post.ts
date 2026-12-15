@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { accessApplicationInput } from '#modules/core'
-import { deskApplyForAccess } from '../../../../desk'
+import { deskApplyForAccess } from '../../../../desk-holder'
 
 export default defineRoute({
   // Selling is asked of the performance named, inside.

@@ -193,7 +193,7 @@ As a reviewer answering an email or a phone call, I get the person to the form o
 
 As a person on the scheme, I book and my arrangements are simply there.
 
-- Identity declares the fact `core.access-scheme`, true while the person's application is accepted, and the value `core.access-scheme.companions`, the number of companions accepted (nought while verification is required and missing). Box office names them in a ticket type's requirements through `core.requirement`.
+- Identity declares the fact `core.access-scheme`, true while the person's application is accepted, and the value `core.access-scheme:companions`, the number of companions accepted (nought while verification is required and missing). Box office names them in a ticket type's requirements through `core.requirement`.
 - At checkout the person's own session reads their own entitlement, so companion tickets are offered up to their number with no staff read and no audit entry.
 - At the desk, staff see the entitlement only through the box office purpose and its ability, audited.
 - A person not on the scheme is not offered a ticket type that requires it, and is shown how to apply.
@@ -262,6 +262,7 @@ This is the eight separation rules in part 3, as one story.
 ### ID-24 Roles expire (first release)
 
 - A role with the year-end rule gives every new grant the next year end as its end date, read from core.organisation.year-end; while that is unset the rule cannot be chosen.
+- An end date given for such a role is refused past the next year end, or, from `core.grants.handover-before` ahead of it, past the following one.
 - The holder and the granters are told `core.grants.expiry-warning` ahead.
 - Renewal is one action over a list, and each renewal is a new grant.
 
@@ -322,6 +323,17 @@ Matt, 19 November 2026: staff could merge accounts but not correct them.
 - An address held by another account is refused with that account's id, and the page offers to merge the two. Staff already see both accounts, so nothing is revealed.
 - Staff choose which verified address the theatre writes to (the old one is told, and Undo switches back) and remove an address, under ID-12's rules: never the one written to, never the last verified one.
 - An erased or merged-away account cannot be edited. Each change is audited with the fields or the address id it touched, never the words (0011).
+
+### ID-49 Suggest merges to staff (first release)
+
+Matt, 26 November 2026: an account merge suggestion tool that is never automatic but suggests from the factors available.
+
+- Staff with `core.account.merge` see pairs of living accounts that may be one person, most likely first, at most one screen of them, with how many there are in all.
+- The reasons are said in words and never show the matching value: the same phone number however written (UK `+44` read as `0`); the same inbox written differently (a `+tag`, or Gmail's dots and `googlemail.com`); the same name in any order, case or accent, counting the name a person goes by; a similar name (one letter different, or the same surname and first initial); an email address that spells the other's name; the same email name at another provider. Two different phone numbers count against.
+- A name alone is only "possible"; a phone number or one inbox written two ways is "very likely". A key that more than a dozen accounts share (a common name, the box office's own number) suggests nothing.
+- Review opens Merge accounts with both chosen, keeping the account somebody signs in to, else the older one. Nothing is merged without that screen.
+- "Not the same person" hides the pair for good, with Undo; it is audited with both ids and nothing else (0011). A merged-away or erased account is never suggested.
+- A person's page shows the suggestions that include them, to the same staff, only when there are some.
 
 ### ID-33 Undo a merge (later)
 

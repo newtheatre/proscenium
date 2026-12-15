@@ -19,7 +19,7 @@ const qr = computed(() => {
 <template>
   <svg
     :viewBox="`0 0 ${qr.size} ${qr.size}`"
-    class="aspect-square w-56 max-w-full rounded-md bg-white"
+    class="qr-code aspect-square max-w-full rounded-md bg-white"
     shape-rendering="crispEdges"
     role="img"
     :aria-label="label"

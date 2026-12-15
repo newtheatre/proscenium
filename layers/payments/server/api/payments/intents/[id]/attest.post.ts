@@ -18,5 +18,6 @@ export default defineRoute({
     tenderedMinor: z.number().int().positive().optional(),
     note: z.string().max(200).optional(), // not-policy: the column's limit
     succeeded: z.boolean().optional(),
+    contactless: z.boolean().optional(),
   }).strict(),
 }, async (event, { input }) => attest({ intentId: getRouterParam(event, 'id') ?? '', ...input, receipt: await resolveReceipt(input.receipt) }))

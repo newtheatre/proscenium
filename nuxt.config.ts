@@ -42,11 +42,16 @@ export default defineNuxtConfig({
   dir: { public: 'site/public' },
   srcDir: 'site/app',
   serverDir: 'site/server',
+  // Off: the Worker's maps are never uploaded, and making them took the build past its 4 GB heap.
+  sourcemap: { server: false, client: false },
   compatibilityDate: COMPATIBILITY_DATE,
 
   nitro: {
     preset: 'cloudflare_module',
     experimental: { asyncContext: true },
+    // esbuild minifies each chunk instead of Terser, whose syntax trees for the whole Worker held gigabytes.
+    minify: false,
+    esbuild: { options: { minify: true } },
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
@@ -62,11 +67,14 @@ export default defineNuxtConfig({
         // NNT branch only: a build variable EMAIL_ALLOWED_TO (addresses, comma separated) limits who
         // the Worker may email, so a preview holding real people's data emails nobody else.
         send_email: [emailBinding],
+        // Browser Run: Download PDF prints a page with it (core/server/print). Without it, Print alone.
+        browser: { binding: 'BROWSER' },
         triggers: { crons: ['* * * * *'] },
         // The shared rate-limit counts (F-36). The class is exported from layers/core/server/entry.ts.
         // The realtime rooms (#kit/realtime); RealtimeHub is exported from the same entry.
-        durable_objects: { bindings: [{ name: 'RATE_LIMITS', class_name: 'RateLimitCounter' }, { name: 'REALTIME', class_name: 'RealtimeHub' }] },
-        migrations: [{ tag: 'core-rate-limits', new_sqlite_classes: ['RateLimitCounter'] }, { tag: 'core-realtime', new_sqlite_classes: ['RealtimeHub'] }],
+        // Each person's practice store (#kit/practice/store), made and deleted by Practice mode.
+        durable_objects: { bindings: [{ name: 'RATE_LIMITS', class_name: 'RateLimitCounter' }, { name: 'REALTIME', class_name: 'RealtimeHub' }, { name: 'PRACTICE', class_name: 'PracticeStore' }] },
+        migrations: [{ tag: 'core-rate-limits', new_sqlite_classes: ['RateLimitCounter'] }, { tag: 'core-realtime', new_sqlite_classes: ['RealtimeHub'] }, { tag: 'core-practice', new_sqlite_classes: ['PracticeStore'] }],
         queues: {
           producers: [
             { binding: 'JOBS_PROMPT', queue: queue.prompt },
@@ -88,17 +96,14 @@ export default defineNuxtConfig({
   },
 
   hooks: {
-    // The prerenderer (Nuxt Content's pages) builds its own Nitro from this config; it must keep
-    // Nitro's entry rather than the Worker's.
-    'nitro:init'(nitro) {
-      nitro.hooks.hook('prerender:config', (config) => {
-        delete config.entry
-      })
-    },
-    // `nuxt dev` emulates the bindings with wrangler's platform proxy, which needs a config file.
-    // Local state lives in .wrangler/state, shared with `bun run preview`. Migrations apply on the
-    // first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
     'nitro:config'(config) {
+      // Prerendering Content's dumps builds the whole server a second time and holds it through the
+      // Nitro bundle, doubling the build's heap. The Worker serves the same dumps from assets.
+      for (const [route, rule] of Object.entries(config.routeRules ?? {}))
+        if (route.startsWith('/__nuxt_content/') && rule.prerender) rule.prerender = false
+      // `nuxt dev` emulates the bindings with wrangler's platform proxy, which needs a config file.
+      // Local state lives in .wrangler/state, shared with `bun run preview`. Migrations apply on the
+      // first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
       if (!config.dev) return
       const path = r('./.nuxt/wrangler.dev.json')
       mkdirSync(dirname(path), { recursive: true })

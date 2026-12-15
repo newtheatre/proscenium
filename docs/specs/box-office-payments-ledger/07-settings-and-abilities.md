@@ -13,7 +13,7 @@ Written in the Foundations registry formats. Every operational number in parts 3
 - `payments.retention` is marked `advanced`, so it is drawn on the Advanced page in Admin under the heading Payments. How long webhook receipts are kept is an engineering limit.
 - None of these modules manages a setting on a screen of its own, so none declares `screen`. Provider accounts, readers, ledger accounts and periods are records, not settings.
 
-On saving, a fresh sign-in follows the setting and not the ability, so each setting whose silent change could cost money, mislead a buyer or delete data declares onChange confirm: the save shows what will change, asks again, and asks for a fresh sign-in. They are, in Box office: checkout.payment-timing; fees.booking-fee, fees.booking-fee-per and fees.booking-fee-at-desk; cancellations.by-buyer, cancellations.fee and cancellations.refund-fee-on-cancelled-show; exchanges.by-buyer and exchanges.fee; reservations.release-before; scanning.names-on-device; and all five retention settings. In Payments: refunds.self-approve-up-to, refunds.window, sessions.variance-needs-second-person and retention.webhooks. Every retention period is on the list by rule, in every module, because shortening one lets the next retention run delete rows for good. In Finance: periods.length, year.starts and tax.registered. None asks for a reason. Every other setting saves with no prompt. A payment provider, its mode and its readers are records on the Providers screen, not settings, and stay guarded by their privileged ability. One setting's history is visible to whoever may change it; the whole history needs core.audit.view. Every duration is entered with the kit's `DurationInput` and stored as whole seconds, as before; the limits in the tables are what that control offers. A duration is shown in the largest unit that divides it exactly, so no label or help line below names a unit.
+On saving, a fresh sign-in follows the setting and not the ability, so each setting whose silent change could cost money, mislead a buyer or delete data declares onChange confirm: the save shows what will change, asks again, and asks for a fresh sign-in. They are, in Box office: checkout.payment-timing; fees.booking-fee, fees.booking-fee-per and fees.booking-fee-at-desk; cancellations.by-buyer, cancellations.fee and cancellations.refund-fee-on-cancelled-show; exchanges.by-buyer and exchanges.fee; reservations.release-before; scanning.names-on-device; and all five retention settings. In Payments: refunds.self-approve-up-to, refunds.window, sessions.variance-needs-second-person, retention.webhooks and payees.keep-for. Every retention period is on the list by rule, in every module, because shortening one lets the next retention run delete rows for good. In Finance: periods.length, year.starts, tax.registered, tax.number, tax.scheme and tax.default-code. None asks for a reason. Every other setting saves with no prompt. A payment provider, its mode and its readers are records on the Providers screen, not settings, and stay guarded by their privileged ability. One setting's history is visible to whoever may change it; the whole history needs core.audit.view. Every duration is entered with the kit's `DurationInput` and stored as whole seconds, as before; the limits in the tables are what that control offers. A duration is shown in the largest unit that divides it exactly, so no label or help line below names a unit.
 
 ## Settings: box office
 
@@ -40,11 +40,12 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 | `box-office.fees.booking-fee-per` | choice | order | order, ticket | BO | public | No | Whether the fee is charged once or per ticket |
 | `box-office.fees.booking-fee-at-desk` | boolean | false |  | BO | staff | No | Whether the desk charges the fee too |
 | `box-office.cancellations.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may cancel their own paid tickets online. Built in the first release, shipped off (Matt, question 6) |
-| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel or exchange |
+| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel |
 | `box-office.cancellations.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee kept per ticket on a buyer's cancellation |
 | `box-office.cancellations.refund-fee-on-cancelled-show` | boolean | true |  | BO | public | Yes | Refund the booking fee too when the theatre cancels |
-| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online |
-| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per ticket exchanged |
+| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online (BO-55). Built in the first release, shipped off (Matt, question 6) |
+| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per paid ticket a buyer exchanges; a reservation is exchanged free |
+| `box-office.exchanges.until-before` | duration | 24h | 0m to 30d | BO | public | No | Latest a buyer may exchange online, and the latest the terms say the box office takes a swap |
 | `box-office.waiting-list.enabled` | boolean | true |  | BO | public | No | Offer a waiting list when sold out |
 | `box-office.waiting-list.offer-for` | duration | 2h | 10m to 48h | BO | public | Yes | How long a waiting-list offer holds seats |
 | `box-office.waiting-list.stop-before` | duration | 2h | 0m to 7d | BO | public | No | Stop automatic offers this long before curtain |
@@ -64,7 +65,7 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 
 When scanning opens is not a setting here: it is the core's `doors_at` for the performance, which the core defaults from its own setting.
 
-**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be shorter than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale. `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
+**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be no longer than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale (as built: "shorter than" would refuse the defaults, two hours and two hours plus nothing, so equal is allowed). `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
 
 ## Settings: payments
 
@@ -76,7 +77,12 @@ When scanning opens is not a setting here: it is the core's `doors_at` for the p
 | `payments.refunds.window` | duration | 180d | 1d to 730d | PAY | staff | No | How long after payment a refund may be requested |
 | `payments.sessions.variance-needs-second-person` | money | 500 | 0 to 100000 | PAY | staff | No | Cash variance above which a second person must close the session |
 | `payments.sessions.default-float` | money | 0 | 0 to 100000 | PAY | staff | No | Float suggested when opening a session |
+| `payments.sessions.default-space` | text | unset | an id | PAY | staff | No | Where the till opens a session on a device that has not sold anywhere before |
+| `payments.sessions.close-when-quiet` | duration | 2h | 15m to 12h | PAY | staff | No | How long after its last sale a session closes itself; one with cash in it stops and waits to be counted |
+| `payments.desk.email-domains` | list of text | common providers | each up to 253 characters | PAY | staff | No | Email providers the till suggests when a seller types a name for a receipt |
+| `payments.test-mode.takes-sales` | boolean | false | | PAY | staff | No | For a test instance only: a provider account in test mode takes real sales |
 | `payments.retention.webhooks` | duration | 90d | 7d to 730d | PAY | staff | No | How long webhook receipts are kept |
+| `payments.payees.keep-for` | duration | 730d | 30d to 2190d | P-A1 | public | Yes (the privacy notice) | Bank details nobody has been paid with for this long are cleared, counted from the last payment or, never paid, from when they were given |
 
 ## Settings: finance
 
@@ -84,7 +90,10 @@ When scanning opens is not a setting here: it is the core's `doors_at` for the p
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `finance.periods.length` | choice | month | month, quarter | FIN | staff | No | The length of an accounting period |
 | `finance.year.starts` | text | 08-01 | a month and day | FIN | staff | No | First day of the financial year. Finance's own; it is not the committee year end |
-| `finance.tax.registered` | boolean | false |  | FIN | staff | No | Whether the theatre charges tax on sales. True is not supported in the first release and the screen says so |
+| `finance.tax.registered` | boolean | false |  | FIN | staff | No | Whether the theatre is registered for VAT. Cannot be turned on while `finance.tax.number` is unset (rule `tax-number-needed`, F-A2) |
+| `finance.tax.number` | text | unset | GB then 9 or 12 digits | FIN | staff | No | The VAT registration number, printed on VAT invoices (F-A2) |
+| `finance.tax.scheme` | choice | standard | standard, cash | FIN | staff | No | The VAT accounting scheme the VAT report follows (Invoices and exports, rule I-46) |
+| `finance.tax.default-code` | custom (a tax code) | standard | any code | FIN-07 | staff | No | The code a bar product or ticket type sells at when it names none. Read only while registered |
 
 There is no setting for when ticket money becomes income. It is one fixed rule: when the performance takes place (Matt, question 4).
 
@@ -124,7 +133,7 @@ A grant on a production covers its performances and so their orders: a visiting 
 | Ability | Acts on | Risk | Owner | Implies | Purpose | Suggested holders |
 | --- | --- | --- | --- | --- | --- | --- |
 | `box-office.order.view` | `box-office.order` | normal | grants | `core.account.find` (Identity's, for search by name or email) | See an order and its tickets | `box-office-staff`; fact `front-of-house.on-shift` |
-| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` |
+| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` Not built: see part 5, "Access needs", as built (BO-19). |
 | `box-office.order.sell` | `core.performance` | normal |  | `order.view` | Sell at the desk and by phone | `box-office-staff` |
 | `box-office.order.reserve` | `core.performance` | normal |  | `order.view` | Reserve for a customer at the desk or by phone | `box-office-staff` |
 | `box-office.order.take-payment` | `box-office.order` | normal |  | `order.view` | Take payment for a reserved order, and adjust it first | `box-office-staff` |
@@ -163,6 +172,9 @@ A grant on a production covers its performances and so their orders: a visiting 
 | `payments.attempt.attest` |  | normal |  |  | Record a cash or standalone-card payment | `box-office-staff`, and any role that may sell |
 | `payments.provider.manage` |  | privileged |  |  | Add providers, pair readers, switch test mode | `administrator`, `finance-officer` |
 | `payments.settings.manage` |  | privileged |  |  | Change payments settings | `administrator` |
+| `payments.disbursement.record` |  | privileged |  |  | Record money the theatre has paid out against a module's record, or reverse one recorded by mistake (P-A1). Payments never sends money | `finance-officer` |
+| `payments.payee.read` |  | privileged |  |  | See bank details in full to make a payment; every read is audited | `finance-officer` |
+| `payments.payee.manage` |  | privileged |  |  | Save bank details for a person or company, such as from a supplier's invoice | `finance-officer` |
 
 ## Abilities: finance
 
@@ -181,6 +193,8 @@ The holders are keys of Identity's fifteen preset roles (integration ruling R-03
 ## Facts
 
 These modules declare **no facts**. They rely on one from another module: `front-of-house.on-shift` (holds for an account on a performance during its confirmed shift). A theatre maps `box-office.ticket.admit` and `box-office.order.view` to it, so tonight's stewards can scan tonight's show and nobody needs a standing grant. Because it is a `uses` link, the box office works without it: with Front of house switched off, admission needs an ordinary grant.
+
+The box office tells Front of house where a booking is worked (`front-of-house.worked-at`): at its own performances. So with `box-office.order.view` mapped to on-shift, a steward opens a booking for the performance they work now and no other. The searches that ability opens (the Orders list, the desk's find box, the command palette, a person's Box office tab and what a till payment bought) keep, when the fact allowed them, to the bookings for the performances the steward works now; a person's tab then shows no passes. A grant reaches every booking (0009, Warwick's ruling of 1 December 2026).
 
 ## Secrets and credentials
 

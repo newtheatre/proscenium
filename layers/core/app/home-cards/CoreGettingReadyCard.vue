@@ -1,9 +1,9 @@
 <!-- Admin's overview after setup (core.home-card): "Get your theatre ready", the first steps a new
-     theatre takes, each ticked once done and otherwise a link to where it is done. -->
+     theatre takes, core's then each switched-on module's, each ticked once done and otherwise a link. -->
 <script setup lang="ts">
 defineProps<{ count?: number }>()
 const { t } = useT()
-const { data } = useAPI<{ items: { id: string, done: boolean, to: string }[] }>('/api/core/getting-ready', { key: 'core:getting-ready', default: () => ({ items: [] }) })
+const { data } = useAPI<{ items: { id: string, done: boolean, to: string, required: boolean, label: string }[] }>('/api/core/getting-ready', { key: 'core:getting-ready', default: () => ({ items: [] }) })
 </script>
 
 <template>
@@ -31,7 +31,7 @@ const { data } = useAPI<{ items: { id: string, done: boolean, to: string }[] }>(
           v-if="item.done"
           class="text-muted"
         >
-          {{ t(`core.getting-ready.items.${item.id}`) }}
+          {{ t(item.label) }}
           <span class="sr-only">{{ t('core.getting-ready.done') }}</span>
         </span>
         <ULink
@@ -39,8 +39,12 @@ const { data } = useAPI<{ items: { id: string, done: boolean, to: string }[] }>(
           :to="item.to"
           class="text-highlighted underline-offset-2 hover:underline"
         >
-          {{ t(`core.getting-ready.items.${item.id}`) }}
+          {{ t(item.label) }}
         </ULink>
+        <span
+          v-if="!item.done && !item.required"
+          class="text-muted"
+        >{{ t('core.getting-ready.optional') }}</span>
       </li>
     </ul>
   </div>

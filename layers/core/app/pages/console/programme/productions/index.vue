@@ -92,6 +92,9 @@ onMounted(() => {
   const { new: _, ...rest } = route.query
   void navigateTo({ query: rest }, { replace: true })
 })
+// Importing is offered to whoever the console's menu gives the imports page to.
+const entries = useConsoleEntries()
+const mayImport = computed(() => entries.value.has('core.programme-import'))
 const rowTo = (row: Row) => choosingForRun.value ? `/console/programme/productions/${row.id}?tab=dates&run=1` : `/console/programme/productions/${row.id}`
 </script>
 
@@ -106,6 +109,14 @@ const rowTo = (row: Row) => choosingForRun.value ? `/console/programme/productio
     :empty="{ title: t('core.productions.empty.title'), description: t('core.productions.empty.description'), icon: 'i-lucide-drama' }"
   >
     <template #primary>
+      <UButton
+        v-if="mayImport"
+        :label="t('core.navigation.programme-import.label')"
+        to="/console/programme/import"
+        icon="i-lucide-file-up"
+        color="neutral"
+        variant="outline"
+      />
       <UButton
         :label="t('core.productions.new.title')"
         icon="i-lucide-plus"

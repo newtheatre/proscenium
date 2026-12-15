@@ -10,6 +10,7 @@ export default defineListSource(membersList, {
   filters: {
     status: { where: () => sql`1` },
     scheme: { column: 'schemeId' },
+    side: { column: 'realm' },
   },
   sorts: {
     joined: { columns: ['startsOn'], bounded: 10_000 }, // not-policy: the deepest a list pages

@@ -105,7 +105,7 @@ One more notification setting belongs to story C-52: `core.notifications.sending
 | `public-site.search.hidden` | boolean | true until setup completes, then false |  | `public-site.site.configure` | public | No | Ask search engines to stay away |
 | `public-site.meta.title-pattern` | text | `{page} - {name}` | Must contain `{page}` | `public-site.site.configure` | public | No | The browser title of every public page |
 | `public-site.archive.public` | boolean | true |  | `public-site.site.configure` | public | No | Whether past shows are public. Off makes `/shows`, every past production, archived seasons and the archive search answer "not found" (question 7). |
-| `public-site.archive.from-year` | integer | unset | 1800 to this year | `public-site.site.configure` | public | Yes | The earliest year the archive shows. Unset shows everything. |
+| `public-site.archive.from` | date | the day of setup | | `public-site.site.configure` | public | Yes | The earliest date the archive shows: a past show that opened before it is left out. Setup sets it to the day setup ran; unset shows everything. Replaces `archive.from-year`, a year, which became its 1 January. |
 | `public-site.listing.cancelled-visible` | boolean | true |  | `public-site.site.configure` | public | No | Keep cancelled performances visible until their date passes |
 | `public-site.feeds.calendar` | boolean | true |  | `public-site.site.configure` | public | No | Offer the calendar feed |
 | `public-site.data.open` | boolean | true |  | `public-site.site.configure` | public | No | Offer the published programme as open data |

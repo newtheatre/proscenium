@@ -15,6 +15,7 @@ const props = defineProps<{ result: ReviewResult, mode: 'scores' | 'vote', relea
 const { t } = useT()
 const mark = (value: number | null) => value === null ? t('forms.screens.review.no-marks') : String(Math.round(value * 10) / 10) // not-policy: one decimal place
 const shown = computed(() => !!props.result.tally || !!props.result.summary)
+const tally = computed(() => props.result.tally ? (['for', 'against', 'abstain'] as const).map(side => ({ label: t(`forms.screens.review.vote.${side}`), value: props.result.tally![side] })) : [])
 </script>
 
 <template>
@@ -30,20 +31,10 @@ const shown = computed(() => !!props.result.tally || !!props.result.summary)
       v-if="result.tally"
       class="space-y-2"
     >
-      <dl class="grid grid-cols-3 gap-2 text-center">
-        <div
-          v-for="side in (['for', 'against', 'abstain'] as const)"
-          :key="side"
-          class="rounded-md border border-default p-2"
-        >
-          <dt class="text-sm text-muted">
-            {{ t(`forms.screens.review.vote.${side}`) }}
-          </dt>
-          <dd class="text-xl font-semibold">
-            {{ result.tally[side] }}
-          </dd>
-        </div>
-      </dl>
+      <FactStrip
+        :facts="tally"
+        row
+      />
       <StatusBadge
         :tone="result.tally.passed ? 'success' : result.tally.quorate ? 'danger' : 'warning'"
         :label="result.tally.passed ? t('forms.screens.review.passed') : result.tally.quorate ? t('forms.screens.review.not-passed') : t('forms.screens.review.not-quorate', { n: result.tally.quorum })"
@@ -90,10 +81,10 @@ const shown = computed(() => !!props.result.tally || !!props.result.summary)
           >
             {{ line.label }}
           </th>
-          <td class="py-1 text-right">
+          <td class="py-1 text-right tabular-nums">
             {{ t('forms.screens.review.out-of', { mark: mark(line.mean), max: line.max }) }}
           </td>
-          <td class="py-1 text-right">
+          <td class="py-1 text-right tabular-nums">
             {{ line.low === null ? '' : t('forms.screens.review.range', { low: line.low, high: line.high ?? line.low }) }}
           </td>
         </tr>
@@ -106,7 +97,7 @@ const shown = computed(() => !!props.result.tally || !!props.result.summary)
           >
             {{ t('forms.screens.review.total') }}
           </th>
-          <td class="py-1 text-right">
+          <td class="py-1 text-right tabular-nums">
             {{ t('forms.screens.review.out-of', { mark: mark(result.summary.total), max: result.summary.outOf }) }}
           </td>
           <td />
@@ -115,13 +106,13 @@ const shown = computed(() => !!props.result.tally || !!props.result.summary)
     </table>
     <ul
       v-if="result.reviews?.length"
-      class="space-y-2"
+      class="divide-y divide-default border-t border-default"
       :aria-label="t('forms.screens.review.each')"
     >
       <li
         v-for="(r, i) in result.reviews"
         :key="i"
-        class="rounded-md border border-default p-2 text-sm"
+        class="py-2 text-sm"
       >
         <p class="font-medium">
           {{ r.reviewer || t('forms.screens.review.a-reviewer') }}

@@ -4,8 +4,8 @@
 // back. Between steps, what has been given travels in a sealed cookie; nothing is written until the
 // last step, which writes everything in one batch guarded by "no Owner role yet".
 import type { H3Event } from 'h3'
-import { first, newId, nowMs, refuse, type UnitView } from '#kit'
-import { openValue, sealValue } from './crypto'
+import { credential, first, newId, nowMs, refuse, type UnitView } from '#kit'
+import { openValue, sameText, sealValue } from './crypto'
 import { SETUP_COOKIE, clearCookie, readCookie, setShortCookie } from './web'
 import { OWNER } from './grants'
 import type { NewCredential } from './passkeys'
@@ -36,6 +36,18 @@ export async function setupNeeded(): Promise<boolean> {
 
 export async function requireSetupNeeded(): Promise<void> {
   if (!(await setupNeeded())) refuse('core.setup.done', 'This site is already set up.', { status: 409, remedy: 'Sign in instead.' })
+}
+
+/** Whether the Worker secret that proves who deployed is set (Foundations, part 5, Setup). */
+export async function setupCodeSet(): Promise<boolean> {
+  return !!(await credential('CORE_SETUP_CODE'))
+}
+
+/** Setup starts only for the person who deployed: they set CORE_SETUP_CODE and type it here. */
+export async function requireSetupCode(given: string): Promise<void> {
+  const code = await credential('CORE_SETUP_CODE')
+  if (!code) refuse('core.setup.code-not-set', 'This site has no setup code yet.', { status: 409, remedy: 'Whoever deployed the site sets the Worker secret CORE_SETUP_CODE in Cloudflare, then reloads this page.' })
+  if (!sameText(code, given.trim())) refuse('core.setup.setup-code-wrong', 'That is not the setup code.', { status: 403, fields: { setupCode: 'core.setup.setup-code-wrong' }, remedy: 'Type the value of the Worker secret CORE_SETUP_CODE.' })
 }
 
 export async function readTicket(event: H3Event): Promise<SetupTicket> {

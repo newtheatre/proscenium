@@ -9,7 +9,7 @@ interface Owner { module: string, record: string, reference?: string, buyer?: st
 interface Unknown { id: string, intentId: string, method: string, amountMinor: number, currency: string, providerRef: string | null, provider: string, waitingMs: number, abandoned: boolean, owners: Owner[], mayKeep: boolean }
 interface Unfulfilled { id: string, amountMinor: number, currency: string, sinceMs: number, owners: Owner[], keepRefundId: string | null }
 interface Awaiting { id: string, place: string | null, pointLabel: string, openedByName: string, openedAt: number, expectedCashMinor: number, currency: string }
-interface FailedRefund { id: string, amountMinor: number, currency: string, method: string, sinceMs: number }
+interface FailedRefund { id: string, amountMinor: number, currency: string, method: string, sinceMs: number, mayAct?: boolean }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -103,7 +103,9 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.unknown-title')"
             :description="t('payments.screens.attention.unknown-help')"
           >
-            <RecordList :label="t('payments.screens.attention.unknown-title')">
+            <RecordList
+              :label="t('payments.screens.attention.unknown-title')"
+            >
               <RecordListItem
                 v-for="a in loaded.unknown"
                 :key="a.id"
@@ -137,6 +139,7 @@ async function keep(i: Unfulfilled) {
                         :label="t('payments.screens.attention.keep-button')"
                         icon="i-lucide-check"
                         size="sm"
+                        loading-auto
                         @click="settle(a, 'keep')"
                       />
                       <UButton
@@ -145,6 +148,7 @@ async function keep(i: Unfulfilled) {
                         color="neutral"
                         variant="outline"
                         size="sm"
+                        loading-auto
                         @click="settle(a, 'refund')"
                       />
                     </template>
@@ -153,6 +157,7 @@ async function keep(i: Unfulfilled) {
                       :label="t('payments.screens.attention.succeeded-button')"
                       icon="i-lucide-check"
                       size="sm"
+                      loading-auto
                       @click="settle(a, 'succeeded')"
                     />
                     <UButton
@@ -161,6 +166,7 @@ async function keep(i: Unfulfilled) {
                       color="neutral"
                       variant="outline"
                       size="sm"
+                      loading-auto
                       @click="settle(a, 'failed')"
                     />
                   </div>
@@ -174,7 +180,9 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.unfulfilled-title')"
             :description="t('payments.screens.attention.unfulfilled-help')"
           >
-            <RecordList :label="t('payments.screens.attention.unfulfilled-title')">
+            <RecordList
+              :label="t('payments.screens.attention.unfulfilled-title')"
+            >
               <RecordListItem
                 v-for="i in loaded.unfulfilled"
                 :key="i.id"
@@ -187,6 +195,7 @@ async function keep(i: Unfulfilled) {
                   color="neutral"
                   variant="outline"
                   size="sm"
+                  loading-auto
                   @click="keep(i)"
                 />
               </RecordListItem>
@@ -198,7 +207,9 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.awaiting-count-title')"
             :description="t('payments.screens.attention.awaiting-count-help')"
           >
-            <RecordList :label="t('payments.screens.attention.awaiting-count-title')">
+            <RecordList
+              :label="t('payments.screens.attention.awaiting-count-title')"
+            >
               <RecordListItem
                 v-for="s in loaded.awaitingCount"
                 :key="s.id"
@@ -230,14 +241,15 @@ async function keep(i: Unfulfilled) {
                 size="sm"
               />
             </template>
-            <RecordList :label="t('payments.screens.attention.waiting-refunds-title')">
+            <RecordList
+              :label="t('payments.screens.attention.waiting-refunds-title')"
+            >
               <RecordListItem
                 v-for="r in loaded.waitingRefunds"
                 :key="r.id"
                 :name="`${money(r.amountMinor, r.currency)} · ${methodLabel(r.method)}`"
-              >
-                <span class="text-sm text-muted">{{ t('payments.screens.attention.since', { time: waited(r.sinceMs) }) }}</span>
-              </RecordListItem>
+                :description="t('payments.screens.attention.since', { time: waited(r.sinceMs) })"
+              />
             </RecordList>
           </PageSection>
 
@@ -246,14 +258,15 @@ async function keep(i: Unfulfilled) {
             :title="t('payments.screens.attention.failed-refunds-title')"
             :description="t('payments.screens.attention.failed-refunds-help')"
           >
-            <RecordList :label="t('payments.screens.attention.failed-refunds-title')">
-              <RecordListItem
+            <RecordList
+              :label="t('payments.screens.attention.failed-refunds-title')"
+            >
+              <PaymentsFailedRefund
                 v-for="r in loaded.failedRefunds"
                 :key="r.id"
-                :name="`${money(r.amountMinor, r.currency)} · ${methodLabel(r.method)}`"
-              >
-                <span class="text-sm text-muted">{{ t('payments.screens.attention.since', { time: waited(r.sinceMs) }) }}</span>
-              </RecordListItem>
+                :refund="r"
+                @changed="refresh()"
+              />
             </RecordList>
           </PageSection>
         </div>

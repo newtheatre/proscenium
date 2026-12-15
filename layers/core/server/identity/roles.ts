@@ -3,7 +3,7 @@
 // Owner, and no change leaves the theatre without an Owner who can sign in.
 import { all, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { useRegistry } from '#kit/registry'
-import { nextYearEnd, yearEndIsSet } from './year-end'
+import { latestYearEnd, nextYearEnd, yearEndIsSet } from './year-end'
 import { HELD_BY, LIVE, OWNER, guardLastOwner, isOwner, kitGrantsOf, roleAbilities, withImplied } from './grants'
 import { accountById } from './accounts'
 
@@ -146,6 +146,8 @@ async function endDate(role: RoleRow, given: number | null | undefined): Promise
   const at = nowMs()
   if (given != null) {
     if (given <= at) refuse('core.input.invalid', 'The end date must be in the future.', { status: 422, fields: { expiresAt: 'in the past' } })
+    const latest = role.expiry_rule === 'year_end' ? await latestYearEnd() : null
+    if (latest !== null && given > latest) refuse('core.grant.after-year-end', 'This role ends at the year end, so it cannot be given past it.', { status: 422, fields: { expiresAt: 'after the year end' }, remedy: 'Choose a date on or before the year end, or leave the date empty.' })
     return given
   }
   if (role.expiry_rule === 'days') return at + role.expiry_days! * 86_400_000 // not-policy: milliseconds in a day

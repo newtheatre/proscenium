@@ -7,7 +7,7 @@ interface Shown {
   sections: { id: string, name: string }[]
   own: Said | null
   inherited: (Said & { from: 'run' | 'usual' }) | null
-  wheelchair: { spaces: number, booked: number, seatsEach: number, section: string | null, kept: number, keepUntil: number | null, releasedAt: number | null, wouldKeepUntil: number | null } | null
+  wheelchair: { spaces: number, booked: number, seatsEach: number, section: string | null, sectionNotFound: string | null, kept: number, keepUntil: number | null, releasedAt: number | null, wouldKeepUntil: number | null } | null
 }
 
 const props = defineProps<{ performanceId: string }>()
@@ -87,6 +87,14 @@ const facts = computed(() => {
   >
     <RefusalNotice :refusal="refusal" />
     <FactStrip :facts="facts" />
+    <UAlert
+      v-if="data?.wheelchair?.seatsEach && data.wheelchair.sectionNotFound"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :title="t('box-office.layouts.section-not-found.title', { section: data.wheelchair.sectionNotFound })"
+      :description="t('box-office.layouts.section-not-found.description', { section: data.wheelchair.sectionNotFound, used: data.wheelchair.section ?? '' })"
+    />
     <div
       v-if="data?.wheelchair?.kept || canKeepAgain"
       class="flex flex-wrap gap-2"

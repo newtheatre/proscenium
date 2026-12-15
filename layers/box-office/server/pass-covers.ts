@@ -12,7 +12,8 @@ import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Uni
 import { accountScopeSql } from '#kit/accounts'
 import { getPerformance, getProduction, notify } from '#modules/core'
 import { postEntries } from '#modules/finance'
-import { takenBack } from './cancel'
+import { takenBackNet } from './cancel'
+import { codedLines } from './vat'
 import { confirmOrder } from './confirm'
 import { refundOrder } from './refunds'
 import { passCovers } from './db/schema'
@@ -20,6 +21,7 @@ import { liveLines, ORDER, type OrderRow } from './orders'
 import { covers, type PlannedPass } from './pass-sales'
 import { getPassType, type PassType } from './passes'
 import { HIDDEN_TYPE } from './ticket-types'
+import { owedAfter } from './fees'
 
 /** A ticket a pass could cover, as the person and staff are shown it. */
 export interface CoverChoice {
@@ -245,6 +247,7 @@ export async function applyHeldCovers(unit: UnitView, orderId: string, accountId
       }
     }
   }
+  auditCovers(unit, items.map(i => i.pass.id))
   await switchLines(unit, items, null, at)
 }
 
@@ -281,6 +284,7 @@ export async function coverWithPass(unit: UnitView, passId: string, lineIds: rea
       refuse('box-office.pass.cover-paying', 'This pass is being paid for just now.', { status: 409, remedy: 'Try again once that payment is finished.' })
     if (waiting?.state === 'reserved') sale = { lineId: waiting.line_id, orderId: waiting.order_id, wasMinor: waiting.amount_minor, creditMinor }
   }
+  auditCovers(unit, shares.map(() => passId))
   await switchLines(unit, shares.map(s => ({ pass: { id: passId, once: !!pass!.once }, ...s })), by, at, sale)
   return { covered: tickets.length, refundMinor: shares.reduce((sum, s) => sum + s.refundMinor, 0) }
 }
@@ -297,6 +301,11 @@ interface Sale { lineId: string, orderId: string, wasMinor: number, creditMinor:
  * pass's credit, moved from those shows' ticket income to Pass income, and a pass whose credit
  * reaches its price is paid.
  */
+/** One entry for each pass, given its id once for each ticket it covers. */
+function auditCovers(unit: UnitView, passIds: readonly string[]): void {
+  unit.audit([...new Set(passIds)].map(id => ({ action: 'update', record: ['box-office.pass', id] as [string, string], detail: { tickets: passIds.filter(p => p === id).length } })))
+}
+
 async function switchLines(unit: UnitView, items: readonly Item[], by: string | null, at: number, sale: Sale | null = null): Promise<void> {
   if (!items.length) return
   const names = new Map<string, string>()
@@ -338,7 +347,7 @@ async function switchLines(unit: UnitView, items: readonly Item[], by: string | 
   for (const [orderId, list] of orders) {
     const order = (await first<OrderRow>(`${ORDER} WHERE id = ?`, orderId))!
     const offMinor = list.reduce((sum, i) => sum + i.ticket.amountMinor, 0) + (sale?.orderId === orderId ? sale.creditMinor : 0)
-    const totalMinor = order.total_minor - offMinor
+    const totalMinor = order.state === 'reserved' ? await owedAfter(unit, order, offMinor, at) : order.total_minor - offMinor
     unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${orderId} AND state = ${order.state} AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
     if (totalMinor === 0 && order.state === 'reserved') {
       // Nothing is left to pay: confirmed now, its tickets issued and sent, as any free booking is.
@@ -349,14 +358,16 @@ async function switchLines(unit: UnitView, items: readonly Item[], by: string | 
     if (creditMinor > 0) {
       // Money the show had for these tickets now pays for the pass instead.
       const shows = new Map<string, number>()
-      for (const i of list) shows.set(i.ticket.performanceId, (shows.get(i.ticket.performanceId) ?? 0) + i.creditMinor)
+      const lineCodes = await codedLines(list.map(i => ({ id: i.ticket.lineId, performance_id: i.ticket.performanceId })))
+      list.forEach((i, n) => shows.set(lineCodes[n]!.performance_id, (shows.get(lineCodes[n]!.performance_id) ?? 0) + i.creditMinor))
+      const off = await takenBackNet(shows)
       await postEntries(unit, {
         key: `box-office:pass-cover:${coverIds.get(orderId)}`,
         source: { module: 'box-office', type: 'order', id: orderId },
         kind: 'transfer',
         currency: order.currency,
         postedBy: by,
-        entries: [...await takenBack(shows), { account: PASS_INCOME, amountMinor: -creditMinor, performanceId: null }],
+        entries: [...off.entries, { account: PASS_INCOME, amountMinor: -off.totalMinor, performanceId: null }],
       })
     }
     if (!order.account_id || !list.length) continue

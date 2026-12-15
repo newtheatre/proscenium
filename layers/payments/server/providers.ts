@@ -1,12 +1,13 @@
 // Providers and the accounts configured with them. A provider is a contribution to payments.provider;
 // a provider account is one configured connection, with the methods it offers on each channel.
-import { all, credential, first, usePoint } from '#kit'
+import { all, credential, first, useContext, usePoint } from '#kit'
 import type { Method, PaymentProvider, ProviderAttempt } from './points/provider'
 
 export interface ProviderAccountRow { id: string, provider: string, label: string, channels: string, mode: 'live' | 'test', external_ref: string | null, active: number }
 
 export async function providers(): Promise<Map<string, PaymentProvider>> {
-  return new Map((await usePoint<PaymentProvider>('payments.provider')).map(c => [c.id, c.value]))
+  const practising = !!useContext().practice
+  return new Map((await usePoint<PaymentProvider>('payments.provider')).filter(c => practising || !c.value.practiceOnly).map(c => [c.id, c.value]))
 }
 
 /** Whether the theatre takes cash: it has a cash account in use (Matt, 19 November: no separate setting). */
@@ -39,7 +40,11 @@ export function clearingFor(method: Method, providerAccountId: string): { key: s
   return { key: 'payments.card-clearing', scope: providerAccountId }
 }
 
-export interface MethodOffer { providerAccountId: string, provider: string, label: string, method: Method, mode: 'live' | 'test' }
+export interface MethodOffer { providerAccountId: string, provider: string, label: string, method: Method, mode: 'live' | 'test', askContactless: boolean }
+
+/** A card payment the seller vouches for, where only they can say it was contactless (PAY-09). */
+export const asksContactless = (provider: Pick<PaymentProvider, 'capabilities'>, method: Method) =>
+  provider.capabilities.includes('attested') && (method === 'card_attested' || method === 'card_reader')
 
 /** The payment methods on offer on a channel, from active provider accounts whose provider is ready. */
 export async function methodsFor(channel: 'online' | 'desk'): Promise<MethodOffer[]> {
@@ -50,7 +55,7 @@ export async function methodsFor(channel: 'online' | 'desk'): Promise<MethodOffe
     const provider = known.get(row.provider)
     if (!provider || !(JSON.parse(row.channels) as string[]).includes(channel)) continue
     if ((await missingSecrets(provider, row.id)).length) continue
-    for (const m of provider.methods) if (m.channels.includes(channel)) out.push({ providerAccountId: row.id, provider: row.provider, label: row.label, method: m.method, mode: row.mode })
+    for (const m of provider.methods) if (m.channels.includes(channel)) out.push({ providerAccountId: row.id, provider: row.provider, label: row.label, method: m.method, mode: row.mode, askContactless: asksContactless(provider, m.method) })
   }
   return out
 }

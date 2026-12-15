@@ -57,17 +57,14 @@ const { data, status, error, refresh } = await useAPI<{ passes: MyPass[] }>('/ap
                 {{ [pass.priceName, pass.left !== null ? t('box-office.my-passes.left', { count: pass.left }) : null].filter(Boolean).join(' · ') }}
               </p>
             </div>
-            <UBadge
+            <StatusBadge
               v-if="pass.state === 'void'"
-              color="neutral"
-              variant="subtle"
+              tone="neutral"
               :label="t('box-office.my-passes.cancelled')"
             />
-            <UBadge
+            <StatusBadge
               v-else-if="pass.owedMinor"
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-hand-coins"
+              tone="warning"
               :label="t('box-office.my-passes.owed', { amount: money(pass.owedMinor, pass.currency) })"
             />
           </div>
@@ -95,6 +92,7 @@ const { data, status, error, refresh } = await useAPI<{ passes: MyPass[] }>('/ap
           />
           <RecordList
             v-if="pass.entries.length || pass.open.length"
+            flush
             :label="t('box-office.my-passes.shows', { name: pass.name })"
           >
             <RecordListItem

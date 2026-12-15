@@ -12,6 +12,7 @@ const MIXER_PRICING = ['included', 'fixed', 'own_price'] as const satisfies type
 const name = z.string().trim().min(1).max(80) // not-policy: a name's bounds
 const amount = z.number().int().min(0).max(1_000_000) // not-policy: a bound on a typed price
 const id = z.string().min(1).max(64) // not-policy: an id's length
+const taxCode = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/) // not-policy: a Finance tax code's shape
 // A named colour token from the theme, never a hex value.
 export const COLOURS = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
 
@@ -25,10 +26,12 @@ export const productInput = z.object({
   name,
   // null: as the category.
   ageRestricted: z.boolean().nullable().optional(),
+  // null: the theatre's usual code (BAR-60).
+  taxCode: taxCode.nullable().optional(),
   variantName: z.string().trim().max(80).optional(), // not-policy: a name's bound
   amountMinor: amount.nullable().optional(),
 }).strict()
-export const productPatch = z.object({ categoryId: id, name, ageRestricted: z.boolean().nullable(), active: z.boolean() }).partial().strict()
+export const productPatch = z.object({ categoryId: id, name, ageRestricted: z.boolean().nullable(), taxCode: taxCode.nullable(), active: z.boolean() }).partial().strict()
 
 export const variantInput = z.object({ name, barcode: z.string().trim().min(1).max(64).nullable().optional(), amountMinor: amount.nullable().optional() }).strict() // not-policy: a barcode's bound
 export const variantPatch = z.object({ name, barcode: z.string().trim().min(1).max(64).nullable(), active: z.boolean() }).partial().strict() // not-policy: a barcode's bound
@@ -43,7 +46,10 @@ export const priceInput = z.object({
 export const priceListInput = z.object({ name, restricted: z.boolean().optional(), fallsBack: z.boolean().optional() }).strict()
 export const priceListPatch = priceListInput.partial().extend({ active: z.boolean().optional() }).strict()
 
-export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional() }).strict()
+/** A requirement reference from the kit's picker, `<source>:<id>`, which the bar never reads inside (BAR-23). */
+const requirementRef = z.string().trim().regex(/^[a-z][a-z0-9.-]*:.+$/).max(200) // not-policy: a reference's shape and bound
+
+export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional(), selfService: z.boolean().optional(), sellRequirement: requirementRef.nullable().optional() }).strict()
 export const outletPatch = outletInput.partial().extend({ active: z.boolean().optional() }).strict()
 
 // The sizes pinned to the front of an outlet's till, in order. Replaces the whole set.
@@ -106,3 +112,13 @@ export const setupInput = z.object({
   mixer: z.boolean().default(false),
 }).strict().superRefine((v, ctx) => uniqueSizes(v.sizes, ctx))
 export type SetupInput = z.infer<typeof setupInput>
+
+/** Where a floating tab's receipt goes (BAR-28): typed by staff, never taken as a verified address. */
+export const receiptEmail = z.string().trim().max(254).pipe(z.email()) // not-policy: the longest address mail allows
+
+/** Opening a floating bar tab under a name at an outlet (BAR-24), with an address for its receipt. */
+// With a basket, the till's "Open and add": the basket is checked as the bar panel's own input when it is written.
+export const openTabInput = z.object({ outletId: id, name, email: receiptEmail.optional(), basket: z.unknown().optional() }).strict()
+
+/** A staff tab for a person picked with the core's person picker, opened if they have none. */
+export const staffTabInput = z.object({ accountId: id }).strict()

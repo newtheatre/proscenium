@@ -94,7 +94,7 @@ S6 columns: name, side, join mode, basis, subscribers, pending, last mailing. S7
 | Subscribers | S8 |
 | Activity | The audit entries for the list |
 
-Side and basis cannot be edited after the first subscriber. Archiving a list asks for confirmation and says what stops: sign-up, checkout offer, new mailings.
+Side and basis cannot be edited after the first subscriber. Archiving a list asks for confirmation and says what stops: sign-up, checkout offer, new mailings. Its toast offers Undo, and an archived list can be unarchived from its page.
 
 ### S8 Subscribers
 
@@ -142,7 +142,8 @@ Each shows the topic's master switch that core already draws, and under it one r
 | Where | What |
 | --- | --- |
 | An account's console record | Tab "Mailings": subscriptions by list, and the consent history as a timeline with the wording of each entry |
-| A performance and a production | Tab "Messages": notices about it, and New notice |
+| A production | Tab "Messages": notices about it and its performances, and New notice with whom it goes to chosen from there |
+| A performance | Tab "Messages": notices about that performance, and New notice with whom it goes to chosen from the ways to reach people about it |
 | Console home | A card of scheduled and sending campaigns |
 | Checkout (box office), later | One tick box per list offered at checkout, drawn by box office from the contributed entries |
 | A form (form builder), later | The consent question type |

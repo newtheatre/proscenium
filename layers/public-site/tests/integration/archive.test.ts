@@ -1,7 +1,7 @@
 // The archive of past shows (C-43, C-46, C-47): past productions by the year they opened, newest
 // first; cancelled ones counted as past at once; unlisted, current and draft ones left out; a search
 // across titles, companies and public credits that never finds a hidden or members-only credit; the
-// earliest year from public-site.archive.from-year; and "not found" while past shows are not public.
+// earliest date from public-site.archive.from; and "not found" while past shows are not public.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import patchProduction from '../../../core/server/api/core/productions/[id]/index.patch'
@@ -189,15 +189,26 @@ describe('searching the archive (C-43)', () => {
 })
 
 describe('the archive\'s settings (C-47)', () => {
-  it('leaves out years before public-site.archive.from-year, in the list and the search', async () => {
+  it('leaves out shows that opened before public-site.archive.from, in the list and the search', async () => {
     const old = await show('An Ancient Revival')
     await played(old, '1995-03-01T19:30:00Z')
     expect(ids((await archive('?year=1995')).body)).toContain(old)
-    await setting('public-site.archive.from-year', 2000)
+    await setting('public-site.archive.from', '2000-01-01')
     const after = (await archive('?year=1995')).body
     expect(after.years.every((y: { year: number }) => y.year >= 2000)).toBe(true)
     expect(ids(after)).not.toContain(old)
     expect(ids((await archive('?q=ancient')).body)).toEqual([])
+  })
+
+  it('cuts off on the day, not the year: a show that opened that day stays, one the day before goes', async () => {
+    const before = await show('The Day Before')
+    await played(before, '2019-06-14T19:30:00Z')
+    const on = await show('On The Day')
+    await played(on, '2019-06-15T19:30:00Z')
+    await setting('public-site.archive.from', '2019-06-15')
+    const shown = ids((await archive('?year=2019')).body)
+    expect(shown).toContain(on)
+    expect(shown).not.toContain(before)
   })
 
   it('answers not found while past shows are not public, or the public site is off', async () => {

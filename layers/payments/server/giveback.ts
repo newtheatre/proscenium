@@ -9,8 +9,7 @@ import { all, can, createUnit, first, isRefusal, log, nowMs, Refusal, useSetting
 import { accountScopeSql } from '#kit/accounts'
 import { holdAndRefund, type AttemptRow } from './answers'
 import { getIntent, ownersOf, partsOf, releaseParts } from './intents'
-import { providerAccount, providers } from './providers'
-import { confirmRefund } from './refunds'
+import { confirmRefund, integrated } from './refunds'
 import { sessionChanged } from './sessions'
 
 export interface GivenBack {
@@ -20,11 +19,6 @@ export interface GivenBack {
   sent: { method: string, amountMinor: number }[]
   /** Hand-backs the seller could not confirm here (no open till session for cash); they wait on Refunds. */
   unconfirmed: number
-}
-
-async function refundsItself(attempt: AttemptRow): Promise<boolean> {
-  const account = await providerAccount(attempt.provider_account_id)
-  return !!account && !!(await providers()).get(account.provider)?.refund
 }
 
 /**
@@ -77,7 +71,7 @@ export async function confirmHandBacks(refundIds: string[], attempts: AttemptRow
     'SELECT id, attempt_id, amount_minor FROM payments_refunds WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(refundIds))
   for (const refund of refunds) {
     const attempt = attempts.find(a => a.id === refund.attempt_id)!
-    if (await refundsItself(attempt)) {
+    if (await integrated(attempt)) {
       out.sent.push({ method: attempt.method, amountMinor: refund.amount_minor })
       continue
     }

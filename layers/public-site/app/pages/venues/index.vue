@@ -1,5 +1,5 @@
-<!-- The venues index (/venues): every venue audiences go to, with its address and its own access
-     features, each opening the venue's page. -->
+<!-- The venues index (/venues): every venue audiences go to, with its address, its own access
+     features and other modules' marks (such as the current festival), each opening the venue's page. -->
 <script setup lang="ts">
 interface Venue {
   id: string
@@ -7,6 +7,7 @@ interface Venue {
   name: string
   address: { lines: string[], locality: string | null, postcode: string | null, country: string | null }
   access: { termId: string, label: string, icon: string | null, note: string | null }[]
+  marks: { key: string, params?: Record<string, string> }[]
 }
 
 const { t } = useT()
@@ -38,6 +39,22 @@ useSeoMeta({ title: () => t('public-site.venues.title'), description: () => t('p
           variant="outline"
           class="h-full"
         >
+          <template
+            v-if="v.marks.length"
+            #header
+          >
+            <div class="flex flex-wrap gap-1">
+              <UBadge
+                v-for="m in v.marks"
+                :key="m.key"
+                :label="t(m.key, m.params)"
+                icon="i-lucide-sparkles"
+                color="primary"
+                variant="soft"
+                size="sm"
+              />
+            </div>
+          </template>
           <template
             v-if="v.access.length"
             #footer

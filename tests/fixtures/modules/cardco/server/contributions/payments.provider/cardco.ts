@@ -2,7 +2,7 @@
 // webhook with `sign`.
 import type { PaymentProvider, ProviderAnswer, RefundAnswer } from '#modules/payments'
 
-export const world = { answers: new Map<string, ProviderAnswer | 'unknown'>(), statusCalls: 0, failStatus: false, refundAnswer: { state: 'succeeded' } as RefundAnswer, refundKeys: [] as string[], startKeys: [] as string[], startFail: false, startAnswer: undefined as ProviderAnswer | undefined }
+export const world = { answers: new Map<string, ProviderAnswer | 'unknown'>(), statusCalls: 0, failStatus: false, refundAnswer: { state: 'succeeded' } as RefundAnswer, refundKeys: [] as string[], startKeys: [] as string[], startFail: false, startAnswer: undefined as ProviderAnswer | undefined, duringRefund: undefined as (() => Promise<unknown>) | undefined }
 const KEY = 'cardco-test-key'
 
 export function sign(eventId: string): string {
@@ -25,6 +25,7 @@ export default {
   },
   async refund(refund) {
     world.refundKeys.push(refund.idempotencyKey)
+    await world.duringRefund?.()
     return world.refundAnswer
   },
   async verifyWebhook({ body, headers }) {

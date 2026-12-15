@@ -42,7 +42,7 @@ export function fromControl(kind: string, control: unknown, unset = false, like?
 }
 
 /** How a value reads in a sentence, such as the default beside a changed setting. */
-export function controlText(kind: string, control: unknown, words: { on: string, off: string, rate: (count: number, per: string) => string, duration?: (seconds: number) => string, money?: (minor: number) => string }): string {
+export function controlText(kind: string, control: unknown, words: { on: string, off: string, rate: (count: number, per: string) => string, duration?: (seconds: number) => string, money?: (minor: number) => string, date?: (day: string) => string }): string {
   if (kind === 'boolean') return control ? words.on : words.off
   if (kind === 'rate') {
     const { count, per } = control as RateControl
@@ -50,6 +50,7 @@ export function controlText(kind: string, control: unknown, words: { on: string,
     return words.rate(count, words.duration?.(per) ?? String(per))
   }
   if (kind === 'duration') return typeof control === 'number' && words.duration ? words.duration(control) : String(control ?? '')
+  if (kind === 'date' && words.date && typeof control === 'string' && control) return words.date(control)
   if (kind === 'money' && words.money && typeof control === 'number') return words.money(control)
   return String(Array.isArray(control) ? control.join(', ') : control)
 }

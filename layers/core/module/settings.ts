@@ -17,6 +17,8 @@ export const settingPages: Record<string, SettingPageDecl> = {
   // Tabs of Core's page in Admin's Modules; console staff open them from the cog on Programme's and People's pages.
   'programme': { place: 'admin', group: 'modules', order: 10, icon: 'i-lucide-calendar-days', to: '/admin/modules/core', settingsIn: ['programme'] },
   'people': { place: 'admin', group: 'modules', order: 20, icon: 'i-lucide-users', to: '/admin/modules/core/people', settingsIn: ['people'] },
+  // Admin > Practice (Practice mode, PM-S9).
+  'practice': { place: 'admin', group: 'access', order: 50, icon: 'i-lucide-graduation-cap' },
 }
 const on = (page: string): SettingGroupDecl => ({ page })
 const advanced: SettingGroupDecl = { advanced: true }
@@ -50,12 +52,20 @@ export const settingGroups: Record<string, SettingGroupDecl> = {
   // Delivery limits, not day-to-day choices: the Webhooks screen is the list alone (Matt, 21 November 2026).
   'webhooks': advanced,
   'lists': advanced,
+  'navigation': advanced,
+  // Only the calendar feed's site marker, which nobody sets by hand (C-70).
+  'calendar': advanced,
+  'measures': advanced,
   'programme': on('programme'),
+  'import': on('programme'),
+  'video': on('programme'),
   'grants': on('people'),
   'members-area': on('people'),
   'access-scheme': on('people'),
   'emergency-contacts': on('people'),
   'merge': on('people'),
+  'under-18': on('people'),
+  'practice': on('practice'),
 }
 
 const change = 'core.settings.manage'
@@ -87,9 +97,11 @@ export const settings = defineSettings('core', {
 
   'external.timeout': setting.duration({ default: '15s', min: '1s', max: '60s', change }),
   'external.reconcile-after': setting.duration({ default: '5m', min: '1m', max: '1d', change }),
+  // How long one figure may take before a report shows it unavailable (Reports spec, R3-21).
+  'measures.read-budget': setting.duration({ default: '10s', min: '2s', max: '60s', change }),
 
   'access.fresh-within': setting.duration({ default: '10m', min: '1m', max: '1d', change }),
-  'idempotency.keep-for': setting.duration({ default: '48h', min: '1h', max: '7d', change }),
+  'idempotency.keep-for': setting.duration({ default: '48h', min: '1h', max: '7d', change, audience: 'public' }),
 
   // Allowances for each rate-limit class (F-36). The figures are the specification's proposals.
   'rate-limits.default': setting.rate({ default: { count: 600, per: '1m' }, change, onChange: 'confirm' }),
@@ -111,6 +123,8 @@ export const settings = defineSettings('core', {
   // How many rows a list shows when its address names no size (Foundations, 16 November).
   // Public so a list page knows the size an address without one means, as the server does.
   'lists.page-size': setting.choice({ default: '25', options: ['25', '50', '100'], change, audience: 'public' }),
+  // How many rows one person may pin to the top of the console sidebar (UI-49).
+  'navigation.pin-limit': setting.integer({ default: 6, min: 1, max: 20, change }),
 
   'retention.setting-changes': setting.duration({ default: '2555d', min: '365d', max: '3650d', change }),
 })

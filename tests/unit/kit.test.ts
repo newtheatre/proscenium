@@ -6,11 +6,13 @@ import { newId, isId, idTime, idSchema } from '#kit/ids'
 import { parseDuration, formatDuration, unitsWithin, durationParts } from '#kit/duration'
 import { setting, defineSettings, validateSettingValue, formatSetting, optionsOf } from '#kit/settings'
 import { catalogueLabel, searchable } from '../../layers/core/shared/choices'
-import { ability, defineAbilities, record, defineRecords } from '#kit/abilities'
+import { ability, defineAbilities, defineFacts, record, defineRecords } from '#kit/abilities'
 import { code, defineModule, event, job, task } from '#kit/manifest'
-import { col, columnMeta, defineTable } from '#kit/db'
+import { ANONYMOUS_ACCOUNT, appendOnlyTriggers, col, columnMeta, defineTable, tableMeta, withoutRowidSql } from '#kit/db'
 import { latestSlot } from '#kit/jobs'
-import { instantOfLocal } from '#kit/clock'
+import { writtenTable } from '#kit/audit-units'
+import { resolveOn } from '#kit/modules-store'
+import { addDays, addMonths, instantOfLocal } from '#kit/clock'
 import { DeclarationError } from '#kit/refusal'
 import { buildRegistry, installRegistry, type ModuleEntry } from '#kit/registry'
 import { withImplied } from '../../layers/core/server/identity/grants'
@@ -33,6 +35,11 @@ describe('ids', () => {
     expect(isId('ord', id)).toBe(true)
     expect(isId('tkt', id)).toBe(false)
     expect(idSchema('tkt').safeParse(id).success).toBe(false)
+  })
+  it('refuse a placeholder erasure on a column limited to set values, which its check would refuse', () => {
+    const columns = (erase?: 'clear') => ({ id: col.id(), finder: col.account('finder', { role: 'subject' }), mood: col.personal(text('mood', { enum: ['calm', 'cross'] }), erase ? { erase } : {}) })
+    expect(() => defineTable('lost_property_items', columns(), { id: 'lpi', realm: 'operational', subject: 'finder' })).toThrow(/mood.*clear/)
+    expect(() => defineTable('lost_property_moods', columns('clear'), { id: 'lpm', realm: 'operational', subject: 'finder' })).not.toThrow()
   })
   it('refuse a bad prefix', () => {
     expect(() => newId('ORDER')).toThrow()
@@ -90,6 +97,13 @@ describe('settings', () => {
     expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '7d', units: ['fortnight'], change: 'c' } as never) })).toThrow(DeclarationError)
     expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '7d', units: [], change: 'c' }) })).toThrow(DeclarationError)
   })
+  it('take a route for a confirmed choice\'s or duration\'s notes, and only there', () => {
+    expect(defineSettings('core', { 'a.b': setting.choice({ default: 'x', options: ['x', 'y'], onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })['core.a.b']).toMatchObject({ confirmNotes: '/api/core/notes' })
+    expect(() => defineSettings('core', { 'a.b': setting.choice({ default: 'x', options: ['x', 'y'], confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
+    expect(() => defineSettings('core', { 'a.b': setting.boolean({ default: true, onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
+    expect(defineSettings('core', { 'a.b': setting.duration({ default: '30d', onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })['core.a.b']).toMatchObject({ confirmNotes: '/api/core/notes' })
+    expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '30d', confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
+  })
   it('take a choice from one of the kit\'s catalogues, checked against it', () => {
     const local = defineSettings('core', {
       'locale.time-zone': setting.choice({ unset: true, catalogue: 'time-zone', change: 'core.settings.manage' }),
@@ -128,6 +142,8 @@ describe('settings', () => {
   })
   it('format a quotable value for a page', () => {
     expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'GBP' })).toBe('£1.50')
+    // Each currency has its own minor digits: yen has none, so 150 is ¥150, not ¥2 (S-CORE-1).
+    expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'JPY' })).toMatch(/¥150$/)
   })
   it('refuse a default outside the limits', () => {
     expect(() => defineSettings('x', { 'a.b': setting.integer({ default: 99, min: 1, max: 10, unit: 'x.u', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
@@ -140,6 +156,16 @@ describe('settings', () => {
     expect(validateSettingValue(start, '07:59')).toEqual({ ok: true, value: '07:59' })
     expect(validateSettingValue(start, '08:01')).toMatchObject({ ok: false, limit: 'max' })
     expect(() => defineSettings('x', { 'a.b': setting.time({ default: '04:00', max: '8am', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
+  })
+  it('keep a date a real day within its limits, and read it as one', () => {
+    const { 'x.archive.from': from } = defineSettings('x', { 'archive.from': setting.date({ unset: true, min: '1800-01-01', change: 'x.settings.manage' }) })
+    expect(validateSettingValue(from, '2026-12-05')).toEqual({ ok: true, value: '2026-12-05' })
+    expect(validateSettingValue(from, null)).toEqual({ ok: true, value: null })
+    expect(validateSettingValue(from, '1799-12-31')).toMatchObject({ ok: false, limit: 'min' })
+    expect(validateSettingValue(from, '2027-02-30')).toMatchObject({ ok: false })
+    expect(validateSettingValue(from, 2000)).toMatchObject({ ok: false })
+    expect(formatSetting(from, '2026-12-05')).toBe('5 December 2026')
+    expect(() => defineSettings('x', { 'a.b': setting.date({ unset: true, min: '1 Jan 2000', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
   })
   it('refuse text shorter than its least length', () => {
     const { 'x.site.name': name } = defineSettings('x', { 'site.name': setting.text({ unset: true, minLength: 1, maxLength: 80, change: 'x.settings.manage' }) })
@@ -247,9 +273,89 @@ describe('tables', () => {
     expect(() => defineTable('lost_property_bins', { id: col.id() }, { id: 'lpb', realm: 'system' })).not.toThrow()
     expect(() => defineTable('lost_property_bins', { id: col.id() }, { id: 'lpb', realm: 'member' as 'members' })).toThrow(/realm/)
   })
+  it('keep no times in a table declared timestamps: false (R3-23)', () => {
+    const ballot = () => ({ id: col.id(), choice: col.internal(text('choice')) })
+    expect(() => defineTable('lost_property_votes', ballot(), { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false })).not.toThrow()
+    expect(() => defineTable('lost_property_votes', { ...ballot(), at: col.createdAt() }, { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false })).toThrow(/lost_property_votes\.at.*keeps no times/)
+    expect(() => defineTable('lost_property_votes', { ...ballot(), changed: col.updatedAt() }, { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false })).toThrow(/keeps no times/)
+    expect(() => defineTable('lost_property_votes', { ...ballot(), cast: col.timestamp('cast_at') }, { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false })).toThrow(/keeps no times/)
+    expect(() => defineTable('lost_property_votes', { ...ballot(), day: col.localDate('day') }, { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false })).toThrow(/keeps no times/)
+  })
+  it('want random ids and no retention in a table that keeps no times, since either would date its rows', () => {
+    const ballot = () => ({ id: col.id(), choice: col.internal(text('choice')) })
+    expect(() => defineTable('lost_property_votes', ballot(), { id: 'lpv', realm: 'members', subject: 'none', timestamps: false })).toThrow(/random: true/)
+    expect(() => defineTable('lost_property_votes', ballot(), { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: false, retention: { fixed: '30d' } })).toThrow(/retention/)
+    expect(() => defineTable('lost_property_votes', ballot(), { id: 'lpv', realm: 'members', subject: 'none', random: true, timestamps: true as false })).toThrow(/timestamps/)
+  })
+  it('make a table WITHOUT ROWID only when it has a primary key and is not searched (R3-23)', () => {
+    expect(() => defineTable('lost_property_votes', { id: col.id() }, { id: 'lpv', realm: 'members', subject: 'none', random: true, withoutRowid: true })).not.toThrow()
+    expect(() => defineTable('lost_property_tallies', { choice: col.internal(text('choice')) }, { realm: 'members', subject: 'none', withoutRowid: true })).toThrow(/primary key/)
+    expect(() => defineTable('lost_property_votes', { id: col.id() }, { id: 'lpv', realm: 'members', subject: 'none', withoutRowid: 'yes' as unknown as true })).toThrow(/withoutRowid/)
+  })
+  it('add WITHOUT ROWID to the statements that make such a table, and to a rebuild of it', () => {
+    const sql = 'CREATE TABLE `lost_property_votes` (\n\t`id` text PRIMARY KEY\n);\n--> statement-breakpoint\nCREATE TABLE `lost_property_bins` (\n\t`id` text PRIMARY KEY\n);\n--> statement-breakpoint\nCREATE TABLE `__new_lost_property_votes` (\n\t`id` text PRIMARY KEY,\n\t`x` text\n);\n'
+    const out = withoutRowidSql(sql, ['lost_property_votes'])
+    expect(out).toContain('CREATE TABLE `lost_property_votes` (\n\t`id` text PRIMARY KEY\n) WITHOUT ROWID;')
+    expect(out).toContain('CREATE TABLE `__new_lost_property_votes` (\n\t`id` text PRIMARY KEY,\n\t`x` text\n) WITHOUT ROWID;')
+    expect(out).toContain('CREATE TABLE `lost_property_bins` (\n\t`id` text PRIMARY KEY\n);')
+    expect(withoutRowidSql(out, ['lost_property_votes'])).toBe(out)
+  })
+  it('let an append-only table name the columns that may still change, but never one of decision 0010\'s tables', () => {
+    const columns = () => ({ id: col.id(), state: col.internal(text('state')), terms: col.internal(text('terms')) })
+    const versions = defineTable('lost_property_terms', columns(), { id: 'lpt', realm: 'operational', subject: 'none', appendOnly: { except: ['state'] } })
+    const update = appendOnlyTriggers(tableMeta(versions)!).find(t => t.name.endsWith('_update'))!.sql
+    expect(update).toContain('NEW.`terms` IS OLD.`terms`')
+    expect(update).not.toContain('`state`')
+    expect(() => defineTable('lost_property_terms', columns(), { id: 'lpt', realm: 'operational', subject: 'none', appendOnly: { except: ['status'] } })).toThrow(/"status" in except/)
+    for (const table of ['finance_ledger_lines', 'lost_property_prices', 'lost_property_stock_movements', 'core_audit'])
+      expect(() => defineTable(table, columns(), { id: 'lpt', realm: 'operational', subject: 'none', appendOnly: { except: ['state'] } })).toThrow(/decision 0010/)
+  })
+  it('let a swept append-only table delete only rows older than its floor', () => {
+    const columns = () => ({ id: col.id(), at: col.timestamp('at').notNull(), state: col.internal(text('state')) })
+    const options = { id: 'lpl', realm: 'operational', subject: 'none', appendOnly: true, retention: 'core.retention.audit' } as const
+    const log = defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: '365d' } })
+    const remove = appendOnlyTriggers(tableMeta(log)!).find(t => t.name.endsWith('_delete'))!.sql
+    expect(remove).toContain('WHEN NOT (OLD.`at` < unixepoch() * 1000 - 31536000000)')
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'state', floor: '365d' } })).toThrow(/timestamp column/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: 'a year' } })).toThrow(/duration/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, appendOnly: false, sweptAfter: { column: 'at', floor: '365d' } })).toThrow(/append-only table with a retention setting/)
+  })
+  it('let retention move an append-only row\'s detachable subject to the one anonymous account, and nowhere else', () => {
+    const columns = (detachable?: true) => ({ id: col.id(), accountId: col.account('account_id', { role: 'subject', detachable }), state: col.internal(text('state')) })
+    const log = defineTable('lost_property_claims', columns(true), { id: 'lpc', realm: 'members', appendOnly: true })
+    const update = appendOnlyTriggers(tableMeta(log)!).find(t => t.name.endsWith('_update'))!.sql
+    expect(update).toContain(`(NEW.\`account_id\` IS OLD.\`account_id\` OR NEW.\`account_id\` IS '${ANONYMOUS_ACCOUNT}')`)
+    const fixed = defineTable('lost_property_claims', columns(), { id: 'lpc', realm: 'members', appendOnly: true })
+    expect(appendOnlyTriggers(tableMeta(fixed)!).find(t => t.name.endsWith('_update'))!.sql).not.toContain(ANONYMOUS_ACCOUNT)
+    expect(() => col.account('signed_by', { role: 'actor', detachable: true })).toThrow(/subject/)
+  })
   it('mark a column to be sealed with the core key', () => {
     expect(columnMeta(col.internal(text('secret'), { encrypted: true }))?.encrypted).toBe(true)
     expect(columnMeta(col.special('needs'))?.encrypted).toBe(true)
+  })
+})
+
+describe('abilities offered to another module\'s fact (R3-28)', () => {
+  const entry = (manifest: object, root: string, handlers = {}) => ({ manifest: defineModule({ manifest: 1, since: '0.1.0', ...manifest } as any), root, owner: 'upstream', handlers }) as unknown as ModuleEntry
+  const cast = entry({ id: 'cast', facts: defineFacts('cast', { listed: {} }) }, 'layers/cast', { facts: { 'cast.listed': () => null } })
+  const props = (extra: object) => entry({ id: 'props', abilities: defineAbilities('props', { 'list.view': ability(), 'list.purge': ability({ risk: 'privileged' }) }), ...extra }, 'layers/props')
+
+  it('accept an offer of the module\'s own ability to a fact of a module it requires', () => {
+    expect(buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+  })
+  it('accept an offer to a fact of a module it only uses, made once both are on, and ignore it while that module is absent', () => {
+    expect(buildRegistry([cast, props({ uses: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+    expect(buildRegistry([props({ uses: ['box-office'], factOffers: { 'box-office.buyer': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+  })
+  it('refuse an offer to a fact of a module it neither requires nor uses, or to an undeclared fact', () => {
+    expect(() => buildRegistry([cast, props({ factOffers: { 'cast.listed': ['props.list.view'] } })])).toThrow(/cast owns this fact, so list it in requires or uses/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.missing': ['props.list.view'] } })])).toThrow(/not a declared fact/)
+  })
+  it('refuse another module\'s ability, an undeclared one, a privileged one, or an offer to its own fact', () => {
+    expect(() => props({ requires: ['cast'], factOffers: { 'cast.listed': ['core.account.read'] } })).toThrow(/offers only its own/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.edit'] } })])).toThrow(/not an ability of props/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.purge'] } })])).toThrow(/is privileged/)
+    expect(() => props({ facts: defineFacts('props', { owner: {} }), factOffers: { 'props.owner': ['props.list.view'] } })).toThrow(/give it defaults instead/)
   })
 })
 
@@ -377,6 +483,10 @@ describe('the registry', () => {
   it('takes a record type with fixed ids and no table', () => {
     expect(() => buildRegistry([entry({ id: 'lost-property', records: defineRecords('lost-property', { branding: record({ ids: ['site'] }) }) })])).not.toThrow()
     expect(() => buildRegistry([entry({ id: 'lost-property', records: defineRecords('lost-property', { branding: record({ ids: [] }) }) })])).toThrow(/ids/)
+    const items = defineTable('lost_property_items', { id: col.id(), accountId: col.account('account_id', { role: 'subject' }) }, { id: 'lpi', realm: 'audience', subject: { account: 'account_id' } })
+    const records = (via: object) => defineRecords('lost-property', { item: record({ table: 'lost_property_items', owner: 'account_id' }), branding: record({ ids: ['site'], parent: 'lost-property.item', ...via }) })
+    expect(() => buildRegistry([entry({ id: 'lost-property', tables: { items }, records: records({}) })])).not.toThrow()
+    expect(() => buildRegistry([entry({ id: 'lost-property', tables: { items }, records: records({ ownerVia: 'item_id' }) })])).toThrow(/no owner column/)
   })
 })
 
@@ -506,5 +616,55 @@ describe('format additions of 16 November (fixed retention, erase clear, reserve
   it('reserves every settled module id', async () => {
     const { RESERVED_MODULE_IDS } = await import('../../layers/core/kit/registry')
     expect(RESERVED_MODULE_IDS).toEqual(expect.arrayContaining(['core', 'box-office', 'payments', 'finance', 'forms', 'front-of-house', 'spaces', 'bar', 'training', 'membership', 'membership-fees', 'communications']))
+  })
+})
+
+describe('support modules (C-65)', () => {
+  const m = (id: string, more: object = {}) => ({ id, ...more })
+  it('are on exactly while a module that is on requires them, through other support modules too', () => {
+    const modules = [m('core', { switchable: false }), m('occupancy', { support: true }), m('busy', { support: true, requires: ['occupancy'] }), m('spaces', { requires: ['busy'] }), m('rehearsals', { requires: ['occupancy'] })]
+    expect([...resolveOn(modules, () => false)].sort()).toEqual(['core'])
+    expect([...resolveOn(modules, id => id === 'spaces')].sort()).toEqual(['busy', 'core', 'occupancy', 'spaces'])
+    expect([...resolveOn(modules, id => id === 'rehearsals')].sort()).toEqual(['core', 'occupancy', 'rehearsals'])
+    // A stored row for a support module is ignored.
+    expect([...resolveOn(modules, id => id === 'occupancy')].sort()).toEqual(['core'])
+  })
+  it('have no switch of their own, so cannot also be always on or start on at setup', () => {
+    const base = { id: 'occupancy', manifest: 1 as const, since: '0.1.0' }
+    expect(() => defineModule({ ...base, support: true })).not.toThrow()
+    expect(() => defineModule({ ...base, support: true, switchable: false })).toThrow(/support/)
+    expect(() => defineModule({ ...base, support: true, onAtSetup: true })).toThrow(/onAtSetup/)
+  })
+})
+
+describe('the unit record\'s reading of a statement (U10)', () => {
+  it('names the table each write touches and how, and nothing for a read', () => {
+    expect(writtenTable('insert into "bar_items" ("id", "name") values (?, ?)')).toEqual({ table: 'bar_items', verb: 'i' })
+    expect(writtenTable('INSERT OR IGNORE INTO core_jobs (id) SELECT value FROM json_each(?)')).toEqual({ table: 'core_jobs', verb: 'i' })
+    expect(writtenTable('INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET a = excluded.a')).toEqual({ table: 't', verb: 'i' })
+    expect(writtenTable('update `seats_performances` set "sold" = ? where id = ?')).toEqual({ table: 'seats_performances', verb: 'u' })
+    expect(writtenTable('DELETE FROM box_office_holds WHERE expires_at < ?')).toEqual({ table: 'box_office_holds', verb: 'd' })
+    expect(writtenTable('REPLACE INTO core_settings (key, value) VALUES (?, ?)')).toEqual({ table: 'core_settings', verb: 'i' })
+    expect(writtenTable("SELECT CASE WHEN changes() = ? THEN 1 ELSE json_insert('{}', 'guard:' || ?, 1) END")).toBeUndefined()
+    expect(writtenTable("SELECT 'UPDATE x SET y' AS words")).toBeUndefined()
+  })
+
+  it('refuses a housekeeping table that does not say why', () => {
+    expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: '' } })).toThrow(/housekeeping/)
+    expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: 'a cache rebuilt from other tables' } })).not.toThrow()
+  })
+})
+
+describe('calendar arithmetic on local dates', () => {
+  it('moves a date by whole days either way, across a month, a year and a clock change', () => {
+    expect(addDays('2026-10-24', 2)).toBe('2026-10-26')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29')
+  })
+
+  it('moves a date by whole months, a day the month lacks running on as the calendar does', () => {
+    expect(addMonths('2026-09-01', 12)).toBe('2027-09-01')
+    expect(addMonths('2027-01-31', 1)).toBe('2027-03-03')
+    expect(addMonths('2027-03-01', -2)).toBe('2027-01-01')
   })
 })

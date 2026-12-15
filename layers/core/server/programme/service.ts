@@ -6,9 +6,10 @@ import type { GuardQuestion } from '../points/change-guard'
 import { sql } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
+import { productions } from '../db/domain'
 import { assertTerm } from '../vocabularies/service'
 import { orderWarnings, type WarningLevel } from './guidance'
-import { changeImpact, firstRefusal, syncProductionDates } from './performances'
+import { changeImpact, firstRefusal, runGuards, syncProductionDates } from './performances'
 import { sellsHere } from './booking'
 import { missingToPublish, type PublishingNeed } from './readiness'
 import type { LatecomerRule } from '../../shared/latecomers'
@@ -24,6 +25,11 @@ async function freeSlug(base: string, taken: (candidate: string) => Promise<bool
   let slug = base
   for (let n = 2; await taken(slug); n++) slug = `${base}-${n}`
   return slug
+}
+
+/** A free slug for a new production, passing over those already chosen for others in the same unit. */
+export async function freeProductionSlug(title: string, chosen: ReadonlySet<string>): Promise<string> {
+  return freeSlug(slugFrom(title, 'production'), async s => chosen.has(s) || await productionSlugTaken(s))
 }
 
 /** True if a production has, or ever had, this slug. Past slugs are never given to another. */
@@ -52,6 +58,14 @@ async function seasonRow(id: string): Promise<SeasonRow> {
   const row = await first<SeasonRow>('SELECT * FROM core_seasons WHERE id = ?', id)
   if (!row) refuse('core.season.not-found', 'There is no such season.', { status: 404 })
   return row
+}
+
+/** One season, with how many productions it has. */
+export async function getSeason(id: string): Promise<Season> {
+  const row = await first<SeasonRow>(`SELECT s.*, (SELECT count(*) FROM core_productions p WHERE p.season_id = s.id) AS productions
+    FROM core_seasons s WHERE s.id = ?`, id)
+  if (!row) refuse('core.season.not-found', 'There is no such season.', { status: 404 })
+  return toSeason(row)
 }
 
 export async function listSeasons(): Promise<Season[]> {
@@ -131,10 +145,14 @@ export interface ProductionInput {
   doorsBeforeMinutes?: number | null
   capacity?: number | null
   externalBookingUrl?: string | null
+  freeTurnUp?: boolean
   latecomers?: LatecomerRule | null
   creditsPublic?: boolean
   listed?: boolean
   usualSpaceId?: string | null
+  /** The programme import that made it and the source's own id (C-63). */
+  importId?: string | null
+  externalRef?: string | null
 }
 
 export interface Production {
@@ -161,6 +179,8 @@ export interface Production {
   /** The space it usually plays in, offered first when dates are added. */
   usualSpaceId: string | null
   externalBookingUrl: string | null
+  /** Free, with nothing to book: people just turn up (stands in for a booking link). */
+  freeTurnUp: boolean
   /** When latecomers are let in; null takes the theatre's usual practice. */
   latecomers: LatecomerRule | null
   creditsPublic: boolean
@@ -201,6 +221,7 @@ interface ProductionRow {
   capacity: number | null
   usual_space_id: string | null
   external_booking_url: string | null
+  free_turn_up: number
   latecomers: LatecomerRule | null
   credits_public: number
   listed: number
@@ -215,7 +236,7 @@ const toProduction = (r: ProductionRow): Production => ({
   id: r.id, slug: r.slug, title: r.title, subtitle: r.subtitle, summary: r.summary, description: r.description, kind: r.kind,
   categoryTermId: r.category_term_id, seasonId: r.season_id, companyName: r.company_name, ageMin: r.age_min,
   ageRestricted: !!r.age_restricted, effectsConfirmedNone: !!r.effects_confirmed_none, advisoriesConfirmedNone: !!r.advisories_confirmed_none, contentNote: r.content_note, runningMinutes: r.running_minutes,
-  intervalCount: r.interval_count, intervalMinutes: r.interval_minutes, doorsBeforeMinutes: r.doors_before_minutes, capacity: r.capacity, usualSpaceId: r.usual_space_id, externalBookingUrl: r.external_booking_url, latecomers: r.latecomers, creditsPublic: !!r.credits_public, listed: !!r.listed,
+  intervalCount: r.interval_count, intervalMinutes: r.interval_minutes, doorsBeforeMinutes: r.doors_before_minutes, capacity: r.capacity, usualSpaceId: r.usual_space_id, externalBookingUrl: r.external_booking_url, freeTurnUp: !!r.free_turn_up, latecomers: r.latecomers, creditsPublic: !!r.credits_public, listed: !!r.listed,
   state: r.state, cancelReasonTermId: r.cancel_reason_term_id, publishedAt: r.published_at, firstStartsAt: r.first_starts_at, lastEndsAt: r.last_ends_at,
 })
 
@@ -224,8 +245,12 @@ const FIELDS: [keyof ProductionInput, keyof ProductionRow, boolean][] = [
   ['title', 'title', true], ['subtitle', 'subtitle', true], ['summary', 'summary', true], ['description', 'description', true], ['kind', 'kind', false],
   ['categoryTermId', 'category_term_id', true], ['seasonId', 'season_id', true], ['companyName', 'company_name', true], ['ageMin', 'age_min', true], ['ageRestricted', 'age_restricted', true],
   ['effectsConfirmedNone', 'effects_confirmed_none', true], ['advisoriesConfirmedNone', 'advisories_confirmed_none', true], ['contentNote', 'content_note', true], ['runningMinutes', 'running_minutes', true],
-  ['intervalCount', 'interval_count', true], ['intervalMinutes', 'interval_minutes', true], ['doorsBeforeMinutes', 'doors_before_minutes', true], ['capacity', 'capacity', false], ['usualSpaceId', 'usual_space_id', false], ['externalBookingUrl', 'external_booking_url', true], ['latecomers', 'latecomers', true], ['creditsPublic', 'credits_public', true], ['listed', 'listed', true],
+  ['intervalCount', 'interval_count', true], ['intervalMinutes', 'interval_minutes', true], ['doorsBeforeMinutes', 'doors_before_minutes', true], ['capacity', 'capacity', false], ['usualSpaceId', 'usual_space_id', false], ['externalBookingUrl', 'external_booking_url', true], ['freeTurnUp', 'free_turn_up', true], ['latecomers', 'latecomers', true], ['creditsPublic', 'credits_public', true], ['listed', 'listed', true],
 ]
+
+/** Whether a change leaves a production with neither a booking link nor "free, just turn up". */
+const losesBooking = (row: ProductionRow, input: Partial<ProductionInput>) => (input.externalBookingUrl === null || input.freeTurnUp === false)
+  && !(input.externalBookingUrl === undefined ? row.external_booking_url : input.externalBookingUrl) && !(input.freeTurnUp ?? !!row.free_turn_up)
 
 const AGE_REFUSED = { code: 'core.production.age-needed', reason: 'A restriction needs a minimum age.', fields: { ageMin: 'Set the age, or make it a recommendation.' } }
 function refuseRestrictionWithoutAge(restricted: boolean | undefined, ageMin: number | null) {
@@ -342,10 +367,10 @@ export async function createProduction(unit: UnitView, input: ProductionInput, a
   const creditsPublic = input.creditsPublic ?? await useSetting('core.programme.credits-public') as boolean
   const at = nowMs()
   unit.add(sql`INSERT INTO core_productions (id, slug, title, subtitle, summary, description, kind, category_term_id, season_id, company_name, age_min, age_restricted,
-      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, created_at)
+      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, free_turn_up, latecomers, credits_public, state, listed, created_by, import_id, external_ref, created_at)
     SELECT ${id}, ${slug}, ${input.title}, ${input.subtitle ?? null}, ${input.summary ?? null}, ${input.description ?? null}, ${input.kind}, ${input.categoryTermId ?? null},
       ${input.seasonId ?? null}, ${input.companyName ?? null}, ${input.ageMin ?? null}, ${input.ageRestricted ? 1 : 0}, ${input.effectsConfirmedNone ? 1 : 0}, ${input.advisoriesConfirmedNone ? 1 : 0}, ${input.contentNote ?? null},
-      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${at}
+      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.freeTurnUp ? 1 : 0}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${input.importId ?? null}, ${input.externalRef ?? null}, ${at}
     WHERE ${input.categoryTermId ? assertTerm(input.categoryTermId, 'core.production-category') : sql`1`}`).expect(1, CATEGORY_REFUSED)
   unit.audit({ action: 'create', record: ['core.production', id] })
   return id
@@ -356,20 +381,31 @@ export async function createProduction(unit: UnitView, input: ProductionInput, a
  * its details, defaults, staging effects and content warnings come across; its season, dates,
  * credits, poster and photos do not, nor its state.
  */
+const notInBoundCollection = (productionId: string, seasonId: string | null) => sql`NOT EXISTS (SELECT 1 FROM core_collection_productions m JOIN core_collections c ON c.id = m.collection_id
+  WHERE m.production_id = ${productionId} AND c.season_id IS NOT NULL AND c.season_id IS NOT ${seasonId})`
+async function boundCollection(productionId: string, seasonId: string | null): Promise<string | null> {
+  return (await first<{ name: string }>(`SELECT c.name FROM core_collection_productions m JOIN core_collections c ON c.id = m.collection_id
+    WHERE m.production_id = ? AND c.season_id IS NOT NULL AND c.season_id IS NOT ? ORDER BY lower(c.name) LIMIT 1`, productionId, seasonId))?.name ?? null
+}
+
 export async function duplicateProduction(unit: UnitView, id: string, actorId: string | null): Promise<string> {
   const row = await productionRow(id)
   const copy = newId('prd')
   const title = `${row.title} (copy)`.slice(0, 200) // not-policy: the table's bound on a title
   const slug = await freeSlug(slugFrom(title, 'production'), s => productionSlugTaken(s))
   unit.add(sql`INSERT INTO core_productions (id, slug, title, subtitle, summary, description, kind, category_term_id, season_id, company_name, age_min, age_restricted,
-      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, created_at)
+      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, free_turn_up, latecomers, credits_public, state, listed, created_by, created_at)
     SELECT ${copy}, ${slug}, ${title}, subtitle, summary, description, kind, category_term_id, NULL, company_name, age_min, age_restricted,
-      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, 'draft', listed, ${actorId}, ${nowMs()}
+      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, free_turn_up, latecomers, credits_public, 'draft', listed, ${actorId}, ${nowMs()}
     FROM core_productions WHERE id = ${id}`).expect(1, { code: 'core.production.changed', reason: 'Someone else changed this production just now.', remedy: 'Refresh and try again.' })
   unit.add(sql`INSERT INTO core_production_advisories (production_id, term_id, level, level_assumed, detail)
     SELECT ${copy}, term_id, level, level_assumed, detail FROM core_production_advisories WHERE production_id = ${id}`)
   unit.add(sql`INSERT INTO core_production_effects (production_id, term_id, detail)
     SELECT ${copy}, term_id, detail FROM core_production_effects WHERE production_id = ${id}`)
+  // CL4: the copy has no season, so it keeps only the standing collections.
+  unit.add(sql`INSERT INTO core_collection_productions (collection_id, production_id, sort)
+    SELECT m.collection_id, ${copy}, (SELECT coalesce(max(o.sort), -1) + 1 FROM core_collection_productions o WHERE o.collection_id = m.collection_id)
+      FROM core_collection_productions m JOIN core_collections c ON c.id = m.collection_id WHERE m.production_id = ${id} AND c.season_id IS NULL`)
   unit.audit({ action: 'create', record: ['core.production', copy], detail: { from: id } })
   return copy
 }
@@ -395,18 +431,24 @@ export async function updateProduction(unit: UnitView, id: string, input: Partia
   // A published production keeps what publishing needed.
   if (row.state === 'published' && (input.summary === null || input.categoryTermId === null))
     refuse('core.production.needed-to-publish', 'A published production needs a summary and a category.', { status: 422, remedy: 'Withdraw it first to remove them.' })
-  if (row.state === 'published' && input.externalBookingUrl === null && !await sellsHere())
-    refuse('core.production.booking-link-needed', 'A published production needs a booking link while nothing here sells tickets.', { status: 422, fields: { externalBookingUrl: 'Give the link where people book.' } })
+  if (row.state === 'published' && losesBooking(row, input) && !await sellsHere())
+    refuse('core.production.booking-link-needed', 'A published production needs a booking link, or to be free with no booking, while nothing here sells tickets.', { status: 422, fields: { externalBookingUrl: 'Give the link where people book.' } })
   if (row.state === 'published' && input.advisoriesConfirmedNone === false && !await first('SELECT 1 FROM core_production_advisories WHERE production_id = ?', id))
     refuse('core.production.advisories-needed', 'A published production lists its content warnings or confirms it has none.', { status: 422 })
   if (row.state === 'published' && input.effectsConfirmedNone === false && !await first('SELECT 1 FROM core_production_effects WHERE production_id = ?', id))
     refuse('core.production.effects-needed', 'A published production lists its staging effects or confirms it has none.', { status: 422 })
   const categoryGuard = input.categoryTermId && input.categoryTermId !== row.category_term_id ? assertTerm(input.categoryTermId, 'core.production-category') : sql`1`
+  // CL1: a production leaves a season-bound collection's season only once it has left the collection.
+  const seasonMoving = input.seasonId !== undefined && (input.seasonId ?? null) !== row.season_id
+  const seasonGuard = seasonMoving ? notInBoundCollection(id, input.seasonId ?? null) : sql`1`
+  const binding = seasonMoving ? await boundCollection(id, input.seasonId ?? null) : null
   if (slugChanged && row.published_at !== null)
     unit.add(sql`INSERT INTO core_production_slugs (slug, production_id, retired_at) VALUES (${row.slug}, ${id}, ${nowMs()})`)
-  unit.add(sql`UPDATE core_productions SET ${sql.join(sets, sql`, `)} WHERE id = ${id} AND state = ${row.state} AND ${categoryGuard}`).expect(1, CATEGORY_REFUSED)
+  unit.add(sql`UPDATE core_productions SET ${sql.join(sets, sql`, `)} WHERE id = ${id} AND state = ${row.state} AND ${categoryGuard} AND ${seasonGuard}`)
+    .expect(1, binding ? { code: 'core.production.in-season-collection', reason: `It is in ${binding}, which is for its present season only.`, remedy: `Remove it from ${binding} first.` } : CATEGORY_REFUSED)
   const fields = [...changed.filter(([, , pub]) => pub).map(([key]) => key as string), ...(slugChanged ? ['slug'] : [])]
-  unit.audit({ action: 'update', record: ['core.production', id], detail: { fields } })
+  const after = Object.fromEntries([...changed.map(([key, column]) => [column, value(input[key])]), ...(slugChanged ? [['slug', input.slug]] : [])])
+  unit.audit({ action: 'update', record: ['core.production', id], detail: { fields }, change: { table: productions, before: row, after } })
   if (row.state === 'published' && fields.length) unit.announce('core.production.updated', { productionId: id, fields }, { record: ['core.production', id] })
   return fields
 }
@@ -468,19 +510,38 @@ export async function publishingNeeds(id: string): Promise<PublishingNeed[]> {
 }
 
 /** Draft or withdrawn to published (part 3). Does not publish its dates. */
-export async function publishProduction(unit: UnitView, id: string): Promise<void> {
+export async function publishProduction(unit: UnitView, id: string, actor: Actor): Promise<void> {
+  await publishProductions(unit, [id], actor)
+}
+
+/** A production about to be published, checked as part 3 says; null when it already is. */
+async function toPublish(id: string, actor: Actor): Promise<{ id: string, state: string } | null> {
   const row = await productionRow(id)
-  if (row.state === 'published') return
+  if (row.state === 'published') return null
   if (row.state === 'cancelled') refuse('core.production.cancelled', 'A cancelled production cannot be published.', { status: 409, remedy: 'Undo the cancellation first.' })
   const needs = await publishingNeeds(id)
   if (needs.length) refuse('core.production.not-ready', needs.length === 1 ? 'This production needs 1 more thing before it can be published.' : `This production needs ${needs.length} more things before it can be published.`, { status: 422, remedy: `Still to do: ${needs.map(n => n.sentence.charAt(0).toLowerCase() + n.sentence.slice(1)).join('; ')}.` })
+  await runGuards({ record: { type: 'core.production', id }, kind: 'publish' }, actor)
+  return { id, state: row.state }
+}
+
+/** Many productions to published in one statement, each checked as one alone is, as publishing a plan does. */
+export async function publishProductions(unit: UnitView, ids: readonly string[], actor: Actor): Promise<void> {
+  const rows: { id: string, state: string }[] = []
+  for (const id of new Set(ids)) {
+    const row = await toPublish(id, actor)
+    if (row) rows.push(row)
+  }
+  if (!rows.length) return
+  const read = JSON.stringify(rows.map(r => [r.id, r.state]))
   unit.add(sql`UPDATE core_productions SET state = 'published', published_at = coalesce(published_at, ${nowMs()})
-    WHERE id = ${id} AND state = ${row.state} AND summary IS NOT NULL AND category_term_id IS NOT NULL
-      AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = ${id}))
-      AND (advisories_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_advisories WHERE production_id = ${id}))`)
-    .expect(1, { code: 'core.production.changed', reason: 'Someone else changed this production just now.', remedy: 'Refresh and try again.' })
-  unit.audit({ action: 'state', record: ['core.production', id], detail: { from: row.state, to: 'published' } })
-  unit.announce('core.production.published', { productionId: id }, { record: ['core.production', id] })
+    WHERE EXISTS (SELECT 1 FROM json_each(${read}) j WHERE j.value ->> 0 = core_productions.id AND j.value ->> 1 = core_productions.state)
+      AND summary IS NOT NULL AND category_term_id IS NOT NULL
+      AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = core_productions.id))
+      AND (advisories_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_advisories WHERE production_id = core_productions.id))`)
+    .expect(rows.length, { code: 'core.production.changed', reason: 'Someone else changed this production just now.', remedy: 'Refresh and try again.' })
+  unit.audit(rows.map(r => ({ action: 'state' as const, record: ['core.production', r.id] as const, detail: { from: r.state, to: 'published' } })))
+  unit.announce('core.production.published', rows.map(r => ({ payload: { productionId: r.id }, record: ['core.production', r.id] as const })))
 }
 
 /** Published to withdrawn: off the public site, its page and dates no longer answer. */

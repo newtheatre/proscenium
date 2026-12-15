@@ -1,12 +1,13 @@
 <!-- Bar sales (S3): newest first, found by reference, filtered by outlet, opening, state and whether
      refunded, all kept in the address. A row opens the sale. A table on a laptop, a list on a phone.
      Above them, for someone who may close an outlet, what is trading now (S5): closing voids the sales
-     left unpaid, and waits while a payment is still being taken. -->
+     left unpaid, and waits while a payment is still being taken; where the outlet asks something of its
+     sellers, a manager may allow one who does not meet it for that opening (BAR-23). -->
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 
-type State = 'open' | 'awaiting_payment' | 'paid' | 'void'
-interface Opening { id: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
+type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
+interface Opening { id: string, outletId: string, required: number, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
 interface Row { reference: string, at: number, outlet: string, items: number, totalMinor: number, refundedMinor: number, state: State }
 
 const { t } = useT()
@@ -19,11 +20,8 @@ const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
 
-const ALL = 'all'
-const param = (key: string) => computed({
-  get: () => (route.query[key] as string | undefined) ?? ALL,
-  set: (v: string) => void router.replace({ query: { ...route.query, [key]: v === ALL ? undefined : v } }),
-})
+const ALL = ALL_VALUES
+const param = useAddressFilter()
 const outlet = param('outlet')
 const state = param('state')
 const refunded = param('refunded')
@@ -39,7 +37,9 @@ const query = computed(() => ({
   refunded: refunded.value === ALL ? undefined : refunded.value,
   opening: opening.value === ALL ? undefined : opening.value,
 }))
-const { data, status, error, refresh } = await useAPI<{ rows: Row[], outlets: { id: string, name: string }[], openings: Opening[] }>('/api/bar/sales', { key: 'bar:sales', query })
+const { data, status, error, refresh } = await useAPI<{ rows: Row[], outlets: { id: string, name: string }[], openings: Opening[], canExport: boolean }>('/api/bar/sales', { key: 'bar:sales', query })
+// The sales the filters find, every one up to the export's ceiling, not only the first screen.
+const exportHref = computed(() => `/api/bar/sales/export?${new URLSearchParams(Object.entries(query.value).filter((e): e is [string, string] => !!e[1]))}`)
 // Someone who may close an outlet but not read its sales still finds the openings here.
 const closerOnly = computed(() => (error.value as { statusCode?: number } | null)?.statusCode === 403)
 const { data: alone, refresh: refreshAlone } = await useAPI<{ openings: Opening[] }>('/api/bar/openings', { key: 'bar:openings', immediate: closerOnly.value })
@@ -47,10 +47,7 @@ const openings = computed(() => closerOnly.value ? alone.value?.openings ?? [] :
 const trading = computed(() => openings.value.filter(o => o.state === 'open'))
 const chosen = computed(() => openings.value.find(o => o.id === opening.value))
 const openingName = (o: Opening) => t('bar.screens.openings.name', { outlet: o.outlet, day: day(o.operatingDay) })
-const describe = (o: Opening) => [
-  t('bar.screens.openings.takings', { amount: money(o.paidMinor), count: o.sales }),
-  o.state === 'open' ? t('bar.screens.openings.since', { time: time(o.openedAt) }) : t('bar.screens.openings.closed-at', { time: time(o.closedAt!) }),
-].join(' · ')
+const describe = (o: Opening) => barOpeningLine(o, { t, money, time })
 async function close(o: Opening) {
   const ok = await confirm({
     verb: t('bar.screens.openings.close'),
@@ -69,7 +66,7 @@ async function close(o: Opening) {
   }
 }
 
-const states: State[] = ['paid', 'awaiting_payment', 'open', 'void']
+const states: State[] = ['paid', 'awaiting_payment', 'on_tab', 'open', 'void']
 const stateLabel = (s: State) => t(`bar.screens.sales.state.${s}`)
 const tone = (s: State) => s === 'paid' ? 'success' as const : s === 'void' ? 'neutral' as const : 'warning' as const
 const outletItems = computed(() => [{ value: ALL, label: t('bar.screens.sales.every-outlet') }, ...(data.value?.outlets ?? []).map(o => ({ value: o.id, label: o.name }))])
@@ -80,14 +77,28 @@ const columns = computed(() => [
   { id: 'reference', header: t('bar.screens.sales.reference') },
   { id: 'at', header: t('bar.screens.sales.when') },
   { accessorKey: 'outlet', header: t('bar.screens.sales.outlet') },
-  { accessorKey: 'items', header: t('bar.screens.sales.items') },
-  { id: 'total', header: t('bar.screens.sales.total') },
+  { accessorKey: 'items', header: t('bar.screens.sales.items'), meta: figureColumn },
+  { id: 'total', header: t('bar.screens.sales.total'), meta: figureColumn },
   { id: 'state', header: t('bar.screens.sales.state-heading') },
 ])
 </script>
 
 <template>
   <PageFrame :title="t('bar.navigation.sales.label')">
+    <template
+      v-if="data?.canExport"
+      #primary
+    >
+      <UButton
+        :href="exportHref"
+        external
+        download
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-download"
+        :label="t('bar.screens.sales.export')"
+      />
+    </template>
     <RecordList
       v-if="closerOnly ? openings.length : trading.length"
       :label="t('bar.screens.openings.trading')"
@@ -99,20 +110,30 @@ const columns = computed(() => [
         :name="closerOnly ? openingName(o) : o.outlet"
         :description="describe(o)"
         :muted="o.state === 'closed'"
+        :to="closerOnly ? undefined : `/console/bar/sales/openings/${o.id}`"
       >
         <StatusBadge
           :tone="o.state === 'open' ? 'success' : 'neutral'"
           :label="t(`bar.screens.openings.states.${o.state}`)"
         />
-        <UButton
+        <template
           v-if="o.state === 'open'"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          :label="t('bar.screens.openings.close-title', { outlet: o.outlet })"
-          :disabled="o.waiting > 0"
-          @click="close(o)"
-        />
+          #trailing
+        >
+          <BarAllowSeller
+            v-if="o.required"
+            :outlet-id="o.outletId"
+            :outlet="o.outlet"
+          />
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :label="t('bar.screens.openings.close-title', { outlet: o.outlet })"
+            :disabled="o.waiting > 0"
+            @click="close(o)"
+          />
+        </template>
       </RecordListItem>
     </RecordList>
     <EmptyState
@@ -175,6 +196,13 @@ const columns = computed(() => [
       class="mb-4 text-sm text-muted"
     >
       {{ openingName(chosen) }}: {{ describe(chosen) }}
+      <ULink
+        v-if="!closerOnly"
+        :to="`/console/bar/sales/openings/${chosen.id}`"
+        class="ms-2 text-primary"
+      >
+        {{ t('bar.screens.opening.summary') }}
+      </ULink>
     </p>
     <DataBoundary
       v-if="!closerOnly"

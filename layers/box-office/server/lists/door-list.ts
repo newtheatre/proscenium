@@ -6,9 +6,9 @@ import { defineListSource } from '#kit'
 import { orders } from '../db/schema'
 import { doorList } from '../../shared/lists'
 
-/** The order's valid tickets for a performance that have not yet been used. */
+/** The order's valid tickets for a performance that have not yet been used, found through the order's lines. */
 export const unusedTickets = (performanceId: string) => sql`(SELECT count(*) FROM box_office_tickets k JOIN box_office_order_lines l ON l.id = k.order_line_id
-  WHERE l.order_id = box_office_orders.id AND k.performance_id = ${performanceId} AND k.state = 'valid' AND k.admitted_at IS NULL)`
+  WHERE l.order_id = box_office_orders.id AND +k.performance_id = ${performanceId} AND k.state = 'valid' AND k.admitted_at IS NULL)`
 
 export default defineListSource(doorList, {
   table: orders,

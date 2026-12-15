@@ -6,13 +6,14 @@ import type { H3Event } from 'h3'
 import { all, first, newId, nowMs, refuse, useContext, useSetting, siteUrl, type UnitView } from '#kit'
 import { countAgainstRate, waitRemedy } from '#kit/ratelimit'
 import { digest, randomCode, randomToken, sealValue, sameText } from './crypto'
-import { addressRow, accountById, accountForProvenAddress, domainOf, normaliseAddress } from './accounts'
+import { addressRow, accountById, accountForProvenAddress, normaliseAddress } from './accounts'
 import { BROWSER_COOKIE, readCookie, setShortCookie } from './web'
 import { startSession } from './sessions'
 import { useEnrolmentLink } from './recovery'
 import { checkClaimable } from './claim'
-import { managedDomainProvider } from './providers'
-import { holdsPrivileged } from './me'
+import { labelOf, managingProvider } from './providers'
+import { linkPendingIdentity } from './oidc'
+import { holdsPrivileged } from './privileged'
 import { LIVE } from './grants'
 
 export interface TokenRow {
@@ -29,13 +30,7 @@ export interface TokenRow {
   used_at: number | null
 }
 
-export type RequestOutcome = { sent: true } | { provider: string, to: string }
-
-/** Is this address's domain one whose people sign in only through the provider? */
-export async function isManaged(address: string): Promise<boolean> {
-  const managed = await useSetting('core.sign-in.managed-domains') as string[]
-  return managed.includes(domainOf(address))
-}
+export type RequestOutcome = { sent: true } | { provider: string, label: string, to: string }
 
 /**
  * Asks for a link and code. Whatever happens, the caller shows the same "check your email" screen;
@@ -44,10 +39,10 @@ export async function isManaged(address: string): Promise<boolean> {
  */
 export async function requestEmailSignIn(unit: UnitView, event: H3Event, input: { address: string, next: string | null }): Promise<RequestOutcome> {
   const address = normaliseAddress(input.address)
-  if (await isManaged(address)) {
+  const provider = await managingProvider(address)
+  if (provider) {
     const query = new URLSearchParams({ login_hint: address, ...(input.next ? { next: input.next } : {}) })
-    const provider = managedDomainProvider()
-    return { provider: provider.id, to: `/api/core/sign-in/${provider.id}?${query}` }
+    return { provider: provider.id, label: await labelOf(provider), to: `/api/core/sign-in/${provider.id}?${query}` }
   }
   const quiet = { sent: true } as const
   if (!(await useSetting('core.sign-in.email-link'))) return quiet
@@ -128,7 +123,8 @@ async function finish(unit: UnitView, event: H3Event, row: TokenRow, method: 'li
   }
   // Any other link or code still waiting for this address is spent too.
   unit.add({ sql: 'UPDATE core_account_tokens SET used_at = ? WHERE purpose = \'sign_in\' AND address = ? AND used_at IS NULL AND id <> ?', params: [nowMs(), address, row.id] })
-  const { accountId, created } = await accountForProvenAddress(unit, address, 'self')
+  const { accountId, created, emailId } = await accountForProvenAddress(unit, address, 'self')
+  await linkPendingIdentity(unit, event, { address, accountId, emailId })
   await startSession(unit, event, { accountId, methods: [method], assurance: 'basic' })
   unit.audit({ action: 'sign-in', record: ['core.account', accountId], detail: { method } })
   const account = await accountById(accountId)
@@ -174,19 +170,21 @@ export async function useCode(unit: UnitView, event: H3Event, input: { address: 
   const rate = await countAgainstRate('sign-in-code', `address:${address}`)
   if (!rate.allowed) refuse('core.rate-limit.reached', 'Too many codes were tried for this address.', { status: 429, remedy: waitRemedy(rate.retryAfter) })
   const at = nowMs()
+  const browser = readCookie(event, BROWSER_COOKIE)
+  const mine = browser ? await digest('browser', browser) : null
+  // This browser's own token first, so a link asked for elsewhere cannot spoil its code (I2).
   const row = await first<TokenRow>(
-    'SELECT * FROM core_account_tokens WHERE purpose = \'sign_in\' AND address = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1',
-    address, at,
+    'SELECT * FROM core_account_tokens WHERE purpose = \'sign_in\' AND address = ?1 AND used_at IS NULL AND expires_at > ?2 ORDER BY coalesce(browser_hash = ?3, 0) DESC, created_at DESC LIMIT 1',
+    address, at, mine,
   )
   if (!row) refuse(WRONG.code, WRONG.reason, { status: 422, remedy: WRONG.remedy })
   const allowed = await useSetting('core.sign-in.code-attempts') as number
   if (row.attempts >= allowed) refuse('core.sign-in.code-spent', 'Too many wrong codes were tried.', { status: 422, remedy: 'Ask for a new email.' })
-  const browser = readCookie(event, BROWSER_COOKIE)
-  const browserOk = !!browser && !!row.browser_hash && sameText(await digest('browser', browser), row.browser_hash)
+  const browserOk = !!mine && !!row.browser_hash && sameText(mine, row.browser_hash)
   const codeOk = !!row.code_hash && sameText(await digest('code', `${row.id}:${input.code.trim()}`), row.code_hash)
   if (!browserOk || !codeOk) {
     // Saved now, outside the request's unit, which a refusal never commits.
-    await useContext().env.DB.prepare('UPDATE core_account_tokens SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run()
+    await useContext().env.DB.prepare('UPDATE core_account_tokens SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run() // outside-unit: a wrong code counts even when the attempt is refused
     refuse(WRONG.code, WRONG.reason, { status: 422, remedy: WRONG.remedy })
   }
   unit.add({ sql: 'UPDATE core_account_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND attempts < ?', params: [at, row.id, allowed] })

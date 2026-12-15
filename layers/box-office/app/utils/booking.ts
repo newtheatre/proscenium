@@ -16,10 +16,16 @@ export interface BookingView {
   releaseAt: number | null
   lines: BookingLine[]
   buyerCancel: { feeMinor: number, until: number } | null
+  /** Whether the buyer may swap tickets here (BO-55): the fee for each paid ticket, the cut-off and the performances offered. */
+  buyerExchange?: { feeMinor: number, until: number, to: { performanceId: string, startsAt: number }[] } | null
   tickets?: BookingTicket[]
   show?: BookingShow | null
   /** Passes bought with the booking; `buyers` while the buyer still holds it. */
   passes?: BookingPass[]
+  /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
+  extras?: { label: string, amountMinor: number }[]
+  /** The booking fee in the total, when the theatre charges one (BO-15). */
+  bookingFeeMinor?: number
 }
 
 export interface BookingPass { id: string, name: string, priceName: string, code: string | null, buyers: boolean }
@@ -55,29 +61,35 @@ export function groupedBookingLines(lines: readonly BookingLine[]): { label: str
   return [...grouped.values()]
 }
 
-const icsStamp = (at: number) => new Date(at).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+/** The performance as a calendar event, for "Add to calendar" (calendarFile makes the file). */
+export function bookingEvent(show: BookingShow, reference: string, url: string, description: string) {
+  const location = [show.venue, show.address].filter(Boolean).join(', ')
+  return { uid: reference, title: show.title, startsAt: show.startsAt, endsAt: show.endsAt, location, description, url }
+}
 
-/** An iCalendar file with the performance in it, for "Add to calendar". */
-export function bookingCalendar(show: BookingShow, reference: string, url: string, description: string): string {
-  const where = [show.venue, show.address].filter(Boolean).join(', ')
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Proscenium//Box office//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${reference}@proscenium`,
-    `DTSTAMP:${icsStamp(Date.now())}`,
-    `DTSTART:${icsStamp(show.startsAt)}`,
-    `DTEND:${icsStamp(show.endsAt > show.startsAt ? show.endsAt : show.startsAt + 2 * 3_600_000)}`, // not-policy: two hours where no end is known
-    `SUMMARY:${icsText(show.title)}`,
-    `LOCATION:${icsText(where)}`,
-    `DESCRIPTION:${icsText(description)}`,
-    `URL:${url}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n')
+interface CheckoutLine { bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }
+interface CheckoutPassSale { name: string, priceName: string, amountMinor: number, fresh: boolean }
+
+/**
+ * Check and pay's lines, keyed by what each groups (U4): passes paid for with the booking first, then
+ * each kind of ticket at its price before any promo code. `names` holds each band and type's words.
+ */
+export function checkoutLines<S extends CheckoutPassSale>(
+  basket: { lines: readonly CheckoutLine[], promo?: unknown },
+  names: ReadonlyMap<string, string>,
+  sales: readonly S[],
+  saleLabel: (sale: S) => string,
+): { key: string, label: string, count: number, amountMinor: number }[] {
+  const grouped = new Map<string, { key: string, label: string, count: number, amountMinor: number }>()
+  for (const l of basket.lines) {
+    const kindKey = `${l.bandId} ${l.ticketTypeId}`
+    const key = l.pass ? `pass ${l.pass} ${kindKey}` : kindKey
+    // A pass's entry goes by the pass's name, with the kind of space when it is a wheelchair space (BO-64).
+    const kind = names.get(kindKey)
+    const row = grouped.get(key) ?? { key, label: l.pass ? (kind ? `${l.pass}, ${kind}` : l.pass) : kind ?? '', count: 0, amountMinor: 0 }
+    row.count++
+    row.amountMinor += basket.promo && !l.pass ? (l.listMinor ?? l.amountMinor) : l.amountMinor
+    grouped.set(key, row)
+  }
+  return [...sales.map((s, i) => ({ key: `sale ${i}`, label: saleLabel(s), count: 1, amountMinor: s.amountMinor })), ...grouped.values()]
 }

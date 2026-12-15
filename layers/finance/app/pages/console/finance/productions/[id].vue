@@ -113,32 +113,33 @@ const performanceName = (p: PerformanceLine) => {
               { label: t('finance.screens.statement.held'), value: money(f.held, f.currency) },
             ]"
           />
-          <h2 class="text-sm font-semibold text-muted">
-            {{ t('finance.screens.statement.by-account') }}
-          </h2>
-          <UTable
-            :data="loaded.lines"
-            :columns="columns"
-            :caption="t('finance.screens.statement.by-account')"
+          <PageSection :title="t('finance.screens.statement.by-account')">
+            <UTable
+              :data="loaded.lines"
+              :columns="columns"
+              :caption="t('finance.screens.statement.by-account')"
+              :ui="{ caption: 'sr-only' }"
+            >
+              <template #account-cell="{ row }">
+                <span :title="row.original.code">{{ row.original.name }}</span>
+              </template>
+            </UTable>
+          </PageSection>
+          <PageSection
+            v-if="loaded.performances.length"
+            :title="t('finance.screens.statement.by-performance')"
           >
-            <template #account-cell="{ row }">
-              <span :title="row.original.code">{{ row.original.name }}</span>
-            </template>
-          </UTable>
-          <template v-if="loaded.performances.length">
-            <h2 class="pt-4 text-sm font-semibold text-muted">
-              {{ t('finance.screens.statement.by-performance') }}
-            </h2>
             <UTable
               :data="loaded.performances"
               :columns="performanceColumns"
               :caption="t('finance.screens.statement.by-performance')"
+              :ui="{ caption: 'sr-only' }"
             >
               <template #performance-cell="{ row }">
                 {{ performanceName(row.original) }}
               </template>
             </UTable>
-          </template>
+          </PageSection>
           <p class="text-sm text-muted">
             {{ t('finance.screens.statement.how') }}
           </p>

@@ -83,6 +83,7 @@ export function unreached(def: Definition): Unreached[] {
         for (const q of item.items) if (q.visibleWhen && certainty(q.visibleWhen) === 'never') out.push({ at: q.id, why: 'condition', required: q.required !== undefined && q.required !== false })
         continue
       }
+      if (item.kind === 'respondent') continue
       if (item.visibleWhen && certainty(item.visibleWhen) === 'never') {
         out.push({ at: item.id, why: 'condition', required: item.kind === 'question' && item.required !== undefined && item.required !== false })
         continue

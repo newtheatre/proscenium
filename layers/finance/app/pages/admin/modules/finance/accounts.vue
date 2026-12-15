@@ -2,6 +2,8 @@
      Rename and recode any account to match the theatre's accounting package; an account a module
      declared cannot be retired. An added account is given to one module, which alone posts to it. -->
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
+
 type Kind = 'asset' | 'liability' | 'income' | 'expense' | 'equity'
 interface Account { id: string, code: string, name: string, kind: Kind, module: string, scope: string | null, active: boolean, locked: boolean, balances: { currency: string, balanceMinor: number }[] }
 
@@ -16,14 +18,19 @@ const KINDS: Kind[] = ['asset', 'liability', 'income', 'expense', 'equity']
 // The ledger holds income, liabilities and equity as credits, which are negative; here each account reads in its own sense.
 const natural = (a: Account, minor: number) => (a.kind === 'asset' || a.kind === 'expense' || minor === 0 ? minor : -minor)
 const moduleLabel = (id: string) => (te(`${id}.module.name`) ? t(`${id}.module.name`) : id)
-const byKind = computed(() => KINDS.map(kind => ({ kind, accounts: (data.value?.accounts ?? []).filter(a => a.kind === kind) })).filter(g => g.accounts.length))
+// Each kind lists the accounts in use, with the retired ones folded below a divider.
+const byKind = computed(() => KINDS.map((kind) => {
+  const accounts = (data.value?.accounts ?? []).filter(a => a.kind === kind)
+  return { kind, current: accounts.filter(a => a.active), retired: accounts.filter(a => !a.active) }
+}).filter(g => g.current.length || g.retired.length))
+const [DefineRow, AccountRow] = createReusableTemplate<{ a: Account }>()
 
 // One form for adding and for changing: changing leaves kind and module as they are.
 const editing = ref<Account | null>(null)
 const open = ref(false)
 const form = reactive({ code: '', name: '', kind: 'income' as Kind, module: '', active: true, key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const accountForm = useFormRef('accountForm')
 function openAdd() {
   editing.value = null
   Object.assign(form, { code: '', name: '', kind: 'income', module: '', active: true, key: crypto.randomUUID() })
@@ -37,7 +44,6 @@ function openEdit(a: Account) {
   open.value = true
 }
 async function save() {
-  busy.value = true
   refusal.value = null
   try {
     if (editing.value) {
@@ -52,9 +58,6 @@ async function save() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -77,46 +80,63 @@ async function save() {
       :error="error"
       @retry="refresh()"
     >
+      <DefineRow v-slot="{ a }">
+        <RecordListItem :muted="!a.active">
+          <template #name>
+            <span class="flex items-baseline justify-between gap-3">
+              <span>{{ a.name }}</span>
+              <span class="shrink-0 text-right tabular-nums">
+                <span
+                  v-for="b in a.balances"
+                  :key="b.currency"
+                  class="block"
+                >{{ money(natural(a, b.balanceMinor), b.currency) }}</span>
+              </span>
+            </span>
+          </template>
+          <template #description>
+            <span class="font-mono break-all">{{ a.code }}</span> · {{ moduleLabel(a.module) }}
+          </template>
+          <IconButton
+            icon="i-lucide-pencil"
+            :label="t('finance.screens.accounts.edit-label', { account: a.name })"
+            size="sm"
+            @click="openEdit(a)"
+          />
+        </RecordListItem>
+      </DefineRow>
       <div class="space-y-6">
         <PageSection
           v-for="g in byKind"
           :key="g.kind"
           :title="t(`finance.screens.accounts.kinds.${g.kind}`)"
         >
-          <RecordList :label="t(`finance.screens.accounts.kinds.${g.kind}`)">
-            <RecordListItem
-              v-for="a in g.accounts"
+          <RecordList
+            v-if="g.current.length"
+            :label="t(`finance.screens.accounts.kinds.${g.kind}`)"
+            flush
+          >
+            <AccountRow
+              v-for="a in g.current"
               :key="a.id"
-              :muted="!a.active"
-            >
-              <template #name>
-                <span class="flex items-baseline justify-between gap-3">
-                  <span>{{ a.name }}</span>
-                  <span class="shrink-0 text-right tabular-nums">
-                    <span
-                      v-for="b in a.balances"
-                      :key="b.currency"
-                      class="block"
-                    >{{ money(natural(a, b.balanceMinor), b.currency) }}</span>
-                  </span>
-                </span>
-              </template>
-              <template #description>
-                <span class="font-mono break-all">{{ a.code }}</span> · {{ moduleLabel(a.module) }}
-              </template>
-              <StatusBadge
-                v-if="!a.active"
-                tone="neutral"
-                :label="t('finance.screens.accounts.retired')"
-              />
-              <IconButton
-                icon="i-lucide-pencil"
-                :label="t('finance.screens.accounts.edit-label', { account: a.name })"
-                size="sm"
-                @click="openEdit(a)"
-              />
-            </RecordListItem>
+              :a="a"
+            />
           </RecordList>
+          <CollapsibleDivider
+            :label="t('finance.screens.accounts.retired')"
+            :count="g.retired.length"
+          >
+            <RecordList
+              :label="t('finance.screens.accounts.retired-in', { kind: t(`finance.screens.accounts.kinds.${g.kind}`) })"
+              flush
+            >
+              <AccountRow
+                v-for="a in g.retired"
+                :key="a.id"
+                :a="a"
+              />
+            </RecordList>
+          </CollapsibleDivider>
         </PageSection>
       </div>
     </DataBoundary>
@@ -128,6 +148,7 @@ async function save() {
       <template #body>
         <UForm
           id="ledger-account"
+          ref="accountForm"
           :state="form"
           :validate="() => needs({ code: form.code, name: form.name, module: editing ? true : form.module })"
           class="space-y-4"
@@ -163,6 +184,7 @@ async function save() {
           </div>
           <template v-if="!editing">
             <UFormField
+              name="kind"
               :label="t('finance.screens.accounts.kind')"
               required
             >
@@ -202,7 +224,7 @@ async function save() {
         <UButton
           type="submit"
           form="ledger-account"
-          :loading="busy"
+          :loading="accountForm?.loading"
           :label="editing ? t('finance.screens.accounts.save') : t('finance.screens.accounts.add-button')"
         />
       </template>

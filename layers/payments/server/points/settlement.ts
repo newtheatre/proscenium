@@ -5,6 +5,9 @@
 import type { UnitView } from '#kit'
 import type { AccountRef } from '#modules/finance'
 
+/** How a part was paid (PAY-09); `card` is a card whose presentation nobody reported, `mixed` more than one way. */
+export type PaidWith = 'cash' | 'contactless' | 'chip-and-pin' | 'card' | 'online' | 'other' | 'mixed'
+
 /** One part of a payment, as its owner is told about it. */
 export interface Part {
   id: string
@@ -13,6 +16,10 @@ export interface Part {
   record: string
   amountMinor: number
   currency: string
+  /** For money recorded as received away from the desk (P-A2), the day it arrived, theatre-local. */
+  receivedOn?: string
+  /** How the payment was taken, for a part settled by an answer or as money received. */
+  paidWith?: PaidWith
   /**
    * For a till sale split between people by item: who paid for which of this part's summary lines
    * (by index, and by the line's `key` where the panel gave one), with the address each person gave
@@ -23,6 +30,9 @@ export interface Part {
 
 /** Where a till receipt goes: a person the seller found, or an address they typed. */
 export type Destination = { accountId: string, email?: undefined } | { email: string, accountId?: undefined }
+
+/** Who paid for an owner's record: an account, with the address they booked with if it differs, or an address alone. */
+export type Payer = { accountId: string, address?: string } | { address: string, accountId?: undefined }
 
 /** A link an owner puts on a till receipt, such as to the buyer's tickets. */
 export interface ReceiptLink { label: string, url: string }
@@ -43,6 +53,8 @@ export interface OwnerEntry {
   amountMinor: number
   productionId?: string | null
   performanceId?: string | null
+  /** The amount includes VAT at this Finance tax code, as a till price does; Payments splits it out (FIN-07). */
+  taxCode?: string
 }
 
 export interface Settlement {
@@ -60,8 +72,8 @@ export interface Settlement {
    * add. Each receipt has a unit of its own, so this may write as much as one person needs.
    */
   receiptLink?: (unit: UnitView, part: Part, person: ReceiptPerson) => Promise<ReceiptLink | null>
-  /** A refund of this part succeeded: return the entries that undo the income it refunds. */
-  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) => Promise<OwnerEntry[]> | OwnerEntry[]
+  /** A refund of this part succeeded: return the entries that undo the income it refunds. `by` asked for it, or approved it. */
+  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number, by: string | null }) => Promise<OwnerEntry[]> | OwnerEntry[]
   /**
    * The payment was cancelled, expired or could not be completed: undo what was prepared for this
    * part (seats, stock). Safe to call twice.
@@ -79,6 +91,8 @@ export interface Settlement {
    * alone without it.
    */
   describe?: (record: string) => Promise<OwnerRecord | null> | OwnerRecord | null
+  /** Who paid for the record, to be told when a refund of it succeeds. Null when nobody can be. Reads only. */
+  payer?: (record: string) => Promise<Payer | null> | Payer | null
 }
 
 /** The owner's record behind a part, as money screens name it. */

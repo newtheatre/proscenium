@@ -8,6 +8,8 @@ import type { OfferedScheme } from '../../utils/membership-join'
 interface Mine { memberships: { schemeId: string, status: 'upcoming' | 'current' | 'in-grace' | 'lapsed' }[], applications: { id: string, schemeId: string, waiting: 'staff' | 'approval' | 'payment' }[] }
 
 const { t } = useT()
+const { money } = useMoneyText()
+const membershipMoney = (fee: { amountMinor: number, currency: string }) => money(fee.amountMinor, fee.currency)
 const route = useRoute()
 const { viewer } = useViewer()
 const key = computed(() => String(route.params.key))

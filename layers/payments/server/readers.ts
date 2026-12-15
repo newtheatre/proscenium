@@ -14,6 +14,7 @@ export async function pairReader(unit: UnitView, providerAccountId: string, inpu
   const id = newId('rdr')
   const at = nowMs()
   unit.add({ sql: 'INSERT INTO payments_readers (id, provider_account_id, label, external_ref, active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)', params: [id, account.id, input.label, externalRef, at, at] })
+  unit.audit({ action: 'create', record: ['payments.reader', id], detail: { providerAccountId: account.id } })
   return id
 }
 
@@ -25,4 +26,5 @@ export function listReaders(providerAccountId: string): Promise<ReaderRow[]> {
 export async function retireReader(unit: UnitView, readerId: string): Promise<void> {
   if (!(await first('SELECT 1 FROM payments_readers WHERE id = ?', readerId))) throw new Refusal('core.not-found', 'There is no such card reader.', { status: 404 })
   unit.add({ sql: 'UPDATE payments_readers SET active = 0, updated_at = ? WHERE id = ?', params: [nowMs(), readerId] })
+  unit.audit({ action: 'state', record: ['payments.reader', readerId], detail: { active: false } })
 }

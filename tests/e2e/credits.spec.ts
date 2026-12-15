@@ -29,9 +29,18 @@ const order = (page: Page) => page.locator('[aria-label^="Drag to move"]').evalu
 
 test('credits move by the handle\'s arrow keys and from the row\'s menu, and the order is kept', async ({ page }) => {
   await visit(page, `/console/programme/productions/${productionId}?tab=credits`)
+  // Someone who may not open the team keeps core's own Credits tab, whether Productions is on or not (UI-47).
+  await expect(page.getByRole('tab', { name: 'Credits' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'People' })).toHaveCount(0)
   await expect.poll(() => order(page)).toEqual(['Ada First', 'Ben Second', 'Cy Third'])
   await page.getByRole('button', { name: 'Drag to move Cy Third' }).focus()
   await page.keyboard.press('ArrowUp')
+  await expect.poll(() => order(page)).toEqual(['Ada First', 'Cy Third', 'Ben Second'])
+  // The kit's SortableRow steps the row and keeps the keyboard on its handle.
+  await expect(page.getByRole('button', { name: 'Drag to move Cy Third' })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => order(page)).toEqual(['Cy Third', 'Ada First', 'Ben Second'])
+  await page.keyboard.press('ArrowDown')
   await expect.poll(() => order(page)).toEqual(['Ada First', 'Cy Third', 'Ben Second'])
   await page.getByRole('button', { name: 'Actions for Ada First' }).click()
   await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()

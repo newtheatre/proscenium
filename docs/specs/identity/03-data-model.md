@@ -31,6 +31,7 @@ The foundations layout gives every table a heading line. Realm is `audience`, `m
 | `core_grants` | operational | `account_id`; `granted_by` is an actor | Yes | Ended rows are kept as the record of who held what |
 | `core_account_merges` | operational | `survivor_id` | No | Kept |
 | `core_account_merge_items` | operational | none (reached through the merge) | No | Deleted when the undo window closes |
+| `core_merge_dismissals` | operational | `account_a_id`, `account_b_id`; `dismissed_by` is an actor | No | With either account |
 | `core_data_requests` | operational | `account_id` | No | Kept as the record that the request was met; it holds no personal content after erasure |
 | `core_emergency_contacts` | members | `account_id` | No | With the account, and deleted `core.emergency-contacts.keep-after-standing` after the last standing ends |
 | `core_access_profiles` | audience | `account_id` | No | With the account; a special column under `CORE_ENCRYPTION_KEY` |
@@ -55,6 +56,7 @@ Every id is a prefix, an underscore and 26 characters, in the foundations format
 | `core_grants` | `gra` | No |
 | `core_account_merges` | `mrg` | No |
 | `core_account_merge_items` | `mrgi` | No |
+| `core_merge_dismissals` | none (keyed by the pair) | No |
 | `core_data_requests` | `dreq` | No |
 | `core_emergency_contacts` | `emc` | No |
 | `core_access_profiles` | none | No |
@@ -352,6 +354,10 @@ A request to download or erase a person's data, by them or by staff for them.
 
 That a grant's coming end has been announced, so nobody is told twice. `core_grants` is append-only and cannot carry the mark itself. Columns: `grant_id` (id, primary key, so one row per grant and no id or prefix of its own) and `warned_at` (timestamp, not null). Both Internal. It has no account column and no free text, so merge and erasure do not touch it. Realm operational, append-only: no. It is an ordinary table whose rows are simply never updated, and the daily sweep may delete a row once its grant has lapsed or ended.
 
+## core\_merge\_dismissals
+
+A pair of accounts staff said are two people (ID-49), so merge suggestions leave the pair out. Keyed by the pair, `account_a_id` sorting before `account_b_id` (a check holds it), so saying it twice writes nothing. Columns: `account_a_id` and `account_b_id` (subjects, `alias` on merge), `dismissed_by` (actor, `alias`) and `dismissed_at` (timestamp). All Internal. Undo deletes the row. On erasure of either account the row is deleted. When either account is later merged into a third, the row stays with its old ids and the new pair is judged afresh.
+
 ## core\_emergency\_contacts
 
 Somebody to ring for a member: up to three per account. Members' side only. A row can be written and read only while the account has a standing, and rows are deleted `core.emergency-contacts.keep-after-standing` after the last standing ends. It describes a third person, so it is never shown outside the members' side and never appears in a list, a search or anybody else's export. Rules are in part 3.
@@ -411,6 +417,21 @@ One row for each purpose the person has agreed may see their access needs. No ro
 - Key: `account_id` and `purpose` together. No id of its own.
 - A row whose purpose is no longer declared (its module is switched off) counts for nothing and is kept, so switching the module back on restores the person's choice.
 - On merge: rows move to the survivor; where both have the same purpose, one row remains.
+
+## core\_age\_markers
+
+The day a person under 18 turns 18 (C-74, third-round ruling R3-25), and nothing else: never a date of birth, and only for people who are under 18. The person says so on the welcome step or in My account; staff holding `core.age.record` record it after seeing ID. What staff recorded the person sees but cannot change. The hourly identity sweep deletes a row once its day comes, so nothing about age stays on an adult.
+
+| Column | Type | Rules | Class | On erasure |
+| --- | --- | --- | --- | --- |
+| `account_id` | id | Primary key | Internal | Row deleted |
+| `turns_18_on` | date | Not null; the theatre's local date | Personal | Row deleted |
+| `source` | enum | `self`, `staff` | Internal | Row deleted |
+| `recorded_by` | id | Not null; an account, as actor | Internal | Row deleted |
+| `recorded_at` | instant | Not null | Internal | Row deleted |
+
+- **On merge:** both columns are aliases; reads go through the account scope.
+- The audit says that the marker was recorded or cleared, never the date.
 
 ## What other modules declare about an account reference
 

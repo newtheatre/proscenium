@@ -19,6 +19,8 @@ import gettingReady from '../../server/api/core/getting-ready.get'
 import { resetRateLimits } from '#kit/ratelimit'
 import { useSetting } from '#kit/settings-store'
 import notificationTopics from '../../server/contributions/core.count/notification-topics'
+import gettingReadyCount from '../../server/contributions/core.count/getting-ready'
+import { setup } from '../../../../tests/fixtures/modules/seats/server/contributions/core.setup-step/first-performance'
 import { call, env, inContext, person, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
@@ -47,7 +49,7 @@ beforeAll(() => setModule('gallery', true))
 afterAll(() => setModule('gallery', false))
 afterEach(() => resetRateLimits())
 
-const decide = async (path: string, actor?: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/access?path=${encodeURIComponent(path)}`, { actor })).json()) as { decision: string, refusal?: { code: string, remedy?: string } }
+const decide = async (path: string, actor?: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/access?path=${encodeURIComponent(path)}`, { actor })).json()) as { decision: string, refusal?: { code: string, remedy?: string, detail?: Record<string, string> } }
 
 describe('the guard for addresses under a shell (UI-07, UI-08)', () => {
   it('lets anyone open a page outside the shells', async () => {
@@ -76,6 +78,8 @@ describe('the guard for addresses under a shell (UI-07, UI-08)', () => {
     expect(result.decision).toBe('refused')
     expect(result.refusal?.code).toBe('core.access.denied')
     expect(result.refusal?.remedy).toBeTruthy()
+    // The screen draws the refusal in the shell, naming the permission that would open it (interface review 3.2).
+    expect(result.refusal?.detail).toEqual({ ability: 'gallery.abilities.sample.admin.label' })
   })
 
   it('treats an address no entry covers as not found, even for staff', async () => {
@@ -113,10 +117,24 @@ describe('navigation and the viewer', () => {
     expect(ids).toContain('gallery')
     expect(ids).not.toContain('system') // nothing of core's is theirs to open
     const gallery = body.groups.find(g => g.id === 'gallery')!
-    expect(gallery.everyday.map(e => e.id)).toEqual(['gallery.list', 'gallery.shows', 'gallery.form', 'gallery.choices', 'gallery.record', 'gallery.feedback', 'gallery.drafts', 'gallery.forms-cases'])
+    expect(gallery.everyday.map(e => e.id)).toEqual(['gallery.list', 'gallery.shows', 'gallery.form', 'gallery.hand-form', 'gallery.choices', 'gallery.record', 'gallery.feedback', 'gallery.drafts', 'gallery.forms-cases'])
     // Its settings are a tab of its page in Admin, opened from the console by the cog, not a console screen.
     expect(gallery.setup.map(e => e.id)).toEqual(['gallery.steps'])
     expect(gallery.setup.map(e => e.id)).not.toContain('gallery.denied')
+  })
+
+  it('names each console group\'s section, a theatre\'s own group taking the section of the group it is placed after (UI-50)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: person(['gallery.sample.view', 'core.account.read']) })).json() as { groups: { id: string, section?: string }[] }
+    expect(Object.fromEntries(body.groups.map(g => [g.id, g.section]))).toEqual({ gallery: 'shows', people: 'people' })
+  })
+
+  it('carries an area with its group, and each of its tabs names it (UI-42)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: staff() })).json() as { groups: { id: string, areas?: { id: string, label: string, order: number }[], everyday: { id: string, area?: string }[] }[] }
+    const gallery = body.groups.find(g => g.id === 'gallery')!
+    // The area has no order of its own, so it sits where its first tab would.
+    expect(gallery.areas).toEqual([{ id: 'gallery.forms', label: 'gallery.navigation.areas.forms.label', icon: 'i-lucide-square-pen', order: 20 }])
+    expect(gallery.everyday.filter(e => e.area).map(e => [e.id, e.area])).toEqual([['gallery.form', 'gallery.forms'], ['gallery.hand-form', 'gallery.forms']])
+    expect(body.groups.filter(g => g.id !== 'gallery').flatMap(g => g.areas ?? [])).toEqual([])
   })
 
   it('answers a shell the viewer has no business in exactly as a missing page', async () => {
@@ -232,14 +250,14 @@ describe("core's settings", () => {
     type Window = { name: string, tabs: { id: string, to: string }[] }
     const window = async (scope: string, actor: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/settings-window?for=${scope}`, { actor })).json()) as Window
     const everything = person(['core.programme.configure', 'core.identity-settings.manage', 'core.season.manage', 'core.closure.manage', 'core.venue.manage'])
-    // Productions: the programme's settings, seasons, run presets and venues; the calendar: the programme's settings, venues and closures.
-    expect(await window('core.productions', everything)).toEqual({ name: 'core.navigation.groups.programme.label', tabs: [expect.objectContaining({ to: '/admin/modules/core' }), expect.objectContaining({ to: '/admin/modules/core/seasons' }), expect.objectContaining({ to: '/admin/modules/core/run-presets' }), expect.objectContaining({ to: '/admin/modules/core/venues' })] })
+    // Productions: the programme's settings, run presets and venues (seasons are a console list); the calendar: the programme's settings, venues and closures.
+    expect(await window('core.productions', everything)).toEqual({ name: 'core.navigation.groups.programme.label', tabs: [expect.objectContaining({ to: '/admin/modules/core' }), expect.objectContaining({ to: '/admin/modules/core/run-presets' }), expect.objectContaining({ to: '/admin/modules/core/venues' })] })
     expect((await window('core.calendar', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/venues', '/admin/modules/core/closures'])
     expect((await window('core.people', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core/people'])
     // A module that names nowhere shows all its tabs on its own pages, and is named after itself.
     expect(await window('gallery.list', staff())).toEqual({ name: 'gallery.module.name', tabs: [expect.objectContaining({ to: '/admin/modules/gallery' })] })
     // A module id is every tab of that module, for an Admin address opened from the console.
-    expect((await window('core', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/people', '/admin/modules/core/seasons', '/admin/modules/core/run-presets', '/admin/modules/core/venues', '/admin/modules/core/closures'])
+    expect((await window('core', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/people', '/admin/modules/core/run-presets', '/admin/modules/core/venues', '/admin/modules/core/closures'])
     expect((await call(handle, 'GET', '/api/core/settings-window?for=nothing.here', { actor: everything })).status).toBe(404)
     // A producer who may change none of it gets no tabs, so the console shows no cog (L39).
     const producer = person(['core.production.create', 'core.production.publish', 'core.performance.schedule'])
@@ -304,7 +322,7 @@ describe('Admin (R-33)', () => {
     expect(advanced.settings.map(s => s.key)).toEqual(expect.arrayContaining(['core.units.set-rows-limit', 'core.rate-limits.sign-in', 'core.delivery.stuck-after']))
     expect(new Set(advanced.settings.map(s => s.page))).toEqual(new Set(['core.advanced']))
     const email = await (await settings('screen=/admin/email', person(['core.sender.manage']))).json() as Settings
-    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
+    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.digest-day', 'core.notifications.digest-time', 'core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
     // The Email screen draws all of them (C-59), so none is left on the Theatre page.
     const theatre = await (await settings('page=core.theatre', person(['core.settings.manage', 'core.sender.manage']))).json() as Settings
     expect(theatre.settings.map(s => s.key).filter(k => k.startsWith('core.notifications.'))).toEqual([])
@@ -490,12 +508,54 @@ describe('home cards, record tabs and history (UI-12, UI-16)', () => {
     expect(await ids(settings)).toContain('core.getting-ready')
     expect(await ids(sender)).not.toContain('core.getting-ready')
     const { items } = await get('/api/core/getting-ready', settings)
-    expect(items.map((i: { id: string }) => i.id)).toEqual(['name', 'time-zone', 'contact', 'email', 'branding', 'venue', 'modules', 'staff'])
+    expect(items.slice(0, 8).map((i: { id: string }) => i.id)).toEqual(['name', 'time-zone', 'contact', 'email', 'branding', 'venue', 'modules', 'staff'])
     expect(items.find((i: { id: string }) => i.id === 'contact').to).toBe('/admin/theatre?setting=core.organisation.contact-email')
     expect(items.find((i: { id: string }) => i.id === 'time-zone').to).toBe('/admin/theatre?setting=core.locale.time-zone')
     expect((await call(handle, 'GET', '/api/core/getting-ready', { actor: reader() })).status).toBe(403)
     const verified = await inContext(() => useSetting('core.notifications.verified-domain'))
     expect((await ids(sender)).includes('core.email-unverified')).toBe(!verified)
+  })
+})
+
+describe('"Choose the modules you need" on "Get your theatre ready"', () => {
+  const settings = person(['core.settings.manage'])
+  const modulesDone = async () => ((await (await call(handle, 'GET', '/api/core/getting-ready', { actor: settings })).json()).items as { id: string, done: boolean }[]).find(i => i.id === 'modules')!.done
+
+  it('is not done by a module that setup switched on itself, only by one someone chose', async () => {
+    const saved = (await env.DB.prepare('SELECT module_id, enabled FROM core_modules').all<{ module_id: string, enabled: number }>()).results
+    try {
+      await env.DB.prepare('UPDATE core_modules SET enabled = 0').run()
+      await setModule('maintenance', true)
+      expect(await modulesDone()).toBe(false)
+      await setModule('seats', true)
+      expect(await modulesDone()).toBe(true)
+    }
+    finally {
+      for (const row of saved) await setModule(row.module_id, row.enabled === 1)
+    }
+  })
+})
+
+describe('module setup steps on "Get your theatre ready" (M6)', () => {
+  const settings = person(['core.settings.manage'])
+  const steps = async () => (await (await call(handle, 'GET', '/api/core/getting-ready', { actor: settings })).json()).items as { id: string, done: boolean, to: string, required: boolean, label: string }[]
+  const toGo = () => inContext(() => gettingReadyCount.value(settings as never))
+  afterEach(async () => {
+    setup.done = false
+    await setModule('seats', true)
+  })
+
+  it('lists a switched-on module\'s steps after core\'s, each done when its own check says so', async () => {
+    await setModule('seats', true)
+    const before = await toGo()
+    const items = await steps()
+    expect(items.findIndex(i => i.id === 'seats.first-performance')).toBeGreaterThanOrEqual(8)
+    expect(items.find(i => i.id === 'seats.first-performance')).toEqual({ id: 'seats.first-performance', done: false, to: '/console/seats', required: true, label: 'seats.setup-steps.first-performance' })
+    setup.done = true
+    expect((await steps()).find(i => i.id === 'seats.first-performance')!.done).toBe(true)
+    expect(await toGo()).toBe(before - 1)
+    await setModule('seats', false)
+    expect((await steps()).some(i => i.id === 'seats.first-performance')).toBe(false)
   })
 })
 

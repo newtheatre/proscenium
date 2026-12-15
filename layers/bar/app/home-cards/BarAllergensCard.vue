@@ -7,16 +7,9 @@ const { t } = useT()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <p class="font-medium">
-      {{ t('bar.screens.allergen-card.unchecked', { count: count ?? 0 }) }}
-    </p>
-    <UButton
-      to="/admin/modules/bar/products?allergens=unchecked"
-      :label="t('bar.screens.allergen-card.action')"
-      color="neutral"
-      variant="outline"
-      trailing-icon="i-lucide-arrow-right"
-    />
-  </div>
+  <HomeCardLink
+    :text="t('bar.screens.allergen-card.unchecked', { count: count ?? 0 })"
+    to="/admin/modules/bar/products?allergens=unchecked"
+    :action="t('bar.screens.allergen-card.action')"
+  />
 </template>

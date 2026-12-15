@@ -39,12 +39,29 @@ export function settingEntry(key: string): SettingEntry {
   return found.entry
 }
 
+/** A stored value, or the default once an update has narrowed what the declaration allows (R3). */
+function storedOrDefault(entry: SettingEntry, map: ReadonlyMap<string, unknown>, key: string): unknown {
+  if (!map.has(key)) return defaultValue(entry)
+  const checked = validateSettingValue(entry, map.get(key))
+  return checked.ok ? checked.value : defaultValue(entry)
+}
+
 /** A setting's value, typed from the registry. Read once per request, so it never changes mid-request. */
 export async function useSetting<K extends SettingKey>(asked: K): Promise<SettingValue<K>> {
   const key = currentKey(asked)
-  const entry = settingEntry(key)
+  return storedOrDefault(settingEntry(key), await overrides(), key) as SettingValue<K>
+}
+
+/** Stored values their declaration no longer allows, which read as the default until changed (R3). */
+export async function settingsOutOfBounds(): Promise<{ key: string, reason: string }[]> {
   const map = await overrides()
-  return (map.has(key) ? map.get(key) : defaultValue(entry)) as SettingValue<K>
+  const out: { key: string, reason: string }[] = []
+  for (const [key, { entry }] of useRegistry().settings) {
+    if (!map.has(key)) continue
+    const checked = validateSettingValue(entry, map.get(key))
+    if (!checked.ok) out.push({ key, reason: checked.reason })
+  }
+  return out
 }
 
 /** Whether a setting has been changed from its default. */
@@ -59,7 +76,7 @@ async function moduleValues(module: string, changes: ReadonlyMap<string, unknown
   const values: Record<string, unknown> = {}
   for (const [key, { module: owner, entry }] of registry.settings) {
     if (owner !== module) continue
-    const value = changes.has(key) ? changes.get(key) : map.has(key) ? map.get(key) : defaultValue(entry)
+    const value = changes.has(key) ? changes.get(key) : storedOrDefault(entry, map, key)
     values[key.slice(module.length + 1)] = value
   }
   return values

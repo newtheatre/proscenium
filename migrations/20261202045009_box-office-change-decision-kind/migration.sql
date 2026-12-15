@@ -1,0 +1,1 @@
+ALTER TABLE `box_office_performance_sales` ADD `change_decision_kind` text;

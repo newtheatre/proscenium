@@ -153,8 +153,8 @@ const purposeLabel = (read: { capacity: string | null, purpose: string | null })
         :title="t('core.access.new-options.title')"
         :description="t('core.access.new-options.description', { options: application.newOptions.map(o => o.label).join(', ') })"
         :actions="[
-          { label: t('core.access.change'), to: APPLY },
-          { label: t('core.access.new-options.none'), color: 'neutral', variant: 'outline', onClick: noneHelp },
+          { label: t('core.access.change'), to: APPLY, color: 'neutral', variant: 'outline' },
+          { label: t('core.access.new-options.none'), color: 'neutral', variant: 'ghost', onClick: noneHelp },
         ]"
       />
       <PageSection

@@ -8,6 +8,8 @@ import presetsPost from '../../server/api/box-office/ticket-presets/index.post'
 import presetPut from '../../server/api/box-office/ticket-presets/[id].put'
 import presetDelete from '../../server/api/box-office/ticket-presets/[id].delete'
 import { presetFor, seedTickets } from '../../server/ticket-presets'
+import pricesStep from '../../server/contributions/core.setup-step/prices'
+import typesStep from '../../server/contributions/core.setup-step/ticket-types'
 import { house, manager, NOV_16, ready, req } from './stage'
 
 const handle = server({
@@ -46,6 +48,9 @@ describe('a new site', () => {
     await seed()
     expect(await rows('SELECT id FROM box_office_ticket_presets')).toHaveLength(1)
     expect(await rows('SELECT id FROM box_office_ticket_types WHERE managed_by IS NULL')).toHaveLength(2)
+    // On "Get your theatre ready", the ticket types are there and the prices are still to set.
+    expect(await inContext(() => typesStep.done())).toBe(true)
+    expect(await inContext(() => pricesStep.done())).toBe(false)
   })
 })
 
@@ -58,6 +63,7 @@ describe('ticket presets', () => {
       sections: [{ name: 'Stalls', seats: 70, prices: [{ ticketTypeId: h.fullId, amountMinor: 1400 }] }, { name: 'Balcony', seats: null, prices: [{ ticketTypeId: h.fullId, amountMinor: 1000 }] }],
       spaceIds: [spaceId],
     })
+    expect(await inContext(() => pricesStep.done())).toBe(true)
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     expect((await inContext(() => presetFor(spaceId)))?.name).toBe('Studio show')
     // Another space falls back to the theatre's usual preset.

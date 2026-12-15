@@ -8,7 +8,7 @@ import { doorList } from '../../../../../../shared/lists'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, released?: true }
+interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, released?: true, access?: true }
 
 const { t } = useT()
 const route = useRoute()
@@ -33,8 +33,15 @@ const nameOf = useDoorName()
 async function admit(row: Row, count: number) {
   admitting.value = row.id
   try {
-    const { admitted } = await $api<{ admitted: number }>(`${listRoute.value}/admit`, { method: 'POST', body: { orderId: row.id, count } })
+    const { admitted, notMet } = await $api<{ admitted: number, notMet: { requirement: { reason: string | null, ticketType: string } }[] }>(`${listRoute.value}/admit`, { method: 'POST', body: { orderId: row.id, count } })
     toast.add({ title: t('box-office.door.admitted-now', { count: admitted }), color: admitted ? 'success' : 'neutral' })
+    // Admit anyway is on the door scanner, where the steward has the person in front of them.
+    if (notMet.length) toast.add({
+      title: t('box-office.door.not-met', { count: notMet.length }),
+      description: notMet.map(n => [n.requirement.ticketType, n.requirement.reason].filter(Boolean).join(': ')).join('. '),
+      color: 'warning',
+      actions: [{ label: t('box-office.door.open-live'), to: `/live/door/${encodeURIComponent(id.value)}` }],
+    })
     await refreshNuxtData(`core:list:${listRoute.value}`)
   }
   catch (error) {
@@ -46,34 +53,7 @@ async function admit(row: Row, count: number) {
   }
 }
 
-// Release unpaid no-shows (Matt, 2026-11-18): every reservation still unpaid, and not marked to
-// keep, lets its seats go now. Undo seats them again, where the seats are still free.
-const { confirm } = useConfirm()
-const { offer } = useUndo()
-const releasing = ref(false)
-async function releaseUnpaid() {
-  if (!await confirm({ verb: t('box-office.door.release.verb'), thing: t('box-office.door.release.thing'), consequence: t('box-office.door.release.consequence'), button: t('box-office.door.release.button') })) return
-  releasing.value = true
-  try {
-    const { released } = await $api<{ released: string[] }>(`${listRoute.value}/release-unpaid`, { method: 'POST', body: {} })
-    await refreshNuxtData(`core:list:${listRoute.value}`)
-    if (!released.length) {
-      toast.add({ title: t('box-office.door.release.none'), color: 'neutral' })
-      return
-    }
-    offer(t('box-office.door.release.done', { count: released.length }), async () => {
-      for (const orderId of released) await $api(`/api/box-office/orders/${encodeURIComponent(orderId)}/reinstate`, { method: 'POST', body: {} })
-      await refreshNuxtData(`core:list:${listRoute.value}`)
-    })
-  }
-  catch (error) {
-    const refusal = toRefusal(error)
-    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
-  }
-  finally {
-    releasing.value = false
-  }
-}
+const { releasing, releaseUnpaid } = useReleaseUnpaid(() => listRoute.value, () => refreshNuxtData(`core:list:${listRoute.value}`))
 
 // The first is the page's primary action; on a phone the rest fold into one menu.
 const actions = computed(() => [
@@ -104,7 +84,10 @@ const trail = computed(() => [
       />
     </template>
     <template #cell-buyer="{ row }">
-      {{ nameOf(row) }}
+      <span class="inline-flex flex-wrap items-center gap-2">
+        {{ nameOf(row) }}
+        <BoxOfficeAccessMark v-if="row.access" />
+      </span>
     </template>
     <template #cell-reference="{ row }">
       <span class="font-mono">{{ row.reference }}</span>

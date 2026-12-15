@@ -31,6 +31,10 @@ async function create() {
   }
 }
 // Draft and archived are the catalogue's shared words; open and closed are a scheme's own.
+const current = computed(() => (data.value?.schemes ?? []).filter(s => s.state !== 'archived'))
+const archived = computed(() => (data.value?.schemes ?? []).filter(s => s.state === 'archived'))
+const archivedOpen = ref(false)
+const describe = (s: Scheme) => `${t(`membership.screens.sides.${s.side}`)} · ${t('membership.screens.schemes.holders', { count: s.holders })}`
 const schemeStateLabel = (state: string) => state === 'draft' || state === 'archived' ? t(`core.states.${state}`) : t(`membership.screens.states.${state}`)
 const membershipNewSchemeForm = useFormRef('membershipNewSchemeForm')
 </script>
@@ -59,24 +63,45 @@ const membershipNewSchemeForm = useFormRef('membershipNewSchemeForm')
         :title="t('membership.screens.schemes.empty')"
         :description="t('membership.screens.schemes.empty-help')"
       />
-      <RecordList
+      <div
         v-else
-        :label="t('membership.navigation.schemes.label')"
+        class="space-y-4"
       >
-        <RecordListItem
-          v-for="s in data.schemes"
-          :key="s.id"
-          :to="`/admin/modules/membership/schemes/${s.id}`"
-          :name="s.name"
-          :description="`${t(`membership.screens.sides.${s.side}`)} · ${t('membership.screens.schemes.holders', { count: s.holders })}`"
-          :muted="s.state === 'archived'"
+        <RecordList
+          v-if="current.length"
+          :label="t('membership.navigation.schemes.label')"
         >
-          <StatusBadge
-            :tone="TONE[s.state]"
-            :label="schemeStateLabel(s.state)"
-          />
-        </RecordListItem>
-      </RecordList>
+          <RecordListItem
+            v-for="s in current"
+            :key="s.id"
+            :to="`/admin/modules/membership/schemes/${s.id}`"
+            :name="s.name"
+            :description="describe(s)"
+          >
+            <StatusBadge
+              :tone="TONE[s.state]"
+              :label="schemeStateLabel(s.state)"
+            />
+          </RecordListItem>
+        </RecordList>
+        <CollapsibleDivider
+          v-if="archived.length"
+          v-model:open="archivedOpen"
+          :label="t('membership.screens.schemes.archived')"
+          :count="archived.length"
+        >
+          <RecordList :label="t('membership.screens.schemes.archived')">
+            <RecordListItem
+              v-for="s in archived"
+              :key="s.id"
+              :to="`/admin/modules/membership/schemes/${s.id}`"
+              :name="s.name"
+              :description="describe(s)"
+              muted
+            />
+          </RecordList>
+        </CollapsibleDivider>
+      </div>
     </DataBoundary>
     <PageSection
       class="mt-6"

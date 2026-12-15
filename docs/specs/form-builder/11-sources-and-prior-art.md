@@ -30,7 +30,7 @@ Read for what a proposals process needs, not as a base.
 
 | Source | Used for |
 | --- | --- |
-| [`docs/backlog/B-productions.md`](https://github.com/newtheatre/proscenium/blob/main/docs/backlog/B-productions.md), stories B-301 to B-303 | The requirements of a proposals round: windows per season, private draft responses, immutable after the deadline, private scores, declared conflicts with lockout, a recorded decision with feedback, and acceptance creating the production. Each is mapped in tab 1 |
+| [`docs/backlog/B-productions.md`](https://github.com/newtheatre/proscenium-old/blob/main/docs/backlog/B-productions.md), stories B-301 to B-303 | The requirements of a proposals round: windows per season, private draft responses, immutable after the deadline, private scores, declared conflicts with lockout, a recorded decision with feedback, and acceptance creating the production. Each is mapped in tab 1 |
 | `docs/data-model.md`, the incident and checklist tables | An example of fixed-layout records (incident severity, checklist items) that a theatre cannot reshape, which is the gap a form builder fills |
 
 Proscenium has no form builder or custom fields; a search of its documentation for either found nothing.

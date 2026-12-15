@@ -164,6 +164,7 @@ export const accountTokens = defineTable('core_account_tokens', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'tok',
+  audit: { housekeeping: 'one-use sign-in and confirmation tokens; what a token leads to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },
@@ -182,6 +183,7 @@ export const passkeyChallenges = defineTable('core_passkey_challenges', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'pch',
+  audit: { housekeeping: 'one-use passkey challenges; the sign-in or passkey change they lead to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },
@@ -251,13 +253,13 @@ export const factAbilities = defineTable('core_fact_abilities', {
 }, { realm: 'operational', extra: t => [primaryKey({ columns: [t.fact, t.ability, t.pinnedRecord] })] })
 
 /**
- * The defaults a module brings (a fact's default abilities, a preset role, an access purpose switched
- * on for the people already on the scheme) that have been offered
+ * The defaults a module brings (a fact's default abilities, abilities offered to another module's fact,
+ * a preset role, an access purpose switched on for the people already on the scheme) that have been offered
  * to this site, one row each, so each is offered once: a role or mapping the theatre later removes
  * is not made again when the module is switched back on or the defaults are checked after a deploy.
  */
 export const moduleDefaults = defineTable('core_module_defaults', {
-  kind: col.internal(text('kind', { enum: ['fact', 'role', 'purpose'] }).notNull()),
+  kind: col.internal(text('kind', { enum: ['fact', 'role', 'purpose', 'offer'] }).notNull()),
   key: col.internal(text('key').notNull()),
   moduleId: col.internal(text('module_id').notNull()),
   offeredAt: col.timestamp('offered_at').notNull(),
@@ -348,6 +350,18 @@ export const accountMergeItems = defineTable('core_account_merge_items', {
  * first found the account without a standing; the rows go `core.emergency-contacts.keep-after-standing`
  * after that, and it is cleared if a standing returns first.
  */
+/** Staff said these two accounts are not one person (ID-49), so the pair is no longer suggested. `account_a_id` sorts first. */
+export const mergeDismissals = defineTable('core_merge_dismissals', {
+  accountAId: col.account('account_a_id', { role: 'subject', onMerge: 'alias' }),
+  accountBId: col.account('account_b_id', { role: 'subject', onMerge: 'alias' }),
+  dismissedBy: col.account('dismissed_by', { role: 'actor', onMerge: 'alias' }),
+  dismissedAt: col.timestamp('dismissed_at').notNull(),
+}, {
+  realm: 'operational',
+  onErasure: 'delete-row',
+  extra: t => [primaryKey({ columns: [t.accountAId, t.accountBId] }), check('core_merge_dismissals_ordered', sql`account_a_id < account_b_id`)],
+})
+
 export const emergencyContacts = defineTable('core_emergency_contacts', {
   id: col.id(),
   accountId: col.account('account_id', { role: 'subject', onMerge: 'move', reason: 'a member holds at most three, counted by this id' }),
@@ -455,7 +469,23 @@ export const accessShares = defineTable('core_access_shares', {
   createdAt: col.createdAt(),
 }, { realm: 'audience', onErasure: 'delete-row', extra: t => [primaryKey({ columns: [t.accountId, t.purpose] })] })
 
+/**
+ * The day a person under 18 turns 18 (C-74, ruling R3-25), never a full date of birth, and only
+ * until it passes: the daily sweep deletes the row then. Modules read ageStatus, never this table.
+ */
+export const ageMarkers = defineTable('core_age_markers', {
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'alias' }),
+  turns18On: col.personal(text('turns_18_on').notNull()),
+  source: col.internal(text('source', { enum: ['self', 'staff'] }).notNull()),
+  recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias' }),
+  recordedAt: col.timestamp('recorded_at').notNull(),
+}, {
+  realm: 'audience',
+  onErasure: 'delete-row',
+  extra: t => [primaryKey({ columns: [t.accountId] }), index('core_age_markers_turns').on(t.turns18On), check('core_age_markers_date', sql`${t.turns18On} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`)],
+})
+
 export const identityTables = {
   accounts, accountEmails, passkeys, authenticators, federatedIdentities, recoveryCodes, accountTokens, passkeyChallenges, sessions,
-  roles, roleAbilities, factAbilities, moduleDefaults, grants, grantEnds, grantWarnings, accountMerges, accountMergeItems, emergencyContacts, dataRequests, dataRequestChecks, accessProfiles, accessShares,
+  roles, roleAbilities, factAbilities, moduleDefaults, grants, grantEnds, grantWarnings, accountMerges, accountMergeItems, mergeDismissals, emergencyContacts, dataRequests, dataRequestChecks, accessProfiles, accessShares, ageMarkers,
 }

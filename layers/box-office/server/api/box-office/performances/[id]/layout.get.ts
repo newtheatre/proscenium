@@ -21,11 +21,13 @@ export default defineRoute({
   const wheelchair = plan ? pools.find(p => p.id === plan.wheelchairPoolId) : undefined
   const seats = plan?.seatPoolId ? pools.find(p => p.id === plan.seatPoolId) : undefined
   const unsold = wheelchair ? Math.max(0, wheelchair.capacity - wheelchair.claimed) : 0
+  const sections = pools.filter(p => p.kind === 'standard').map(p => ({ id: p.bandId, name: p.name }))
+  const named = now.arrangement?.layout?.seatsSection ?? null
   return {
     spaceId: performance.spaceId,
     layouts,
     // The production's seating sections, any of which a space's seats may come from.
-    sections: pools.filter(p => p.kind === 'standard').map(p => ({ id: p.bandId, name: p.name })),
+    sections,
     layoutId: now.arrangement?.layout?.id ?? null,
     // The performance's own choice, overriding its run's; null when it takes its run's.
     own: describe(own),
@@ -37,6 +39,8 @@ export default defineRoute({
           booked: wheelchair.claimed,
           seatsEach: plan!.units,
           section: seats?.name ?? null,
+          // The section the layout names when the show has none by that name, so the seats come from its first.
+          sectionNotFound: named && !sections.some(x => x.name.toLowerCase() === named.toLowerCase()) ? named : null,
           // Seats kept back now for the spaces not yet booked, and until when.
           kept: plan!.keepUntil !== null && nowMs() < plan!.keepUntil ? Math.min(unsold * plan!.units, Math.max(0, (seats?.capacity ?? 0) - (seats?.claimed ?? 0))) : 0,
           keepUntil: plan!.keepUntil,

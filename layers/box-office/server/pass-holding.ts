@@ -32,9 +32,6 @@ export function normalisePassCode(typed: string): string {
   return plain.startsWith(PREFIX) && plain.length === PREFIX.length + CODE_LENGTH ? plain.slice(PREFIX.length) : plain
 }
 
-/** Whether what was typed has the shape of a pass code, so the desk's find box can tell one from a name. */
-export const looksLikePassCode = (typed: string) => /^PASS[-\s]?[A-Za-z0-9]{4}[-\s]?[A-Za-z0-9]{4}$/i.test(typed.trim()) // not-policy: the shape of a code, PASS-XXXX-XXXX
-
 /** The hash of a code from another system as it scans, kept beside a pass brought in from there. */
 export const aliasHashOf = (text: string) => hashOf(text.trim().toUpperCase())
 
@@ -52,6 +49,8 @@ export interface IssueInput {
   paid: boolean
   /** Given free (Matt, 19 November): nothing was paid and nothing is owed, so it is held at no amount and settled. */
   gift?: boolean
+  /** What it is sold for, where a promotion took something off its price; its price otherwise. */
+  amountMinor?: number
   /** False for a pass made in a basket, which becomes somebody's when its order is reserved or confirmed. */
   issued?: boolean
   orderLineId?: string | null
@@ -82,7 +81,7 @@ export async function issuePass(unit: UnitView, input: IssueInput): Promise<{ id
   const hash = await hashOf(code)
   const alias = input.alias ? await aliasHashOf(input.alias) : null
   unit.add(sql`INSERT INTO box_office_passes (id, pass_type_id, pass_price_id, order_line_id, account_id, named, code_hash, alias_hash, code, uses_total, once, amount_minor, currency, issued_at, paid_at, state, issued_by, created_at, updated_at)
-    SELECT ${id}, ${type.id}, ${price.id}, ${input.orderLineId ?? null}, ${input.accountId}, ${named ? 1 : 0}, ${hash}, ${alias}, ${await sealColumn(code)}, ${type.uses}, ${type.perShow === 'once' ? 1 : 0}, ${input.gift ? 0 : price.amountMinor}, ${type.currency},
+    SELECT ${id}, ${type.id}, ${price.id}, ${input.orderLineId ?? null}, ${input.accountId}, ${named ? 1 : 0}, ${hash}, ${alias}, ${await sealColumn(code)}, ${type.uses}, ${type.perShow === 'once' ? 1 : 0}, ${input.gift ? 0 : input.amountMinor ?? price.amountMinor}, ${type.currency},
       ${(input.issued ?? true) ? at : null}, ${input.paid || input.gift ? at : null}, 'active', ${input.issuedBy}, ${at}, ${at}
     WHERE NOT EXISTS (SELECT 1 FROM box_office_passes WHERE code_hash = ${hash} OR (${alias} IS NOT NULL AND alias_hash = ${alias}))`).expect(1, { code: 'box-office.pass.code-taken', reason: 'Another pass already has that code.', remedy: 'Choose another code.' })
   unit.audit({ action: 'create', record: ['box-office.pass', id], detail: { passTypeId: type.id, paid: input.paid, ...(input.gift ? { gift: true } : {}) } })

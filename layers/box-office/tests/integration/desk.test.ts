@@ -13,6 +13,7 @@ import { createPromotion } from '../../../promotions/server/promotions'
 import { cancelLines } from '../../server/cancel'
 import { deliver, env, inContext, person, rows } from '../../../../tests/integration/helpers'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
+import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 
 const seller = person(['payments.session.open', 'payments.attempt.attest', 'box-office.order.view', 'box-office.order.sell', 'box-office.order.take-payment'])
 const onlooker = person(['payments.session.open', 'box-office.order.view'])
@@ -165,13 +166,13 @@ describe('a reservation at the desk', () => {
     const left = await till({ orderId: r.orderId, expectedTotalMinor: r.totalMinor })
     expect(left.status, JSON.stringify(left.body)).toBe(200)
     // The page is reloaded: the till picks the sale up from the session, and the desk sees the booking waiting on it.
-    expect((await req('GET', '/api/payments/session', undefined, seller)).body.unfinished).toEqual({ intentId: left.body.intentId, amountMinor: r.totalMinor })
+    expect((await req('GET', '/api/payments/session', undefined, seller)).body.openSales).toEqual([{ intentId: left.body.intentId, amountMinor: r.totalMinor }])
     const found = await req('GET', `/api/box-office/desk/orders?q=${r.reference}`, undefined, seller)
     expect(found.body.orders[0]).toMatchObject({ state: 'awaiting_payment', intentId: left.body.intentId })
     const cancelled = await req('POST', `/api/payments/intents/${left.body.intentId}/cancel`, {}, seller)
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
     expect((await req('GET', `/api/box-office/desk/orders?q=${r.reference}`, undefined, seller)).body.orders[0]).toMatchObject({ state: 'reserved', intentId: null, amountDueMinor: r.totalMinor })
-    expect((await req('GET', '/api/payments/session', undefined, seller)).body.unfinished).toBeNull()
+    expect((await req('GET', '/api/payments/session', undefined, seller)).body.openSales).toEqual([])
     expect(await claimed(h)).toBe(2)
   })
 
@@ -197,6 +198,32 @@ describe('a reservation at the desk', () => {
     expect(await order(r.orderId)).toMatchObject({ state: 'confirmed', total_minor: 0 })
     expect((await tickets(r.orderId)).map(k => [k.state, k.admitted_at !== null])).toEqual([['valid', true], ['valid', true]])
     expect(await claimed(h)).toBe(2)
+  })
+
+  it('keeps what a member ticket met when one is added or retyped, so the holder limit and the door still see it (R-4, BO-20)', async () => {
+    const h = await house(10)
+    const member = await req('POST', '/api/box-office/ticket-types', { name: `Member amend ${h.productionId}`, requirementRefs: ['seats:member'] })
+    expect(member.status, JSON.stringify(member.body)).toBe(200)
+    expect((await req('POST', `/api/box-office/productions/${h.productionId}/prices`, { prices: [{ bandId: h.bandId, ticketTypeId: member.body.ticketTypeId, amountMinor: 400 }] })).status).toBe(200)
+    const r = await reserved(h, 2)
+    const buyer = (await order(r.orderId)).account_id as string
+    members.add(buyer)
+    const checker = person([...seller.grants.map(g => g.ability), 'seats.members.look-up'])
+    const memberLines = () => rows<{ id: string, requirement_ref: string | null, requirement_account_id: string | null }>("SELECT id, requirement_ref, requirement_account_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live' AND ticket_type_id = ? ORDER BY id", r.orderId, member.body.ticketTypeId)
+
+    const added = await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { add: [{ bandId: h.bandId, ticketTypeId: member.body.ticketTypeId, quantity: 1 }] }, checker)
+    expect(added.status, JSON.stringify(added.body)).toBe(200)
+    const [full] = (await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live' AND ticket_type_id = ?", r.orderId, h.fullId)).map(l => l.id)
+    const retyped = await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { retype: [{ lineId: full, ticketTypeId: member.body.ticketTypeId }] }, checker)
+    expect(retyped.status, JSON.stringify(retyped.body)).toBe(200)
+    expect((await memberLines()).map(l => [l.requirement_ref, l.requirement_account_id])).toEqual([['seats:member', buyer], ['seats:member', buyer]])
+
+    // The source allows two, so a third is refused, and a member ticket retyped to full price is met by nothing.
+    const third = await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { add: [{ bandId: h.bandId, ticketTypeId: member.body.ticketTypeId, quantity: 1 }] }, checker)
+    expect(third.body.code).toBe('box-office.requirement.limit')
+    const [first] = (await memberLines()).map(l => l.id)
+    expect((await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { retype: [{ lineId: first, ticketTypeId: h.fullId }] }, checker)).status).toBe(200)
+    expect(await rows('SELECT requirement_ref, requirement_account_id FROM box_office_order_lines WHERE id = ?', first)).toEqual([{ requirement_ref: null, requirement_account_id: null }])
   })
 
   it('changes the type of a ticket reserved before its prices were set, such as an imported booking, at today\'s price', async () => {
@@ -616,8 +643,32 @@ describe('prices and pauses at the desk', () => {
     const r = await reserved(h, 1)
     expect((await req('POST', `/api/box-office/performances/${h.performanceId}/sales/pause`, {})).status).toBe(200)
     expect((await till({ performanceId: h.performanceId, lines: [{ bandId: h.bandId, ticketTypeId: h.fullId, quantity: 1 }] })).body).toMatchObject({ code: 'box-office.sales.paused' })
-    const sale = await till({ orderId: r.orderId, expectedTotalMinor: r.totalMinor })
+    // Nor does changing the reservation add seats while sales are paused, though taking one off still works.
+    const line = (await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", r.orderId))[0]!.id
+    expect((await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { add: [{ bandId: h.bandId, ticketTypeId: h.fullId, quantity: 1 }] }, seller)).body).toMatchObject({ code: 'box-office.sales.paused' })
+    expect((await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { retype: [{ lineId: line, ticketTypeId: h.concessionId }] }, seller)).status).toBe(200)
+    const stale = await till({ orderId: r.orderId, expectedTotalMinor: r.totalMinor })
+    expect(stale.body).toMatchObject({ code: 'box-office.order.total-changed', reason: 'The amount due on this reservation is now £8.00, not the £12.00 shown.' })
+    const sale = await till({ orderId: r.orderId, expectedTotalMinor: 800 })
     expect(sale.status, JSON.stringify(sale.body)).toBe(200)
     expect(await payCash(sale.body.intentId)).toMatchObject({ settled: true })
+  })
+
+  it('takes the booking fee off a reservation changed to free tickets, so it can be confirmed with nothing to pay', async () => {
+    await commit(unit => changeSetting(unit.view(), 'box-office.fees.booking-fee', 150, { reason: 'test', confirm: true }))
+    try {
+      const h = await house(4)
+      const free = await req('POST', '/api/box-office/ticket-types', { name: `Free amend ${h.productionId}` })
+      expect((await req('POST', `/api/box-office/productions/${h.productionId}/prices`, { prices: [{ bandId: h.bandId, ticketTypeId: free.body.ticketTypeId, amountMinor: 0 }] })).status).toBe(200)
+      const r = await reserved(h, 1)
+      expect(r.totalMinor).toBe(1350)
+      const line = (await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live' AND kind = 'ticket'", r.orderId))[0]!.id
+      const changed = await req('POST', `/api/box-office/orders/${r.orderId}/amend`, { retype: [{ lineId: line, ticketTypeId: free.body.ticketTypeId }] }, seller)
+      expect(changed.body, JSON.stringify(changed.body)).toMatchObject({ totalMinor: 0, amountDueMinor: 0 })
+      expect((await req('POST', `/api/box-office/orders/${r.orderId}/confirm-free`, { admit: false }, seller)).status).toBe(200)
+    }
+    finally {
+      await commit(unit => changeSetting(unit.view(), 'box-office.fees.booking-fee', 0, { reason: 'test', confirm: true }))
+    }
   })
 })

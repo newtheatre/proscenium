@@ -3,6 +3,8 @@
 // for itself; an attested one (cash, a standalone card machine) has a person state the outcome.
 export type Capability = 'online-card' | 'reader' | 'cash' | 'attested' | 'refund' | 'partial-refund' | 'fees-reported' | 'payouts-reported' | 'webhooks' | 'test-mode'
 export type Method = 'card_online' | 'card_reader' | 'card_attested' | 'cash' | 'other_attested'
+/** How a card met a reader (PAY-09): tapped (a phone or watch counts), inserted with its PIN, or anything else. */
+export type CardEntry = 'contactless' | 'chip' | 'other'
 
 /** What a provider is told about one attempt. */
 export interface ProviderAttempt {
@@ -39,7 +41,7 @@ export interface ProviderAttempt {
 /** The provider's truth about an attempt, now. */
 export type ProviderAnswer
   = | { state: 'pending', providerRef?: string }
-    | { state: 'succeeded', providerRef?: string, feeMinor?: number }
+    | { state: 'succeeded', providerRef?: string, feeMinor?: number, cardEntry?: CardEntry }
     | { state: 'failed', providerRef?: string, failureCode: string }
     | { state: 'cancelled', providerRef?: string }
 
@@ -54,6 +56,8 @@ export interface ProviderRefund {
    * with no idempotency key of its own compares it with its records, so asking twice refunds once.
    */
   refundedBeforeMinor: number
+  /** The provider's own reference once it has answered, so asking again reads that refund instead of making another. */
+  providerRef: string | null
   attempt: ProviderAttempt
 }
 
@@ -78,6 +82,8 @@ export type NextStep
 
 export interface PaymentProvider {
   capabilities: readonly Capability[]
+  /** Offered only inside a practice store, never to a real site: the practice card reader. */
+  practiceOnly?: true
   /** The methods this provider takes, each on the channels it suits. */
   methods: readonly { method: Method, channels: readonly ('online' | 'desk')[] }[]
   /**

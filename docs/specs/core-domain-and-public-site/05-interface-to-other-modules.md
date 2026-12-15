@@ -41,6 +41,8 @@ Named exports of `layers/core/server/services.ts`, imported as `#modules/core`. 
 | `getPerformance(id)` | One performance with its production, venue, space and capacity. |
 | `listPerformances({ productionId, from, to, state, spaceId })` | Performances in a window, in time order. |
 | `listPerformancesOnDay(operatingDay)` | Everything on one operating day. Front of house uses it for "tonight". |
+| `currentProduction(today)` | The production playing now: the one with the next show night from `today` on that is not a draft or cancelled (scheduled, or already completed tonight), else the last such one. Reports opens a production's report on it. |
+| `performanceSummaries(ids)`, `productionNames(ids)` | Many performances (with their production's title and address and their place) or many productions' titles, each in one read whatever the number of ids. For a list that shows one row per order or performance, instead of `getPerformance` or `getProduction` per row. |
 | `capacityOf(performanceId)` | The house capacity of one performance: its own if set, else its space's, else uncapped. |
 | `spaceCapacity(spaceId)` | The space's own capacity, or uncapped. Box office compares a seating plan or a pool against it. |
 | `operatingDayOf(instant)`, `dayBounds(operatingDay)` | The calendar helper every module uses, so the day-start rule is written once. They read the foundations settings `core.locale.time-zone` and `core.locale.day-start`. |
@@ -114,7 +116,7 @@ Named image sizes: `thumb` 320, `card` 640, `page` 1280, `full` 1920 pixels wide
 | `notify(typeKey, { to, subject, variables, dedupeKey, senderKey })` | Statements that record one notification for each account in `to` and its deliveries. `senderKey` is optional. |
 | `notifyAddress(typeKey, { address, locale, subject, variables, dedupeKey })` | The same for an address that has no account yet. Email only. |
 | `notifyHolders(typeKey, { ability, record, ... })` | Sends to everyone who holds an ability on a record, resolved by the identity module's `holdersOf`. "Tell whoever runs front of house" without naming a role. |
-| `previewNotification(typeKey, channel, variables)` | The rendered subject and body, for the template screen and for tests. |
+| `previewMessage(words, values, locale)` | The rendered subject, email, plain text and inbox text in the brand, for a screen where a person writes words: Communications' notice editor, and core's own template editor. |
 | `emailReachability(accountIds, side)`, `deliveryCounts(subjectType, subjectId)` | For the Communications module. See "Agreed for the Communications module". |
 
 **When `notifyAddress` is right.** The identity specification rules that every person a module records is an account, and that someone who books as a guest is an unclaimed account, reached by `notify`. So `notifyAddress` is only for a send before any account exists: a sign-in link to an address not yet known, or the confirmation of a mailing-list sign-up. A desk sale with no account sends nothing.
@@ -152,8 +154,8 @@ An event's payload carries ids and times, never names or free text. "Internal" i
 | `core.production.updated` | A public field changes on a published production | The names of the changed fields | No |
 | `core.production.withdrawn`, `core.production.cancelled` | The move happens | The reason code | No |
 | `core.performance.scheduled` | Draft or Cancelled to Scheduled | `reinstated`: true or false | No |
-| `core.performance.rescheduled` | The time changes on a scheduled performance | Old and new start and end | No |
-| `core.performance.moved` | The venue or space changes | Old and new space | No |
+| `core.performance.rescheduled` | The time changes on a scheduled performance | Old and new start and end; `moved` when the same edit also moved it | No |
+| `core.performance.moved` | The venue or space changes | Old and new space; `rescheduled` when the same edit also changed the time | No |
 | `core.performance.capacity-changed` | The capacity changes | Old and new capacity | No |
 | `core.performance.cancelled` | The move happens | The reason code | No |
 | `core.performance.completed` | The task marks it complete | The operating day | No |
@@ -189,7 +191,7 @@ Each works with nothing contributed.
 | Point | Kind | A contributor supplies | Used for |
 | --- | --- | --- | --- |
 | `core.change-impact` | code | Given a record and a proposed change, counts in plain words | The confirmation before a cancel, withdraw, reschedule or move |
-| `core.change-guard` | code | Given the same, allow or refuse with a reason, and optionally a link to the contributor's own screen where the matter is settled, or one question with its options and the contributor's route that takes the answer | Stopping a change another module cannot survive. The window making the change asks the question and posts the answer to the contributor; core never stores another module's decision. |
+| `core.change-guard` | code | Given the same, allow or refuse with a reason, and optionally a link to the contributor's own screen where the matter is settled, or one question with its options and the contributor's route that takes the answer | Stopping a change another module cannot survive, including publishing a production (the change `publish`). The window making the change asks the question and posts the answer to the contributor; core never stores another module's decision. |
 | `core.delete-guard` | code | Given a record, allow or refuse | Stopping deletion of a draft something else points at |
 | `core.space-busy` | code | Given a space and a window, the times it is taken, each marked as yielding to a performance or not, with a statement predicate for those that do not yield | The Spaces module's bookings in the overlap check |
 | `core.booking-action` | code | Given a performance, a label, a link and a state (`available`, `limited`, `sold-out`, `not-yet`, `closed`), and optionally `drawer`, a global component that books it in a drawer over the page | The booking button. Box office contributes, naming `BoxOfficeBookingDrawer` so Book opens Choose tickets and Check and pay over the show's page (the link still works without scripts). With none, the performance's external booking link is used. With neither, no button shows. |
@@ -209,7 +211,7 @@ With the four data points further down, that is thirteen points. An earlier draf
 | `core.health-check` | Sending domain verified. Email outcomes subscription made. Mail sent for a day with no outcome received. "Drop suppressed recipients" left off. Stuck deliveries. Paused webhooks. Orphaned files. |
 | `core.record-resolver` | Core's eight record types |
 | `core.erasure-handler` | Files |
-| `core.merge-handler` | Notification preferences: where both accounts have a row for the same topic and channel, the survivor's wins |
+| `core.merge-handler` | Notification preferences: where both accounts have a row for the same topic and channel, the survivor's stands, switched off if either had switched it off; the other is set aside so an undo gives it back |
 | `core.account-section` | Inbox and Notification preferences, one of each for each side. The content is core's and the frame is the interface's. |
 
 ### `core.public-component`
@@ -234,7 +236,7 @@ Workstream 6 asked that one workstream own the shape of public components, and p
 
 By the foundations thread's ruling, each of these is a data point that core owns and a module contributes entries to: `core.vocabulary`, `core.file-slot`, `core.notification-type` and `core.notification-topic`. The rule for everyone is that anything one module lets others declare is a point.
 
-**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notification` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
+**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notifications` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
 
 ### Core's own file slots
 
@@ -257,7 +259,7 @@ By the foundations thread's ruling, each of these is a data point that core owns
 | `core.delivery.failed` | Transactional | Members | A transactional delivery fails for good. Sent to holders of `core.delivery.read`. |
 | `core.webhook.paused` | Transactional | Members | The system pauses a failing webhook. Sent to holders of `core.webhook.manage`. |
 | `core.digest` | Follows its contents | Both | A digest is due |
-| `core.test` | Transactional | Members | Someone presses "send me a test" on a template |
+| `core.template.test` | Transactional | Members | Someone presses "send me a test" on a template. Email only, to that person, with the subject marked "Test:". |
 
 Core deliberately sends nothing to audiences about cancelled, rescheduled or moved performances. Only Box office knows who holds a ticket, so those messages are Box office's types, sent with `notify`.
 
@@ -282,17 +284,17 @@ All under `/api/core/` or `/api/public-site/`, written with `defineRoute`.
 
 | Name | Kind | Does |
 | --- | --- | --- |
-| `core.send-notification` | Job, on its type's lane | Sends one delivery |
+| `core.send-notifications` | Job, on its type's lane | Sends one delivery |
 | `core.send-webhook` | Job, bulk lane | Sends one webhook delivery, through the kit's fetch wrapper |
 | `core.check-file` | Job | Checks and cleans one upload |
 | `core.purge-file` | Job | Removes one file's stored bytes |
 | `core.recompute-days` | Job | Recomputes operating days after a settings change |
 | `core.create-run` | Job | Creates a long run of performances in chunks. See C-04. |
 | `core.email-events` | Consumer of the queue `EMAIL_EVENTS` | Records what Cloudflare reports about each email |
-| `core.sweep-deliveries` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
+| `core.sweep-notifications` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
 | `core.complete-performances` | Task, every 5 minutes | Marks ended performances complete |
 | `core.send-digests` | Task, hourly | Sends digests due at this hour in the theatre's time zone |
-| `core.sweep-files` | Task, daily at 03:00 | Rejects stale uploads, purges files past their date |
+| `core.sweep-files` | Task, hourly | Rejects stale uploads, purges files past their date |
 | `core.reconcile-files` | Task, weekly | Finds stored bytes with no row |
 | `core.import-holidays` | Task, weekly | Refreshes public holidays from the feed |
 | `core.archive-seasons` | Task, daily at 03:00 | Archives ended seasons, if the setting allows |
@@ -343,7 +345,7 @@ News posts add `date`, `author` (a free name, the theatre's choice to give) and 
 
 | Alias in content | Component | Properties | Shows |
 | --- | --- | --- | --- |
-| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `venue`, `layout` | Upcoming published productions |
+| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `collection`, `venue`, `layout` | Upcoming published productions |
 | `season-grid` | `PublicSiteSeasonGrid` | `season` (slug or `current`) | One season's productions |
 | `production-card` | `PublicSiteProductionCard` | `slug` | One production |
 | `performance-list` | `PublicSitePerformanceList` | `production` | Dates, times, access features and a booking action for each |

@@ -1,6 +1,6 @@
 # 4. Interface to other modules
 
-The interface layer is part of the core (module id `core`). It owns twelve extension points through which modules appear in the shells (`core.navigation-group`, `core.home-card`, `core.record-tab`, `core.account-section`, `core.search-source`, `core.quick-action`, `core.help-page`, `core.on-shift-bar`, `core.tonight-tile` and `core.list-column`, `core.record-fact` and `core.record-check`) and draws three owned elsewhere (`core.navigation` and `core.setup-step` are foundations', `core.public-component` is the public site's). It gives modules seven page components, an editor layout, two shared components (`Calendar` and `LiveKeypad`), one list declaration (`defineList`) and a handful of composables. A module never writes its own frame, menu, settings page or home page.
+The interface layer is part of the core (module id `core`). It owns twelve extension points through which modules appear in the shells (`core.navigation-group`, `core.home-card`, `core.record-tab`, `core.account-section`, `core.search-source`, `core.quick-action`, `core.help-page`, `core.on-shift-bar`, `core.tonight-figure` and `core.list-column`, `core.record-fact` and `core.record-check`) and draws three owned elsewhere (`core.navigation` and `core.setup-step` are foundations', `core.public-component` is the public site's). It gives modules seven page components, an editor layout, two shared components (`Calendar` and `LiveKeypad`), one list declaration (`defineList`) and a handful of composables. A module never writes its own frame, menu, settings page or home page.
 
 Everything here is written in [workstream 1's formats](https://claude.ai/artifact/RKRTkLkrG98jXHSBptUc1x): points and contributions, names starting with the module id, labels as derived translation keys. In the tables, **new** marks a point or field this workstream added to those formats; foundations accepted every one of them on 16 November 2026, as the last section records.
 
@@ -20,7 +20,7 @@ All are data points: a contribution is a plain object in the manifest. Each cont
 | `core.public-component` | A component a content page may use (what's on, booking button) | **New**; owned by workstream 3, which defines it in its part 4 |
 | `core.help-page` | The documentation page for a screen | **New**; derived from the module's `docs/` folder, not hand-declared |
 
-Two further points were added on 16 November 2026 with front of house. `core.on-shift-bar` takes a performance id, a label key with its parameters and an until time. `core.tonight-tile` puts a tile or section on Tonight and takes `ability` exactly as a navigation entry does. Two shared components were added the same day and are specified in Page conventions: `Calendar` (for Spaces, the rota and Training) and `LiveKeypad` (for the bar till and the desk).
+Two further points were added on 16 November 2026 with front of house. `core.on-shift-bar` takes a performance id, a label key with its parameters and an until time. `core.tonight-figure` puts a figure beside each of tonight's performances on the Tonight hub, read for one performance and left out for anyone without its ability there. Two shared components were added the same day and are specified in Page conventions: `Calendar` (for Spaces, the rota and Training) and `LiveKeypad` (for the bar till and the desk).
 
 **Built on Nuxt UI** (Matt, 16 November 2026). Every shell and shared component here is built from Nuxt UI v4 components on Tailwind CSS v4, as Mailflare is, with Lucide icons; custom markup is used only where Nuxt UI has nothing suitable (the seating plan, the scanner's answer panel, the calendar grid). The page types are thin wrappers that fix the frame and the rules; they do not restyle Nuxt UI. Brand and status colours reach Nuxt UI through its colour settings, fed by `getBrand()`.
 
@@ -57,7 +57,7 @@ contributes: {
 
 - The public shell's own header and footer links are the theatre's, declared in its site folder, not contributed by modules. The public shell takes exactly two things from modules: account sections and public components.
 - The route guard resolves an address to the longest matching entry and checks its ability. A page under a shell prefix that no entry covers fails the build, so no screen is reachable only by typing its address.
-- A sidebar group is declared once by the module that owns it (`core.navigation-group`: id, `menu` (`console`, the default, or `admin`), order, icon). The platform's own groups use the fixed orders in the Shells sub-tab; a theatre's module places itself with `before` or `after`. Admin's groups are `theatre`, `modules`, `access`, `email`, `connections` and `upkeep`, all declared by core; an entry with `menu: 'admin'` names one of them, and Overview alone has no group.
+- A sidebar group is declared once by the module that owns it (`core.navigation-group`: id, `menu` (`console`, the default, or `admin`), order, icon). The platform's own groups use the fixed orders in the Shells sub-tab; a theatre's module places itself with `before` or `after`, and its group then sits in that group's section of the console (UI-50). Admin's groups are `theatre`, `modules`, `access`, `email`, `connections` and `upkeep`, all declared by core; an entry with `menu: 'admin'` names one of them, and Overview alone has no group.
 
 ### `core.home-card`
 
@@ -78,9 +78,12 @@ A card on the Tonight hub is a tile that opens a live screen. It may name a `gat
 | --- | --- |
 | `id` | `<module>.<name>` |
 | `record` | The record type it extends, such as `core.production` |
-| `ability` | Who sees the tab, checked against that record |
+| `ability` | Who sees the tab: anyone who holds it, on any record (F-38) |
+| `onRecord` | Optional. When true, the tab shows only where the ability holds on this very record, so a grant on one production shows it on that production alone (REP-18) |
 | `component` | The tab's contents |
-| `order` | Position after the owner's own tabs |
+| `order` | Position after the owner's own tabs, or among the sections of the tab it is drawn within |
+| `within` | Optional. The id of one of the owner's tabs (`dates`, `money`, `paperwork` on a production): the contribution is drawn there as a section headed by its label, not as a tab of its own (UI-46) |
+| `replaces` | Optional. The id of one of the owner's tabs (`credits` on a production): the contribution is drawn in that tab's place, under its own label, and a link to that tab opens it; the owner's tab returns when the contribution is absent (UI-47) |
 | `count` | Optional count on the tab |
 
 The owning module's tabs always come first. A contributed tab receives the record's id and nothing else; it fetches its own data through its own module's routes.

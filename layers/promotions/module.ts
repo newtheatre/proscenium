@@ -13,6 +13,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments'],
+  uses: ['reports'],
 
   records: defineRecords('promotions', {
     promotion: { table: 'promotions_promotions' },
@@ -35,6 +36,9 @@ export default defineModule({
   contributes: {
     // Prices every sale: the selling modules write the savings it gives on their own lines.
     'payments.pricing': [{ id: 'promotions' }],
+    // Uses and the money given away, for Reports, by promotion and day.
+    'core.measure': ['uses', 'given'].map(file => ({ id: `promotions.${file}`, file })),
+    'reports.key': [{ id: 'promotions.promotion', file: 'promotion' }],
     'core.navigation': [
       { id: 'promotions.promotions', menu: 'console', group: 'money', section: 'everyday', to: '/console/promotions', match: '/console/promotions', icon: 'i-lucide-percent', ability: 'promotions.promotion.manage', order: 35 },
     ],

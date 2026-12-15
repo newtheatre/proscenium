@@ -24,9 +24,15 @@ export default defineNuxtConfig({
   alias: kitAliases(root),
   // Screens that moved to Admin (R-33): old bookmarks still arrive.
   routeRules: {
+    // The brand fonts' files keep their names from one release to the next, so a browser keeps them
+    // a week rather than asking again on every page (they were max-age=0).
+    '/fonts/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=86400' } }, // not-policy: how long a browser keeps a font file
     // Set-up screens are tabs of the module's page in Admin; console staff are sent on to the console's settings window.
+    '/console/communications/messages': { redirect: { to: '/admin/modules/core/messages', statusCode: 301 } },
+    '/console/communications/messages/**': { redirect: { to: '/admin/modules/core/messages/**', statusCode: 301 } },
     '/console/programme/closures': { redirect: { to: '/admin/modules/core/closures', statusCode: 301 } },
-    '/console/programme/seasons': { redirect: { to: '/admin/modules/core/seasons', statusCode: 301 } },
+    // Seasons came back to the console as a list of their own (Matt, 1 December 2026).
+    '/admin/modules/core/seasons': { redirect: { to: '/console/programme/seasons', statusCode: 301 } },
     // Email addresses is a section of Details in My account (Matt, 21 November).
     '/account/email': { redirect: { to: '/account/details#email', statusCode: 301 } },
     // The catch-all page of site settings is gone: each group has one page of its own (settings build brief).
@@ -71,6 +77,16 @@ export default defineNuxtConfig({
         }
       }
       visit(pages)
+      // Practice mode (PM-S3): every live page again under /practice, where the frame draws round it
+      // and every request carries the practice mark. The pages themselves are the live ones, unchanged.
+      const practise = (page: (typeof pages)[number], top: boolean): (typeof pages)[number] => ({
+        ...page,
+        path: top ? `/practice${page.path}` : page.path,
+        name: page.name ? `practice-${page.name}` : undefined,
+        meta: { ...page.meta, layout: 'live', practice: true },
+        children: page.children?.map(child => practise(child, false)),
+      })
+      pages.push(...pages.filter(page => page.path === '/live' || page.path.startsWith('/live/')).map(page => practise(page, true)))
     },
     // The public pages do not ask the browser to fetch the signed-in shells' pages in advance.
     'build:manifest'(manifest) {

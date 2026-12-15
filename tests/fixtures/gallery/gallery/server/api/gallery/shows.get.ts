@@ -5,11 +5,11 @@ import { decodeList } from '../../../../../../../layers/core/shared/list'
 import { showsList } from '../../../shared/shows'
 
 const shows = [
-  { id: 'show-1', title: 'Hamlet', opens: '2026-11-20', changed: 5, state: 'on-sale', listed: true, venue: 'Main House' },
-  { id: 'show-2', title: 'Macbeth', opens: '2026-12-02', changed: 4, state: 'on-sale', listed: true, venue: 'Studio' },
-  { id: 'show-3', title: 'Twelfth Night', opens: '2027-01-14', changed: 3, state: 'draft', listed: false, venue: 'Main House' },
-  { id: 'show-4', title: 'The Tempest', opens: '2026-09-01', changed: 2, state: 'past', listed: true, venue: 'Studio' },
-  { id: 'show-5', title: 'Othello', opens: '2027-02-10', changed: 1, state: 'draft', listed: true, venue: 'Main House' },
+  { id: 'show-1', title: 'Hamlet', opens: '2026-11-20', changed: 5, state: 'on-sale', listed: true, venue: 'Main House', seats: 180 },
+  { id: 'show-2', title: 'Macbeth', opens: '2026-12-02', changed: 4, state: 'on-sale', listed: true, venue: 'Studio', seats: 96 },
+  { id: 'show-3', title: 'Twelfth Night', opens: '2027-01-14', changed: 3, state: 'draft', listed: false, venue: 'Main House', seats: 180 },
+  { id: 'show-4', title: 'The Tempest', opens: '2026-09-01', changed: 2, state: 'past', listed: true, venue: 'Studio', seats: 96 },
+  { id: 'show-5', title: 'Othello', opens: '2027-02-10', changed: 1, state: 'draft', listed: true, venue: 'Main House', seats: 180 },
 ].map(s => ({ ...s, performances: [1, 2, 3].map(n => ({ id: `${s.id}-p${n}`, when: `${s.opens} 19:30 (${n})`, venue: s.venue, state: s.state === 'draft' ? 'Draft' : 'Scheduled' })) }))
 
 export default defineRoute({ ability: 'gallery.sample.view', rateLimit: 'default' }, (event) => {

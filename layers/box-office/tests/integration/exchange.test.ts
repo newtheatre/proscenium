@@ -11,7 +11,7 @@ import { attest, cancelIntent, openSession, recordAnswer } from '../../../paymen
 import { listTerms } from '#modules/core'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { deliver, env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
-import { buy, house, NOV_16, ready, req, type House } from './stage'
+import { buy, house, NOV_16, ready, req, say, type House } from './stage'
 
 const exchanger = person(['box-office.order.exchange'])
 const manager = person(['box-office.order.exchange', 'box-office.order.refund', 'box-office.order.cancel', 'box-office.order.view', 'payments.session.open', 'payments.attempt.attest'])
@@ -96,6 +96,12 @@ describe('exchanging tickets', () => {
     expect(await balance(DEFERRED, from.performanceId)).toBe(0)
     expect(await balance(DEFERRED, to.performanceId)).toBe(-2400)
     expect((await scan(from, o.codes[0]!)).body).toMatchObject({ result: 'void', voidReason: 'exchanged' })
+    const [told] = await rows<{ payload: string }>("SELECT payload FROM core_notifications WHERE type_key = 'box-office.order-exchanged' AND subject_id = ?", o.orderId)
+    expect(JSON.parse(told!.payload)).toMatchObject({
+      now: expect.stringMatching(new RegExp(`^${say('box-office.email.exchange.tickets', { tickets: '.+', show: '.+', when: '.+' })}$`)),
+      money: say('box-office.email.exchange.nothing-more'),
+      next: say('box-office.email.exchange.paid'),
+    })
     const fresh = await codesSent(o.orderId, 'box-office.order-exchanged')
     // The page signs each code afresh: the same tickets, by their code part.
     const part = (codes: string[]) => codes.map(c => c.split('.')[2]).sort()

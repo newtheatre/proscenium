@@ -7,6 +7,9 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
+import type { TableMeta } from '#kit/db'
+import { useRegistry } from '#kit/registry'
+import { venues } from '../db/domain'
 import { assertTerm, ensureVocabularies } from '../vocabularies/service'
 import { neverPerformedIn, noFuturePerformancesIn } from '../programme/performances'
 
@@ -102,6 +105,20 @@ const SPACE_NAME_TAKEN = { code: 'core.space.name-taken', reason: 'Another space
 const KIND_REFUSED = { code: 'core.space.kind-unknown', reason: 'Choose a kind of space from the list.' }
 const FUTURE_PERFORMANCES = { code: 'core.place.in-use', reason: 'A scheduled performance still to come uses it.', remedy: 'Move or cancel those performances first.' }
 const PERFORMED = { code: 'core.space.performed', reason: 'This space has had performances, so it is kept for their history.', remedy: 'Archive it instead.' }
+const IN_USE = { code: 'core.space.in-use', reason: 'Other records name this space, such as training sessions or room bookings, so it is kept for their history.', remedy: 'Archive it instead.' }
+
+/** Every module's columns that name a space by `col.ref`, whose foreign key would stop a delete (TR-09). */
+function spaceReferences(): { table: string, column: string }[] {
+  const out: { table: string, column: string }[] = []
+  for (const { meta } of (useRegistry().tables as Map<string, { meta: TableMeta }>).values()) {
+    for (const c of Object.values(meta.columns)) if (c.meta.ref?.table === 'core_spaces') out.push({ table: meta.name, column: c.sql })
+  }
+  return out
+}
+const unnamedBy = (refs: { table: string, column: string }[]) => refs.map(r => `NOT EXISTS (SELECT 1 FROM "${r.table}" WHERE "${r.column}" = ?1)`).join(' AND ') || '1'
+const unnamedBySql = (refs: { table: string, column: string }[], id: string): SQL => refs.length
+  ? sql.join(refs.map(r => sql`NOT EXISTS (SELECT 1 FROM ${sql.identifier(r.table)} WHERE ${sql.identifier(r.column)} = ${id})`), sql` AND `)
+  : sql`1`
 
 function slugFrom(name: string): string {
   return name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'place' // not-policy: a slug's pattern and length
@@ -196,7 +213,8 @@ export async function updateVenue(unit: UnitView, id: string, input: Partial<Ven
   unit.add(sql`UPDATE core_venues SET name = ${v.name}, address_lines = ${v.addressLines}, locality = ${v.locality}, postcode = ${v.postcode},
     country = ${v.country}, latitude = ${v.latitude}, longitude = ${v.longitude}, description = ${v.description}, access_info = ${v.accessInfo}, getting_here = ${v.gettingHere}
     WHERE id = ${id} AND NOT EXISTS (SELECT 1 FROM core_venues WHERE lower(name) = lower(${v.name}) AND id != ${id})`).expect(1, VENUE_NAME_TAKEN)
-  unit.audit({ action: 'update', record: ['core.venue', id] })
+  const after = { name: v.name, address_lines: v.addressLines, locality: v.locality, postcode: v.postcode, country: v.country, latitude: v.latitude, longitude: v.longitude, description: v.description, access_info: v.accessInfo, getting_here: v.gettingHere }
+  unit.audit({ action: 'update', record: ['core.venue', id], change: { table: venues, before: row, after } })
 }
 
 export async function setVenueArchived(unit: UnitView, id: string, archived: boolean): Promise<void> {
@@ -211,10 +229,10 @@ export async function setVenueArchived(unit: UnitView, id: string, archived: boo
 
 export async function addSpace(unit: UnitView, venueId: string, input: SpaceInput): Promise<string> {
   await venueRow(venueId)
-  if (await first('SELECT 1 FROM core_spaces WHERE venue_id = ? AND lower(name) = lower(?)', venueId, input.name)) refuse(SPACE_NAME_TAKEN.code, SPACE_NAME_TAKEN.reason, { remedy: SPACE_NAME_TAKEN.remedy })
   await refuseUnknownPreset(input.runPresetId)
   const id = newId('spc')
   const next = await first<{ sort: number }>('SELECT coalesce(max(sort), -1) + 1 AS sort FROM core_spaces WHERE venue_id = ?', venueId)
+  guardSpaceName(unit, venueId, input.name)
   unit.add(sql`INSERT INTO core_spaces (id, venue_id, slug, name, kind_term_id, default_capacity, performable, exclusive, description, access_info, managed, finding_it, doors_before_minutes, run_preset_id, state, sort, created_at)
     SELECT ${id}, ${venueId}, ${await spaceSlug(venueId, input.name)}, ${input.name}, ${input.kindTermId}, ${input.defaultCapacity ?? null}, ${input.performable === false ? 0 : 1}, ${input.exclusive === false ? 0 : 1},
       ${input.description ?? null}, ${input.accessInfo ?? null}, ${input.managed === false ? 0 : 1}, ${input.findingIt ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.runPresetId ?? null}, 'active', ${next?.sort ?? 0}, ${nowMs()}
@@ -228,10 +246,10 @@ export async function updateSpace(unit: UnitView, venueId: string, id: string, i
   const name = input.name ?? row.name
   const kind = input.kindTermId ?? row.kind_term_id
   const pick = <T>(value: T | undefined, current: T) => (value === undefined ? current : value)
-  if (await first('SELECT 1 FROM core_spaces WHERE venue_id = ? AND lower(name) = lower(?) AND id != ?', venueId, name, id)) refuse(SPACE_NAME_TAKEN.code, SPACE_NAME_TAKEN.reason, { remedy: SPACE_NAME_TAKEN.remedy })
   // A changed kind must be a live term; an unchanged one may since have been retired.
   await refuseUnknownPreset(input.runPresetId)
   const kindGuard = kind === row.kind_term_id ? sql`1` : assertTerm(kind, 'core.space-kind')
+  if (name !== row.name) guardSpaceName(unit, venueId, name, id)
   unit.add(sql`UPDATE core_spaces SET name = ${name}, kind_term_id = ${kind}, default_capacity = ${pick(input.defaultCapacity, row.default_capacity)},
     performable = ${pick(input.performable, !!row.performable) ? 1 : 0}, exclusive = ${pick(input.exclusive, !!row.exclusive) ? 1 : 0},
     description = ${pick(input.description, row.description)}, access_info = ${pick(input.accessInfo, row.access_info)},
@@ -253,12 +271,21 @@ export async function setSpaceArchived(unit: UnitView, venueId: string, id: stri
   if (archived) unit.announce('core.space.archived', { spaceId: id, venueId }, { record: ['core.space', id] })
 }
 
+// On the statement, so the loser of two saves at once is told the name is taken (core review 1.10).
+function guardSpaceName(unit: UnitView, venueId: string, name: string, except: string | null = null) {
+  unit.add(sql`UPDATE core_venues SET id = id WHERE id = ${venueId}
+    AND NOT EXISTS (SELECT 1 FROM core_spaces WHERE venue_id = ${venueId} AND lower(name) = lower(${name}) AND id IS NOT ${except})`).expect(1, SPACE_NAME_TAKEN)
+}
+
 /** Deletes a space, never the venue's last one (C-17). */
 export async function deleteSpace(unit: UnitView, venueId: string, id: string): Promise<void> {
   await spaceRow(venueId, id)
   // A space that has ever had a performance is kept for its history (part 3).
   if (await first('SELECT 1 FROM core_performances WHERE space_id = ? LIMIT 1', id)) refuse(PERFORMED.code, PERFORMED.reason, { remedy: PERFORMED.remedy })
-  unit.add(sql`DELETE FROM core_spaces WHERE id = ${id} AND venue_id = ${venueId} AND (SELECT count(*) FROM core_spaces WHERE venue_id = ${venueId}) > 1 AND ${neverPerformedIn('space_id', id)}`)
+  const refs = spaceReferences()
+  if (await first(`SELECT 1 WHERE NOT (${unnamedBy(refs)})`, id)) refuse(IN_USE.code, IN_USE.reason, { status: 409, remedy: IN_USE.remedy })
+  unit.add(sql`DELETE FROM core_spaces WHERE id = ${id} AND venue_id = ${venueId} AND (SELECT count(*) FROM core_spaces WHERE venue_id = ${venueId}) > 1 AND ${neverPerformedIn('space_id', id)}
+    AND ${unnamedBySql(refs, id)}`)
     .expect(1, { code: 'core.space.last', reason: 'A venue needs at least one space, so its last space cannot be deleted.', remedy: 'Rename it, or archive the venue.' })
   unit.audit({ action: 'delete', record: ['core.space', id], detail: { venueId } })
 }

@@ -193,6 +193,7 @@ export async function sendWebhookDeliveries(ids: readonly string[], unit: UnitVi
     if (result.ok) {
       settle.add({ sql: 'UPDATE core_webhook_deliveries SET state = \'sent\', response_status = ?, last_error = NULL, next_attempt_at = NULL, sent_at = ? WHERE id = ?', params: [result.status, nowMs(), row.id] })
       settle.add({ sql: 'UPDATE core_webhooks SET consecutive_failures = 0, last_success_at = ? WHERE id = ?', params: [nowMs(), row.webhook_id] })
+      settle.audit({ action: 'update', record: ['core.webhook', row.webhook_id], detail: { delivered: row.id } })
       await settle.commit()
       counts.sent++
       continue
@@ -211,6 +212,7 @@ export async function sendWebhookDeliveries(ids: readonly string[], unit: UnitVi
     // Every failed attempt counts towards the pause; the one that reaches the setting pauses it.
     const failures = (await first<{ n: number }>('SELECT consecutive_failures + 1 AS n FROM core_webhooks WHERE id = ?', row.webhook_id))?.n ?? 1
     settle.add({ sql: 'UPDATE core_webhooks SET consecutive_failures = consecutive_failures + 1 WHERE id = ?', params: [row.webhook_id] })
+    settle.audit({ action: failures >= pauseAfter ? 'state' : 'update', record: ['core.webhook', row.webhook_id], detail: { failed: row.id, failures, paused: failures >= pauseAfter } })
     if (failures >= pauseAfter) {
       settle.add({ sql: 'UPDATE core_webhooks SET state = \'failing\' WHERE id = ? AND state = \'active\'', params: [row.webhook_id] })
       settle.announce('core.webhook.paused', { webhookId: row.webhook_id, failures })

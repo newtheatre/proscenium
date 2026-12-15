@@ -16,7 +16,11 @@ export default defineRoute({
     reference: z.string().trim().max(254).nullish(), // not-policy: an address's bound
     // A reference the list does not hold waits for staff to check it, rather than being refused.
     askStaff: z.boolean().optional(),
+    // A check by address waits for the applicant to verify one, rather than being refused (MEM-19).
+    awaitAddress: z.boolean().optional(),
     // The answers to the scheme's application form, when it has one (MEM-12).
     form: z.object({ formId: z.string(), answers: z.record(z.string(), z.unknown()) }).nullish(),
+    // A promotion's code for the fee (the unified promotions design).
+    promoCode: z.string().trim().max(32).nullish(), // not-policy: the longest code
   }),
 }, async (event, { input, actor, unit }) => joinScheme(unit, actor, await requireScheme(getRouterParam(event, 'id')), input))

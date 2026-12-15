@@ -2,19 +2,9 @@
 // published production's scheduled performance is shown, with each band's prices and whether it is
 // sold out, and a count of seats only where availability.seats-left says one; complimentary tickets are never offered.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { inContext, person, rows } from '../../../../tests/integration/helpers'
-import { buy, house, ready, req, type House } from './stage'
+import { rows } from '../../../../tests/integration/helpers'
+import { buy, house, publish, ready, req, type House } from './stage'
 
-const publisher = person(['core.production.edit', 'core.production.publish'])
-
-/** Gives the production what publishing asks for, then publishes it. */
-async function publish(h: House) {
-  await inContext(async () => (await import('../../../core/server/vocabularies/service')).ensureVocabularies())
-  const category = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'core.production-category' AND slug = 'play'"))[0]!.id
-  const edited = await req('PATCH', `/api/core/productions/${h.productionId}`, { summary: 'A play to book for.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true }, publisher)
-  expect(edited.status, JSON.stringify(edited.body)).toBe(200)
-  return req('POST', `/api/core/productions/${h.productionId}/publish`, {}, publisher)
-}
 const read = (h: House) => req('GET', `/api/box-office/book/performances/${h.performanceId}`, undefined, null)
 
 describe('the public booking page', () => {

@@ -1,0 +1,1 @@
+ALTER TABLE `inventory_loans` ADD `hire_fee_minor` integer DEFAULT 0 NOT NULL;

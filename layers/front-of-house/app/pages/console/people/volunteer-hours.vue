@@ -2,6 +2,8 @@
      the theatre's days, each person's shifts worked, hours and no-shows, with the total. Export gives
      the same as a CSV file. The range is kept in the address. Reading it is audited. -->
 <script setup lang="ts">
+import { today } from '@internationalized/date'
+
 interface Row {
   accountId: string
   name: string
@@ -11,11 +13,12 @@ interface Row {
 }
 
 const { t } = useT()
+const { zone } = useDates()
 const route = useRoute()
 const router = useRouter()
 
-// The current calendar year by default.
-const year = new Date().getFullYear()
+// The theatre's current calendar year by default.
+const year = today(zone.value).year
 const range = computed({
   get: () => ({ start: (route.query.from as string | undefined) ?? `${year}-01-01`, end: (route.query.to as string | undefined) ?? `${year}-12-31` }),
   set: (v: { start: string, end: string }) => {
@@ -27,11 +30,12 @@ const { data, status, error, refresh } = await useAPI<{ rows: Row[], totalMinute
 const exportTo = computed(() => `/api/front-of-house/hours/export?${new URLSearchParams(query.value).toString()}`)
 
 const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math.round(minutes / 6) / 10 }) // not-policy: hours to one decimal place
+const figure = { class: { th: 'text-end', td: 'text-end tabular-nums' } }
 const columns = computed(() => [
   { accessorKey: 'name', header: t('front-of-house.hours.person') },
-  { accessorKey: 'shiftsWorked', header: t('front-of-house.hours.shifts') },
-  { id: 'hours', header: t('front-of-house.hours.hours') },
-  { accessorKey: 'noShows', header: t('front-of-house.hours.no-shows') },
+  { accessorKey: 'shiftsWorked', header: t('front-of-house.hours.shifts'), meta: figure },
+  { id: 'hours', header: t('front-of-house.hours.hours'), meta: figure },
+  { accessorKey: 'noShows', header: t('front-of-house.hours.no-shows'), meta: figure },
 ])
 </script>
 
@@ -91,7 +95,7 @@ const columns = computed(() => [
                 :name="row.name"
                 :description="[t('front-of-house.hours.shifts-worked', { count: row.shiftsWorked }), row.noShows ? t('front-of-house.hours.no-shows-count', { count: row.noShows }) : null].filter(Boolean).join(' · ')"
               >
-                {{ hours(row.minutes) }}
+                <span class="tabular-nums">{{ hours(row.minutes) }}</span>
               </RecordListItem>
             </template>
           </TableOrList>

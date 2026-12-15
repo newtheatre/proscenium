@@ -3,6 +3,7 @@
 // read when a shift is made or its times change, so changing a setting moves no shift that exists.
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { getPerformance } from '#modules/core'
+import { joinSeasonCall } from './crew-calls'
 
 const MINUTE = 60_000 // not-policy: unit conversion
 
@@ -11,6 +12,7 @@ export interface Duty {
   name: string
   description: string | null
   isLead: boolean
+  sellsAlcohol: boolean
   callBeforeMinutes: number
   stayAfterMinutes: number
   requirements: string[]
@@ -18,10 +20,10 @@ export interface Duty {
   archivedAt: number | null
 }
 
-interface DutyRow { id: string, name: string, description: string | null, is_lead: number, call_before_minutes: number, stay_after_minutes: number, requirements: string, sort_order: number, archived_at: number | null }
+interface DutyRow { id: string, name: string, description: string | null, is_lead: number, sells_alcohol: number, call_before_minutes: number, stay_after_minutes: number, requirements: string, sort_order: number, archived_at: number | null }
 
 const toDuty = (r: DutyRow): Duty => ({
-  id: r.id, name: r.name, description: r.description, isLead: !!r.is_lead, callBeforeMinutes: r.call_before_minutes,
+  id: r.id, name: r.name, description: r.description, isLead: !!r.is_lead, sellsAlcohol: !!r.sells_alcohol, callBeforeMinutes: r.call_before_minutes,
   stayAfterMinutes: r.stay_after_minutes, requirements: JSON.parse(r.requirements) as string[], sortOrder: r.sort_order, archivedAt: r.archived_at,
 })
 
@@ -39,6 +41,7 @@ export interface DutyInput {
   name: string
   description?: string | null
   isLead?: boolean
+  sellsAlcohol?: boolean
   callBeforeMinutes: number
   stayAfterMinutes: number
   requirements?: string[]
@@ -49,11 +52,11 @@ export function createDuty(unit: UnitView, input: DutyInput): string {
   const id = newId('dty')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO front_of_house_duties (id, name, description, is_lead, call_before_minutes, stay_after_minutes, requirements, sort_order, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL)`,
-    params: [id, input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, at, at, input.name],
+    sql: `INSERT INTO front_of_house_duties (id, name, description, is_lead, sells_alcohol, call_before_minutes, stay_after_minutes, requirements, sort_order, created_at, updated_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL)`,
+    params: [id, input.name, input.description ?? null, input.isLead ? 1 : 0, input.sellsAlcohol ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, at, at, input.name],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name.', remedy: 'Choose another name, or edit the duty that exists.' })
-  unit.audit({ action: 'create', detail: { duty: id } })
+  unit.audit({ action: 'create', record: ['front-of-house.duty', id] })
   return id
 }
 
@@ -104,12 +107,13 @@ export async function addShift(unit: UnitView, performanceId: string, input: Shi
   const id = newId('shf')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO front_of_house_shifts (id, performance_id, venue_id, duty_id, places, call_at, ends_at, window_opens_at, window_closes_at, sign_up_closes_at, briefing, state, created_at, updated_at)
-      SELECT ?, ?, ?, d.id, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ? FROM front_of_house_duties d
+    sql: `INSERT INTO front_of_house_shifts (id, performance_id, venue_id, space_id, duty_id, places, call_at, ends_at, window_opens_at, window_closes_at, sign_up_closes_at, briefing, state, created_at, updated_at)
+      SELECT ?, ?, ?, ?, d.id, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ? FROM front_of_house_duties d
        WHERE d.id = ? AND d.archived_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM front_of_house_shifts s WHERE s.performance_id = ? AND s.duty_id = ?)`,
-    params: [id, performanceId, performance.venueId, input.places, times.callAt, times.endsAt, times.windowOpensAt, times.windowClosesAt, times.signUpClosesAt, input.briefing ?? null, at, at, duty.id, performanceId, duty.id],
+    params: [id, performanceId, performance.venueId, performance.spaceId, input.places, times.callAt, times.endsAt, times.windowOpensAt, times.windowClosesAt, times.signUpClosesAt, input.briefing ?? null, at, at, duty.id, performanceId, duty.id],
   }).expect(1, { code: 'front-of-house.shift-exists', reason: `This performance already has a ${duty.name} shift.`, remedy: 'Change the places on that shift instead.' })
+  joinSeasonCall(unit, [id])
   unit.audit({ action: 'create', record: ['front-of-house.shift', id] })
   return id
 }
@@ -131,16 +135,18 @@ export interface Shift {
   signUpClosesAt: number | null
   briefing: string | null
   state: 'draft' | 'published' | 'completed' | 'cancelled'
+  spaceId: string | null
+  crewCallId: string | null
 }
 
-interface ShiftRow { id: string, performance_id: string | null, venue_id: string | null, title: string | null, duty_id: string, duty_name: string, is_lead: number, places: number, places_taken: number, call_at: number, ends_at: number, window_opens_at: number, window_closes_at: number, sign_up_closes_at: number | null, briefing: string | null, state: Shift['state'] }
+interface ShiftRow { id: string, performance_id: string | null, venue_id: string | null, title: string | null, duty_id: string, duty_name: string, is_lead: number, places: number, places_taken: number, call_at: number, ends_at: number, window_opens_at: number, window_closes_at: number, sign_up_closes_at: number | null, briefing: string | null, state: Shift['state'], space_id: string | null, crew_call_id: string | null }
 
 const SHIFT = 'SELECT s.*, d.name AS duty_name, d.is_lead FROM front_of_house_shifts s JOIN front_of_house_duties d ON d.id = s.duty_id'
 
 const toShift = (r: ShiftRow): Shift => ({
   id: r.id, performanceId: r.performance_id, venueId: r.venue_id, title: r.title, dutyId: r.duty_id, dutyName: r.duty_name, isLead: !!r.is_lead,
   places: r.places, placesTaken: r.places_taken, callAt: r.call_at, endsAt: r.ends_at, windowOpensAt: r.window_opens_at, windowClosesAt: r.window_closes_at,
-  signUpClosesAt: r.sign_up_closes_at, briefing: r.briefing, state: r.state,
+  signUpClosesAt: r.sign_up_closes_at, briefing: r.briefing, state: r.state, spaceId: r.space_id, crewCallId: r.crew_call_id,
 })
 
 export async function getShift(id: string): Promise<Shift | null> {
@@ -150,6 +156,12 @@ export async function getShift(id: string): Promise<Shift | null> {
 
 export async function shiftsOf(performanceId: string): Promise<Shift[]> {
   const rows = await all<ShiftRow>(`${SHIFT} WHERE s.performance_id = ? ORDER BY d.sort_order, d.name`, performanceId)
+  return rows.map(toShift)
+}
+
+/** The draft shifts of several performances, read in one statement whatever their number. */
+export async function draftsOf(performanceIds: readonly string[]): Promise<Shift[]> {
+  const rows = await all<ShiftRow>(`${SHIFT} WHERE s.performance_id IN (SELECT value FROM json_each(?)) AND s.state = 'draft' ORDER BY s.call_at, d.sort_order, d.name`, JSON.stringify([...new Set(performanceIds)]))
   return rows.map(toShift)
 }
 
@@ -170,4 +182,5 @@ export function moveShifts(unit: UnitView, input: { performanceId: string, start
       WHERE performance_id = ? AND state IN ('draft', 'published')`,
     params: [s, s, s, e, s, MINUTE, e, s, MINUTE, nowMs(), input.performanceId],
   })
+  unit.audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { shiftsMovedBy: s } })
 }

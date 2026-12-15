@@ -19,6 +19,7 @@ useSeoMeta({ title: () => data.value?.title, robots: 'noindex' })
   <PageFrame
     :title="data?.title ?? ''"
     :description="t('core.policies.versions.from', { date: day(data?.createdAt ?? 0) })"
+    width="reading"
   >
     <template #primary>
       <UButton

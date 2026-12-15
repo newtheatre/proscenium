@@ -3,7 +3,7 @@
 // own small unit too, so one delivery's failure never undoes another's success. The provider's
 // message id is kept exactly as send() returns it, angle brackets included, because Cloudflare's
 // bounce and complaint events carry that same string (proof P-COM-3).
-import { all, createUnit, isRefusal, nowMs, openSpecial, siteUrl, useSetting } from '#kit'
+import { all, createUnit, isPractice, isRefusal, nowMs, openSpecial, siteUrl, useSetting } from '#kit'
 import type { UnitView } from '#kit'
 import { addressesFor } from '../identity/addresses'
 import { brandTokens } from '../brand/theme'
@@ -11,6 +11,7 @@ import { DOMAIN_CODES, MailError, useMailer } from './mailer'
 import { hasLink, linkPath, render, type VariableKind } from './render'
 import { sendingDomain, senderFor, theatreName } from './send'
 import { declaredType, SEND_TO } from './notify'
+import { wordsFor } from './content'
 import { suppressedAddresses } from './suppression'
 
 interface DueRow {
@@ -27,6 +28,9 @@ interface DueRow {
   sealed_variables: string | null
 }
 
+/** What a sealed value reads as in a practice outbox. */
+export const PRACTICE_SEALED = '(link not shown in practice)'
+
 /** The button's words when a type's wording does not name them. */
 const DEFAULT_ACTION: Record<string, string> = { 'en-GB': 'Open it' }
 
@@ -35,11 +39,12 @@ const DEFAULT_ACTION: Record<string, string> = { 'en-GB': 'Open it' }
  * address. None when the type has no link, when the wording already links somewhere, or while the
  * site's address is not recorded (the message still goes, without the button).
  */
-export async function actionFor(type: { link?: string, variables: Record<string, VariableKind> }, wording: { body: string, action?: string }, locale: string, values: Record<string, string>): Promise<{ label: string, url: string } | null> {
+export async function actionFor(type: { link?: string, variables: Record<string, VariableKind> }, message: { body: string, action?: string, locale: string, values: Record<string, string>, origin?: string }): Promise<{ label: string, url: string } | null> {
+  const { locale, values } = message
   const path = linkPath(type.link, values)
-  if (!path || hasLink(wording.body, values, type.variables)) return null
+  if (!path || hasLink(message.body, values, type.variables)) return null
   try {
-    return { label: wording.action ?? DEFAULT_ACTION[locale] ?? DEFAULT_ACTION['en-GB']!, url: await siteUrl(path) }
+    return { label: message.action ?? DEFAULT_ACTION[locale] ?? DEFAULT_ACTION['en-GB']!, url: message.origin ? `${message.origin}${path}` : await siteUrl(path) }
   }
   catch (error) {
     if (isRefusal(error)) return null
@@ -57,11 +62,11 @@ async function senderByKey(key: string, domain: string) {
   return row ? { key, name: row.display_name, email: `${row.local_part}@${domain}`, replyTo: row.reply_to ?? undefined } : undefined
 }
 
-async function settle(id: string, change: { state: 'sent' | 'retrying' | 'failed' | 'skipped', reason?: string, providerRef?: string, error?: string, nextAttemptAt?: number }) {
+async function settle(id: string, change: { state: 'sent' | 'retrying' | 'failed' | 'skipped', reason?: string, providerRef?: string, error?: string, nextAttemptAt?: number, templateId?: string }) {
   const unit = createUnit()
   unit.add({
-    sql: 'UPDATE core_notification_deliveries SET state = ?, reason = coalesce(?, reason), provider_ref = coalesce(?, provider_ref), last_error = ?, next_attempt_at = ?, sent_at = CASE WHEN ? = \'sent\' THEN ? ELSE sent_at END WHERE id = ? AND state = \'sending\'',
-    params: [change.state, change.reason ?? null, change.providerRef ?? null, change.error ?? null, change.nextAttemptAt ?? null, change.state, nowMs(), id],
+    sql: 'UPDATE core_notification_deliveries SET state = ?, reason = coalesce(?, reason), provider_ref = coalesce(?, provider_ref), last_error = ?, next_attempt_at = ?, sent_at = CASE WHEN ? = \'sent\' THEN ? ELSE sent_at END, template_id = coalesce(?, template_id) WHERE id = ? AND state = \'sending\'',
+    params: [change.state, change.reason ?? null, change.providerRef ?? null, change.error ?? null, change.nextAttemptAt ?? null, change.state, nowMs(), change.templateId ?? null, id],
   })
   if (change.state !== 'retrying') {
     // The email is finished: its sealed variables go in the same unit (part 4, "A variable that
@@ -133,15 +138,22 @@ export async function sendDeliveries(deliveryIds: readonly string[], unit: UnitV
       continue
     }
     const { type } = found
-    const wording = type.wording[row.locale] ?? type.wording['en-GB']!
-    const values = { ...JSON.parse(row.payload!), ...opened }
-    const locale = type.wording[row.locale] ? row.locale : 'en-GB'
-    const action = await actionFor(type, wording, locale, values)
-    const message = render(wording, { values, kinds: type.variables, accent: brand.light.link, dark: brand.dark, lang: locale, theatre, footer, action })
-    const sender = (row.sender_key ? await senderByKey(row.sender_key, domain) : undefined) ?? await senderFor(type.topic ?? 'transactional', domain)
+    // A sealed value, such as a sign-in link, never shows in a practice outbox (O3).
+    const payload = { ...JSON.parse(row.payload!), ...(isPractice() ? Object.fromEntries(Object.keys(opened).map(k => [k, PRACTICE_SEALED])) : opened) }
     try {
+      // N1: a resolver's failure is a failed attempt like the mailer's, so it is retried.
+      const words = await wordsFor(type, found.module, { payload, accountId: row.account_id, locale: row.locale })
+      if (!words) {
+        await (await settle(row.id, { state: 'skipped', reason: 'erased' })).commit()
+        counts.skipped++
+        continue
+      }
+      const { wording, values, kinds, locale } = words
+      const action = await actionFor({ link: type.link, variables: kinds }, { ...wording, locale, values })
+      const message = render(wording, { values, kinds, accent: brand.light.link, dark: brand.dark, lang: locale, theatre, footer, action, preheader: words.preheader, images: words.images })
+      const sender = (row.sender_key ? await senderByKey(row.sender_key, domain) : undefined) ?? await senderFor(type.topic ?? 'transactional', domain)
       const result = await useMailer()({ from: { name: sender.name, email: sender.email }, to: address, replyTo: sender.replyTo, ...message, headers: { 'X-Entity-Ref-ID': row.id } })
-      await (await settle(row.id, { state: 'sent', providerRef: result.messageId })).commit()
+      await (await settle(row.id, { state: 'sent', providerRef: result.messageId, templateId: words.templateId })).commit()
       counts.sent++
     }
     catch (error) {

@@ -3,7 +3,7 @@
      the preview and keeps nothing (FB-205); on a form's own page `send` stores the answers, and
      the form only says it has been sent once that has worked (FB-302). -->
 <script setup lang="ts">
-import { evaluate, issuesOnPage, nextStep, otherKey, type Answers, type Context, type Definition, type Ending, type Entry, type Group, type Question, type Value } from '../../shared/engine'
+import { evaluate, issuesOnPage, nextStep, otherKey, respondentQuestion, type Answers, type Context, type Definition, type Ending, type Entry, type Group, type Question, type Respondent, type Value } from '../../shared/engine'
 
 const props = defineProps<{
   definition: Definition
@@ -81,6 +81,7 @@ const labelOf = (path: string): string => {
   for (const p of props.definition.pages) {
     for (const item of p.items) {
       if (item.id === path && item.kind === 'group') return item.label
+      if (item.id === path && item.kind === 'respondent') return asked(item).label
       const found = (item.kind === 'question' ? [item] : item.kind === 'row' || item.kind === 'group' ? item.items : []).find(q => q.id === id)
       if (found) return found.label
     }
@@ -108,6 +109,8 @@ const visible = (path: string) => evaluation.value.visible[path] !== false
 const { figure, figureName } = useFormsFigures()
 const calculated = computed(() => (props.definition.calculations ?? []).filter(c => c.page === pageId.value).map(c => ({ id: c.id, name: figureName(c), text: figure(c, evaluation.value.calculated[c.id]) })))
 const questionsOf = (item: Definition['pages'][number]['items'][number]): Question[] => item.kind === 'question' ? [item] : item.kind === 'row' ? item.items : []
+// The respondent item is answered as an email question, in the platform's words where the author left their own out.
+const asked = (item: Respondent): Question => respondentQuestion(item, { label: t('forms.screens.answer.email'), help: t('forms.screens.answer.email-help') })
 </script>
 
 <template>
@@ -218,6 +221,16 @@ const questionsOf = (item: Definition['pages'][number]['items'][number]): Questi
             />
           </template>
         </div>
+        <FormsFillQuestion
+          v-else-if="item.kind === 'respondent' && visible(item.id)"
+          :id="`answer-${item.id}`"
+          class="scroll-mt-4"
+          :question="asked(item)"
+          required
+          :issues="issues[item.id]"
+          :model-value="answers[item.id] as Value"
+          @update:model-value="set(item.id, $event)"
+        />
         <fieldset
           v-else-if="item.kind === 'group' && visible(item.id)"
           :id="`answer-${item.id}`"

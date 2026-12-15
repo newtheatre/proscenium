@@ -31,6 +31,7 @@ export default defineRoute({
     openIncidents: open ? open.n : null,
     can: {
       lead,
+      shadow: await allowed('front-of-house.shadow.confirm'),
       checklists: await allowed('front-of-house.checklist.complete'),
       report: await allowed('front-of-house.night-report.write') || await allowed('front-of-house.night-report.sign-off'),
       incident: (await can(actor, 'front-of-house.incident.report')).allowed,

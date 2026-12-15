@@ -75,6 +75,7 @@ export async function recomputeDays(): Promise<number> {
     for (const change of changes.slice(i, i + limit)) {
       unit.add({ sql: `UPDATE "${change.table.table}" SET "${change.table.day}" = ? WHERE "${change.table.key}" = ?`, params: [change.day, change.key] })
     }
+    unit.audit({ action: 'update', record: ['core.setting', 'core.locale.time-zone'], detail: { daysRecomputed: Math.min(limit, changes.length - i) } })
     await unit.commit()
   }
   return changes.length

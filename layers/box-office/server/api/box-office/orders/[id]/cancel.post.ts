@@ -18,6 +18,7 @@ export default defineRoute({
     note: z.string().trim().max(200).optional(), // not-policy: the column's own limit
     quiet: z.boolean().optional(),
     admitted: z.boolean().optional(),
+    expectedRefundMinor: z.number().int().min(0).optional(),
   }).strict(),
 }, async (_event, { input, record, actor, unit }) => {
   if (input.refund !== 'none') await requireAbility(actor, 'box-office.order.refund', ['box-office.order', record!.id!])

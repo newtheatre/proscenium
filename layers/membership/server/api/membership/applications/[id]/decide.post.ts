@@ -3,10 +3,12 @@
 // Declining is final; the person may apply again. Every decision is a verification row.
 // Passing an ID the list did not hold can add it to the list (addToList), as an entry staff added:
 // claimed by this membership, ending when it ends, and kept through file loads until a file holds it.
-// Staff may set the end date on passing (endsOn), such as when the union's membership ends.
+// Staff may set the end date on passing (endsOn), such as when the union's membership ends, or change
+// the length the applicant chose (lengthOptionId, D10) on a scheme with no fee to charge for it.
 import { getRouterParam } from 'h3'
 import { z } from 'zod'
 import { defineRoute, first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
+import { chooseLength } from '../../../../joining'
 import { activatePending } from '../../../../memberships'
 import { hashValue, schemeList } from '../../../../lists'
 import { requireScheme, type Scheme } from '../../../../schemes'
@@ -23,6 +25,8 @@ export default defineRoute({
     addToList: z.boolean().optional(),
     // When the membership ends, in place of the one its length or the list entry gives.
     endsOn: z.iso.date().optional(),
+    // D10: another of the scheme's lengths, in place of the one the applicant chose.
+    lengthOptionId: z.string().max(64).optional(), // not-policy: an id's bound
   }),
 }, async (_event, { input, actor, record, unit }) => {
   const row = await first<{ account_id: string, scheme_id: string, state: string, needs_approval: number, approved_at: number | null, needs_payment: number, paid_at: number | null, count: number | null, entry_ends: string | null, verifier: string | null, reason: string | null, reference: string | null, account_name: string | null }>(
@@ -47,6 +51,8 @@ export default defineRoute({
     return { state: 'declined' }
   }
   const scheme = await requireScheme(row!.scheme_id)
+  const length = input.lengthOptionId ? await changedLength(unit, scheme, record!.id, input) : null
+  const count = length?.count ?? row!.count ?? 1
   const startsOn = await today()
   if (input.endsOn && input.endsOn <= startsOn) refuse('membership.application.ends-before-start', 'The end date must be after today.', { status: 422, fields: { endsOn: 'membership.application.ends-before-start' } })
   // The ID the list did not hold, added for this membership; its check then names the new entry.
@@ -69,7 +75,7 @@ export default defineRoute({
     return { state: 'pending', waiting: unapproved ? 'approval' : 'payment' }
   }
   const dates = await activatePending(unit, {
-    id: record!.id, scheme, accountId: row!.account_id, count: row!.count ?? 1, startsOn,
+    id: record!.id, scheme, accountId: row!.account_id, count, startsOn,
     ...(input.endsOn ? { endsOn: input.endsOn } : row!.entry_ends ? { endsOn: row!.entry_ends } : {}),
   })
   // The entry added for it ends when the membership does.
@@ -77,6 +83,15 @@ export default defineRoute({
   unit.audit({ action: 'state', record: ['membership.membership', record!.id], detail: { to: 'active' } })
   return { state: 'active', ...dates }
 })
+
+/** D10: the length staff chose instead, written to the application. Not on a fee charged for the length chosen, nor with an end date. */
+async function changedLength(unit: UnitView, scheme: Scheme, membershipId: string, input: { lengthOptionId?: string, endsOn?: string }): Promise<{ count: number }> {
+  if (input.endsOn) refuse('membership.application.length-or-end', 'Choose a length or an end date, not both.', { status: 422, fields: { lengthOptionId: 'membership.application.length-or-end' } })
+  if (scheme.requiresPayment) refuse('membership.application.length-paid', 'The fee was charged for the length the applicant chose, so it cannot be changed here.', { status: 409, fields: { lengthOptionId: 'membership.application.length-paid' }, remedy: 'Decline the application and ask them to apply again for the other length.' })
+  const option = (await chooseLength(scheme, input.lengthOptionId))!
+  unit.add({ sql: 'UPDATE membership_memberships SET length_option_id = ? WHERE id = ? AND state = \'pending\'', params: [option.id, membershipId] }).expect(1)
+  return option
+}
 
 /**
  * Adds the reference to the scheme's list as an entry staff added, claimed by the membership. The

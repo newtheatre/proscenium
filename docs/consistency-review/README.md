@@ -36,3 +36,7 @@ The second-round specifications (front of house, spaces, bar, training, membersh
 ## How these findings were produced
 
 Reviewers read their own area in full and grepped or read the shared parts of the others. Each finding was meant to be checked twice against the files before being written. They are model-produced, so treat them as a prioritised worklist and verify before acting; spot checks of the abilities count, the members' area keys and the fresh-sign-in window all held up.
+
+## Later rounds
+
+The integration rulings on this worklist are in [integration-rulings.md](integration-rulings.md) (R-01 to R-27). The third round's, made on 23 and 24 November 2026 when fifteen more specifications were fitted together, are in [third-round-rulings.md](third-round-rulings.md) (R3-01 to R3-28).

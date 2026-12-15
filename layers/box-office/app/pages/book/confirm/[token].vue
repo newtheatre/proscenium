@@ -18,11 +18,22 @@ useSeoMeta({ title: () => t('box-office.confirm.title'), robots: 'noindex' })
 // What the link is about to reserve, asked for with the token in a header so it stays out of addresses.
 interface Waiting { show: string, startsAt: number, tickets: string, totalMinor: number, currency: string, email: string | null, expiresAt: number | null }
 const waiting = ref<Waiting | null>(null)
-onMounted(async () => {
-  waiting.value = await $api<Waiting>('/api/box-office/reservations/confirm', { headers: { 'x-confirm-token': String(route.params.token) } }).catch(() => null)
-})
 const result = ref<Result | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+// A spent or wrong link is said at once, with no button; any other failure leaves the button to try.
+const spent = ref(false)
+onMounted(async () => {
+  try {
+    waiting.value = await $api<Waiting>('/api/box-office/reservations/confirm', { headers: { 'x-confirm-token': String(route.params.token) } })
+  }
+  catch (e) {
+    const r = toRefusal(e)
+    if (r.status === 404) {
+      refusal.value = r
+      spent.value = true
+    }
+  }
+})
 
 async function go() {
   refusal.value = null
@@ -71,9 +82,12 @@ async function go() {
             {{ t('box-office.confirm.until', { until: time(waiting.expiresAt) }) }}
           </p>
         </PageSection>
-        <p>{{ t('box-office.confirm.body') }}</p>
+        <p v-if="!spent">
+          {{ t('box-office.confirm.body') }}
+        </p>
         <RefusalNotice :refusal="refusal" />
         <UButton
+          v-if="!spent"
           size="xl"
           class="justify-center max-sm:w-full"
           loading-auto
