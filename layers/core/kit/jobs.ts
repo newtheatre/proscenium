@@ -12,7 +12,7 @@ import { dispatch, setStoreJobRunner, type Lane } from './dispatch'
 import { log } from './log'
 import { isRefusal, Refusal } from './refusal'
 import type { TaskDecl, Weekday } from './manifest'
-import type { EventRow } from './handlers'
+import { loadHandler, type EventRow } from './handlers'
 import type { JobName, JobPayload } from './registry-types'
 import type { EnqueueOptions, UnitView } from './unit'
 
@@ -41,13 +41,13 @@ export async function enqueue<J extends JobName>(job: J, payload: JobPayload<J>,
   return id
 }
 
-function handlerFor(row: JobRow) {
+async function handlerFor(row: JobRow) {
   const registry = useRegistry()
   const module = row.module_id ? registry.modules.get(row.module_id) : undefined
   if (!module) return undefined
-  if (row.kind === 'listener') return module.handlers.listeners?.[short(row.name)]
-  if (row.kind === 'task') return module.handlers.tasks?.[row.name]
-  return module.handlers.jobs?.[row.name]
+  if (row.kind === 'listener') return loadHandler(module.handlers.listeners?.[short(row.name)])
+  if (row.kind === 'task') return loadHandler(module.handlers.tasks?.[row.name])
+  return loadHandler(module.handlers.jobs?.[row.name])
 }
 
 /** Runs one job by id, as a queue message asks. Safe to call any number of times. */
@@ -70,7 +70,7 @@ export async function runJob(jobId: string): Promise<JobOutcome> {
   let deferred: string | undefined
   let delay = 0
   try {
-    const handler = handlerFor(row) as any
+    const handler = await handlerFor(row) as any
     if (!handler) throw new Error(`No handler for ${row.kind} ${row.name}`)
     const source = { kind: row.kind, name: row.name }
     await runInContext({ env, actor: { kind: 'job' }, module: row.module_id ?? undefined, cache: {}, source, originUnitId: row.origin_unit_id ?? undefined }, async () => {
