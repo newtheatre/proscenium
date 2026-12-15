@@ -26,7 +26,7 @@ Rules:
 
 | Fact | On | Standing | Holds when |
 | --- | --- | --- | --- |
-| `front-of-house.on-shift` | `core.performance` | yes | The account has an assignment in state confirmed, release\_requested or checked\_in, on a published shift of that performance, and now is from `window_opens_at` to `window_closes_at` inclusive |
+| `front-of-house.on-shift` | `core.performance` | yes | The account has an assignment in state confirmed, release\_requested or checked\_in, on a published shift of that performance (or a venue shift overlapping it, below), and now is from `window_opens_at` to `window_closes_at` inclusive |
 | `front-of-house.leading-shift` | `core.performance` | no | As on-shift, and the shift's duty has `is_lead` |
 | `front-of-house.rostered` | the site | yes | The account has an assignment in state requested, confirmed, release\_requested or checked\_in on any shift whose window has not closed |
 
@@ -36,7 +36,8 @@ What follows from that:
 
 - **A requested assignment gives no authority.** Only a confirmed one does. Rostered holds from the request, so a new volunteer can reach the members' area to see what they asked for.
 - **Being on shift does not need check-in.** A steward who forgets to tap "I'm here" can still scan. Check-in is a record of attendance, not a key (question 6). Working the night records it for them (see "Arriving once" under the Tonight board).
-- **A shift not tied to a performance confers rostered only** (question 8). There is no performance for the other two facts to hold on.
+- **A venue shift reaches that venue's performances.** A shift not tied to a performance but tied to a venue (a door steward or venue manager for the evening) gives on-shift, and leading-shift for a lead duty, on each performance in that venue, and in its space if it names one, whose time overlaps the shift's window. So one absent show steward does not stop a door: anyone on the venue shift can scan and count. Matt's ruling of 14 December 2026, after the WSAF simulation (finding 16), replacing question 8's "rostered only" for venue shifts.
+- **A shift with no performance and no venue confers rostered only** (question 8). There is nothing for the other two facts to hold on.
 - **Loss takes effect on the next request.** Nothing is cached beyond the request. A page open on a phone keeps showing what it showed; its next write is refused with `front-of-house.shift-ended`, which the interface shows as stuck, never retried.
 - **Leading-shift grants privileged abilities only when the theatre confirms it**, as Foundations requires of any fact. The setup step for the module asks once.
 - **Removal or release ends the fact at once.** So does cancelling the shift.
