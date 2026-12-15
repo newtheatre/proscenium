@@ -198,12 +198,16 @@ export async function runScheduler(at = nowMs()): Promise<string[]> {
   const timeout = await useSetting('core.jobs.timeout') as number
   const on = await enabledModules()
   const queued: string[] = []
-  for (const [name, { module, decl }] of registry.tasks) {
-    if (!on.has(module)) continue
-    const dueAt = latestSlot(decl, at, timeZone)
-    // A run still going is not started again.
-    const running = await env.DB.prepare('SELECT due_at FROM core_task_runs WHERE task = ? AND finished_at IS NULL AND due_at < ? AND due_at > ? LIMIT 1').bind(name, dueAt, at - timeout * 1000).first() // not-policy: seconds to milliseconds
-    if (running) continue
+  const slots = [...registry.tasks].filter(([, { module }]) => on.has(module)).map(([name, { module, decl }]) => ({ name, module, dueAt: latestSlot(decl, at, timeZone) }))
+  if (!slots.length) return queued
+  // One read for every task, not two trips each (WSAF finding 17): a slot already queued, or an
+  // earlier run still going, is not started again.
+  const taken = await env.DB.prepare(`SELECT DISTINCT r.task FROM core_task_runs r JOIN json_each(?1) j ON r.task = json_extract(j.value, '$.t')
+      WHERE r.due_at = json_extract(j.value, '$.d') OR (r.finished_at IS NULL AND r.due_at < json_extract(j.value, '$.d') AND r.due_at > ?2)`)
+    .bind(JSON.stringify(slots.map(s => ({ t: s.name, d: s.dueAt }))), at - timeout * 1000).all<{ task: string }>() // not-policy: seconds to milliseconds
+  const skip = new Set(taken.results.map(r => r.task))
+  for (const { name, module, dueAt } of slots) {
+    if (skip.has(name)) continue
     const unit = createUnit()
     unit.add({ sql: 'INSERT OR IGNORE INTO core_task_runs (task, due_at) VALUES (?, ?)', params: [name, dueAt] })
       .expect(1, { code: 'core.task.already-queued', reason: 'This slot is already queued.' })
