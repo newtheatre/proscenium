@@ -51,10 +51,20 @@ export const defineFact = (fn: FactResolver, options: Pick<FactResolver, 'holder
   Object.assign(fn, options)
 export const defineCall = (handler: CallHandler): CallHandler => handler
 
+/** A handler file loaded when it first runs, not at Worker start (the generated registry's listeners, jobs and tasks). */
+export interface LazyHandler { load: () => Promise<{ default: unknown }> }
+type Deferred<T> = T | LazyHandler
+
+/** The handler itself, loading its file first if the registry holds it lazily. */
+export async function loadHandler<T>(handler: Deferred<T> | undefined): Promise<T | undefined> {
+  if (handler && typeof handler === 'object' && 'load' in handler && typeof handler.load === 'function') return (await handler.load()).default as T
+  return handler as T | undefined
+}
+
 export interface ModuleHandlers {
-  listeners?: Record<string, Listener>
-  jobs?: Record<string, JobHandler>
-  tasks?: Record<string, TaskHandler>
+  listeners?: Record<string, Deferred<Listener>>
+  jobs?: Record<string, Deferred<JobHandler>>
+  tasks?: Record<string, Deferred<TaskHandler>>
   facts?: Record<string, FactResolver>
   calls?: Record<string, CallHandler>
   /** List sources (server/lists/<name>.ts), keyed <module>.<file>. */

@@ -83,8 +83,13 @@ const OWN_PAGE = 'admin'
 const RESERVED_PAGES = [OWN_PAGE, 'settings', 'about']
 const SETTINGS_ICON = 'i-lucide-settings-2'
 
+function schemaProblem(schema: { safeParse: (value: unknown) => { success: boolean, error?: { issues: { path: PropertyKey[], message: string }[] } } }, value: unknown): string | null {
+  const parsed = schema.safeParse(value)
+  return parsed.success ? null : parsed.error!.issues.map(i => `${i.path.join('.') || '(entry)'}: ${i.message}`).join('; ')
+}
+
 /** The events, jobs and tasks of the core itself are always present, so other modules may name them. */
-export function buildRegistry(entries: ModuleEntry[]): Registry {
+export function buildRegistry(entries: ModuleEntry[], options: { checked?: boolean } = {}): Registry {
   const r: Registry = {
     modules: new Map(), settings: new Map(), settingRules: new Map(), settingPages: new Map(), settingHomes: new Map(), settingAliases: new Map(), abilities: new Map(), records: new Map(), facts: new Map(),
     tables: new Map(), prefixes: new Map(PRACTICE_PREFIXES), events: new Map(), listeners: new Map(), jobs: new Map(), tasks: new Map(), calls: new Map(), points: new Map(), signing: new Map(), lists: new Map(),
@@ -191,8 +196,8 @@ export function buildRegistry(entries: ModuleEntry[]): Registry {
       if (!linked.has(declared!.module)) fail(entry, `contributes.${name}`, `${declared!.module} owns this point, so list it in requires or uses`)
       for (const c of list) {
         if (declared!.decl.kind === 'data') {
-          const parsed = declared!.decl.schema.safeParse(c)
-          if (!parsed.success) fail(entry, `contributes.${name}.${c.id}`, parsed.error.issues.map(i => `${i.path.join('.') || '(entry)'}: ${i.message}`).join('; '))
+          const problem = options.checked ? null : schemaProblem(declared!.decl.schema, c)
+          if (problem) fail(entry, `contributes.${name}.${c.id}`, problem)
         }
         else if (!entry.handlers.contributions?.[name]?.[c.file ?? c.id]) {
           fail(entry, `contributes.${name}.${c.id}`, `the file ${entry.root}/server/contributions/${name}/${c.file ?? c.id}.ts does not exist`)

@@ -23,8 +23,8 @@ function catalogueFiles(root: string): string[] {
   return [...(existsSync(join(ROOT, main)) ? [main] : []), ...parts]
 }
 
-/** The registry module: static imports of every manifest and handler, so the bundler sees them. */
-export function registrySource(modules: Loaded[], from: string): string {
+/** The registry module: manifests and handlers, so the bundler sees them; background handlers load on first run. `checked`: generate has already parsed every data contribution, so the Worker skips it at start. */
+export function registrySource(modules: Loaded[], from: string, checked = false): string {
   const imports: string[] = []
   const entries: string[] = []
   const path = (file: string) => {
@@ -39,6 +39,11 @@ export function registrySource(modules: Loaded[], from: string): string {
     const groups: Record<string, string[]> = { listeners: [], jobs: [], tasks: [], facts: [], calls: [], lists: [] }
     const contributions: Record<string, string[]> = {}
     for (const h of m.found.handlerFiles) {
+      // Listeners, jobs and tasks run only in the background, so their files load when first run.
+      if (h.kind === 'listeners' || h.kind === 'jobs' || h.kind === 'tasks') {
+        groups[h.kind]!.push(`${JSON.stringify(handlerKey(m.manifest.id, h))}: { load: () => import('${path(h.file)}') }`)
+        continue
+      }
       const local = `${name}_${h.kind}_${ident(h.point ?? '')}_${ident(h.name)}`
       imports.push(`import ${local} from '${path(h.file)}'`)
       if (h.kind === 'contributions') (contributions[h.point!] ??= []).push(`${JSON.stringify(h.name)}: ${local}`)
@@ -62,7 +67,7 @@ export const entries: ModuleEntry[] = [
 ${entries.join('\n')}
 ]
 
-export const registry = buildRegistry(entries)
+export const registry = buildRegistry(entries${checked ? ', { checked: true }' : ''})
 `
 }
 
@@ -134,7 +139,7 @@ export function schemaSource(modules: Loaded[], owner: Owner): string {
 
 export function writeGenerated(modules: Loaded[], options: { version: string, registryFile?: string, migrationOwners?: Owner[] } = { version: '0.0.0' }) {
   const registryFile = options.registryFile ?? join(GENERATED, 'registry.ts')
-  write(registryFile, `${registrySource(modules, join(registryFile, '..'))}export { migrations, release } from './${registryFile.endsWith('test-registry.ts') ? 'test-migrations' : 'migrations'}'\n`)
+  write(registryFile, `${registrySource(modules, join(registryFile, '..'), !registryFile.endsWith('test-registry.ts'))}export { migrations, release } from './${registryFile.endsWith('test-registry.ts') ? 'test-migrations' : 'migrations'}'\n`)
   const owners = options.migrationOwners ?? ['upstream', 'site']
   write(join(registryFile, '..', registryFile.endsWith('test-registry.ts') ? 'test-migrations.ts' : 'migrations.ts'), migrationsSource(readMigrations(owners), options.version))
   if (!registryFile.endsWith('test-registry.ts')) {

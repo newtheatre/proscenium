@@ -4,7 +4,7 @@
 import { dayInLanguage, first, moneyInWords, nowMs, useSetting, wordsFrom, type UnitView } from '#kit'
 import { storeFile } from '#modules/core'
 import { linesOf, requireInvoice, type Invoice, type Line } from './invoices'
-import { renderInvoicePdf, type PdfInvoice } from './pdf'
+import type { PdfInvoice } from './pdf'
 import catalogue from '../i18n/en-GB/documents.json'
 
 const say = wordsFrom(catalogue)
@@ -76,6 +76,8 @@ export async function makePdf(unit: UnitView, invoiceId: string): Promise<string
   if (invoice.state === 'draft' || invoice.state === 'submitted') return null
   const kept = await first<{ pdfFileId: string | null }>('SELECT pdf_file_id AS pdfFileId FROM invoicing_invoices WHERE id = ?', invoice.id)
   if (kept?.pdfFileId) return kept.pdfFileId
+  // pdf-lib is loaded when a PDF is drawn, not at Worker start (its setup costs startup CPU).
+  const { renderInvoicePdf } = await import('./pdf')
   const bytes = await renderInvoicePdf(await documentOf(invoice, await linesOf(invoice.id)))
   const fileId = await storeFile(unit, { slot: 'invoicing.invoice-pdf', ownerType: 'invoicing.invoice', ownerId: invoice.id, bytes, mediaType: 'application/pdf', title: invoice.number! })
   unit.add({ sql: 'UPDATE invoicing_invoices SET pdf_file_id = ?, updated_at = ? WHERE id = ? AND pdf_file_id IS NULL', params: [fileId, nowMs(), invoice.id] }).expect(1, { code: 'invoicing.pdf.made', reason: 'This invoice\'s PDF was made a moment ago.' })

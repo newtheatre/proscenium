@@ -399,6 +399,8 @@ a module that is switched on. Payloads hold ids, numbers, enums and `code()` val
 person's words. Jobs run from two queues (`prompt` and `bulk`); the job row is the truth, so a
 duplicate message runs once and a lost one is sent again by the sweep. A failed job is retried
 with back-off (`core.jobs.backoff`) and is dead after its attempts, announcing `core.job.died`.
+The generated registry loads a listener's, job's or task's file when it first runs, not when the
+Worker starts, so background code adds nothing to the Worker's startup time.
 A job that cannot go on yet calls `job.defer(code)`: what it did commits, the attempt is given
 back, and it runs again after a pause that doubles with each deferral (`job.deferrals`); a
 deferral never makes a job dead.
