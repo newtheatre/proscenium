@@ -12,6 +12,12 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ items: FestivalListItem[] }>('/api/festival/festivals', { key: 'festival:festivals' })
 const TONES = { draft: 'neutral', announced: 'success', archived: 'neutral' } as const
+// The same words as the festival's own page: an announced festival reads Running on its days and Over after.
+function badge(f: NonNullable<FestivalListItem['festival']>) {
+  if (f.state === 'announced' && f.running) return { tone: 'success' as const, label: t('festival.state.running') }
+  if (f.state === 'announced' && f.over) return { tone: 'neutral' as const, label: t('festival.state.over') }
+  return { tone: TONES[f.state], label: t(`festival.state.${f.state}`) }
+}
 const making = ref<string | null>(null)
 
 function describe(item: FestivalListItem): string {
@@ -66,8 +72,7 @@ useSeoMeta({ title: () => t('festival.navigation.festivals.label') })
           <template #trailing>
             <StatusBadge
               v-if="item.festival"
-              :tone="TONES[item.festival.state]"
-              :label="t(`festival.state.${item.festival.state}`)"
+              v-bind="badge(item.festival)"
             />
             <UButton
               v-else-if="item.mayCreate"

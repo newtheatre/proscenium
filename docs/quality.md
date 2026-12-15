@@ -23,6 +23,7 @@ before 24 November 2026; it stops new code adding to it.
 | `@ts-ignore` and `eslint-disable` comments | No more than `metrics.json` | `bun run metrics` |
 | Test coverage (unit and integration) | No less than the thresholds in `vitest.config.ts` | `bun run test:coverage` |
 | Worker and browser bundles, gzipped | At most 5% above `metrics.json` in one change | `bun run metrics worker` after a build |
+| The browser's first load: the entry and its static imports, and the most one page adds to them, gzipped | At most 5% above `metrics.json` in one change | `bun run metrics worker` after a build |
 
 The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
 
@@ -40,7 +41,9 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   `extra: t => [...]`, counted as untyped.
 - **Coverage.** When coverage rises, raise the thresholds in `vitest.config.ts`. They never go down.
 - **Bundles.** A feature may grow the Worker. If it grows more than 5%, run `bun run build`, then
-  `bun run metrics worker --update`, and say in the PR why it grew.
+  `bun run metrics worker --update`, and say in the PR why it grew. The entry is what every visitor
+  downloads before any page runs; a barrel import that brings a catalogue or every language back into
+  it fails here. The figures come from CI's Build job (the gallery build), shown in its summary.
 - **Build memory.** Workers Builds gives the build 8 GB. `bun run build` sets Node's heap to 5 GB
   (in `package.json`), because Node's default on an 8 GB machine is too small for this build and,
   unbounded, the build passes 8 GB. The Worker is minified by esbuild, chunk by chunk, rather than
@@ -49,6 +52,12 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   and peaked at 6.9 GB in all under an 8 GB cap, down from 7.7 GB with Terser. If a change makes
   the build run out of heap, make the bundle smaller rather than raising the limit: there is little
   room left above it.
+  The Vue plugin keeps every component it compiled (its templates' syntax trees) until the process
+  ends, which by 6 December held 1.5 GB through Nitro's bundle and took the build past 5 GB. A
+  patch (`patches/`, applied by `bun install`) makes it forget them when each Vite bundle ends; with
+  it the live heap peaked at 3.6 GB. `tests/unit/build-memory.test.ts` fails if an upgrade leaves the
+  patch behind: carry it to the new version, or drop it if the plugin now does the same. CI's Build
+  job uses the same 5 GB heap, so a build that will not deploy fails on its pull request.
 
 ## Splitting code that breaks a limit
 

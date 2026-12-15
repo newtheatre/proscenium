@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { ROOT, rel } from '../lib/paths.ts'
 import type { Loaded } from '../lib/load.ts'
 import { allRoutes } from './routes.ts'
-import { abilityList, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
+import { abilityList, areaLabelKey, entryLabelKey, groupLabelKey, resolveEntry, SHELL_PREFIXES, shellOf } from '../../layers/core/shared/navigation.ts'
 import { impliedAbility } from '../../layers/core/kit/abilities.ts'
 
 export function walk(dir: string, extensions = ['.ts', '.vue']): string[] {
@@ -149,6 +149,7 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     const contributed = (point: string) => ((m.manifest.contributes ?? {}) as Record<string, any[]>)[point] ?? []
     for (const entry of contributed('core.navigation')) if (!entry.label) need(entryLabelKey(entry.id), 'the navigation entry\'s label')
     for (const group of contributed('core.navigation-group')) need(groupLabelKey(id, group.id), 'the navigation group\'s label')
+    for (const area of contributed('core.navigation-area')) need(areaLabelKey(area.id), 'the navigation area\'s label')
     // A module with settings and no group of its own gets one named for it, which needs a label.
     for (const action of contributed('core.quick-action')) {
       const name = String(action.id).slice(id.length + 1)
@@ -157,6 +158,8 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     }
     for (const tab of contributed('core.record-tab')) need(`${id}.record-tabs.${String(tab.id).slice(id.length + 1)}.label`, 'the record tab\'s label')
     for (const source of contributed('core.search-source')) need(`${id}.records.${String(source.record).slice(id.length + 1)}`, 'the name of the kind of record the search finds')
+    // A module may name any kind of record it declares: the audit log says it rather than the code.
+    for (const [type, { module }] of (registry.records ?? new Map()) as Map<string, { module: string }>) if (module === id) keys.delete(`${id}.records.${type.slice(id.length + 1)}`)
     // The Figures catalogue explains every figure to a new reader, so none may go without (REP-17).
     for (const point of ['core.measure', 'core.person-measure']) {
       for (const figure of Object.values<{ label: string }>(m.handlers?.contributions?.[point] ?? {})) {
@@ -235,11 +238,11 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
-  // Overriding an ability's freshness is for the kit's own settings saves alone (Foundations, 17 November).
+  // Overriding an ability's freshness is the kit's alone: settings saves (17 November) and `fresh: true` routes (10 December).
   for (const m of modules) {
     for (const file of moduleFiles(m)) {
       if (FRESH_OVERRIDE_HOMES.some(home => rel(file).startsWith(home))) continue
-      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit's settings saves may do`)
+      for (const line of freshOverrides(readFileSync(file, 'utf8'))) problems.push(`${rel(file)}:${line}: overrides an ability's freshness, which only the kit may do (settings saves, and routes declared fresh: true)`)
     }
   }
   for (const route of allRoutes(modules)) {

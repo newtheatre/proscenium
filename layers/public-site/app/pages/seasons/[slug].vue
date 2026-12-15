@@ -40,12 +40,16 @@ if (!data.value) throw createError({ statusCode: 404, statusMessage: t('public-s
 const season = computed(() => data.value!)
 const { Word } = usePublicWords(() => season.value.wording)
 
+// The origin is read here, during setup: inside the head callback the request is no longer to hand.
+const origin = useRequestURL().origin
 useSeoMeta({
   title: () => season.value.name,
   description: () => markdownText(season.value.summary) || undefined,
+  ogTitle: () => season.value.name,
+  ogDescription: () => markdownText(season.value.summary) || undefined,
+  ogType: 'website',
+  ogUrl: () => new URL(`/seasons/${season.value.slug}`, origin).toString(),
 })
-// The origin is read here, during setup: inside the head callback the request is no longer to hand.
-const origin = useRequestURL().origin
 useHead(() => ({
   link: [{ key: 'canonical', rel: 'canonical', href: new URL(`/seasons/${season.value.slug}`, origin).toString() }],
 }))

@@ -47,10 +47,7 @@ const openings = computed(() => closerOnly.value ? alone.value?.openings ?? [] :
 const trading = computed(() => openings.value.filter(o => o.state === 'open'))
 const chosen = computed(() => openings.value.find(o => o.id === opening.value))
 const openingName = (o: Opening) => t('bar.screens.openings.name', { outlet: o.outlet, day: day(o.operatingDay) })
-const describe = (o: Opening) => [
-  t('bar.screens.openings.takings', { amount: money(o.paidMinor), count: o.sales }),
-  o.state === 'open' ? t('bar.screens.openings.since', { time: time(o.openedAt) }) : t('bar.screens.openings.closed-at', { time: time(o.closedAt!) }),
-].join(' · ')
+const describe = (o: Opening) => barOpeningLine(o, { t, money, time })
 async function close(o: Opening) {
   const ok = await confirm({
     verb: t('bar.screens.openings.close'),

@@ -22,12 +22,13 @@ export const activityList = defineList('audit.activity', {
     when: { label: 'When', sort: 'when', card: true },
     allowed: { label: 'Allowed by' },
   },
+  // People's own changes first: background work echoes each one several times and would bury it.
   views: {
-    all: { label: 'Everything', open: true },
     people: { label: 'By people', filters: { source: 'route' }, open: true },
+    all: { label: 'Everything', open: true },
     background: { label: 'In the background', filters: { source: 'job,listener,task' }, open: true },
     refused: { label: 'Refused', filters: { allowed: 'refused' }, open: true },
   },
-  defaultView: 'all',
+  defaultView: 'people',
   defaultSort: { key: 'when', order: 'desc' },
 })

@@ -6,7 +6,7 @@ import { watchDebounced } from '@vueuse/core'
 
 type State = 'open' | 'settling' | 'settled' | 'written_off' | 'joined'
 type Kind = 'staff' | 'floating'
-interface Row { id: string, name: string | null, kind: Kind, outlet: string | null, openedAt: number, sales: number, totalMinor: number, limitMinor: number | null, state: State }
+interface Row { id: string, name: string | null, kind: Kind, outlet: string | null, openedAt: number, sales: number, totalMinor: number, limitMinor: number | null, state: State, closedEmpty: boolean }
 
 const { t } = useT()
 const route = useRoute()
@@ -44,6 +44,8 @@ const { data, status, error, refresh } = await useAPI<{ rows: Row[], outlets: { 
 
 const states: State[] = ['open', 'settling', 'settled', 'written_off', 'joined']
 const stateLabel = (s: State) => t(`bar.screens.tabs.states.${s}`)
+// A tab closed owing nothing is stored as paid until the bar has a closed state of its own (week review ruling 4).
+const rowState = (r: Row) => r.closedEmpty ? { label: t('bar.screens.tabs.closed-empty'), tone: 'neutral' as const } : { label: stateLabel(r.state), tone: tone(r.state) }
 const tone = (s: State) => s === 'settled' ? 'success' as const : s === 'open' || s === 'settling' ? 'warning' as const : 'neutral' as const
 const nameOf = (r: Row) => r.name ?? t('bar.screens.tabs.no-name')
 const views = computed(() => [{ value: 'all', label: t('bar.screens.tabs.everything') }, { value: 'owed', label: t('bar.screens.tabs.owed') }])
@@ -136,7 +138,7 @@ const link = (r: Row) => `/console/bar/tabs/${r.id}`
             <RecordListItem
               :to="link(r)"
               :name="nameOf(r)"
-              :description="[t(`bar.screens.tabs.kinds.${r.kind}`), r.outlet, dateTime(r.openedAt), r.state === 'open' ? null : stateLabel(r.state)].filter(Boolean).join(' · ')"
+              :description="[t(`bar.screens.tabs.kinds.${r.kind}`), r.outlet, dateTime(r.openedAt), r.state === 'open' ? null : rowState(r).label].filter(Boolean).join(' · ')"
             >
               <span class="text-sm font-medium tabular-nums">{{ money(r.totalMinor) }}</span>
             </RecordListItem>
@@ -163,8 +165,8 @@ const link = (r: Row) => `/console/bar/tabs/${r.id}`
           </template>
           <template #state-cell="{ row }">
             <StatusBadge
-              :tone="tone(row.original.state)"
-              :label="stateLabel(row.original.state)"
+              :tone="rowState(row.original).tone"
+              :label="rowState(row.original).label"
             />
           </template>
         </TableOrList>

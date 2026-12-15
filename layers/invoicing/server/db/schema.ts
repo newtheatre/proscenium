@@ -269,7 +269,7 @@ export const invoices = defineTable('invoicing_invoices', {
     check('invoicing_invoices_reference', sql`length(${t.reference}) <= 60`),
     check('invoicing_invoices_notes', sql`length(${t.notes}) <= 1000 AND length(${t.internalNote}) <= 1000`),
     check('invoicing_invoices_returned', sql`length(${t.returnedNote}) <= 500`),
-    check('invoicing_invoices_amounts', sql`${t.netMinor} >= 0 AND ${t.taxMinor} >= 0 AND ${t.totalMinor} = ${t.netMinor} + ${t.taxMinor}`),
+    check('invoicing_invoices_amounts', sql`${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.netMinor} + ${t.taxMinor}`),
     check('invoicing_invoices_allocated', sql`${t.allocatedMinor} BETWEEN 0 AND ${t.totalMinor}`),
     check('invoicing_invoices_source_set', sql`(${t.sourceModule} IS NULL) = (${t.sourceId} IS NULL) AND (${t.sourceType} IS NULL) = (${t.sourceId} IS NULL)`),
   ],
@@ -302,7 +302,8 @@ export const lines = defineTable('invoicing_lines', {
     uniqueIndex('invoicing_lines_position').on(t.invoiceId, t.position),
     check('invoicing_lines_description', sql`length(${t.description}) BETWEEN 1 AND 300`),
     check('invoicing_lines_quantity', sql`${t.quantityMilli} BETWEEN 1 AND 1000000000`),
-    check('invoicing_lines_amounts', sql`${t.unitMinor} >= 0 AND ${t.netMinor} >= 0 AND ${t.taxMinor} >= 0`),
+    // Only an owner's line may run against the total, shown as a deduction (ruling R6); its VAT signs like its net.
+    check('invoicing_lines_amounts', sql`(${t.unitMinor} >= 0 AND ${t.netMinor} >= 0 AND ${t.taxMinor} >= 0) OR (${t.ownerKey} IS NOT NULL AND ${t.netMinor} * ${t.taxMinor} >= 0)`),
     check('invoicing_lines_none', sql`${t.taxCode} <> 'none' OR ${t.taxMinor} = 0`),
     check('invoicing_lines_rate', sql`${t.taxRateBp} BETWEEN 0 AND 10000`),
     check('invoicing_lines_account', sql`${t.ownerKey} IS NOT NULL OR ${t.accountId} IS NOT NULL`),

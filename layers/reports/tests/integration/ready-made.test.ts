@@ -71,6 +71,12 @@ describe('a report\'s question', () => {
     expect((await get(`/api/reports/definitions/${SALES}?period=last-committee-year`)).body.period).toEqual({ rule: 'last-committee-year', from: '2025-08-01', to: '2026-07-31' })
     expect((await get(`/api/reports/definitions/${SALES}?period=chosen&from=2026-11-30&to=2026-11-01`)).body).toMatchObject({ code: 'reports.period.chosen' })
   })
+  it('opens on the production playing now when the address names none (K5)', async () => {
+    const seen = await get(`/api/reports/definitions/${SALES}`)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.scope).toMatchObject({ kind: 'production', id: h.productionId, title: expect.any(String), current: true })
+    expect(seen.body.period).toEqual({ rule: 'scope', from: day, to: day })
+  })
   it('refuses a report the reader cannot open', async () => {
     expect((await get(`/api/reports/definitions/${SALES}`, person(['reports.report.view']))).status).toBe(404)
   })
@@ -81,7 +87,13 @@ describe('reading a figure', () => {
     const seen = await get(`/api/reports/figures?id=box-office.capacity&from=${day}&to=${day}&scope=production:${h.productionId}&by=performance`)
     expect(seen.status, JSON.stringify(seen.body)).toBe(200)
     expect(seen.body).toMatchObject({ state: 'ok', rows: [{ keys: { performance: h.performanceId }, value: 40 }] })
-    expect(seen.body.labels[h.performanceId]).toEqual(expect.any(String))
+    expect(seen.body.starts[h.performanceId]).toBe(Date.UTC(2026, 10, 20, 19, 30))
+    const across = await get(`/api/reports/figures?id=box-office.capacity&from=${day}&to=${day}&by=performance`)
+    expect(across.body.labels[h.performanceId]).toEqual(expect.any(String))
+  })
+  it('names a performance by its start alone on a report about its production (K6)', async () => {
+    const seen = await get(`/api/reports/figures?id=box-office.capacity&from=${day}&to=${day}&scope=production:${h.productionId}&by=performance`)
+    expect(seen.body.labels[h.performanceId]).toBeUndefined()
     expect(seen.body.starts[h.performanceId]).toBe(Date.UTC(2026, 10, 20, 19, 30))
   })
   it('leaves out a figure the reader may not see, rather than showing nought (M3)', async () => {

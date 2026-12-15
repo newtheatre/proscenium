@@ -9,7 +9,7 @@ import { redeemSale, type DeskContext, type PricedSale, type PricingItem } from 
 import { ageCheckSettings, recordSaleCheck } from './age-checks'
 import { priceLists, pricesFor } from './catalogue'
 import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, type Picked } from './choices'
-import { ensureOpening } from './openings'
+import { ensureOpening, refuseLastNight } from './openings'
 import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
 import { requireSeller } from './sell-requirement'
@@ -209,12 +209,14 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
     refuse('bar.age-check.refused-basket', `${restricted.label} cannot be sold: this customer was refused.`, { status: 409, remedy: 'Take the age-restricted drinks off, or start a new customer.' })
 
   const at = nowMs()
-  const existing = await first<{ id: string, state: string, opening_id: string, parked: number }>('SELECT id, state, opening_id, parked_at IS NOT NULL AS parked FROM bar_sales WHERE client_key = ?', input.clientKey)
+  const existing = await first<{ id: string, state: string, opening_id: string, parked: number, operating_day: string }>(
+    'SELECT s.id, s.state, s.opening_id, s.parked_at IS NOT NULL AS parked, o.operating_day FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id WHERE s.client_key = ?', input.clientKey)
   let saleId: string
   let openingId: string
   if (existing) {
     if (existing.state !== 'open') refuse(SALE_GONE.code, SALE_GONE.reason, { status: 409, remedy: SALE_GONE.remedy })
     if (existing.parked) refuse('bar.sale.parked', 'This bar sale is parked.', { status: 409, remedy: 'Recall it from the parked sales first.' })
+    await refuseLastNight(existing.operating_day, at)
     saleId = existing.id
     openingId = existing.opening_id
     unit.add({ sql: 'DELETE FROM bar_sale_line_choices WHERE sale_line_id IN (SELECT id FROM bar_sale_lines WHERE sale_id = ?)', params: [saleId] })
@@ -223,7 +225,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   else {
     saleId = newId('bsal')
     // The outlet starts trading with its first sale (tab 3, "An opening": at the desk, and here at any outlet).
-    openingId = await ensureOpening(unit, outlet.id, actor.accountId ?? null, at)
+    openingId = await ensureOpening(unit, outlet.id, { by: actor.accountId ?? null, at, whenHeld: self ? 'self' : 'refuse' })
     unit.add({
       sql: `INSERT INTO bar_sales (id, reference, opening_id, price_list_id, state, total_minor, currency, channel, sold_by, client_key, created_at, updated_at)
             SELECT ?, ?, o.id, ?, 'open', 0, ?, ?, ?, ?, ?, ? FROM bar_openings o WHERE o.outlet_id = ? AND o.state = 'open'`,

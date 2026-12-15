@@ -135,7 +135,7 @@ describe('giving online', () => {
     expect(await rows("SELECT count(*) AS n FROM core_events WHERE name = 'fundraising.donation.received'")).toEqual([{ n: 1 }])
 
     const thanks = await req('GET', `/api/fundraising/give/${token}`, undefined, anonymous)
-    expect(thanks.body).toEqual({ state: 'received', reference: expect.stringMatching(/^G-/), amountMinor: 2500, currency: 'GBP', fund: 'General fund', receivedOn: '2026-11-24', giftAid: 'none', addGiftAid: null })
+    expect(thanks.body).toEqual({ state: 'received', reference: expect.stringMatching(/^G-/), amountMinor: 2500, currency: 'GBP', fund: 'General fund', fundId: expect.any(String), campaignSlug: null, receivedOn: '2026-11-24', giftAid: 'none', addGiftAid: null })
     expect((await req('GET', '/api/fundraising/give/not-a-real-token', undefined, anonymous)).status).toBe(404)
     expect((await req('POST', `/api/fundraising/give/${token}/pay`, {}, anonymous)).body.code).toBe('fundraising.give.not-waiting')
     expect((await req('POST', `/api/fundraising/give/${token}/check`, {}, anonymous)).status).toBe(200)

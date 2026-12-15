@@ -5,6 +5,7 @@ import { all, first, newId, nowMs, refuse, today, useSetting, type UnitView } fr
 import { COVERS, type SPONSORSHIP_STATES } from './db/schema'
 import { nextTerm } from './sponsorship-dates'
 import { companyOf } from './sponsors'
+import type { SponsorshipStep } from './sponsorship-step'
 
 export const SPONSOR_LEVELS = 'fundraising.sponsor-level'
 
@@ -53,6 +54,7 @@ export interface Sponsorship extends SponsorshipLine, Omit<SponsorshipFields, 's
   invoiceId: string | null
   receivedMinor: number
   lookedAfterName: string | null
+  withdrawReason: string | null
 }
 
 // S1: a benefit is overdue once its day has passed undelivered, while the sponsorship stands.
@@ -65,7 +67,7 @@ const LINE = `s.id, s.sponsor_name AS sponsorName, lv.label AS level, s.covers,
   (SELECT count(*) FROM fundraising_sponsorship_benefits b WHERE b.sponsorship_id = s.id AND ${OVERDUE}) AS overdue`
 const FULL = `${LINE}, s.contact_name AS contactName, s.contact_email AS contactEmail, s.level_term_id AS levelTermId,
   s.season_id AS seasonId, s.production_id AS productionId, s.acknowledge, s.link, s.looked_after_by AS lookedAfterBy, s.note,
-  s.renewal_of_id AS renewalOfId, s.company_id AS companyId, s.logo_file_id AS logoFileId, s.invoice_id AS invoiceId, s.received_minor AS receivedMinor, coalesce(a.preferred_name, a.name) AS lookedAfterName,
+  s.renewal_of_id AS renewalOfId, s.company_id AS companyId, s.logo_file_id AS logoFileId, s.invoice_id AS invoiceId, s.received_minor AS receivedMinor, coalesce(a.preferred_name, a.name) AS lookedAfterName, s.withdraw_reason AS withdrawReason,
   (SELECT r.id FROM fundraising_sponsorships r WHERE r.renewal_of_id = s.id AND r.state <> 'withdrawn') AS renewedById`
 const FROM = `FROM fundraising_sponsorships s LEFT JOIN core_terms lv ON lv.id = s.level_term_id
   LEFT JOIN core_seasons se ON se.id = s.season_id LEFT JOIN core_productions p ON p.id = s.production_id`
@@ -139,16 +141,16 @@ export async function updateSponsorship(unit: UnitView, s: Sponsorship, input: S
   unit.audit({ action: 'update', record: ['fundraising.sponsorship', s.id] })
 }
 
-export type SponsorshipStep = 'agree' | 'withdraw'
-
 /** Part 3 by hand: agreeing needs money or support in kind; one with an invoice is credited first. */
-export function moveSponsorship(unit: UnitView, s: Sponsorship, step: SponsorshipStep): void {
+export function moveSponsorship(unit: UnitView, s: Sponsorship, input: SponsorshipStep): void {
+  const { step } = input
   const from: State[] = step === 'agree' ? ['proposed'] : ['proposed', 'agreed']
   if (!from.includes(s.state)) refuse('fundraising.sponsorship.wrong-state', 'This sponsorship cannot do that now.', { status: 409 })
   if (step === 'agree' && !s.amountMinor && !s.inKind) refuse('fundraising.sponsorship.nothing-agreed', 'Set an amount or what is given in kind before agreeing.', { status: 422 })
   if (step === 'withdraw' && s.invoiceId) refuse('fundraising.sponsorship.invoiced', 'Credit its invoice before withdrawing it.', { status: 409 })
   const to = step === 'agree' ? 'agreed' : 'withdrawn'
-  unit.add({ sql: 'UPDATE fundraising_sponsorships SET state = ?, updated_at = ? WHERE id = ? AND state = ?', params: [to, nowMs(), s.id, s.state] }).expect(1, CHANGED)
+  const reason = input.step === 'withdraw' ? input.reason : null
+  unit.add({ sql: 'UPDATE fundraising_sponsorships SET state = ?, withdraw_reason = ?, updated_at = ? WHERE id = ? AND state = ?', params: [to, reason, nowMs(), s.id, s.state] }).expect(1, CHANGED)
   unit.audit({ action: 'state', record: ['fundraising.sponsorship', s.id], detail: { from: s.state, to } })
   if (step === 'agree') unit.announce('fundraising.sponsorship.agreed', { sponsorshipId: s.id, companyId: s.companyId ?? null }, { record: ['fundraising.sponsorship', s.id] })
 }

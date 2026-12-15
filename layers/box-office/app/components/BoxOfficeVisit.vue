@@ -1,7 +1,7 @@
 <!-- One night on My tickets: the show, when and where, said once, then each booking held for that
      performance: its reference and how it stands, and, for one still to come that is paid for, each
-     ticket's code to hold up at the door. A reservation says what is still to pay at the box office
-     instead. Manage opens the booking's own page, to see it in full or cancel what the theatre allows. -->
+     ticket's code to hold up at the door, with Show full screen. A reservation says what is still to
+     pay at the box office instead. Manage opens the booking's own page, to see it in full or cancel. -->
 <script setup lang="ts">
 import type { MyNight, MyVisit } from '../utils/my-bookings'
 
@@ -82,17 +82,11 @@ function summary(visit: MyVisit) {
           <li
             v-for="(ticket, i) in coded(visit)"
             :key="ticket.lineId"
-            class="flex flex-col items-center gap-2 text-center"
           >
-            <QrCode
-              :value="ticket.doorCode!"
-              :label="t(ticket.label ? 'box-office.mine.ticket-code' : 'box-office.mine.ticket-code-plain', { n: i + 1, count: coded(visit).length, label: ticket.label })"
-            />
-            <span class="text-sm">{{ t(ticket.label ? 'box-office.mine.ticket' : 'box-office.mine.ticket-plain', { n: i + 1, count: coded(visit).length, label: ticket.label }) }}</span>
-            <StatusBadge
-              v-if="ticket.admitted"
-              tone="neutral"
-              :label="t('box-office.mine.admitted')"
+            <BoxOfficeTicketCode
+              :value="ticket.doorCode"
+              :title="t(ticket.label ? 'box-office.mine.ticket' : 'box-office.mine.ticket-plain', { n: i + 1, count: coded(visit).length, label: ticket.label })"
+              :note="ticket.admitted ? t('box-office.mine.admitted') : undefined"
             />
           </li>
         </ul>

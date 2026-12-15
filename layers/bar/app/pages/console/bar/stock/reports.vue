@@ -71,7 +71,7 @@ const countTo = (c: Count) => `/console/bar/stock/stocktakes/${c.stocktakeId}`
 
 <template>
   <PageFrame
-    :title="t('bar.navigation.stock-levels.label')"
+    :title="t('bar.screens.stock-tabs.reports')"
     :description="data ? dayRange(data.from, data.to) : undefined"
   >
     <BarStockTabs />

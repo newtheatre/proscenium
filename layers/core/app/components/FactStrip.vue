@@ -3,9 +3,14 @@
      figure stays in text. Extra facts (a module's own, a small chart) go in the default slot. -->
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false })
-export interface Fact { label: string, value: string | number, /** The figure the others lead to. */ strong?: boolean, /** Where the value leads, such as the record it names or a mailto: address. */ to?: string }
+export interface Fact { label: string, value: string | number, /** The figure the others lead to. */ strong?: boolean, /** Where the value leads, such as the record it names or a mailto: address. */ to?: string, /** A figure that needs someone: coloured, marked with a shape and said in words, never colour alone. */ tone?: 'warning' | 'error' }
 defineProps<{ facts: Fact[], /** A border round the strip, when it stands alone on the page. */ framed?: boolean, /** Centred in a row, for a card. */ centred?: boolean, /** On a laptop, one row shared evenly however many facts there are. */ row?: boolean }>()
 const LONG = 28 // not-policy: the length past which a value takes two columns
+const { t } = useT()
+const TONES = {
+  warning: { icon: 'i-lucide-triangle-alert', text: 'text-warning' },
+  error: { icon: 'i-lucide-octagon-alert', text: 'text-error' },
+} as const
 </script>
 
 <template>
@@ -28,9 +33,16 @@ const LONG = 28 // not-policy: the length past which a value takes two columns
           {{ fact.label }}
         </dt>
         <dd
-          class="tabular-nums text-highlighted wrap-anywhere"
-          :class="fact.strong !== false && 'font-medium'"
+          class="tabular-nums wrap-anywhere"
+          :class="[fact.strong !== false && 'font-medium', fact.tone ? TONES[fact.tone].text : 'text-highlighted']"
         >
+          <template v-if="fact.tone">
+            <UIcon
+              :name="TONES[fact.tone].icon"
+              class="me-1 inline-block size-4 align-[-0.125em]"
+            />
+            <span class="sr-only">{{ t('core.fact-strip.attention') }}:</span>
+          </template>
           <ULink
             v-if="fact.to"
             :to="fact.to"

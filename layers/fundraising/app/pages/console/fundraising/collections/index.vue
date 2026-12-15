@@ -39,7 +39,6 @@ const done = computed(() => (data.value?.collections ?? []).filter(finished))
 const TONES = { 'counted': 'neutral', 'held': 'warning', 'handed-over': 'success', 'banked': 'success' } as const
 const nameOf = (c: Collection) => c.beneficiaryName ?? c.fundName ?? ''
 const describe = (c: Collection) => [
-  money(c.totalMinor, c.currency),
   t('fundraising.collection.collected-on', { date: day(c.collectedOn) }),
   c.checkedByName ? t('fundraising.collection.counted-by-two', { first: c.countedByName ?? '', second: c.checkedByName }) : t('fundraising.collection.counted-by', { name: c.countedByName ?? '' }),
   c.overLimitMinor ? t('fundraising.collection.over-limit-of', { amount: money(c.overLimitMinor, c.currency) }) : null,
@@ -108,7 +107,16 @@ const finishedMenu = (c: Collection): DropdownMenuItem[][] => data.value?.canCor
         class="space-y-6"
       >
         <RefusalNotice :refusal="refusal" />
-        <RecordList :label="t('fundraising.navigation.collections.label')">
+        <EmptyState
+          v-if="!open.length"
+          icon="i-lucide-check-check"
+          :title="t('fundraising.collections.none-open')"
+          :description="t('fundraising.collections.none-open-help')"
+        />
+        <RecordList
+          v-else
+          :label="t('fundraising.navigation.collections.label')"
+        >
           <RecordListItem
             v-for="c in open"
             :key="c.id"
@@ -120,10 +128,13 @@ const finishedMenu = (c: Collection): DropdownMenuItem[][] => data.value?.canCor
               :tone="TONES[c.state]"
               :label="t(`fundraising.collection.states.${c.state}`)"
             />
-            <RowActions
-              :items="menu(c)"
-              :label="t('fundraising.collection.actions', { name: nameOf(c) })"
-            />
+            <span class="ms-auto font-medium tabular-nums">{{ money(c.totalMinor, c.currency) }}</span>
+            <template #trailing>
+              <RowActions
+                :items="menu(c)"
+                :label="t('fundraising.collection.actions', { name: nameOf(c) })"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider
@@ -139,11 +150,16 @@ const finishedMenu = (c: Collection): DropdownMenuItem[][] => data.value?.canCor
               :description="describe(c)"
               muted
             >
-              <RowActions
+              <span class="ms-auto tabular-nums">{{ money(c.totalMinor, c.currency) }}</span>
+              <template
                 v-if="finishedMenu(c).length"
-                :items="finishedMenu(c)"
-                :label="t('fundraising.collection.actions', { name: nameOf(c) })"
-              />
+                #trailing
+              >
+                <RowActions
+                  :items="finishedMenu(c)"
+                  :label="t('fundraising.collection.actions', { name: nameOf(c) })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
         </CollapsibleDivider>

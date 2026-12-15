@@ -69,7 +69,7 @@
   "membership.notices.renewal-open.description": "Renew now and the new membership starts the day after this one ends.",
   "membership.notices.renewal-open.action": "Renew",
 
-  "membership.records.membership": "Members",
+  "membership.records.membership": "Membership",
   "membership.facts.holder.label": "Holds a current membership",
   "membership.facts.supporter.label": "Is a supporter",
   "membership.facts.voter.label": "May vote: a member of a voting scheme past the qualifying period",
@@ -78,5 +78,7 @@
   "membership.welcome.until": "It runs until {date}.",
   "membership.welcome.no-end": "It has no end date.",
   "membership.setup-steps.first-scheme": "Open the first membership scheme",
-  "membership.setup-steps.verification-list": "Choose how members are verified"
+  "membership.setup-steps.verification-list": "Choose how members are verified",
+  "membership.records.scheme": "Membership scheme",
+  "membership.records.verification-list": "Verification list"
 }

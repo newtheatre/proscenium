@@ -187,6 +187,16 @@ describe('GR1, GR6: reminders once to the lead, and overdue reports', () => {
     expect((await req('GET', '/api/fundraising/grants')).body.reportsDue).toMatchObject([{ grantId: id, title: 'Seats', overdue: true }])
     setClock(NOV_29)
   })
+
+  it('reminds of every deadline falling within the notice in one run', async () => {
+    await env.DB.prepare("UPDATE fundraising_grant_applications SET state = 'withdrawn', reason = 'Tidy' WHERE state IN ('planned', 'drafting', 'submitted', 'awarded')").run()
+    const ids: string[] = []
+    for (let i = 0; i < 15; i++) ids.push((await req('POST', '/api/fundraising/grants', fields({ title: `Round ${i}`, deadlineAt: Date.UTC(2027, 3, 1, 16) }))).body.grantId)
+    setClock(Date.UTC(2027, 2, 18, 17))
+    await commit(unit => reminders(unit))
+    setClock(NOV_29)
+    expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.grant-deadline' AND subject_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids))).toHaveLength(15)
+  })
 })
 
 describe('Retention', () => {

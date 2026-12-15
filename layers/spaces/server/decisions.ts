@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { all, can, first, inAccountScope, nowMs, refuse, useDb, useSetting, wordsFrom, type Actor, type UnitView } from '#kit'
 import { accountLabel, holdersOf, notify } from '#modules/core'
-import { blockersOf, confirmRequest, getBooking, history, moveBooking, requireBookable, requireBooking, type Booking } from './bookings'
+import { blockersOf, confirmRequest, getBooking, history, moveBooking, requireBookable, requireBooking, type Bookable, type Booking } from './bookings'
 import { bookerFlag, type BookerFlag } from './booker'
 import { bumpForRequest } from './bumping'
 import { releaseReplaced } from './changes'
@@ -17,6 +17,8 @@ const say = wordsFrom(catalogue)
 const SECOND = 1000 // not-policy: settings are whole seconds
 const DAY = 86_400_000 // not-policy: unit of time
 const RECORD_DAYS = 90 // not-policy: rule A3's window for the booker's record
+const UNDO_WITHIN = 60_000 // not-policy: the Undo toast's ten seconds, with room for a slow connection
+const TELL_AFTER = 90 // not-policy: seconds, so the booker hears only a confirm that was not undone
 
 export interface QueueRow {
   id: string
@@ -45,6 +47,8 @@ export interface QueueRow {
   clashes: number
   /** For a request that is the viewer's own: listed, never decidable (A2). */
   own: boolean
+  /** A4: confirmed at once with an Undo, since it moves nothing aside or along and nothing else owns it. */
+  plain: boolean
   /** The booker's no-shows and late cancellations in the last 90 days (A3). */
   record: { noShows: number, lateCancels: number }
   bookerFlag: BookerFlag
@@ -66,6 +70,7 @@ interface QueueSql {
   series_id: string | null
   replaces_id: string | null
   bumps: number
+  origin_type: string | null
   asked: number
   clashes: number
 }
@@ -75,7 +80,7 @@ export async function decisionQueue(actor: Actor): Promise<QueueRow[]> {
   const at = nowMs()
   const urgentWithin = (await useSetting('spaces.requests.remind-after') as number) * SECOND
   const rows = await all<QueueSql>(
-    `SELECT b.id, b.bookable_id, b.starts_at, b.ends_at, b.title, b.notes, b.attendees, p.name AS purpose, b.tier, pr.title AS production_title, b.booked_for, b.created_at, b.series_id, b.replaces_id, b.bumps,
+    `SELECT b.id, b.bookable_id, b.starts_at, b.ends_at, b.title, b.notes, b.attendees, p.name AS purpose, b.tier, pr.title AS production_title, b.booked_for, b.created_at, b.series_id, b.replaces_id, b.bumps, b.origin_type,
         EXISTS (SELECT 1 FROM spaces_booking_events e WHERE e.booking_id = b.id AND e.kind = 'external-placed') AS asked,
         (SELECT count(*) FROM spaces_bookings o WHERE o.bookable_id = b.bookable_id AND o.state = 'requested' AND o.id <> b.id AND o.starts_at < b.ends_at AND o.ends_at > b.starts_at) AS clashes
        FROM spaces_bookings b JOIN spaces_purposes p ON p.id = b.purpose_id LEFT JOIN core_productions pr ON pr.id = b.production_id
@@ -116,12 +121,16 @@ export async function decisionQueue(actor: Actor): Promise<QueueRow[]> {
       bumps: r.bumps ? await inTheWay(r, names) : [],
       clashes: r.clashes,
       own,
+      plain: undoable({ bumps: !!r.bumps, seriesId: r.series_id, replacesId: r.replaces_id, originType: r.origin_type }, { control: bookable?.control ?? 'external' }),
       record: records.get(r.booked_for)!,
       bookerFlag: flags.get(r.booked_for)!,
     })
   }
   return out
 }
+
+/** A7: how many requests wait, a series counted once however many of its dates wait. */
+export const requestCount = (rows: readonly Pick<QueueRow, 'id' | 'seriesId'>[]): number => new Set(rows.map(r => r.seriesId ?? r.id)).size
 
 async function inTheWay(r: QueueSql, names: Map<string, string>): Promise<QueueRow['bumps']> {
   const blockers = (await blockersOf(await requireBookable(r.bookable_id), r.starts_at, r.ends_at, r.replaces_id)).filter(b => b.kind === 'booking')
@@ -159,10 +168,34 @@ export async function decideConfirm(unit: UnitView, id: string, decider: string,
   await assertNoUse(bookable.spaceId, booking.startsAt, booking.endsAt)
   if (booking.bumps) await bumpForRequest(unit, booking, bookable, input.actor ?? { kind: 'person', accountId: decider }, input.overrideReason ?? null)
   releaseReplaced(unit, booking, booking.replacesId ? await getBooking(booking.replacesId) : null, decider)
-  confirmRequest(unit, booking, bookable, decider, input.note?.trim() || null)
+  const decidedAt = confirmRequest(unit, booking, bookable, decider, input.note?.trim() || null)
   if (reference) unit.add(sql`UPDATE spaces_bookings SET external_ref = ${reference} WHERE id = ${booking.id}`)
-  await tellBooker(unit, booking, 'confirmed', input.note)
+  if (undoable(booking, bookable)) unit.enqueue('spaces.tell-confirmed', { bookingId: booking.id, decidedAt }, { delay: TELL_AFTER })
+  else await tellBooker(unit, booking, 'confirmed', input.note)
   return booking
+}
+
+/** A4: a confirm that can be undone: it moves nothing aside or along, and no other module owns the booking. */
+export function undoable(booking: Pick<Booking, 'bumps' | 'seriesId' | 'replacesId' | 'originType'>, bookable: Pick<Bookable, 'control'>): boolean {
+  return !booking.bumps && !booking.seriesId && !booking.replacesId && !booking.originType && bookable.control !== 'external'
+}
+
+/** A4: the Undo of a confirm, by whoever made it, before the booker is told; the request waits again. */
+export async function undoConfirm(unit: UnitView, id: string, decider: string): Promise<void> {
+  const booking = await requireBooking(id)
+  if (booking.state !== 'confirmed' || !undoable(booking, await requireBookable(booking.bookableId))) refuse('spaces.booking.not-undoable', 'This confirmation cannot be undone.', { status: 409 })
+  const at = nowMs()
+  unit.add(sql`UPDATE spaces_bookings SET state = 'requested', decided_by = NULL, decided_at = NULL, decision_note = NULL, updated_at = ${at}
+    WHERE id = ${id} AND state = 'confirmed' AND ${inAccountScope('decided_by', decider)} AND decided_at > ${at - UNDO_WITHIN} AND starts_at > ${at}`)
+    .expect(1, { code: 'spaces.booking.undo-too-late', reason: 'It is too late to undo this confirmation.', remedy: 'Cancel the booking instead.' })
+  history(unit, id, 'requested', decider, at, { detail: { undone: 'confirmed' } })
+  unit.announce('spaces.booking.requested', { bookingId: id, bookableId: booking.bookableId, startsAt: booking.startsAt, endsAt: booking.endsAt, seriesId: null }, { record: ['spaces.booking', id] })
+}
+
+/** The booker hears of a confirm once its Undo has passed, and only if it still stands as it was made. */
+export async function tellConfirmed(unit: UnitView, bookingId: string, decidedAt: number): Promise<void> {
+  const row = await first<{ booked_for: string, decision_note: string | null }>('SELECT booked_for, decision_note FROM spaces_bookings WHERE id = ? AND state = \'confirmed\' AND decided_at = ?', bookingId, decidedAt)
+  if (row) await tellBooker(unit, { id: bookingId, bookedFor: row.booked_for }, 'confirmed', row.decision_note)
 }
 
 /** A4: declines a request with a note, which the booker is sent. */
@@ -192,10 +225,10 @@ export async function markPlaced(unit: UnitView, id: string, decider: string): P
   history(unit, booking.id, 'external-placed', decider, at)
 }
 
-async function tellBooker(unit: UnitView, booking: Booking, outcome: 'confirmed' | 'declined', note: string | null): Promise<void> {
+async function tellBooker(unit: UnitView, booking: Pick<Booking, 'id' | 'bookedFor'>, outcome: 'confirmed' | 'declined', note: string | null): Promise<void> {
   await notify(unit, `spaces.request-${outcome}`, {
     to: booking.bookedFor,
-    variables: { ...await bookingWords(booking.id), note: note?.trim() || say('spaces.words.no-note') },
+    variables: { ...await bookingWords(booking.id), note: note?.trim() || say('spaces.words.no-note'), ...(outcome === 'confirmed' ? { booking: booking.id } : {}) },
     dedupeKey: `decided:${booking.id}`,
     subject: ['spaces.booking', booking.id],
   })
@@ -208,7 +241,7 @@ export async function tellApprovers(unit: UnitView, bookingId: string): Promise<
   if (booking.seriesId && await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND state = \'requested\' AND starts_at < ? LIMIT 1', booking.seriesId, booking.startsAt)) return
   const to = (await holdersOf('spaces.booking.decide', ['spaces.booking', bookingId])).filter(a => a !== booking.bookedFor)
   if (!to.length) return
-  await notify(unit, 'spaces.request-new', { to, variables: await bookingWords(bookingId), dedupeKey: `request:${bookingId}`, subject: ['spaces.booking', bookingId] })
+  await notify(unit, 'spaces.request-new', { to, variables: { ...await bookingWords(bookingId), booking: bookingId }, dedupeKey: `request:${bookingId}`, subject: ['spaces.booking', bookingId] })
 }
 
 /** SP-13: who may decide requests in a room and manage its bookings, and how many may book it. */

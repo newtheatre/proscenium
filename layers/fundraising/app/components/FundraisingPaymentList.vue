@@ -22,8 +22,10 @@ const { dateTime } = useDates()
       v-for="p in payments"
       :key="p.intentId"
       icon="i-lucide-banknote"
-      :name="money(p.amountMinor, p.currency)"
-      :description="[dateTime(p.at), p.takenByName].filter(Boolean).join(' · ')"
-    />
+      :name="dateTime(p.at)"
+      :description="p.takenByName ? t('fundraising.grant.payment-by', { name: p.takenByName }) : undefined"
+    >
+      <span class="ms-auto font-medium tabular-nums text-highlighted">{{ money(p.amountMinor, p.currency) }}</span>
+    </RecordListItem>
   </RecordList>
 </template>

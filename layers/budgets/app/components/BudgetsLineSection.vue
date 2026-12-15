@@ -57,6 +57,7 @@ const barOf = (l: L) => ({ modelValue: props.share(l), color: l.figures.over ? '
     <SortableList
       v-else-if="editable"
       :label="title"
+      flush
       @reorder="emit('reorder', $event)"
     >
       <SortableRow
@@ -96,6 +97,7 @@ const barOf = (l: L) => ({ modelValue: props.share(l), color: l.figures.over ? '
     <RecordList
       v-else
       :label="title"
+      flush
     >
       <RecordListItem
         v-for="l in lines"

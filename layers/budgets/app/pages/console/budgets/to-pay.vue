@@ -6,6 +6,7 @@
 import type { PayGroup } from '../../../composables/usePaymentsToMake'
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { day } = useDates()
 const text = useBudgetText()
 const { data, status, error, refresh, groups, payeeOf, selected, toggle, chosen, chosenMinor, selectedGroup } = await usePaymentsToMake()
@@ -16,6 +17,11 @@ function describeGroup(g: PayGroup) {
   const payee = payeeOf(g)
   const bank = payee === undefined ? null : payee?.held ? t('budgets.screens.to-pay.bank-on-file', { digits: payee.lastDigits ?? '' }) : t('budgets.screens.to-pay.bank-missing')
   return [t(`budgets.settings.claims.routes.options.${g.route}`), text.money(g.owedMinor, g.currency), bank].filter(Boolean).join(' · ')
+}
+// Most often everything a person is owed is paid at once: one press chooses the group and opens the form.
+function payAll(g: PayGroup) {
+  selected.value = new Set(g.claims.map(c => c.id))
+  recording.value = true
 }
 async function recorded() {
   selected.value = new Set()
@@ -32,7 +38,7 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
   <PageFrame
     :title="t('budgets.navigation.to-pay.label')"
     :description="t('budgets.screens.to-pay.help')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
+    :trail="budgetsCrumb"
   >
     <template #primary>
       <PageActions
@@ -61,13 +67,23 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
           :title="g.claimant || t('budgets.screens.claims.no-claimant')"
           :description="describeGroup(g)"
         >
-          <RecordList :label="g.claimant || t('budgets.screens.claims.no-claimant')">
+          <template #actions>
+            <UButton
+              icon="i-lucide-banknote-arrow-up"
+              color="neutral"
+              variant="outline"
+              :label="t(data.paymentsOn ? 'budgets.screens.to-pay.pay-all' : 'budgets.screens.to-pay.outside-all', { amount: text.money(g.owedMinor, g.currency) })"
+              @click="payAll(g)"
+            />
+          </template>
+          <!-- The row is not a link, so ticking it never opens the claim: its name is the link. -->
+          <RecordList
+            :label="g.claimant || t('budgets.screens.claims.no-claimant')"
+          >
             <RecordListItem
               v-for="c in g.claims"
               :key="c.id"
-              :name="`${c.number ?? ''} ${c.title}: ${text.money(c.owedMinor, c.currency)}`"
               :description="[c.decidedAt ? t('budgets.screens.to-pay.approved-on', { day: day(c.decidedAt) }) : null, c.paidMinor ? t('budgets.screens.to-pay.part-paid', { amount: text.money(c.paidMinor, c.currency) }) : null].filter(Boolean).join(' · ')"
-              :to="`/console/budgets/claims/${c.id}`"
             >
               <template #leading>
                 <UCheckbox
@@ -76,6 +92,15 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
                   @update:model-value="toggle(g, c.id, !!$event)"
                 />
               </template>
+              <template #name>
+                <ULink
+                  :to="`/console/budgets/claims/${c.id}`"
+                  class="text-highlighted hover:underline"
+                >
+                  {{ c.number ? t('budgets.screens.claims.numbered', { number: c.number, title: c.title }) : c.title }}
+                </ULink>
+              </template>
+              <span class="text-sm tabular-nums">{{ text.money(c.owedMinor, c.currency) }}</span>
             </RecordListItem>
           </RecordList>
         </PageSection>

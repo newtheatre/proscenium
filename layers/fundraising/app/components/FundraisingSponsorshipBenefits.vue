@@ -11,7 +11,7 @@ const { day, toLocal } = useDates()
 const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the date part of a local date and time
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
-const toast = useToast()
+const { offer } = useUndo()
 const editing = ref<Benefit | null | undefined>(undefined)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const open = computed(() => props.canManage && !['withdrawn', 'lapsed'].includes(props.sponsorship.state))
@@ -19,11 +19,11 @@ const standing = computed(() => ['agreed', 'active', 'ended'].includes(props.spo
 const overdue = (b: Benefit) => standing.value && !b.deliveredAt && !!b.dueOn && b.dueOn < today()
 const base = computed(() => `/api/fundraising/sponsorships/${props.sponsorship.id}/benefits`)
 
-async function change(run: () => Promise<unknown>, done?: string) {
+async function change(run: () => Promise<unknown>, undo?: () => Promise<unknown>) {
   refusal.value = null
   try {
     await run()
-    if (done) toast.add({ title: t(done), color: 'success' })
+    if (undo) offer(t('fundraising.benefit.removed'), () => undo().then(() => emit('changed')))
     emit('changed')
   }
   catch (e) {
@@ -31,7 +31,10 @@ async function change(run: () => Promise<unknown>, done?: string) {
   }
 }
 const tick = (b: Benefit, delivered: boolean) => change(() => $api(`${base.value}/${b.id}` as string, { method: 'PATCH', body: { delivered } }))
-const remove = (b: Benefit) => change(() => $api(`${base.value}/${b.id}` as string, { method: 'DELETE', body: {} }), 'fundraising.benefit.removed')
+// Only an undelivered benefit is removed, so adding it back as it was undoes the removal.
+const remove = (b: Benefit) => change(() => $api(`${base.value}/${b.id}` as string, { method: 'DELETE', body: {} }), () => $api(base.value as string, {
+  method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { kindTermId: b.kindTermId, detail: b.detail, quantity: b.quantity, dueOn: b.dueOn },
+}))
 const menu = (b: Benefit): DropdownMenuItem[][] => [
   [{ label: t('fundraising.benefit.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = b } }],
   ...(b.deliveredAt ? [] : [[{ label: t('fundraising.benefit.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void remove(b) } }]]),

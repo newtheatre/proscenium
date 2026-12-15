@@ -105,17 +105,8 @@ watch(title, value => emit('title', value), { immediate: true })
       :title="t('box-office.basket.none.title')"
       :description="t('box-office.basket.none.description')"
       icon="i-lucide-shopping-basket"
-    >
-      <template
-        v-if="!drawer"
-        #actions
-      >
-        <UButton
-          to="/whats-on"
-          :label="t('box-office.basket.none.whats-on')"
-        />
-      </template>
-    </EmptyState>
+      :action="drawer ? undefined : { label: t('box-office.basket.none.whats-on'), to: '/whats-on' }"
+    />
 
     <template v-else-if="lapsed">
       <UAlert
@@ -138,7 +129,7 @@ watch(title, value => emit('title', value), { immediate: true })
         role="timer"
       >
         <UIcon name="i-lucide-timer" />
-        <span>{{ t('box-office.basket.countdown', { time: clock }) }}</span>
+        <span class="tabular-nums">{{ t('box-office.basket.countdown', { time: clock }) }}</span>
       </p>
       <p
         class="sr-only"

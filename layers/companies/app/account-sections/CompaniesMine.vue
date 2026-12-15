@@ -3,7 +3,7 @@
 const props = defineProps<{ headingId: string }>()
 const { t } = useT()
 const { data } = await useMyCompanies()
-const companies = computed(() => [...new Set((data.value?.engagements ?? []).map(e => e.company))])
+const companies = computed(() => [...new Set([...(data.value?.engagements ?? []).map(e => e.company), ...(data.value?.tickets ?? []).map(c => c.company)])])
 const owed = computed(() => (data.value?.engagements ?? []).reduce((n, e) => n + e.toDo.length, 0))
 </script>
 

@@ -45,6 +45,6 @@ export async function recordTakenOutside(unit: UnitView, input: OutsideInput): P
 
   const part = { id: partId, intentId, record: input.owner.record, amountMinor: input.amountMinor, currency }
   const own = await handler.kept(unit, part)
-  await postAttested(unit, { intentId, owner: input.owner, amountMinor: input.amountMinor, currency, providerAccountId: input.providerAccountId, by: input.by, detail: { outside: input.amountMinor } }, own)
+  await postAttested(unit, { intentId, partId, owner: input.owner, amountMinor: input.amountMinor, currency, providerAccountId: input.providerAccountId, by: input.by, detail: { outside: input.amountMinor } }, own)
   return { intentId, attemptId }
 }

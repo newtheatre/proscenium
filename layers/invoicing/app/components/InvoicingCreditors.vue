@@ -9,15 +9,21 @@ const { t } = useT()
 const { day } = useDates()
 const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<{ currency: string | null, owedMinor: number, overdueMinor: number, bills: Creditor[], parentBody: ParentBodyPayment[] }>('/api/invoicing/creditors', { key: 'invoicing:creditors' })
-const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
-const show = ref<'owed' | 'parent-body'>('owed')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, data.value?.currency ?? theatreCurrency.value)
+// Which list is in the address, so going back from a bill keeps it.
+const route = useRoute()
+const show = computed({
+  get: () => route.query.show === 'parent-body' && data.value?.parentBody.length ? 'parent-body' : 'owed',
+  set: value => navigateTo({ query: { ...route.query, show: value === 'parent-body' ? value : undefined } }, { replace: true }),
+})
 const showItems = computed(() => [
   { value: 'owed', label: t('invoicing.screens.owed.show-owed') },
   { value: 'parent-body', label: t('invoicing.screens.owed.show-parent-body') },
 ])
 const facts = computed(() => [
   { label: t('invoicing.screens.owed.we-owe-total'), value: money(data.value?.owedMinor ?? 0) },
-  { label: t('invoicing.screens.owed.we-owe-overdue'), value: money(data.value?.overdueMinor ?? 0) },
+  { label: t('invoicing.screens.owed.we-owe-overdue'), value: money(data.value?.overdueMinor ?? 0), tone: data.value?.overdueMinor ? 'warning' as const : undefined },
 ])
 const describe = (b: Creditor) => [b.number, t('invoicing.screens.invoices.due', { date: day(b.dueOn) }), text.overdue(b.daysOverdue)].filter(Boolean).join(' · ')
 const describePaid = (p: ParentBodyPayment) => [t('invoicing.screens.owed.parent-body-line', { number: p.number, date: day(p.paidOn) }), p.reference].filter(Boolean).join(' · ')
@@ -34,16 +40,18 @@ const describePaid = (p: ParentBodyPayment) => [t('invoicing.screens.owed.parent
       v-if="data"
       class="space-y-6"
     >
-      <UFormField
+      <UToggleGroup
         v-if="data.parentBody.length"
-        :label="t('invoicing.screens.owed.show')"
-        class="max-w-xs"
-      >
-        <USelect
-          v-model="show"
-          :items="showItems"
-        />
-      </UFormField>
+        :model-value="show"
+        :items="showItems"
+        attached
+        color="neutral"
+        variant="outline"
+        active-color="neutral"
+        active-variant="solid"
+        :aria-label="t('invoicing.screens.owed.show')"
+        @update:model-value="$event && (show = $event as 'owed' | 'parent-body')"
+      />
       <template v-if="show === 'owed'">
         <EmptyState
           v-if="!data.bills.length"

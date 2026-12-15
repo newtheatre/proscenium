@@ -1,4 +1,4 @@
-// Open shifts for the member asking, with why they cannot take one (FH-09).
+// Open shifts for the member asking, with why they cannot take one (FH-09), and whether more lie past the cap.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { openShifts } from '../../lists'
@@ -12,4 +12,4 @@ export default defineRoute({
     from: z.coerce.number().int().positive().optional(),
     to: z.coerce.number().int().positive().optional(),
   }).strict(),
-}, async (_event, { input, actor }) => ({ shifts: await openShifts(actor.accountId!, input) }))
+}, async (_event, { input, actor }) => openShifts(actor.accountId!, input))

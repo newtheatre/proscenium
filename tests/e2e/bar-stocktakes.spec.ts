@@ -54,6 +54,7 @@ async function noViolations(page: Page) {
 
 test('a count is started, counted, submitted and approved, and the level is put right', async ({ page }) => {
   await visit(page, '/console/bar/stock/stocktakes')
+  await expect(page).toHaveTitle(/^Counts · /)
   await page.getByRole('button', { name: 'Start a count' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(/^Location/).click()

@@ -22,12 +22,6 @@ const busy = ref<string | null>(null)
 const ownerName = (r: ToHandBack) => r.owner.reference ?? (te(`${r.owner.module}.module.name`) ? t(`${r.owner.module}.module.name`) : r.owner.module)
 const thing = (r: ToHandBack) => t('payments.screens.refunds.thing', { amount: money(r.amountMinor, r.currency), method: t(`payments.screens.methods.${r.method}`) })
 
-// The place this device sells at, where a session opened for a cash hand-back goes.
-function deviceSpace(): string | null {
-  try { return localStorage.getItem('payments.till.space') || null }
-  catch { return null }
-}
-
 async function handBack(r: ToHandBack) {
   const ok = await confirm({
     verb: t('payments.screens.refunds.confirm-verb'),
@@ -40,7 +34,7 @@ async function handBack(r: ToHandBack) {
   try {
     if (r.method === 'cash') {
       try {
-        await $api('/api/payments/till/session', { method: 'POST', body: { spaceId: deviceSpace() } })
+        await $api('/api/payments/till/session', { method: 'POST', body: { spaceId: tillPlace().read() } })
       }
       catch { /* a session is already open, or none may be: the hand-back says which */ }
     }

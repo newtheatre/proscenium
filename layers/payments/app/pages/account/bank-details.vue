@@ -90,6 +90,7 @@ async function remove() {
               color="neutral"
               variant="outline"
               :label="t('payments.screens.bank-details.remove')"
+              loading-auto
               @click="remove"
             />
           </div>

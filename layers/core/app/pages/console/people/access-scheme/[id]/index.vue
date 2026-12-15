@@ -199,14 +199,17 @@ const timeline = computed(() => (data.value?.history ?? []).map((entry, i) => ({
             <UForm
               class="space-y-4"
               :state="decision"
+              :validate="() => needs({ action: decision.action })"
               novalidate
               @submit="decide"
             >
-              <URadioGroup
-                v-model="decision.action"
-                :legend="t('core.access.review.decision')"
-                :items="actions"
-              />
+              <UFormField name="action">
+                <URadioGroup
+                  v-model="decision.action"
+                  :legend="t('core.access.review.decision')"
+                  :items="actions"
+                />
+              </UFormField>
               <UFormField
                 v-if="decision.action === 'accept'"
                 :label="t('core.access.review.companions')"
@@ -233,7 +236,6 @@ const timeline = computed(() => (data.value?.history ?? []).map((entry, i) => ({
               <UButton
                 type="submit"
                 loading-auto
-                :disabled="!decision.action"
                 :label="decision.action ? t(`core.access.review.do.${decision.action}`) : t('core.access.review.do.choose')"
               />
             </UForm>

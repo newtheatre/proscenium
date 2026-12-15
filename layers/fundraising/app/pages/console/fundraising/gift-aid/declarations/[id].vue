@@ -2,6 +2,7 @@
      the scan of a paper form (FR-24), the gifts it covers, and what replaced it or it replaced. Never
      edited: ended, or replaced by a new one. -->
 <script setup lang="ts">
+import type { Detail } from '../../../../../components/FundraisingDetailList.vue'
 import type { DonationLine } from '../../../../../composables/useDonationText'
 
 interface Declaration {
@@ -40,20 +41,26 @@ const name = computed(() => d.value ? [d.value.title, d.value.firstName, d.value
 const inForce = computed(() => !!d.value && !d.value.endsOn)
 const ending = ref(false)
 const replacing = ref(false)
-const facts = computed(() => d.value
-  ? [
-      [t('fundraising.declaration.donor'), d.value.account ?? d.value.email ?? t('fundraising.declaration.no-contact')],
-      [t('fundraising.gift-aid.house'), d.value.house],
-      [t('fundraising.gift-aid.postcode-label'), d.value.overseas ? t('fundraising.declaration.overseas') : d.value.postcode ?? ''],
-      [t('fundraising.declaration.covers-from'), d.value.kind === 'single' ? t('fundraising.declaration.kinds.single') : dayLong(d.value.coversFrom)],
-      [t('fundraising.declaration.method'), t(`fundraising.declaration.methods.${d.value.method}`) + (d.value.recordedBy ? ` (${d.value.recordedBy})` : '')],
-    ]
-  : [])
+const facts = computed<Detail[]>(() => {
+  const x = d.value
+  if (!x) return []
+  return [
+    { label: t('fundraising.declaration.donor'), value: x.account ?? x.email ?? t('fundraising.declaration.no-contact') },
+    { label: t('fundraising.gift-aid.house'), value: x.house },
+    { label: t('fundraising.gift-aid.postcode-label'), value: x.overseas ? t('fundraising.declaration.overseas') : x.postcode ?? '' },
+    { label: t('fundraising.declaration.covers-from'), value: x.kind === 'single' ? t('fundraising.declaration.kinds.single') : dayLong(x.coversFrom) },
+    { label: t('fundraising.declaration.method'), value: t(`fundraising.declaration.methods.${x.method}`) + (x.recordedBy ? ` (${x.recordedBy})` : '') },
+    { label: t('fundraising.declaration.wording'), value: t('fundraising.declaration.version', { number: x.version }), to: `/policies/gift-aid/versions/${x.version}` },
+    ...(x.scan ? [{ label: t('fundraising.declaration.scan'), value: x.scan.name ?? t('fundraising.declaration.scan-open'), to: x.scan.url ?? undefined, external: true }] : []),
+    ...(x.endReason ? [{ label: t('fundraising.declaration.reason'), value: t(`fundraising.declaration.reasons.${x.endReason}`) }] : []),
+  ]
+})
 </script>
 
 <template>
   <PageFrame
     :title="name || t('fundraising.navigation.gift-aid.label')"
+    :trail="[{ label: t('fundraising.navigation.gift-aid.label'), to: '/console/fundraising/gift-aid/declarations' }]"
     width="reading"
   >
     <template
@@ -68,7 +75,15 @@ const facts = computed(() => d.value
         :label="t('fundraising.declaration.supersede')"
         @click="replacing = true"
       />
+      <RowActions
+        v-if="d.kind === 'enduring' && data?.offer"
+        :items="[{ label: t('fundraising.declaration.end'), icon: 'i-lucide-circle-stop', onSelect: () => { ending = true } }]"
+        :label="t('fundraising.declaration.more')"
+        size="md"
+        variant="outline"
+      />
       <UButton
+        v-else
         icon="i-lucide-circle-stop"
         color="neutral"
         variant="outline"
@@ -103,50 +118,7 @@ const facts = computed(() => d.value
           ]"
         />
         <PageSection :title="t('fundraising.declaration.details')">
-          <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[12rem_1fr]">
-            <template
-              v-for="[label, value] in facts"
-              :key="label"
-            >
-              <dt class="text-muted">
-                {{ label }}
-              </dt>
-              <dd>{{ value }}</dd>
-            </template>
-            <dt class="text-muted">
-              {{ t('fundraising.declaration.wording') }}
-            </dt>
-            <dd>
-              <ULink
-                :to="`/policies/gift-aid/versions/${d.version}`"
-                class="text-primary"
-              >
-                {{ t('fundraising.declaration.version', { number: d.version }) }}
-              </ULink>
-            </dd>
-            <template v-if="d.scan">
-              <dt class="text-muted">
-                {{ t('fundraising.declaration.scan') }}
-              </dt>
-              <dd>
-                <ULink
-                  v-if="d.scan.url"
-                  :to="d.scan.url"
-                  target="_blank"
-                  class="text-primary"
-                >
-                  {{ d.scan.name ?? t('fundraising.declaration.scan-open') }}
-                </ULink>
-                <span v-else>{{ d.scan.name }}</span>
-              </dd>
-            </template>
-            <template v-if="d.endReason">
-              <dt class="text-muted">
-                {{ t('fundraising.declaration.reason') }}
-              </dt>
-              <dd>{{ t(`fundraising.declaration.reasons.${d.endReason}`) }}</dd>
-            </template>
-          </dl>
+          <FundraisingDetailList :details="facts" />
           <div class="mt-4 flex flex-wrap gap-4">
             <ULink
               v-if="d.supersedesId"

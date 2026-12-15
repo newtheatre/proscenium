@@ -15,7 +15,6 @@ const { dateTime } = useDates()
     :description="t('bar.screens.deliveries.labels-due-help')"
   >
     <RecordList
-      flush
       :label="t('bar.screens.deliveries.labels-due')"
     >
       <RecordListItem

@@ -32,7 +32,7 @@ Thirty-four stories: 12 for the gate, 17 for the first release (four of them the
 | FE-10 | As an exhibition curator, I list the works in an exhibition with their images and artists | Works carry title, artist, medium, size, year, description, location, sale state and price; an image shows publicly only when the artist agreed and the file is ready; drafts never show; works stay hidden until the reveal time when one is set | C-62, C-69 |
 | FE-24 | As an artist, I control my work's image | From My works a linked artist hides the image or withdraws the work at once; staff are told; on erasure the link is cleared and the credited name stays | FE-10 |
 | FE-25 | As an exhibition curator, I print labels and a price list | Eight labels to an A4 page with title, artist, medium, year, price or "Not for sale" and location; a price list by location; withdrawn works are left out | FE-10 |
-| FE-26 | As a festival act, I see the festival's information with my engagement | The Festival information panel appears on a festival act's engagement page in Companies, with the days, the act's slots, the map and visitor information | Companies |
+| FE-26 | As a festival act, I see the festival's information with my engagement | The Festival information panel appears on a festival act's engagement page in Companies, with the act's slots (the days since FE-39 are left to the timetable), the map and visitor information | Companies |
 | FE-27 | As a programmer, I place acts on the board using the festival's days | Programme planning's day selector shows the festival's days and labels for a festival season, and the plan's own dates otherwise | Programme planning |
 | FE-28 | As an administrator, I keep a past festival's timetable as its record | Archiving the season archives its festival; the timetable stays public read-only, starring is off, and the feeds drop it |  |
 | FE-29 | As an administrator, I am warned when a festival day falls outside its season | The health check names the festival and the day; the timetable leaves the day out |  |
@@ -55,3 +55,9 @@ Thirty-four stories: 12 for the gate, 17 for the first release (four of them the
 | FE-32 | As a visitor with a gap, I find something to fill it | Choosing a free time in My plan lists events that fit it, allowing for travel time |
 | FE-33 | As a programmer, I set travel time between particular venues | A table of venue pairs overrides the festival's single travel time; the clash check uses the pair's figure |
 | FE-34 | As a visitor, I find a work by its artist or title | Works are a search source with their exhibition named; withdrawn and draft works are not found |
+
+## UI/UX pass 3 (6 December 2026)
+
+| Id | Story | Acceptance criteria |
+| --- | --- | --- |
+| FE-39 | As an act's contact, the festival information on my engagement is about my act | The panel names the festival and lists the act's own slots, the visitor information and the map, with the public timetable linked once it is announced; it no longer lists every festival day, which the timetable has |

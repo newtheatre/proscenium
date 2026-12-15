@@ -42,22 +42,24 @@ const items = (r: WarningRow): DropdownMenuItem[] => [
         v-else
         class="space-y-6"
       >
-        <section
-          v-for="g in groups"
+        <FieldGroup
+          v-for="(g, i) in groups"
           :key="g.kind"
-          class="space-y-2"
+          :title="t(`programme-planning.warnings.${g.kind}`)"
+          :first="i === 0"
         >
-          <h3 class="text-sm font-semibold text-highlighted">
-            {{ t(`programme-planning.warnings.${g.kind}`) }}
+          <template
+            v-if="HARD[g.kind]"
+            #actions
+          >
             <UBadge
-              v-if="HARD[g.kind]"
               :label="t('programme-planning.warnings.will-not-publish')"
               color="error"
               variant="subtle"
               size="sm"
             />
-          </h3>
-          <RecordList flush>
+          </template>
+          <RecordList :label="t(`programme-planning.warnings.${g.kind}`)">
             <RecordListItem
               v-for="r in g.rows"
               :key="r.warning.key"
@@ -71,7 +73,7 @@ const items = (r: WarningRow): DropdownMenuItem[] => [
               />
             </RecordListItem>
           </RecordList>
-        </section>
+        </FieldGroup>
       </div>
     </template>
   </USlideover>

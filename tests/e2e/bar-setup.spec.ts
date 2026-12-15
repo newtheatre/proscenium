@@ -84,18 +84,36 @@ test('a product records its allergens from the label', async ({ page }) => {
   await expect(page.getByText('Soya', { exact: true })).toBeVisible()
 })
 
-test('an outlet takes a till layout, and the price lists sit below the outlets', async ({ page }) => {
+test('an outlet is made and changed on its own page, and the price lists sit below the outlets', async ({ page }) => {
   await visit(page, '/admin/modules/bar/outlets')
   await expect(page.getByRole('tab', { name: 'Price lists' })).toHaveCount(0)
   const lists = page.getByRole('region', { name: 'Price lists', exact: true })
   await expect(lists.getByRole('link', { name: 'Standard', exact: true })).toHaveAttribute('href', /\/admin\/modules\/bar\/outlets\/price-lists\//)
-  await page.getByRole('button', { name: 'New outlet' }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Name').fill(`Foyer ${stamp}`)
-  await expect(dialog.getByText('Till layout')).toBeVisible()
+  await page.getByRole('link', { name: 'New outlet' }).first().click()
+  await expect(page).toHaveURL(/\/admin\/modules\/bar\/outlets\/new$/)
+  // Nine fields are past a window's six, so an outlet is a page in three parts.
+  await expect(page.getByRole('heading', { name: 'About the outlet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Selling' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'The till' })).toBeVisible()
+  // Saved empty, the form says what is missing beside the field.
+  await page.getByRole('button', { name: 'Create outlet' }).click()
+  await expect(page.getByText('This is needed.').first()).toBeVisible()
+  await page.getByLabel('Name').fill(`Foyer ${stamp}`)
   await noViolations(page)
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Create outlet' }).click()
+  await expect(page.getByText(`Foyer ${stamp} created.`).first()).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/modules\/bar\/outlets\/bout_/)
+  await expect(page.getByRole('heading', { name: `Foyer ${stamp}`, level: 2 })).toBeVisible()
+
+  // The row opens the page; a change is saved there.
+  await visit(page, '/admin/modules/bar/outlets')
+  await page.getByRole('link', { name: `Foyer ${stamp}` }).click()
+  await expect(page).toHaveURL(/\/admin\/modules\/bar\/outlets\/bout_/)
+  await page.getByLabel('Till layout').click()
+  await page.getByRole('option', { name: 'Folders to open' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Outlet saved.').first()).toBeVisible()
+  await noViolations(page)
 })
 
 test('Stock takes a location and an item, and a size takes a recipe', async ({ page }) => {

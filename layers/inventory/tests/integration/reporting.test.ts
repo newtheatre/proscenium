@@ -9,10 +9,11 @@ import scheduleRoute from '../../server/api/inventory/items/schedule.csv.get'
 import listRoute from '../../server/api/inventory/items/index.get'
 import itemRoute from '../../server/api/inventory/items/[id]/index.get'
 import homeRoute from '../../../core/server/api/core/home.get'
+import dueRoute from '../../server/api/inventory/inspections/index.get'
 import requested from '../../server/contributions/core.count/loans-requested'
 import overdueLoans from '../../server/contributions/core.count/loans-overdue'
 import overdueInspections from '../../server/contributions/core.count/inspections-overdue'
-import thisMonth from '../../server/contributions/core.count/inspections-month'
+import dueSoon from '../../server/contributions/core.count/inspections-soon'
 import { at, item, NOV_24, ready, request, shelf, type Shelf } from './stage'
 
 const app = server({
@@ -20,6 +21,7 @@ const app = server({
   'GET /api/inventory/items': listRoute,
   'GET /api/inventory/items/:id': itemRoute,
   'GET /api/core/home': homeRoute,
+  'GET /api/inventory/inspections': dueRoute,
 })
 
 const on = (ability: string, s: Shelf) => ({ ability, via: 'role', record: { type: 'inventory.department', id: s.departmentId } })
@@ -135,9 +137,11 @@ describe('counts and home cards (part 5, S16)', () => {
     const kindId = await kind()
     await due(await item(t), kindId, '2027-01-01')
     await due(await item(t), kindId, '2027-01-25')
+    await due(await item(t), kindId, '2027-02-10') // next month, but within remind-before as the list counts it
     await due(await item(t), kindId, '2027-03-01')
-    const counts = async (actor: any) => inContext(async () => [await requested.value(actor), await overdueLoans.value(actor), await overdueInspections.value(actor), await thisMonth.value(actor)], actor)
-    expect(await counts(desk)).toEqual([1, 1, 1, 2])
+    const counts = async (actor: any) => inContext(async () => [await requested.value(actor), await overdueLoans.value(actor), await overdueInspections.value(actor), await dueSoon.value(actor)], actor)
+    expect(await counts(desk)).toEqual([1, 1, 1, 3])
+    expect(JSON.parse((await get('/api/inventory/inspections', desk)).text).dues).toHaveLength(3)
     expect(await counts(other)).toEqual([0, 0, 0, 0])
 
     // A home card opens on a grant anywhere; record-scoped grants count only beside the record (kit rule).

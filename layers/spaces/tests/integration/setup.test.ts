@@ -17,6 +17,7 @@ import listPurposes from '../../server/api/spaces/purposes/index.get'
 import addPurpose from '../../server/api/spaces/purposes/index.post'
 import startPurposes from '../../server/api/spaces/purposes/start.post'
 import orderPurposes from '../../server/api/spaces/purposes/order.post'
+import readPurpose from '../../server/api/spaces/purposes/[id]/index.get'
 import putPurpose from '../../server/api/spaces/purposes/[id]/index.put'
 import purposeState from '../../server/api/spaces/purposes/[id]/state.post'
 import { at, attempt, member, place, purpose, ready } from './stage'
@@ -33,6 +34,7 @@ const app = server({
   'POST /api/spaces/purposes': addPurpose,
   'POST /api/spaces/purposes/start': startPurposes,
   'POST /api/spaces/purposes/order': orderPurposes,
+  'GET /api/spaces/purposes/:id': readPurpose,
   'PUT /api/spaces/purposes/:id': putPurpose,
   'POST /api/spaces/purposes/:id/state': purposeState,
 })
@@ -172,6 +174,24 @@ describe('purposes in one room (SP-09)', () => {
     expect(read.find((p: any) => p.purposeId === meeting)).toMatchObject({ allowed: true, here: 'approval' })
     await req('PUT', `/api/spaces/bookables/${id}/purposes`, { purposes: [{ purposeId: social, allowed: true, approval: null }] })
     expect(await rows('SELECT count(*) AS n FROM spaces_bookable_purposes WHERE bookable_id = ?', id)).toEqual([{ n: 0 }])
+  })
+
+  it('reads one purpose for its own page, with the rooms that take it and any approval of their own', async () => {
+    const used = await purpose(4)
+    const [open, closed, asks] = await Promise.all([place(), place(), place()])
+    const [openId, closedId, asksId] = await Promise.all([open, closed, asks].map(async v => (await req('POST', '/api/spaces/bookables', { spaceId: v.spaceId })).body.bookableId as string))
+    await req('PUT', `/api/spaces/bookables/${closedId}/purposes`, { purposes: [{ purposeId: used, allowed: false, approval: null }] })
+    await req('PUT', `/api/spaces/bookables/${asksId}/purposes`, { purposes: [{ purposeId: used, allowed: true, approval: 'approval' }] })
+    const read = await req('GET', `/api/spaces/purposes/${used}`)
+    expect(read.status, JSON.stringify(read.body)).toBe(200)
+    expect(read.body.purpose).toMatchObject({ id: used, tier: 4 })
+    expect(read.body.fallbacks).toEqual(expect.objectContaining({ maxLengthMinutes: expect.any(Number) }))
+    const rooms = read.body.rooms as { bookableId: string, here: string | null }[]
+    expect(rooms.find(r => r.bookableId === openId)).toMatchObject({ here: null })
+    expect(rooms.find(r => r.bookableId === asksId)).toMatchObject({ here: 'approval' })
+    expect(rooms.some(r => r.bookableId === closedId)).toBe(false)
+    expect((await req('GET', '/api/spaces/purposes/pur_nothing')).status).toBe(404)
+    expect((await req('GET', `/api/spaces/purposes/${used}`, undefined, person([]))).status).toBe(403)
   })
 })
 

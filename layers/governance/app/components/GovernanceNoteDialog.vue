@@ -45,9 +45,14 @@ const submit = () => emit('save', { id: props.note?.id, heading: form.heading.tr
         <UFormField
           name="body"
           :label="t('governance.handover-record.note-body')"
-          :help="t('governance.handover-record.note-body-help')"
           required
         >
+          <template #help>
+            <MarkdownText
+              :text="t('governance.handover-record.note-body-help')"
+              inline
+            />
+          </template>
           <UTextarea
             v-model="form.body"
             :rows="10"

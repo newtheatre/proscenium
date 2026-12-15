@@ -20,6 +20,7 @@
     "check:changed": "bun scripts/check-changed.ts",
     "lint": "eslint . --pass-on-unpruned-suppressions",
     "lint:prune": "eslint . --prune-suppressions",
+    "audit:reach": "bun tests/audit/reach.ts",
     "metrics": "bun scripts/metrics.ts",
     "typecheck": "nuxt typecheck && vue-tsc --noEmit -p tests/types/tsconfig.json",
     "test": "vitest run",
@@ -95,5 +96,8 @@
     "vue-tsc": "^3.3.14",
     "wrangler": "4.162.0"
   },
-  "trustedDependencies": ["esbuild", "workerd", "@parcel/watcher", "better-sqlite3"]
+  "trustedDependencies": ["esbuild", "workerd", "@parcel/watcher", "better-sqlite3"],
+  "patchedDependencies": {
+    "@vitejs/plugin-vue@6.0.11": "patches/@vitejs%2Fplugin-vue@6.0.11.patch"
+  }
 }

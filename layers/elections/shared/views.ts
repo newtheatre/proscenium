@@ -154,6 +154,8 @@ export interface ContestResult {
   /** EL-25: open challenges, and while provisional when the window to challenge ends. */
   challengesOpen: number
   challengeUntil: number | null
+  /** A motion's votes; null for a seat contest. */
+  figures: { for: number, against: number, abstain: number } | null
 }
 
 export interface Results { state: ElectionState, results: ContestResult[], turnout: number | null, eligible: number | null, mayChallenge: boolean }

@@ -1,5 +1,5 @@
-// Adds a shift not tied to a performance: a get-in, a social, a bar opening (FH-08). It confers
-// rostered only.
+// Adds a shift not tied to a performance: a get-in, a social, a bar opening (FH-08). With a venue it
+// gives on-shift for that venue's performances in its window; without one, rostered only.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { addOccasionShift } from '../../../rota'

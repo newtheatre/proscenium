@@ -166,3 +166,10 @@ export function committeeYearLabel(key: string): string {
   const start = Number(key.slice(0, 4)) // not-policy: the year in YYYY-MM-DD
   return key.slice(5) === '01-01' ? String(start) : `${start}/${String((start + 1) % 100).padStart(2, '0')}` // not-policy: two-digit year
 }
+
+/** A record's row: a performance by its show and start, or by its start alone where it has no title on the report (K6); else its title. */
+export function recordRow(title: string | undefined, value: string, starts: number | undefined, when: (ms: number) => string): { label: string, sortBy: string | number } {
+  if (starts !== undefined) return { label: title ? `${title}, ${when(starts)}` : when(starts), sortBy: starts }
+  const label = title ?? value
+  return { label, sortBy: label.toLowerCase() }
+}

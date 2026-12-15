@@ -43,6 +43,9 @@ const [{ data }, { data: filters }] = await Promise.all([
 ])
 if (!data.value) throw createError({ statusCode: 404, statusMessage: t('public-site.whats-on.not-found'), fatal: true })
 useSeoMeta({ title: () => t('public-site.whats-on.title'), description: () => t('public-site.whats-on.description') })
+// A filtered list is the same list narrowed: search engines are pointed at the whole of it.
+const canonical = new URL('/whats-on', useRequestURL().origin).toString()
+useHead({ link: [{ key: 'canonical', rel: 'canonical', href: canonical }] })
 const productions = computed(() => data.value?.productions ?? [])
 const filtered = computed(() => Object.keys(chosen.value).length > 0)
 // The soonest show takes the spotlight while nothing is filtered; every other show sits under its month.
@@ -283,18 +286,7 @@ useHead({ noscript: [{ key: 'whats-on-filters', innerHTML: '<style>.whats-on-noj
       icon="i-lucide-calendar"
       :title="filtered ? t('public-site.whats-on.none-match') : t('public-site.whats-on.empty')"
       :description="filtered ? t('public-site.whats-on.none-match-description') : t('public-site.whats-on.empty-description')"
-    >
-      <template
-        v-if="filtered"
-        #actions
-      >
-        <UButton
-          to="/whats-on"
-          :label="t('public-site.whats-on.clear-filters')"
-          color="neutral"
-          variant="outline"
-        />
-      </template>
-    </EmptyState>
+      :action="filtered ? { label: t('public-site.whats-on.clear-filters'), to: '/whats-on' } : undefined"
+    />
   </PageFrame>
 </template>

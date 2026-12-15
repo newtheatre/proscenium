@@ -66,7 +66,7 @@ const left = (c: DeskContest) => (data.value?.turnout.inPerson ?? 0) - c.papersE
             :title="t('elections.desk.papers')"
             :description="t(d.election.paperEntryDoneAt === null ? 'elections.desk.papers-help' : 'elections.desk.papers-done')"
           >
-            <RecordList flush>
+            <RecordList>
               <RecordListItem
                 v-for="contest in ballots"
                 :key="contest.id"

@@ -246,6 +246,19 @@ describe('chasing approvers', () => {
     }
     finally { setClock(NOV_24) }
   })
+
+  it('chases a whole term of undecided claims in one run', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    for (let i = 0; i < 15; i++) await submitted(claimant, lineId, 100 + i)
+    const before = await told('budgets.claim-to-approve', holder.accountId)
+    setClock(NOV_24 + 8 * DAY)
+    try {
+      await sweep()
+      expect(await told('budgets.claim-to-approve', holder.accountId)).toBe(before + 15)
+    }
+    finally { setClock(NOV_24) }
+  })
 })
 
 describe('costs still to come at a period\'s close (BC-36)', () => {

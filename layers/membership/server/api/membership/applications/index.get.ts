@@ -1,6 +1,6 @@
 // Applications waiting on staff (tab 5, "Members"; V2, V3, AP2): who applied for which scheme, when,
 // and why it waits: for a check, decided here, or for approval, decided on the application form's
-// response, which the row links to. For a student ID somebody else already used, or whose name differs, the name the
+// response, which the row opens over the queue. For a student ID somebody else already used, or whose name differs, the name the
 // union's list gives for it, so staff can compare it with the applicant (V18), and who used it. For
 // one the list does not hold yet, the ID as typed, which passing can add to the list. Whether passing
 // starts the membership now, and the end date it would get, which staff may change on passing; and on a
@@ -34,7 +34,7 @@ export default defineRoute({ ability: 'membership.membership.view', rateLimit: '
   for (const r of rows) if (!schemes.has(r.schemeId)) schemes.set(r.schemeId, await getScheme(r.schemeId))
   const lengths = await lengthOptions([...schemes.keys()], true)
   const choosable = (s: Scheme | null | undefined) => s && !s.requiresPayment && lengths.get(s.id)!.length > 1 ? lengths.get(s.id)!.map(o => ({ id: o.id, name: o.name, count: o.count })) : []
-  // The form whose responses hold each scheme's applications, for the link to the one to approve.
+  // The form whose responses hold each scheme's applications, so the row can open the one to approve.
   const forms = new Map<string, string | null>()
   for (const r of rows) if (!r.unchecked && !forms.has(r.schemeId)) forms.set(r.schemeId, (await slotForms(APPLICATION_SLOT, r.schemeId, actor)).forms[0]?.formId ?? null)
   // Who already used the ID, so Pass can say that passing gives two people one ID.
@@ -43,9 +43,9 @@ export default defineRoute({ ability: 'membership.membership.view', rateLimit: '
     applications: rows.map(({ claimedId, claimedName, waitsAfter, count, entryEnds, unchecked, responseId, ...r }) => {
       const scheme = schemes.get(r.schemeId)
       const formId = forms.get(r.schemeId)
-      if (!unchecked) return { ...r, lengths: [], reason: null, reference: null, listName: null, claimedBy: null, startsNow: false, endsOn: null, waitsFor: 'approval' as const, responseTo: formId && responseId ? `/console/forms/${formId}/responses?open=${responseId}` : null }
+      if (!unchecked) return { ...r, lengths: [], reason: null, reference: null, listName: null, claimedBy: null, startsNow: false, endsOn: null, waitsFor: 'approval' as const, response: formId && responseId ? { formId, id: responseId } : null }
       const startsNow = !waitsAfter
-      return { ...r, lengths: choosable(scheme), claimedBy: claimedId ? { membershipId: claimedId, name: claimedName } : null, startsNow, endsOn: startsNow ? entryEnds ?? (scheme ? endsOnFor(scheme, on, count ?? 1) : null) : null, waitsFor: 'check' as const, responseTo: null }
+      return { ...r, lengths: choosable(scheme), claimedBy: claimedId ? { membershipId: claimedId, name: claimedName } : null, startsNow, endsOn: startsNow ? entryEnds ?? (scheme ? endsOnFor(scheme, on, count ?? 1) : null) : null, waitsFor: 'check' as const, response: null }
     }),
   }
 })

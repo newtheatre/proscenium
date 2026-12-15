@@ -2,9 +2,9 @@
 // step on rename; a second engagement on that production refuses; cancelling releases guest places and
 // withdraws a sent agreement, leaving the production alone. The staff list and page read them back.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { newId } from '#kit'
+import { newId, nowMs } from '#kit'
 import type { Actor } from '#kit'
-import { call, env, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import companiesPost from '../../server/api/companies/index.post'
 import companyPatch from '../../server/api/companies/[id]/index.patch'
 import engagementsPost from '../../server/api/companies/[id]/engagements.post'
@@ -13,6 +13,7 @@ import staffGet from '../../server/api/companies/engagements/[id]/staff.get'
 import productionPost from '../../server/api/companies/engagements/[id]/production.post'
 import movePost from '../../server/api/companies/engagements/[id]/[move].post'
 import productionGet from '../../../core/server/api/core/productions/[id]/index.get'
+import waitingCount from '../../server/contributions/core.count/waiting'
 
 const app = server({
   'POST /api/companies': companiesPost,
@@ -95,5 +96,29 @@ describe('cancelling (CO-16, E5)', () => {
     const list = (await req(person(['companies.engagement.view']), 'GET', '/api/companies/engagements')).body
     expect(list.canManage).toBe(false)
     expect(list.engagements.find((e: { id: string }) => e.id === engagementId)).toMatchObject({ state: 'cancelled', company: 'Fell Through' })
+  })
+})
+
+describe('what an engagement waits on (part 5)', () => {
+  it('badges a sent agreement, guest names due soon and a finished show to settle, and counts them for the home card', async () => {
+    const companyId = (await req(admin, 'POST', '/api/companies', { name: 'Waiting Room' })).body.companyId
+    const engagement = async (state: string) => {
+      const id = newId('cpe')
+      await rows('INSERT INTO companies_engagements (id, company_id, kind, title, state, currency, created_at, updated_at) VALUES (?, ?, \'visiting\', ?, ?, \'GBP\', 0, 0)', id, companyId, `Show ${state}`, state)
+      return id
+    }
+    const before = await inContext(() => waitingCount.value())
+    const offered = await engagement('offered')
+    await rows('INSERT INTO companies_agreements (id, engagement_id, version, deal_type, guest_names_due, settle_within, state, sent_at, created_at) VALUES (?, ?, 1, \'none\', \'24h\', \'14d\', \'sent\', 1, 0)', newId('cpa'), offered)
+    const confirmed = await engagement('confirmed')
+    await rows('INSERT INTO companies_allocations (id, engagement_id, performance_id, places, names_due_at, created_at, updated_at) VALUES (?, ?, \'prf_x\', 2, ?, 0, 0)', newId('cpg'), confirmed, nowMs() + 3_600_000)
+    const quiet = await engagement('confirmed')
+    await rows('INSERT INTO companies_allocations (id, engagement_id, performance_id, places, names_due_at, created_at, updated_at) VALUES (?, ?, \'prf_x\', 2, 9999999999999, 0, 0)', newId('cpg'), quiet)
+    const completed = await engagement('completed')
+
+    const list = (await req(person(['companies.engagement.view']), 'GET', '/api/companies/engagements')).body.engagements as { id: string, waiting: string | null }[]
+    const waiting = (id: string) => list.find(e => e.id === id)?.waiting
+    expect([waiting(offered), waiting(confirmed), waiting(quiet), waiting(completed)]).toEqual(['agreement', 'guests', null, 'settle'])
+    expect(await inContext(() => waitingCount.value())).toBe(before + 3)
   })
 })

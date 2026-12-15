@@ -155,6 +155,7 @@ const context = computed(() => data.value ? [data.value.performance.title, time(
                   <div class="flex flex-wrap gap-2">
                     <UButton
                       size="xl"
+                      variant="soft"
                       icon="i-lucide-check"
                       loading-auto
                       :label="t('front-of-house.live.mark-arrived-button')"

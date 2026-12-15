@@ -1,7 +1,7 @@
 // Reading the catalogue (S1, S2): the items list a person may see, by the departments they hold
 // `inventory.item.view` on, and one item with its inspections, tags, contents and history.
 import { all, can, first, nowMs, refuse, useSetting, type Actor } from '#kit'
-import { operatingDayOf } from '#modules/core'
+import { fileUrl, operatingDayOf } from '#modules/core'
 import type { ItemDetail, ItemRow } from '../shared/items'
 
 // The departments this person may see the items of, or edit, by a grant anywhere above them.
@@ -15,16 +15,17 @@ export async function departmentsFor(actor: Actor, ability: 'inventory.item.view
 const ITEM_SELECT = `SELECT i.id, i.tag, i.name, i.tracking, i.quantity, i.state, i.condition, i.lendable, i.category_id, c.name AS category, c.department_id, d.name AS department,
     i.home_location_id, coalesce(i.current_location_id, i.home_location_id) AS location_id, l.name AS location, i.current_location_id IS NOT NULL AS away,
     (SELECT min(next_due_on) FROM inventory_inspection_dues u WHERE u.item_id = i.id AND u.applies = 1) AS next_due_on,
-    EXISTS (SELECT 1 FROM inventory_loan_lines ll WHERE ll.item_id = i.id AND ll.state = 'out') AS on_loan
+    EXISTS (SELECT 1 FROM inventory_loan_lines ll WHERE ll.item_id = i.id AND ll.state = 'out') AS on_loan,
+    (SELECT f.id FROM core_files f WHERE f.owner_type = 'inventory.item' AND f.owner_id = i.id AND f.slot = 'inventory.item-photo' AND f.state = 'ready' ORDER BY f.created_at, f.id LIMIT 1) AS photo_id
   FROM inventory_items i JOIN inventory_categories c ON c.id = i.category_id JOIN inventory_departments d ON d.id = c.department_id
   JOIN inventory_locations l ON l.id = coalesce(i.current_location_id, i.home_location_id)`
 
-interface Row { id: string, tag: string, name: string, tracking: ItemRow['tracking'], quantity: number, state: ItemRow['state'], condition: ItemRow['condition'], lendable: number, category_id: string, category: string, department_id: string, department: string, home_location_id: string, location_id: string, location: string, away: number, next_due_on: string | null, on_loan: number }
+interface Row { id: string, tag: string, name: string, tracking: ItemRow['tracking'], quantity: number, state: ItemRow['state'], condition: ItemRow['condition'], lendable: number, category_id: string, category: string, department_id: string, department: string, home_location_id: string, location_id: string, location: string, away: number, next_due_on: string | null, on_loan: number, photo_id: string | null }
 
 const toRow = (r: Row): ItemRow => ({
   id: r.id, tag: r.tag, name: r.name, tracking: r.tracking, quantity: r.quantity, state: r.state, condition: r.condition, lendable: !!r.lendable,
   categoryId: r.category_id, category: r.category, departmentId: r.department_id, department: r.department,
-  homeLocationId: r.home_location_id, locationId: r.location_id, location: r.location, away: !!r.away, nextDueOn: r.next_due_on, onLoan: !!r.on_loan,
+  homeLocationId: r.home_location_id, locationId: r.location_id, location: r.location, away: !!r.away, nextDueOn: r.next_due_on, onLoan: !!r.on_loan, photo: r.photo_id ? fileUrl(r.photo_id) : null,
 })
 
 // Every item of these departments, disposed last; the screen filters and searches what comes back.

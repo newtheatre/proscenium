@@ -28,6 +28,7 @@ export function stubApp<T>(initial: T, answer: { fail?: (path: string, method?: 
   vi.stubGlobal('useRefusal', () => ({ toRefusal: (e: unknown) => e as Refusal }))
   vi.stubGlobal('useUndo', () => ({ offer: (message: string, undo: () => Promise<void>) => offers.push({ message, undo }) }))
   vi.stubGlobal('useMoneyText', () => ({ money: (minor: number, currency: string) => `${currency} ${(minor / 100).toFixed(2)}` }))
+  vi.stubGlobal('useRoute', () => ({ query: {} }))
   vi.stubGlobal('useAPI', async () => ({ data, status: ref('success'), error: ref(null), refresh: async () => { refreshes.count++ } }))
   return { calls, toasts, offers, data, refreshes }
 }

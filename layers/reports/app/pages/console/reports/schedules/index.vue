@@ -13,6 +13,7 @@ const { cadence, badge } = useScheduleWords()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { offer } = useUndo()
 const { data, status, error, refresh } = await useAPI<SchedulesAnswer>('/api/reports/schedules', { key: 'reports:schedules' })
 
 const editing = ref<ScheduleListed | null>(null)
@@ -32,8 +33,15 @@ async function act(s: ScheduleListed, action: 'pause' | 'resume' | 'take-over' |
   if (action === 'end' && !(await confirm({ verb: t('reports.schedules.end'), thing: t('reports.schedules.the-schedule', { name: words(s.report.name) }), consequence: t('reports.schedules.end-consequence') }))) return
   try {
     await $api(`/api/reports/schedules/${s.id}`, { method: 'PATCH', body: { action } })
-    toast.add({ title: t(`reports.schedules.done.${action}`, { name: words(s.report.name) }), color: 'success' })
     await refresh()
+    // Pausing and resuming undo each other; taking over and ending do not come back.
+    const back = action === 'pause' ? 'resume' : action === 'resume' ? 'pause' : null
+    offer(t(`reports.schedules.done.${action}`, { name: words(s.report.name) }), back
+      ? async () => {
+        await $api(`/api/reports/schedules/${s.id}`, { method: 'PATCH', body: { action: back } })
+        await refresh()
+      }
+      : undefined)
   }
   catch (e) {
     const r = toRefusal(e)

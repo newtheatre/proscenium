@@ -68,3 +68,22 @@ test('a form starts from a template, becomes a template of its own, and another 
   await dialog.getByRole('combobox', { name: 'Start from' }).click()
   await expect(page.getByRole('option', { name: mine })).toHaveCount(0)
 })
+
+test('a new form starts from a file, chosen under Start from with the templates', async ({ page }) => {
+  const file = { file: 'proscenium.form', title: `From a file ${run}`, definition: { format: 1, pages: [{ id: 'p1', title: 'About you', items: [{ kind: 'question', id: 'q1', key: 'your_name', type: 'text.short', label: 'Your name', dataClass: 'internal' }] }] } }
+  await visit(page, '/console/forms')
+  await page.getByRole('button', { name: 'New form' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'New form' })
+  // One place to choose how to start: there is no separate link for a file.
+  await expect(dialog.getByRole('button', { name: 'Start from a file' })).toHaveCount(0)
+  const chooser = page.waitForEvent('filechooser')
+  await dialog.getByRole('combobox', { name: 'Start from' }).click()
+  await page.getByRole('option', { name: 'A file…' }).click()
+  await (await chooser).setFiles({ name: 'sign-up.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await expect(dialog.getByText('From sign-up.json, a form exported as JSON.')).toBeVisible()
+  await expect(dialog.getByRole('textbox', { name: /^Title/ })).toHaveValue(`From a file ${run}`)
+  await axe(page)
+  await dialog.getByRole('button', { name: 'Create form' }).click()
+  await page.waitForURL(/\/console\/forms\/frm_/)
+  await expect(page.getByText('Your name').first()).toBeVisible()
+})

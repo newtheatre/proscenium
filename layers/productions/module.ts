@@ -17,8 +17,9 @@ export default defineModule({
   switchable: true,
   // Its team are groups Availability can plan for, when Availability is on (part 4); the licensing
   // return is a ready-made report when Reports is on (PD-26); a company's engagement shows the
-  // production's tasks and show reports when Companies is on (PD-35).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports', 'companies'],
+  // production's tasks and show reports when Companies is on (PD-35); a proposal accepted on the
+  // programme board settles the rights task when Programme planning is on (PD-50).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports', 'companies', 'programme-planning'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -119,6 +120,8 @@ export default defineModule({
       'governance.document.lapsed': 'follow-documents',
       'rehearsals.call.published': 'follow-calls',
       'rehearsals.call.cancelled': 'follow-calls',
+      // PD-50: a proposal that needs no rights settles the default template's rights task.
+      'programme-planning.entry.accepted': 'follow-entries',
     },
   },
 
@@ -137,12 +140,12 @@ export default defineModule({
     ],
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
-      { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },
+      { id: 'productions.templates', menu: 'admin', group: 'modules', to: '/admin/modules/productions/templates', match: '/admin/modules/productions/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41, settingsIn: ['core.productions'] },
       { id: 'productions.live-report', menu: 'live', to: '/live/show-report', match: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', order: 14 },
-      { id: 'productions.show-reports', menu: 'console', group: 'programme', to: '/console/programme/show-reports', match: '/console/programme/show-reports', icon: 'i-lucide-clipboard-list', ability: 'productions.report.view', order: 37 },
-      { id: 'productions.licences', menu: 'console', group: 'programme', to: '/console/programme/licences', match: '/console/programme/licences', icon: 'i-lucide-scroll-text', ability: 'productions.licence.view', order: 36 },
-      { id: 'productions.rights-holders', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/rights-holders', match: '/console/programme/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42 },
-      { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
+      { id: 'productions.show-reports', menu: 'console', area: 'core.productions', group: 'programme', to: '/console/programme/show-reports', match: '/console/programme/show-reports', icon: 'i-lucide-clipboard-list', ability: 'productions.report.view', order: 37 },
+      { id: 'productions.licences', menu: 'console', area: 'core.productions', group: 'programme', to: '/console/programme/licences', match: '/console/programme/licences', icon: 'i-lucide-scroll-text', ability: 'productions.licence.view', order: 36 },
+      { id: 'productions.rights-holders', menu: 'admin', group: 'modules', to: '/admin/modules/productions/rights-holders', match: '/admin/modules/productions/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42, settingsIn: ['core.productions'] },
+      { id: 'productions.positions', menu: 'admin', group: 'modules', to: '/admin/modules/productions/positions', match: '/admin/modules/productions/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40, settingsIn: ['core.productions'] },
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
     'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
@@ -309,11 +312,11 @@ export default defineModule({
       { id: 'productions.position', file: 'position' },
     ],
     'core.record-tab': [
-      { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
+      { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsPeopleTab', order: 20, replaces: 'credits' },
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
-      { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22 },
-      { id: 'productions.show-reports', record: 'core.production', ability: 'productions.report.view', component: 'ProductionsShowReportsTab', order: 23 },
-      { id: 'productions.show-report', record: 'core.performance', ability: 'productions.report.view', component: 'ProductionsShowReportTab', order: 20 },
+      { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22, within: 'paperwork' },
+      { id: 'productions.show-reports', record: 'core.production', ability: 'productions.report.view', component: 'ProductionsShowReportsTab', order: 23, within: 'paperwork' },
+      { id: 'productions.show-report', record: 'core.performance', ability: 'productions.report.view', component: 'ProductionsShowReportTab', order: 20, within: 'reports' },
     ],
   },
 })

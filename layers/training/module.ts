@@ -189,9 +189,9 @@ export default defineModule({
     'forms.template': [{ id: 'training.quiz', file: 'quiz' }],
     // A marked form on a course, for its quiz steps (Q1).
     'forms.slot': [
-      { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label' },
+      { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label', named: true, to: '/console/training/courses/{subject}?tab=forms' },
       // Questions asked beside a declaration's statement (E5).
-      { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
+      { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label', named: true, to: '/console/training/courses/{subject}?tab=forms' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
     'core.file-slot': [
@@ -344,6 +344,21 @@ export default defineModule({
           action: 'See my training',
         },
       },
+    }, {
+      // UI/UX pass 3: the answer to the person's own request for the course, so it cannot be switched off.
+      id: 'training.course-session-published',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training/sessions/{{ sessionId }}',
+      variables: { course: 'text' as const, when: 'text' as const, sessionId: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A session of {{ course }} is planned',
+          body: 'You asked for **{{ course }}**. A session is now planned for {{ when }}. Book a place while there is room.',
+          action: 'Book a place',
+        },
+      },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
     // Figures for Reports (TR-51), their own breakdowns and the ready-made Training report (REP-23).
@@ -373,9 +388,7 @@ export default defineModule({
       order: 20,
     }],
     // TR-07: My account's Training section, for anyone who has held a training record.
-    'core.account-section': [
-      { id: 'training.mine', target: 'account' as const, side: 'members' as const, ability: 'training.course.view', component: 'TrainingMine', order: 37, to: '/members/training/mine', icon: 'i-lucide-graduation-cap', count: 'training.records-held', hideEmpty: true },
-    ],
+    'core.account-section': [{ id: 'training.mine', target: 'account' as const, side: 'members' as const, ability: 'training.course.view', component: 'TrainingMine', order: 37, to: '/members/training/mine', icon: 'i-lucide-graduation-cap', count: 'training.records-held', hideEmpty: true }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },
@@ -395,14 +408,15 @@ export default defineModule({
     ],
     // Part 5, "Navigation entries": each is added with its screens.
     'core.setup-step': [{ id: 'training.first-course', file: 'first-course' }],
+    'core.navigation-area': [{ id: 'training.courses', group: 'training', icon: 'i-lucide-graduation-cap', order: 10 }, { id: 'training.people', group: 'training', icon: 'i-lucide-users', order: 30 }],
     'core.navigation': [
       { id: 'training.home', menu: 'members', to: '/members/training', icon: 'i-lucide-graduation-cap', ability: 'training.course.view', order: 50 },
       { id: 'training.teach', menu: 'members', to: '/members/training/teaching', icon: 'i-lucide-presentation', ability: 'training.teaching.view', order: 51 },
-      { id: 'training.courses', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/courses', match: '/console/training/courses', icon: 'i-lucide-graduation-cap', ability: 'training.course.manage', order: 10 },
-      { id: 'training.sessions', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/sessions', match: '/console/training/sessions', icon: 'i-lucide-calendar-days', ability: ['training.session.manage', 'training.place.manage'], order: 20, count: 'training.sessions-unmarked' },
-      { id: 'training.people', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
-      { id: 'training.evidence', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
-      { id: 'training.competencies', menu: 'console', group: 'training', section: 'setup', to: '/console/training/competencies', match: '/console/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
+      { id: 'training.courses', menu: 'console', area: 'training.courses', group: 'training', section: 'everyday', to: '/console/training/courses', match: '/console/training/courses', icon: 'i-lucide-graduation-cap', ability: 'training.course.manage', order: 10 },
+      { id: 'training.sessions', menu: 'console', area: 'training.courses', group: 'training', section: 'everyday', to: '/console/training/sessions', match: '/console/training/sessions', icon: 'i-lucide-calendar-days', ability: ['training.session.manage', 'training.place.manage'], order: 20, count: 'training.sessions-unmarked' },
+      { id: 'training.people', menu: 'console', area: 'training.people', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
+      { id: 'training.evidence', menu: 'console', area: 'training.people', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
+      { id: 'training.competencies', menu: 'admin', group: 'modules', to: '/admin/modules/training/competencies', match: '/admin/modules/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
       { id: 'training.videos', menu: 'admin', group: 'modules', to: '/admin/modules/training/videos', icon: 'i-lucide-clapperboard', ability: 'training.settings.manage', order: 20 },
     ],
     'core.record-resolver': [

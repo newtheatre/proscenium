@@ -1,8 +1,9 @@
 <!-- M11 A quiz (training-records part 5; TR-43, TR-44): the pinned form's questions, then the result
      (score, pass or fail, and the answers as the step allows). After a fail, "Try again" while the
-     limit allows, or when the next try opens. A pass returns to the course. -->
+     limit allows, or when the next try opens. A pass leads on to the next lesson or quiz, or says the
+     course is now held. -->
 <script setup lang="ts">
-const props = defineProps<{ courseId: string, courseTitle: string, stepId: string, trail: { label: string, to: string }[], back: string }>()
+const props = defineProps<{ courseId: string, courseTitle: string, stepId: string, trail: { label: string, to: string }[], back: string, onward: { title: string, to: string } | null }>()
 const { t } = useT()
 const { dateTime } = useDates()
 const { quiz, state, result, refusal, passed, shut, round, send, again } = useQuiz(() => props.courseId, () => props.stepId)
@@ -42,6 +43,13 @@ function retry() {
         <div class="space-y-6">
           <RefusalNotice :refusal="refusal" />
           <template v-if="result">
+            <UAlert
+              v-if="result.recordId"
+              color="success"
+              variant="subtle"
+              icon="i-lucide-award"
+              :title="t('training.course.now-held', { course: courseTitle })"
+            />
             <FormsMarkingResult :marking="result" />
             <div class="flex flex-wrap gap-2">
               <UButton
@@ -50,8 +58,15 @@ function retry() {
                 @click="retry"
               />
               <UButton
-                :color="result.passed ? 'primary' : 'neutral'"
-                :variant="result.passed ? 'solid' : 'outline'"
+                v-if="result.passed && onward && !result.recordId"
+                :to="onward.to"
+                :label="t('training.quiz.next', { title: onward.title })"
+                trailing-icon="i-lucide-arrow-right"
+              />
+              <UButton
+                v-else
+                :color="result.passed ? undefined : 'neutral'"
+                :variant="result.passed ? undefined : 'outline'"
                 :to="back"
                 :label="t('training.quiz.back')"
               />

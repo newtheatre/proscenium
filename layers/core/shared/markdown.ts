@@ -1,6 +1,6 @@
 // The small part of Markdown that public text fields take (a production's description, summary and
 // content note; a venue's access and travel notes): paragraphs, line breaks, headings, bullet and
-// numbered lists, **bold**, *italic*, [links](https://...) and bare https addresses. It parses to a tree that the page
+// numbered lists, **bold**, *italic*, `code`, [links](https://...) and bare https addresses. It parses to a tree that the page
 // draws with Vue, never to HTML, so nothing typed can become markup: there is no raw HTML, no
 // component, no image and no script, whoever wrote the text. A link must be https, mailto or tel,
 // or a path on this site; anything else stays as plain text.
@@ -8,6 +8,7 @@
 export type Inline
   = | { type: 'text', text: string }
     | { type: 'break' }
+    | { type: 'code', text: string }
     | { type: 'strong' | 'em', children: Inline[] }
     | { type: 'link', href: string, children: Inline[] }
 
@@ -101,6 +102,14 @@ export function parseInline(source: string, inLink = false): Inline[] {
       i += 2
       continue
     }
+    // A code span shows its text as written: syntax a person is told to type (UI-44).
+    const code = /^`([^`\n]+)`/.exec(rest)
+    if (code) {
+      flush()
+      out.push({ type: 'code', text: code[1]! })
+      i += code[0].length
+      continue
+    }
     // A newline is a break; two spaces or a backslash before it, Markdown's spellings of one, are not text.
     const newline = /^(?: +|\\)?\n/.exec(rest)
     if (newline) {
@@ -150,6 +159,6 @@ export function parseInline(source: string, inLink = false): Inline[] {
 
 /** The text alone, for a social card or a search engine's description. */
 export function plainText(source: string | null | undefined): string {
-  const flat = (nodes: Inline[]): string => nodes.map(n => (n.type === 'text' ? n.text : n.type === 'break' ? ' ' : flat(n.children))).join('')
+  const flat = (nodes: Inline[]): string => nodes.map(n => (n.type === 'text' || n.type === 'code' ? n.text : n.type === 'break' ? ' ' : flat(n.children))).join('')
   return parseMarkdown(source).map(b => (b.type === 'list' ? b.items.map(flat).join(' ') : flat(b.children))).join(' ').replace(/\s+/g, ' ').trim()
 }

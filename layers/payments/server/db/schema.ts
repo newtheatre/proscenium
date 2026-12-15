@@ -111,6 +111,8 @@ export const intentParts = defineTable('payments_intent_parts', {
   amountMinor: col.minor('amount_minor').notNull(),
   refundedMinor: col.minor('refunded_minor').notNull().default(0),
   settledAt: col.timestamp('settled_at'),
+  // Ruling R2: what the sale posted as VAT per code its owner named, JSON, set as it settles.
+  soldVat: col.internal(text('sold_vat')),
   createdAt: col.createdAt(),
 }, {
   id: 'pip',
@@ -361,4 +363,22 @@ export const disbursements = defineTable('payments_disbursements', {
   ],
 })
 
-export const tables = { providerAccounts, readers, sessions, intents, intentParts, attempts, attemptEvents, refunds, webhookEvents, tillSplits, payees, disbursements }
+/** Each refund's share of its part's sold VAT per code (ruling R2), JSON, so the last refund takes what is left. */
+export const refundVat = defineTable('payments_refund_vat', {
+  id: col.id(),
+  refundId: col.ref('payments_refunds'),
+  partId: col.ref('payments_intent_parts'),
+  shares: col.internal(text('shares').notNull()),
+  createdAt: col.createdAt(),
+}, {
+  id: 'prv',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    uniqueIndex('payments_refund_vat_refund').on(t.refundId),
+    index('payments_refund_vat_part').on(t.partId),
+  ],
+})
+
+export const tables = { providerAccounts, readers, sessions, intents, intentParts, attempts, attemptEvents, refunds, webhookEvents, tillSplits, payees, disbursements, refundVat }

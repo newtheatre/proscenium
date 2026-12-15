@@ -13,6 +13,7 @@ import attendance from '../../server/contributions/front-of-house.report-section
 import { doorCodesForOrder } from '../../server/tickets'
 import { tonightNumbers } from '../../server/tonight'
 import boardLeft from '../../server/contributions/front-of-house.tonight-figure/left'
+import tonightNeeds from '../../server/contributions/front-of-house.tonight-needs/access'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
 
 const steward = person(['box-office.ticket.admit'])
@@ -553,5 +554,48 @@ describe('access needs at the door (BO-19)', () => {
     expect(byId.get(orders[1]!)?.access).toBeUndefined()
     expect(byId.get(orders[2]!)?.access).toBeUndefined()
     expect(JSON.stringify(listed.body)).not.toContain('needs')
+  })
+
+  describe('a booking made on an account since merged away', () => {
+    async function mergedInto(survivorId: string, setAside = false): Promise<string> {
+      const old = person([])
+      await rows('INSERT INTO core_accounts (id, name, origin, created_at, merged_into_id, merged_at) VALUES (?, \'Old Account\', \'self\', ?, ?, ?)', old.accountId, NOV_16, survivorId, NOV_16)
+      if (setAside) {
+        const mergeId = newId('mrg')
+        await rows('INSERT INTO core_account_merges (id, survivor_id, merged_account_id, started_by, performed_by, performed_at, undo_until) VALUES (?, ?, ?, \'staff\', ?, ?, ?)', mergeId, survivorId, old.accountId, survivorId, NOV_16, NOV_16)
+        await rows('UPDATE core_access_profiles SET account_id = ? WHERE account_id = ?', old.accountId, survivorId)
+        await rows('UPDATE core_access_shares SET account_id = ? WHERE account_id = ?', old.accountId, survivorId)
+        for (const table of ['core_access_profiles', 'core_access_shares'])
+          await rows(`INSERT INTO core_account_merge_items (merge_id, table_name, column_name, row_id, action) SELECT ?, ?, 'account_id', rowid, 'set-aside' FROM ${table} WHERE account_id = ?`, mergeId, table, old.accountId)
+      }
+      return old.accountId!
+    }
+    async function needsTonight(performanceId: string) {
+      return inContext(async () => tonightNeeds.read(createUnit().view(), performanceId))
+    }
+
+    it('keeps the mark and the needs, read from the person the account became', async () => {
+      const h = await freeHouse(4)
+      await tickets(h, 1)
+      const [order] = await rows<{ id: string }>('SELECT DISTINCT order_id AS id FROM box_office_order_lines WHERE performance_id = ?', h.performanceId)
+      const survivor = await onScheme()
+      await rows('UPDATE box_office_orders SET account_id = ? WHERE id = ?', await mergedInto(survivor), order!.id)
+
+      const listed = await req('GET', `/api/box-office/performances/${h.performanceId}/door`, undefined, steward)
+      expect((listed.body.rows as { id: string, access?: true }[]).find(r => r.id === order!.id)).toMatchObject({ access: true })
+      expect(await needsTonight(h.performanceId)).toEqual([expect.objectContaining({ name: 'Scheme Member' })])
+    })
+
+    it('does not read an application a merge set aside', async () => {
+      const h = await freeHouse(4)
+      await tickets(h, 1)
+      const [order] = await rows<{ id: string }>('SELECT DISTINCT order_id AS id FROM box_office_order_lines WHERE performance_id = ?', h.performanceId)
+      const survivor = await onScheme()
+      await rows('UPDATE box_office_orders SET account_id = ? WHERE id = ?', await mergedInto(survivor, true), order!.id)
+
+      const listed = await req('GET', `/api/box-office/performances/${h.performanceId}/door`, undefined, steward)
+      expect((listed.body.rows as { id: string, access?: true }[]).find(r => r.id === order!.id)?.access).toBeUndefined()
+      expect(await needsTonight(h.performanceId)).toEqual([])
+    })
   })
 })

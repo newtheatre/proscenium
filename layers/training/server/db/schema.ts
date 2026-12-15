@@ -25,6 +25,9 @@ export const courses = defineTable('training_courses', {
   // Seconds; defaults from training.records.default-valid-for.
   validFor: col.internal(integer('valid_for')),
   selfSignUp: col.internal(integer('self_sign_up', { mode: 'boolean' }).notNull().default(true)),
+  // How to run the course, for its trainers and managers only; never shown to learners. Its length
+  // is the input's limit: a CHECK here would rebuild the table.
+  trainerNotes: col.internal(text('trainer_notes')),
   status: col.internal(text('status', { enum: COURSE_STATES }).notNull().default('unpublished')),
   liveVersionId: col.ref('training_course_versions', { nullable: true }),
   createdBy: col.account('created_by', { role: 'actor' }),
@@ -55,6 +58,9 @@ export const versions = defineTable('training_course_versions', {
   cutTo: col.timestamp('cut_to'),
   publishedBy: col.account('published_by', { role: 'actor', nullable: true }),
   publishedAt: col.timestamp('published_at'),
+  // About how long the course takes, in minutes; carried to the next version. Bounded by its input:
+  // a CHECK here would rebuild the table.
+  durationMinutes: col.internal(integer('duration_minutes')),
   createdAt: col.createdAt(),
 }, {
   id: 'tver',
@@ -515,7 +521,40 @@ export const records = defineTable('training_records', {
   ],
 })
 
+// Courses to take first: advisory, shown to learners and trainers, never a refusal.
+export const courseFirst = defineTable('training_course_first', {
+  courseId: col.ref('training_courses'),
+  firstCourseId: col.ref('training_courses'),
+  position: col.internal(integer('position').notNull()),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    primaryKey({ columns: [t.courseId, t.firstCourseId] }),
+    index('training_course_first_first').on(t.firstCourseId),
+    check('training_course_first_not_itself', sql`${t.courseId} != ${t.firstCourseId}`),
+    check('training_course_first_position', sql`${t.position} BETWEEN 1 AND 10`),
+  ],
+})
+
+// A member asking for a course with no session planned; answered when the next session is published.
+export const courseRequests = defineTable('training_course_requests', {
+  id: col.id(),
+  courseId: col.ref('training_courses'),
+  accountId: col.account('account_id', { role: 'subject' }),
+  createdAt: col.createdAt(),
+  answeredAt: col.timestamp('answered_at'),
+}, {
+  id: 'tcrq',
+  realm: 'members',
+  onErasure: 'delete-row',
+  extra: t => [
+    uniqueIndex('training_course_requests_open').on(t.courseId, t.accountId).where(sql`answered_at IS NULL`),
+    index('training_course_requests_account').on(t.accountId),
+  ],
+})
+
 export const tables = {
-  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers,
-  sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records,
+  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers, courseFirst,
+  sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records, courseRequests,
 }

@@ -67,6 +67,7 @@ async function save() {
       <UButton
         type="submit"
         form="invoicing-write-off"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.write-off.button', { amount: text.money(outstandingMinor, currency) })"
       />
     </template>

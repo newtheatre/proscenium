@@ -42,16 +42,16 @@ const unticked = computed(() => (planned.value ?? []).filter(p => !p.problem && 
 /** What the list adds, in a sentence; when it adds nothing, why. */
 const tally = computed(() => {
   const list = planned.value ?? []
-  if (!list.length) return 'The pattern makes no performances on those dates. Change the pattern.'
+  if (!list.length) return t('core.run.tally.none-made')
   if (list.every(p => p.problem === 'exists')) return t('core.counts.all-exist', { count: list.length })
-  if (list.every(p => p.problem)) return 'None of these can be added. Change the pattern to try other dates.'
+  if (list.every(p => p.problem)) return t('core.run.tally.none-addable')
   const left = marked.value + unticked.value
-  const added = left ? `${kept.value.length} to add, ${left} left out.` : `${kept.value.length} to add.`
-  return kept.value.length ? `${added} Untick any you don't want.` : `${added} Tick the ones to add.`
+  const added = left ? t('core.run.tally.added-left', { added: kept.value.length, left }) : t('core.run.tally.added', { added: kept.value.length })
+  return `${added} ${kept.value.length ? t('core.run.tally.untick') : t('core.run.tally.tick')}`
 })
 /** Whether anything in the list could be added, ticked or not. */
 const addable = computed(() => (planned.value ?? []).some(p => !p.problem))
-const presetItems = computed(() => [{ value: NONE, label: 'No preset' }, ...props.presets.map(p => ({ value: p.id, label: p.name }))])
+const presetItems = computed(() => [{ value: NONE, label: t('core.run.no-preset') }, ...props.presets.map(p => ({ value: p.id, label: p.name }))])
 const space = () => props.spaces.find(s => s.value === form.value.spaceId)
 const shown = computed(() => form.value.spaceId ? props.defaultsIn(form.value.spaceId) : null)
 const slots = computed(() => rowSlots(form.value.rows))
@@ -164,7 +164,7 @@ async function savePreset() {
     const answer = await $api<{ id: string }>(`/api/core/productions/${props.productionId}/run-presets` as string, { method: 'POST', body: { name: presetName.value.trim(), slots: slots.value } })
     saving.value = false
     emit('presets-changed')
-    toast.add({ title: 'Preset saved', color: 'success' })
+    toast.add({ title: t('core.run.preset-saved'), color: 'success' })
     // Once the list has the new preset, it is the one chosen.
     const stop = watch(() => props.presets, (list) => {
       if (!list.some(p => p.id === answer.id)) return
@@ -181,8 +181,8 @@ async function savePreset() {
 <template>
   <UModal
     v-model:open="open"
-    title="Add a run"
-    description="Every performance the run would make is listed first. Any that are past, already on the list, clash or fall in a closure are left out."
+    :title="t('core.run.add.title')"
+    :description="t('core.run.add.description')"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
     <template #body>
@@ -198,8 +198,8 @@ async function savePreset() {
         <template v-if="!planned">
           <UFormField
             v-if="presets.length"
-            label="Start from a preset"
-            help="Fills in the start times below. Change anything you like for this run."
+            :label="t('core.run.preset')"
+            :help="t('core.run.preset-help')"
           >
             <USelectMenu
               :model-value="form.presetId"
@@ -210,7 +210,7 @@ async function savePreset() {
             />
           </UFormField>
           <UFormField
-            label="Space"
+            :label="t('core.run.space')"
             name="spaceId"
             required
           >
@@ -220,15 +220,15 @@ async function savePreset() {
             />
           </UFormField>
           <UFormField
-            label="First and last date"
+            :label="t('core.run.dates')"
             name="dates"
             required
           >
             <FieldDateRange v-model="form.dates" />
           </UFormField>
           <UFormField
-            label="Performances"
-            help="One line for each start time, with the days it runs on."
+            :label="t('core.run.performances')"
+            :help="t('core.run.performances-help')"
             name="slots"
             required
           >
@@ -243,8 +243,8 @@ async function savePreset() {
           />
           <UCheckbox
             v-model="form.scheduled"
-            label="Schedule them now"
-            description="Turn off to add them as drafts, to schedule one by one."
+            :label="t('core.run.schedule-now')"
+            :description="t('core.run.schedule-now-help')"
           />
         </template>
 
@@ -256,7 +256,7 @@ async function savePreset() {
             {{ tally }}
           </p>
           <div class="max-h-96 overflow-y-auto">
-            <RecordList label="The performances this would add">
+            <RecordList :label="t('core.run.would-add')">
               <RecordListItem
                 v-for="p in planned"
                 :key="p.startsAt"
@@ -287,7 +287,7 @@ async function savePreset() {
       <div class="flex w-full flex-wrap items-center justify-between gap-2">
         <UButton
           v-if="!planned && edited"
-          label="Save as a preset"
+          :label="t('core.run.save-as-preset')"
           icon="i-lucide-bookmark-plus"
           color="neutral"
           variant="ghost"
@@ -298,7 +298,7 @@ async function savePreset() {
           v-if="!planned"
           type="submit"
           form="performance-run"
-          label="Show the dates"
+          :label="t('core.run.show-dates')"
           :loading="busy"
         />
         <div
@@ -306,7 +306,7 @@ async function savePreset() {
           class="flex gap-2"
         >
           <UButton
-            label="Change the pattern"
+            :label="t('core.run.change-pattern')"
             :color="addable ? 'neutral' : undefined"
             :variant="addable ? 'outline' : 'solid'"
             @click="planned = null"
@@ -326,8 +326,8 @@ async function savePreset() {
 
   <UModal
     v-model:open="saving"
-    title="Save as a preset"
-    description="Anyone who adds runs can start from it. Admins can change or delete it under Admin, Modules, Core."
+    :title="t('core.run.save-as-preset')"
+    :description="t('core.run.save-preset.description')"
   >
     <template #body>
       <UForm
@@ -340,25 +340,25 @@ async function savePreset() {
       >
         <RefusalNotice :refusal="saveRefusal" />
         <UFormField
-          label="Name"
+          :label="t('core.run.save-preset.name')"
           name="name"
           required
         >
           <UInput
             v-model="presetName"
             maxlength="80"
-            placeholder="Such as Evenings and a Saturday matinee"
+            :placeholder="t('core.run.save-preset.placeholder')"
           />
         </UFormField>
         <div class="rounded-md bg-elevated px-3 py-2 text-sm">
           <p class="font-medium">
-            What it keeps
+            {{ t('core.run.save-preset.keeps') }}
           </p>
           <p class="text-muted">
             {{ slotsInWords(slots) }}
           </p>
           <p class="mt-1 text-xs text-dimmed">
-            Not the space, the dates or the show's defaults, which change from run to run.
+            {{ t('core.run.save-preset.not-kept') }}
           </p>
         </div>
       </UForm>
@@ -367,7 +367,7 @@ async function savePreset() {
       <UButton
         type="submit"
         form="run-preset-save"
-        label="Save preset"
+        :label="t('core.run.save-preset.button')"
       />
     </template>
   </UModal>

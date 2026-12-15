@@ -1,6 +1,9 @@
 <!-- P4 (RH-24, RH-20): the team's availability over the rehearsal period, four weeks at a time, and the
-     team's availability request: how many have answered, Ask the team, and Close or Ask again. -->
+     team's availability request: how many have answered, Ask the team, and Close or Ask again. A day
+     chosen here opens a new call on it in the planner above. -->
 <script setup lang="ts">
+import { today } from '@internationalized/date'
+
 const props = defineProps<{ productionId: string, schedule: { firstDate: string, lastDate: string }, canManage: boolean }>()
 const { t } = useT()
 const dates = useDates()
@@ -8,6 +11,10 @@ const toast = useToast()
 const { grid, refusal, canBack, canOn, back, on, ask, close } = useAvailabilityGrid(() => props.productionId, () => props.schedule)
 const { data, status, error, refresh } = grid
 const asking = ref(false)
+const route = useRoute()
+const router = useRouter()
+const now = today(dates.zone.value).toString()
+const plan = (day: string) => router.replace({ query: { ...route.query, week: day, new: day, call: undefined } })
 
 const request = computed(() => data.value?.request ?? null)
 const requestLine = computed(() => {
@@ -47,6 +54,8 @@ async function closeIt() {
         />
         <UButton
           v-else
+          color="neutral"
+          variant="outline"
           icon="i-lucide-mail-question"
           :label="t(request ? 'rehearsals.availability.ask-again' : 'rehearsals.availability.ask')"
           @click="asking = true"
@@ -89,6 +98,9 @@ async function closeIt() {
           <RehearsalsAvailabilityGrid
             :days="g.days"
             :people="g.people"
+            :can-plan="canManage"
+            :today="now"
+            @plan="plan"
           />
           <p
             v-if="g.hidden"

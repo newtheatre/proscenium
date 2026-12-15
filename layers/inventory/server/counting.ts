@@ -2,7 +2,7 @@
 // each over the departments where they hold the ability that acts on it.
 import { first, nowMs, type Actor } from '#kit'
 import { operatingDayOf } from '#modules/core'
-import { departmentsFor } from './reading'
+import { departmentsFor, dueWindow } from './reading'
 
 type Ability = Parameters<typeof departmentsFor>[1]
 
@@ -29,6 +29,6 @@ const DUES = `SELECT count(*) AS n FROM inventory_inspection_dues u JOIN invento
 export const inspectionsOverdue = (actor: Actor) => within(actor, 'inventory.inspection.record', async ids =>
   value(`${DUES} AND (n.result = 'fail' OR u.next_due_on IS NULL OR u.next_due_on < ?)`, ids, await operatingDayOf(nowMs())))
 
-/** Inspections due by the end of this month, overdue ones included. */
-export const inspectionsThisMonth = (actor: Actor) => within(actor, 'inventory.inspection.record', async ids =>
-  value(`${DUES} AND (n.result = 'fail' OR u.next_due_on IS NULL OR u.next_due_on <= date(?, 'start of month', '+1 month', '-1 day'))`, ids, await operatingDayOf(nowMs())))
+/** Inspections failed or due by the end of remind-before, overdue ones included: the Inspections list's window (S7). */
+export const inspectionsDueSoon = (actor: Actor) => within(actor, 'inventory.inspection.record', async ids =>
+  value(`${DUES} AND (u.next_due_on <= ? OR n.result = 'fail')`, ids, (await dueWindow()).dueBy))

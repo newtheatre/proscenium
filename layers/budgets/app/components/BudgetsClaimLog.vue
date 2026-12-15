@@ -2,20 +2,22 @@
 <script setup lang="ts">
 import type { ClaimEvent } from '../composables/useClaim'
 
-defineProps<{ events: ClaimEvent[], currency: string }>()
+const props = defineProps<{ events: ClaimEvent[], currency: string }>()
 const { t } = useT()
 const { dateTime } = useDates()
 const text = useBudgetText()
+const items = computed(() => props.events.map(e => ({
+  date: dateTime(e.at),
+  title: t(`budgets.screens.claim-actions.${e.outside ? 'paid-outside' : e.action}`),
+  description: [e.byName, e.amountMinor ? text.money(e.amountMinor, props.currency) : null, e.note].filter(Boolean).join(' · '),
+  icon: 'i-lucide-dot',
+})))
 </script>
 
 <template>
-  <RecordList :label="t('budgets.screens.claims.log')">
-    <RecordListItem
-      v-for="(e, i) in events"
-      :key="i"
-      icon="i-lucide-history"
-      :name="t(`budgets.screens.claim-actions.${e.outside ? 'paid-outside' : e.action}`)"
-      :description="[dateTime(e.at), e.byName, e.amountMinor ? text.money(e.amountMinor, currency) : null, e.note].filter(Boolean).join(' · ')"
-    />
-  </RecordList>
+  <UTimeline
+    :items="items"
+    size="xs"
+    :ui="{ date: 'text-muted' }"
+  />
 </template>

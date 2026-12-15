@@ -10,9 +10,9 @@ import { listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { checkCoding, fulfilRequests } from './cost-coding'
-import { expenseAccounts } from './expense-accounts'
+import { expenseAccounts, refuseOthersAccounts } from './expense-accounts'
 import { invoices as invoicesTable } from './db/schema'
-import { ownerEntries, refuseWithdrawn } from './owners'
+import { ownerEntries, refuseWithdrawn, vatEntries } from './owners'
 import { sameAccount } from './allocations'
 
 const BILL_FILE_SLOT = 'invoicing.bill-file'
@@ -29,7 +29,7 @@ export async function requireBill(id: string | undefined): Promise<Invoice> {
   return bill!
 }
 
-/** What a bill may be coded with: any module's active expense accounts and, while VAT-registered, the codes with their rates. */
+/** What a bill may be coded with: Invoicing's active expense accounts (I-07) and, while VAT-registered, the codes with their rates. */
 export async function billChoices() {
   const registered = await useSetting('finance.tax.registered') === true
   return {
@@ -165,11 +165,12 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
     refuse('invoicing.bill.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, bill.currency)} but the bill comes to ${await moneyInWords(bill.totalMinor, bill.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   await refuseWithdrawn(bill)
   const lines = await linesOf(bill.id)
+  await refuseOthersAccounts(lines)
   const entries: EntryInput[] = await ownerEntries(unit, bill, lines, 'approve')
   for (const line of lines) {
     if (!line.ownerKey && (line.netMinor || line.taxMinor)) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
   }
-  if (bill.taxMinor) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: bill.taxMinor, forModule: 'finance' })
+  entries.push(...vatEntries('in', lines, 1))
   entries.push({ account: { key: 'invoicing.payable' }, amountMinor: -bill.totalMinor })
   const at = nowMs()
   const postingId = await postEntries(unit, {

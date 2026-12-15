@@ -7,7 +7,7 @@ export default defineRoute({ ability: 'membership.membership.view', rateLimit: '
   const query = getQuery(event) as Record<string, string | undefined>
   const ids = (query.ids ?? '').split(',').filter(Boolean)
   const rows = ids.length
-    ? await all<{ value: string, label: string }>(`SELECT id AS value, name AS label FROM membership_schemes WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids)
+    ? await all<{ value: string, label: string }>('SELECT id AS value, name AS label FROM membership_schemes WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))
     : await all<{ value: string, label: string }>('SELECT id AS value, name AS label FROM membership_schemes WHERE name LIKE ? ORDER BY name LIMIT 25', `%${(query.q ?? '').trim()}%`)
   return { rows }
 })

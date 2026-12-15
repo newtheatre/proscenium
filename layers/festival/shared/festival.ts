@@ -63,10 +63,10 @@ export interface FestivalView extends FestivalDetails {
   over: boolean
   started: boolean
   defaults: { event: string, events: string, festival: string }
-  may: { manage: boolean, sheets: boolean, attendance: boolean }
+  may: { manage: boolean, sheets: boolean, attendance: boolean, control: boolean }
 }
 
-export interface FestivalListItem { season: FestivalSeason, festival: { id: string, state: FestivalState, days: number, firstDay: string | null, lastDay: string | null } | null, mayCreate: boolean, /** Sheets only: opens the sheets rather than the festival. */ sheetsOnly: boolean }
+export interface FestivalListItem { season: FestivalSeason, festival: { id: string, state: FestivalState, days: number, firstDay: string | null, lastDay: string | null, running: boolean, over: boolean } | null, mayCreate: boolean, /** Sheets only: opens the sheets rather than the festival. */ sheetsOnly: boolean }
 
 /** Whether a festival is running, over or begun, from its days in order and today's operating day (part 3). */
 export function timing(days: readonly FestivalDay[], on: string): { running: boolean, over: boolean, started: boolean } {

@@ -5,7 +5,7 @@
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
 import type { CalendarItem } from './CalendarBoard.vue'
 
-const props = defineProps<{ days: string[], on: (day: string) => CalendarItem[], when: (item: CalendarItem) => string, edges: Record<CalendarItem['state']['edge'], string> }>()
+const props = defineProps<{ days: string[], on: (day: string) => CalendarItem[], when: (item: CalendarItem) => string, edges: Record<CalendarItem['state']['edge'], string>, today?: string }>()
 const emit = defineEmits<{ day: [day: string], move: [move: { id: string, day: string }] }>()
 defineSlots<{ 'day-note'?: (props: { day: string }) => unknown }>()
 const dates = useDates()
@@ -33,7 +33,8 @@ function onEnd(event: { canceled: boolean, operation: { source: { id: unknown } 
       >
         <UButton
           :label="dates.dayNamed(d)"
-          variant="ghost"
+          :aria-current="d === today ? 'date' : undefined"
+          :variant="d === today ? 'solid' : 'ghost'"
           color="neutral"
           size="xs"
           class="mb-1 w-full justify-center"

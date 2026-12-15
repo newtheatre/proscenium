@@ -45,5 +45,8 @@
   "finance.report-keys.account-kind": "Account",
   "finance.ready-made.per-show": "Per-show finance",
   "finance.ready-made.per-show.description": "A production's income and the money still held for its performances, by ledger account.",
-  "finance.setup-steps.year-and-vat": "Check when your financial year starts and whether you are registered for VAT"
+  "finance.setup-steps.year-and-vat": "Check when your financial year starts and whether you are registered for VAT",
+  "finance.records.account": "Account",
+  "finance.records.posting": "Posting",
+  "finance.records.period": "Finance period"
 }

@@ -41,7 +41,7 @@ Forty-six stories, BC-01 to BC-46: 5 gate, 33 first release, 8 later. `BC` is a 
 
 | Id | Story | Done when | Needs |
 |---|---|---|---|
-| BC-19 | As a member, I make a claim on my phone, photographing each receipt | Items, photos, line suggestions, the declaration; saved as draft without submitting | BC-08; core files |
+| BC-19 | As a member, I make a claim on my phone, photographing each receipt | Items, photos, line suggestions, the declaration; saved as draft without submitting. "Make a claim" opens the first item; saving it makes the draft, titled from the item and renamed on the claim's page; a new item starts on the line last charged | BC-08; core files |
 | BC-20 | As a claimant, I submit my claim | Guards of part 3 hold; it gets its number; approvers are told; content is fixed | BC-19 |
 | BC-21 | As an approver, I review a claim with each receipt beside its item | Only approvers of its lines and `claim.view-all` open it; the read is audited for `claim.view-all` | BC-20 |
 | BC-22 | As an approver, I approve a claim in whole or in part | C1 to C3 and C5 hold; the expense posts in the same unit, one debit per item tagged with its line; claimant told | BC-21, BC-01, BC-02 |

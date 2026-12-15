@@ -120,7 +120,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Publishing** asks, after the first version, whether training already held still counts or holders must retrain, with the holder count, and an optional note of what changed. It says that publishing cannot be undone.
 - **The step editor** (`/console/training/courses/<id>/steps`) holds the steps of the version in preparation as drafts: each is added or changed in a dialogue (its kind fixed once saved; title; the fields its kind needs; whether it counts for a first award, a renewal or both; and "This step has changed" for a saved one), moved by dragging its handle or from its menu, and removed. "Save steps" sends them all and returns to the course. A quiz or a declaration picks from the forms attached on the Forms tab; an activity step picks a source and its own picker when the source has one.
 - **Not yet:** K2's Sessions and People tabs (with K3 to K5).
-- **"Create a quiz" (TR-42, 1 December 2026).** Training contributes the template `training.quiz` to `forms.template` ("Training quiz": three example questions with an answer key, a pass mark of 3 and answers kept for 365 days), suited to the slot `training.quiz`, so it is also offered first by "New form" on the course's Forms tab. In the step editor a quiz step has "Create a quiz" beside its form picker: it starts a form named "<course> quiz" from the template, publishes it as it stands, attaches it to the course for signed-in people, and picks it for the step. "Open the form (new tab)" opens the chosen form in the builder without losing unsaved steps. Each call needs the person's own forms abilities (create, publish); a refusal is shown as a message and the step is left as it was.
+- **"Create a quiz" (TR-42, 1 December 2026).** Training contributes the template `training.quiz` to `forms.template` ("Training quiz": three example questions with an answer key, a pass mark of 3 and answers kept for 365 days), suited to the slot `training.quiz`, so it is also offered first by "New form" on the course's Forms tab. In the step editor a quiz step has "Create a quiz" beside its form picker: it starts a form named "<course> quiz" from the template, publishes it as it stands, attaches it to the course for signed-in people, picks it for the step, and opens it in the builder's layer over the step editor, since its questions are examples to replace. "Edit the form" opens the chosen form (a quiz's or a declaration's) in the same layer without losing unsaved steps; when the layer closes the forms to choose from are read again and focus returns to "Edit the form" (form builder, part 17). Each call needs the person's own forms abilities (create, publish); a refusal is shown as a message and the step is left as it was.
 - **Results (1 December 2026).** K2 has a Results tab for a manager when the live version has a quiz, read from `GET /api/training/courses/<id>/results` (`training.course.manage` on the course). Each quiz on the live version shows its tries, the people who tried, the share who passed at their first try, and the people who have used their tries (as M7 finds them, at most 30), each with "Allow another try".
 
 ## The console: sessions (K3, K4), 24 November 2026
@@ -132,11 +132,11 @@ Where the build departs from, or is narrower than, this specification and the se
 
 ## The console: competencies and evidence (K8, K9), 24 November 2026
 
-- **Setup step.** `training.first-course` ("Add your first course", optional, `/console/training/courses`) on "Get your theatre ready", done once a course is live; a drafted course does not count.
-- **Navigation.** `training.competencies` ("Competencies", `/console/training/competencies`, setup section, shown with `training.competency.manage`) and `training.evidence` ("Evidence to check", `/console/training/evidence`, everyday section, shown with `training.evidence.verify`). The evidence entry counts what waits for the reader (`training.evidence-waiting`).
+- **Setup step.** `training.first-course` ("Add your first course", optional, `/console/training/courses`) on "Get your theatre ready", done once a course is live; a drafted course does not count. It is a link only: the online induction (a lesson and a quiz) that part 5 says it offers as an example to copy is not built (see "Not built").
+- **Navigation.** `training.competencies` ("Competencies", `/admin/modules/training/competencies`, setup section, shown with `training.competency.manage`) and `training.evidence` ("Evidence to check", `/console/training/evidence`, everyday section, shown with `training.evidence.verify`). The evidence entry counts what waits for the reader (`training.evidence-waiting`).
 - **K8 Competencies** reads `GET /api/training/console/competencies`, a declared list (`training.competencies`): title, the courses its routes use, how many hold it now and the state. Views: Active (the default), Retired and All. "New competency" asks for a title and a description and opens the new competency.
 - **K8 A competency** shows its routes and how many hold it now. The primary action is "Edit routes"; the menu holds Edit details, and Make active or Retire (with Undo).
-- **The routes editor** (`/console/training/competencies/<id>/routes`) holds the routes as drafts: each is added or changed in a dialogue (a name, then what it needs, picked from courses not retired and from what other modules recognise, through `GET /api/training/competencies/route-options` under `training.competency.manage`), moved by dragging or from its menu, and removed. "Save routes" sends them all, returns to the competency and says how many held it before and after.
+- **The routes editor** (`/admin/modules/training/competencies/<id>/routes`) holds the routes as drafts: each is added or changed in a dialogue (a name, then what it needs, picked from courses not retired and from what other modules recognise, through `GET /api/training/competencies/route-options` under `training.competency.manage`), moved by dragging or from its menu, and removed. "Save routes" sends them all, returns to the competency and says how many held it before and after.
 - **K9 Evidence to check** lists the evidence waiting for the reader, filtered by kind, each naming the person (the evidence route now answers `person`). "Check" opens a panel with the facts sent, the file or link, a warning when a certificate names a qualification the step does not list, "Verify", and "Not approved" with a reason.
 - **Not yet:** a preview of how many would hold the competency before the routes are saved (the count comes after).
 
@@ -146,7 +146,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **K5 People** reads `GET /api/training/console/records`, a declared list (`training.records`). It shows one row per person and course, the latest training record a later one has not replaced, with the person, course, standing (Current, Expires soon, Ends early, Lapsed or Revoked), awarded and expires. Views: Held (the default, soonest to lapse first), Lapsing (held and lapsing within 30 days), Lapsed, Revoked and All. Filters: course, competency (the courses its active routes name), standing, and lapsing within 30, 60 or 90 days. These are choices to filter by, not a setting. Filtered by a competency, a "Held through" column names the way each person holds it, the first held route by position (R11), from the same verdicts hosts ask for; it is empty for someone who does not hold it. A person is found by name or address through Identity's `findAccounts`. A row opens the person's Training tab. "Matrix" opens K7. Its filters come from `GET /api/training/console/records/options`.
 - **Export.** A new ability, `training.record.export` (site-wide only, privileged, implies `record.view`), offers K5's export (`GET /api/training/console/records/export`) and K7's (`GET /api/training/console/matrix/export`). Each export is a CSV file of what is filtered, every page up to the list's deepest row, written in the request and audited as an export. The spec's `training.build-export` job, which builds the file in the background and stores it through Files, is not built yet. It is needed once a theatre's list outgrows a request.
 - **K7 Matrix** (`/console/training/matrix`, `GET /api/training/console/matrix`) has people down and active competencies across. The people are anyone with a training record of a course those competencies need, a page at a time. Each cell is a word and a shape: Held, Expires soon (held, with its end inside `training.records.warn-before`), Lapsed (not held, and the person's record of one of its courses lapsed) or Not held. Filters, kept in the address: a person, one competency, and lapsing within. A name opens the person's Training tab.
-- **K6 A person's training** is the Training tab on the console's account page, a `core.record-tab` contribution (`training.account`) shown with `training.record.view`. It reads `GET /api/training/people/<id>/training`, which is audited as a read of the account. The tab shows competencies held (until when, and through which route), training records with their standing, courses part-way through and the evidence sent. "Award directly" is offered for the live courses where the reader holds `training.record.award`, and never on their own page. It asks for the course, a reason and, for a course that lapses, the last day it counts. "Revoke" sits in a record's menu where the reader holds `training.record.revoke`. Its dialogue names the person and the course, says it cannot be undone, and needs a code and a note.
+- **K6 A person's training** is the Training tab on the console's account page, a `core.record-tab` contribution (`training.account`) shown with `training.record.view`. It reads `GET /api/training/people/<id>/training`, which is audited as a read of the account. The tab shows competencies held (until when, and through which route), training records with their standing, courses part-way through and the evidence sent. "Award directly" is offered for the live courses where the reader holds `training.record.award`, and never on their own page; it is an outline button in the section's header, because the account page has its own primary. It asks for the course, a reason and, for a course that lapses, the last day it counts. "Revoke" sits in a record's menu where the reader holds `training.record.revoke`. Its dialogue names the person and the course, says it cannot be undone, and needs a code and a note.
 - **K2's People tab**, for those with `training.record.view`, lists who holds the course now, soonest to lapse first, and links to K5 filtered by the course.
 - **Not yet:** the export job, a team filter on the matrix (there is no team to filter by yet), and a person's sign-offs on K6.
 
@@ -155,7 +155,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **The address.** A lesson or quiz opens at `/members/training/courses/<slug>/steps/<step id>`, from the step's button on M3 ("Start the lesson", "Carry on", "Take the quiz") or M3's main action when it is the next step. Any other kind of step at that address says there is no such lesson or quiz.
 - **M10 A lesson** shows one section at a time, opening on the first not yet reached, with "2 of 3" above its title and the section list in a drawer from "Sections" (reached, open or locked; an open one can be opened). Back is free. "Next" reaches the section (`POST …/sections/<id>/reached`) and moves on, "I've tried it" does the same on a practice section, and "Done" on the last signs the lesson off and returns to the course with "Lesson done".
 - **Video.** A section's video is a "Watch the video" link to its address, with the caption note under it. An uploaded video plays in core's player (30 November, below).
-- **Practice.** A practice section offers "Try it in practice" into `/practice/<scenario>` and back, when practice mode is on and the scenario is open to the person; otherwise it says "This practice isn't available at the moment. You can carry on."
+- **Practice.** A practice section offers "Try it in practice" into `/practice/<scenario>` and back, when practice mode is on and the scenario is open to the person; otherwise it says "This practice isn't available at the moment. You can carry on." The practice link is an outline button, so "I've tried it" stays the section's one primary: moving on is the lesson's path.
 - **M11 A quiz** fills the pinned form with the forms engine and sends it with "Send answers". The result shows the score, passed or not, and each question by its label with feedback where the step's `show_answers` allows; the quiz result now carries each question's `label`, and the quiz read carries `today` for the form's context. After a fail, "Try again" opens a fresh form while the limit allows; once the tries are used the screen says "You've used your 3 tries. You can try again from <when>, or ask a trainer for <course>." A quiz already passed says so.
 - **M1's lesson and quiz cards (1 December 2026).** A course counts as part-way through once anything is signed off, a lesson section is reached or a quiz is tried. Each part-way course carries the first lesson not yet signed off with a section reached ("Carry on with Fire safety, 2 of 3 sections", to that lesson) and the first quiz not yet passed whose tries are used up, with when the next opens ("You can try Fire quiz again from 18:00", the date added when it is not today). The quiz card wins over the lesson card, which wins over the course's own "Carry on".
 
@@ -335,7 +335,7 @@ From the documentation correctness pass. The specs (Training records and this on
 
 - **Renamed.** The Teaching menu's count is `training.teaching-waiting`, not `training.sign-offs-waiting`. The Stream credentials are `TRAINING_STREAM_TOKEN` and `TRAINING_STREAM_SIGNING_KEY` (part 6 called them `training.stream-token` and `training.stream-signing-key`). Making a quiz or declaration form needs Forms' `forms.form.create` and `forms.form.edit`; there is no `forms.form.manage`.
 - **Withdrawn, and named in the specs only as withdrawn:** the form slot `training.knowledge-check`, the outcome action `training.sign-off-step`, the table `training_competency_courses` (replaced by routes) and the setting `training.lessons.video-hosts` (core's `core.video.player-hosts` instead).
-- **Not built.** The job `training.build-export`: the K5 and K7 exports are built in the request (`GET /api/training/console/records/export`, `GET /api/training/console/matrix/export`), as other modules' exports are. The task `training.send-digest` and the notice `training.weekly-digest` (TR-26, later): `training.records.digest` is declared but nothing reads it. The notice `training.attendance-overdue`: sessions left unmarked are the console count `training.sessions-unmarked` and the Sessions home card instead. The file slot `training.step-material`: its column `material_file_id` is stored as sent, but no screen offers it. The form slot for questions at sign-up (`training.session-signup`, TR-33, later). The guard `core.delete-guard` on a space with a published future session.
+- **Not built.** The job `training.build-export`: the K5 and K7 exports are built in the request (`GET /api/training/console/records/export`, `GET /api/training/console/matrix/export`), as other modules' exports are. The task `training.send-digest` and the notice `training.weekly-digest` (TR-26, later): `training.records.digest` is declared but nothing reads it. The notice `training.attendance-overdue`: sessions left unmarked are the console count `training.sessions-unmarked` and the Sessions home card instead. The file slot `training.step-material`: its column `material_file_id` is stored as sent, but no screen offers it. The form slot for questions at sign-up (`training.session-signup`, TR-33, later). The guard `core.delete-guard` on a space with a published future session. The online induction example on "Add your first course" (part 5, `core.setup-step`): deferred by week review ruling 15 (Matt, 10 December 2026) until Get your theatre ready offers templates elsewhere; the step links to the course list instead.
 - **Stories with no id cited before:** TR-16 (warned before training lapses) is built in `server/lapsing.ts` and the daily `training.sweep-records`, with the notices `training.record-expiring` and `training.record-lapsed`, the members' home card `training.lapsing` and the count `training.lapsing-soon`; a verdict reads the record's dates, so a lapse holds whether or not the task ran. TR-24 (who holds what) is K5, `GET /api/training/console/records` and its export, with K6 as the Training tab on a person's account (`training.account`). TR-27 was withdrawn (TR-42 to TR-45 replace it), TR-28 is built as TR-49 (above), and TR-30 is a later story: this spec changes what it will offer, not its release.
 
 ## Review corrections (1 December 2026)
@@ -351,8 +351,109 @@ From the documentation correctness pass. The specs (Training records and this on
 - **The queue (T4)** reads each piece's person and course in the one statement and each distinct step
   once, instead of three reads a row.
 
+## Notes for trainers, 5 December 2026
+
+A course carries notes for trainers: how to run it, what to prepare, what to cover and what to look
+for before signing anyone off. They are Markdown, up to 20,000 characters, in `training_courses.trainer_notes`.
+
+- **Who sees them.** `GET /api/training/courses/:id/notes` answers the course's managers
+  (`training.course.manage`) and anyone who runs its sessions or signs off its steps
+  (`training.session.run` or `training.sign-off.record` at the course, which the course-trainer fact
+  grants). Anyone else is refused with `core.access.denied`. The course itself (`GET /api/training/courses/:id`)
+  never carries them, so learners cannot read them.
+- **Who writes them.** `PUT /api/training/courses/:id/notes` with `{ notes }` (null clears them), for
+  `training.course.manage`. They are not versioned with the steps: a change applies at once to every
+  version. The audit records that the notes changed, not what they say.
+- **Where they show.** K2 has a "Notes for trainers" tab for a manager or a trainer, where a manager
+  edits them. M8 (marking attendance) shows them folded above the people, for whoever runs the session.
+
+## Courses to take first, 5 December 2026
+
+A course can name up to ten other courses worth holding before it, in order (`training_course_first`).
+This replaces the old system's prerequisites, but as advice only: nothing is refused for want of them.
+
+- **Choosing them.** K2's Steps tab has a "Courses to take first" section; a manager changes it with
+  `PUT /api/training/courses/:id/first` and `{ courseIds }`. Each id must name another course, or the
+  change is refused with `training.course.bad-first` and nothing changes. `GET` on the same address
+  lists them; a draft course is listed only to managers.
+- **Learners (M3)** see them above the tabs, each marked held or not yet taken (a current record of
+  that course), with a link to it. `GET /api/training/me/courses/:slug` carries them as `first`.
+- **Trainers (M8)** see who on the register has not taken which, from
+  `GET /api/training/sessions/:id/first` (for those who run or manage the session only).
+
 ## Course categories, 5 December 2026
 
 - **The vocabulary** `training.course-category` ("Course categories") is declared with five starting terms (Safety, Front of house, Technical, Stage management, Production), edited on Training's Lists tab in Admin. `GET /api/training/course-categories` gives the live terms to anyone with `training.course.view`.
 - **Saving.** K1's "New course" and K2's "Edit details" offer the category, or none. The insert or update carries the predicate that the term is a live term of this vocabulary, so a retired term or another vocabulary's is refused `training.course.bad-category` (422 by the unit); a course keeps a category retired since it was given, as long as the change leaves it alone.
 - **Lists.** K1 has a Category column and filter; M2 filters by category and names it on each course. The catalogue row carries `category: { id, label } | null`, labelled from retired terms too.
+
+## Asking for a course and a course's length, 6 December 2026
+
+From the third UI/UX pass's proposals. Both need the migration `training-course-requests`.
+
+- **"Ask for this course" (M3).** Where the next step needs a session and none is planned, the primary
+  action is "Ask for this course" (`POST /api/training/courses/:id/requests`, ability
+  `training.place.book`). It writes one open request a person and course; asking again changes
+  nothing, and asking while a session of the course is published and still to come is refused
+  `training.course-request.session-open` (409). The course route answers `requestedAt`, and M3 then
+  says "You asked for this course on ...". The line with no request now reads "No sessions are planned
+  yet. Ask for this course and you will be told when the next one is."
+- **The count.** M7's teaching route answers `requests: { courseId, title, slug, count }[]` for the
+  courses the reader trains, shown under "Asked for"; K2's overview answers `requests`, shown as the
+  fact "Asked for a session" while it is above nought.
+- **Told when a session is published.** Publishing a session answers every open request for its course
+  and sends each person `training.course-session-published` (email and inbox, linking to the session),
+  in the publishing unit. A later session tells nobody again until someone asks again.
+- **After a merge.** Requests alias on merge, so a person who asked under two accounts before they
+  were merged keeps two open rows. The count and the message go by the survivor, not the row: K2 and
+  M7 count distinct people, and publishing answers both rows but tells the person once (9 December
+  2026). Undoing the merge leaves each account its own request.
+- **A course's length (M2, M3).** `PUT /api/training/courses/:id/steps` takes an optional
+  `durationMinutes` (1 to 6,000, or null to clear; left out, it stays) for the version in preparation,
+  edited on K2's step editor. A course answers `durationMinutes` from its live version; M2 adds "About
+  20 minutes" to the row's description and M3 a "Takes" fact. Whole hours read "About 2 hours".
+
+## UI/UX pass (5 December 2026)
+
+- **One session per session step (S6, amended).** Attendance signs off the person's next session step
+  not yet met, rather than every session step at once. M3 gives the person's places to come to the
+  unmet session steps in date order, so each session step names the place that will count for it,
+  the first one without a place offers "Choose a session" with the next date, and the course's primary
+  action reads "Book session 2" when the course has several. Its Sessions tab marks the person's own
+  places.
+- **In progress** now also counts a lesson section reached, a quiz tried, or evidence waiting to be
+  checked, so an online course part-way through no longer says "Not started" on M2 and M3.
+- **M1** puts urgent news (lapsed, running out, not approved) first as alerts, then lists "Coming up"
+  (the person's places) and "Part-way through" (each course with how far, its next session and one
+  "Carry on" that opens the lesson in progress or the course), then "What you hold" with a link to M5.
+- **M2** says for a course not begun when it can be started: "Online, start any time", "Next session"
+  with the date, or "No sessions planned". The catalogue now answers `nextSession` and `needsSession`.
+- **M3** drops the "You" fact (the badge says it), shows "You hold this until ..." when held and "No
+  sessions are planned yet" when the next step needs one, and shows the Sessions tab only for a course
+  taught at sessions and What changed only once there is a second version.
+- **M10 and M11 lead on.** Finishing a lesson goes straight to the next lesson or quiz not yet done; a
+  passed quiz offers "Next: ..." the same way. When the step completes the course, the screen says
+  "You now hold ...".
+- **M4** tells someone who already holds the course so before they book; the session route answers
+  `held`.
+- **K1** shows the ways to learn of a course not yet published from its version in preparation. **K2**
+  shows the Sessions tab and the next session only for a course taught at sessions. **K4**'s course
+  fact links to the course.
+- **Marking a whole register at once (T4).** `PUT /api/training/sessions/:id/attendance` writes every
+  change set-wise: one statement for the places, one for the sign-offs, one for any voids, and the
+  records earned (with their supersedes, events, audit and notices) as one set. Before, each place took
+  several statements, and a register of more than about eight attended was refused as too large.
+- **M10** shows a progress bar under "3 of 4". The section it opens on (the first not yet reached) is now
+  worked out the same on the server as in the browser; before, the server always rendered the first.
+- **M2** says "Start any time" for a course with no session to come to and no online step.
+
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Courses to take first, judged at the session (M4).** The session route answers `firstGaps`: each
+  course to take first (not a draft) that the reader will not hold when the session starts, with
+  `lapses` when they hold it now but it runs out before then. A course they have a booked place for at
+  an earlier published session of it is not a gap. M4 shows them above the facts, as advice, while the
+  person has no place or a booked or waiting one and does not hold the course itself.
+- **Withdrawing evidence asks first (M5).** "Withdraw" opens a confirmation naming the certificate or
+  declaration and saying it cannot be put back; there is still no Undo, because nothing on the server
+  reverses a withdrawal.

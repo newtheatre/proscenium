@@ -52,6 +52,7 @@ test('a form is attached to a record, answered there, and its approval asks the 
   await page.getByRole('menuitem', { name: 'Stages' }).click()
   const stages = page.getByRole('dialog', { name: 'Stages' })
   await stages.getByRole('button', { name: 'Add review stages' }).click()
+  await stages.getByRole('tab', { name: 'Moves' }).click()
   await expect(stages.getByLabel('Wording of move 4')).toHaveValue('Approve')
   await stages.getByRole('button', { name: 'Add something to do after move 4' }).click()
   await page.getByRole('menuitem', { name: 'Note it against the show' }).click()

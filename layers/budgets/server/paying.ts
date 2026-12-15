@@ -7,7 +7,7 @@ import { accountScopeSql } from '#kit/accounts'
 import { enabledModules } from '#kit/modules-store'
 import { accountLabel } from '#modules/core'
 import { accountCodes, postEntries, toCsv } from '#modules/finance'
-import { getClaim, isClaimant, logEvent } from './claims'
+import { getClaim, isClaimant, logEvent, type Claim } from './claims'
 import { tellClaimant } from './claim-decisions'
 import { closeIfSettled } from './award-claims'
 import { awardCompanyName } from './awards'
@@ -120,6 +120,13 @@ export async function claimsToPay(actor: Actor, route?: string): Promise<ClaimTo
   const out: ClaimToPay[] = []
   for (const row of rows) out.push({ ...row, claimant: row.awardId ? await awardCompanyName(row.awardId) : row.claimantId ? await accountLabel(row.claimantId) : '', owedMinor: row.approvedMinor - row.paidMinor })
   return out
+}
+
+/** What a payer may record paid on a claim's own page (BC-30): an approved claim still owed, not their own. */
+export async function toPayOn(actor: Actor, claim: Claim, mine: boolean): Promise<{ owedMinor: number, paymentsOn: boolean } | null> {
+  const owedMinor = (claim.approvedMinor ?? 0) - claim.paidMinor
+  if (mine || claim.state !== 'approved' || owedMinor <= 0 || !(await can(actor, 'budgets.claim.pay')).allowed) return null
+  return { owedMinor, paymentsOn: (await enabledModules()).has('payments') }
 }
 
 const SCHEDULE_COLUMNS = (['number', 'claimant', 'approvedOn', 'category', 'code', 'amount', 'receipts'] as const)

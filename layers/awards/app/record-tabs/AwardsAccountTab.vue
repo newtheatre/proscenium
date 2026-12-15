@@ -19,7 +19,10 @@ const { data, status, error, refresh } = await useAPI<{ awards: Row[] }>(() => `
       v-if="!data?.awards.length"
       :title="t('awards.screens.account-tab.none')"
     />
-    <RecordList v-else>
+    <RecordList
+      v-else
+      :label="t('awards.record-tabs.account.label')"
+    >
       <RecordListItem
         v-for="a in data.awards"
         :key="a.id"

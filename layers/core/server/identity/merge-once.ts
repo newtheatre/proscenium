@@ -18,6 +18,8 @@ export const ONCE: Record<string, OnceRule> = {
   core_access_shares: { keys: ['purpose'] },
   core_access_profiles: { keys: [], mergedWins: `${FURTHER('m')} > ${FURTHER('s')}` },
   core_notification_preferences: { keys: ['topic_key', 'channel'], stricter: { set: 'enabled = 0', when: 's.enabled = 1 AND m.enabled = 0' } },
+  // The survivor keeps its own pins and takes the other's it lacks; a pin both hold stays the survivor's.
+  core_navigation_pins: { keys: ['entry_id'] },
 }
 
 const pairs = (keys: string[]) => ['1 = 1', ...keys.map(k => `s.${k} = m.${k}`)].join(' AND ')

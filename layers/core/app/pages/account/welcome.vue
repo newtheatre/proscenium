@@ -64,6 +64,7 @@ async function save() {
       <UFormField
         :label="t('core.welcome.name')"
         name="name"
+        required
       >
         <UInput
           v-model="name"

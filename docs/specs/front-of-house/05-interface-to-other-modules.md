@@ -46,6 +46,7 @@ Rules for contributors:
 - `read` must answer within the live-data budget the interface sets; a slow or failing figure shows as unavailable.
 - `compile` returns numbers and ids only. No names, no free text: the snapshot is never erased.
 - A figure names the ability needed to see it. The board hides a figure the viewer may not see, so a steward does not see takings.
+- `to` is where the figure comes from (the door, the till). The board makes the whole tile a link to it; a figure without one is a plain tile.
 
 ## Services
 
@@ -115,7 +116,7 @@ An ability granted on a production or a performance therefore reaches its shifts
 | `core.navigation` | Members: Shifts. Console, group Front of house: Rota, Incidents, Night reports, Volunteer hours (everyday); Duties, Rota templates, Checklists, Emergency cards, Settings (set-up). Live pages are reached from Tonight tiles, not from a menu. Entries use Foundations' menu field |
 | `core.home-card` | Members' home: "Your next shift", "Cover needed". Console home: "Shifts unfilled this week", "Incidents awaiting review", "Reports not signed off", "Actions overdue". Tonight, through core.tonight-tile: a "Front of house" section with tiles for people, checklists and the incident report. Each names an ability, never a fact (the on-shift fact grants those abilities), for example `front-of-house.shift.view` |
 | The on-shift bar, `core.on-shift-bar` (confirmed by Interface, 16 November) | For a viewer on shift: performance id, a label key with duty, performance title and call time, and `until` |
-| `core.record-tab` | "Rota" on a performance and on a production; "Night report" on a performance |
+| `core.record-tab` | "Rota" on a performance, and "Night report" as a section of the performance's Reports tab (`within: 'reports'`), both shown only where the ability holds on that performance (UI-48). "Rota" on a production is not built |
 | `core.account-section` | None. Shifts live in the members' area, not My account |
 | `core.search-source` | Incidents by number (for holders of incident.view); people on tonight's rota (for someone leading) |
 | `core.quick-action` | "Report an incident", for anyone who holds the ability |

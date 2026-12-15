@@ -1,5 +1,5 @@
 <!-- One performance on a festival's list or now and next: its times, title linking to its page, where
-     it is and its category, struck through with "Cancelled" when it is, and the star when offered. -->
+     it is and its category (a line of its own on a phone), struck through with "Cancelled" when it is, and the star when offered. -->
 <script setup lang="ts">
 import type { TimetableEntry } from '../../shared/timetable'
 
@@ -35,7 +35,7 @@ const when = computed(() => props.entry.dropIn
         variant="subtle"
         :label="t('festival.public.cancelled')"
       />
-      <span class="text-sm text-muted">{{ [where ?? entry.space, entry.category].filter(Boolean).join(' · ') }}</span>
+      <span class="basis-full text-sm text-muted sm:basis-auto">{{ [where ?? entry.space, entry.category].filter(Boolean).join(' · ') }}</span>
     </div>
   </div>
 </template>

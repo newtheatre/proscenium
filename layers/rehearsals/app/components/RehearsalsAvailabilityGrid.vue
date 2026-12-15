@@ -1,12 +1,15 @@
 <!-- P4's grid (RH-24; rule F2): the team down, the days across, each cell the person's level over the
-     day's usual call time. Each level has a pattern and a word as well as a colour; a reason shows only
-     where Availability allows it. -->
+     day's usual call time, and under each day how many are free. Each level has a pattern and a word as
+     well as a colour; a reason shows only where Availability allows it. A manager plans a call from a day. -->
 <script setup lang="ts">
 import type { GridCell, GridLevel } from '../../shared/availability-grid'
 
-defineProps<{ days: string[], people: { accountId: string, name: string, cells: GridCell[] }[] }>()
+const props = defineProps<{ days: string[], people: { accountId: string, name: string, cells: GridCell[] }[], canPlan?: boolean, today?: string }>()
+const emit = defineEmits<{ plan: [day: string] }>()
 const { t } = useT()
 const dates = useDates()
+const freeOn = (i: number) => props.people.filter(p => p.cells[i]?.level === 'free').length
+const plannable = (day: string) => props.canPlan && (!props.today || day >= props.today)
 
 const SHADE: Record<GridLevel, string> = { busy: 'bg-error/25', maybe: 'bg-warning/30', unknown: 'rehearsals-hatch', free: '' }
 const LEGEND: GridLevel[] = ['busy', 'maybe', 'unknown', 'free']
@@ -39,7 +42,18 @@ const labelOf = (name: string, day: string, c: GridCell) => [name, dates.dayBrie
               scope="col"
               class="min-w-16 border-b border-s border-default p-1 text-start font-semibold text-highlighted"
             >
-              {{ dates.dayAxis(d) }}
+              <UButton
+                v-if="plannable(d)"
+                :label="dates.dayAxis(d)"
+                :aria-label="t('rehearsals.availability.plan-on', { day: dates.dayNamed(d) })"
+                variant="link"
+                size="xs"
+                class="p-0 font-semibold"
+                @click="emit('plan', d)"
+              />
+              <template v-else>
+                {{ dates.dayAxis(d) }}
+              </template>
             </th>
           </tr>
         </thead>
@@ -73,6 +87,23 @@ const labelOf = (name: string, day: string, c: GridCell) => [name, dates.dayBrie
             </td>
           </tr>
         </tbody>
+        <tfoot class="sticky bottom-0 bg-default">
+          <tr>
+            <th
+              scope="row"
+              class="sticky start-0 z-10 border-t border-default bg-default p-1 text-start font-semibold"
+            >
+              {{ t('rehearsals.availability.free-row') }}
+            </th>
+            <td
+              v-for="(d, i) in days"
+              :key="d"
+              class="border-s border-t border-default p-1 font-semibold text-highlighted tabular-nums"
+            >
+              {{ t('rehearsals.availability.free-count', { count: freeOn(i), all: people.length }) }}
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <ul

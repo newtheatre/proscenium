@@ -34,3 +34,25 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 - **Applications waiting** show the day applied in the theatre's time zone (it was the UTC date, a day early just after midnight in summer).
 - **J4 holds under a race.** Joining read whether the person already held the scheme and then wrote the active membership, so two joins at once made two. The active insert now carries the same test on the statement (an active membership of the scheme, for any of the person's merged accounts, current on the start day) and refuses the loser with `membership.join.already-held`. Only joining asks for this: a renewal starts while the old term is still in its grace days, and staff may add a membership with dates of their choosing.
 - **Erasure discards members exports** (rule X4, ruling R11). When a person who has held a membership is erased, Membership's erasure handler discards every stored members export (`membership.members-export`) through Core's `discardFiles`, whoever made it, so no file keeps their name until it expires. An erasure of someone who never held a membership leaves the exports alone.
+
+## Membership fees, interface pass (5 December 2026)
+
+- **Paying a fee.** The pay page shows the day its link lasts until in the theatre's time zone (it was the UTC date, a day early just after midnight in summer), and its state (to pay, checking, paid, closed) as a badge beside the scheme's name.
+- **At the desk.** The fee being paid is a one-row list with Remove; the Add buttons in the results are outline.
+
+## Cross-module review correction (5 December 2026)
+
+- **The members list reads the number through the account scope** (rule X2). The member number, the joined date and the search by number now read every account in the scope, as `memberNumber()` does, so a membership the merge moved to the survivor still shows, finds and exports its number while the number row stays with the merged-away account.
+
+## UI review proposals (6 December 2026)
+
+Approved by Matt on 6 December 2026 (decisions 22 to 25).
+
+- **Ending one's own membership** says "Membership ended" and refreshes the page's data, the header and the viewer in place (`refreshNuxtData()`), where it used to reload the whole app. A members' scheme's ending still closes the members' area at once: the refreshed viewer no longer holds the members' side, so the header drops its entry and a `/members` address is asked of the server again, which sends a non-member to My membership.
+- **`::membership-schemes`** keeps a solid Join or Apply on a content page; My membership's are outline.
+- **Applications waiting** have their own view, `/console/membership/waiting` (`MembershipWaiting`, every application, oldest first, and "Nothing is waiting" when empty). Members shows "3 waiting" in its header while any wait, and no longer draws the queue above its rows. The console home card and the old `/console/membership/applications` address lead to the view. There is still no sidebar entry: the count stays beside Members.
+- **A scheme's page** puts Details first while the scheme is a draft and last once it has opened.
+
+### Setup steps (MEM-45), 9 December 2026
+
+Membership has two steps on the setup checklist. "Open the first membership scheme" is required and done once a scheme is open (`state = 'open'`). "Choose how members are verified" is optional and, since 10 December 2026 (week review ruling 19), done once a scheme is open and every open scheme's verifier is set up: a staff check or no check needs nothing more, a list needs its list to exist, and an email-domain check at least one domain. It opens the schemes, where the verifier is chosen. Before the ruling it was done only once any verification list existed, so a theatre that verified by staff check or by nothing never saw it done. Membership fees adds its own step (a price exists, optional).

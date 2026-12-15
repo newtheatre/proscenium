@@ -200,6 +200,31 @@ describe('making and submitting a claim (BC-19, BC-20)', () => {
     expect(mine.claims.map((c: { id: string }) => c.id)).toEqual([claimId])
   })
 
+  it('starts a claim with its first item, titled from what it was, and renamed after', async () => {
+    const { lineId } = await approvedBudget()
+    const claimant = await member()
+    const started = await ok('POST', '/api/budgets/claims', { item: item(lineId, 1_250, { description: 'Paint for the Hamlet set' }) }, claimant)
+    expect(started).toEqual({ claimId: expect.any(String), itemId: expect.any(String) })
+    const { claim, items } = await view(started.claimId, claimant)
+    expect(claim).toMatchObject({ title: 'Paint for the Hamlet set', state: 'draft', totalMinor: 1_250 })
+    expect(items).toMatchObject([{ id: started.itemId, description: 'Paint for the Hamlet set', amountMinor: 1_250, lineId }])
+    expect((await upload(started.claimId, started.itemId, claimant)).status).toBe(200)
+    await ok('PATCH', `/api/budgets/claims/${started.claimId}`, { title: 'Hamlet set dressing' }, claimant)
+    expect((await view(started.claimId, claimant)).claim.title).toBe('Hamlet set dressing')
+
+    const long = 'Timber, screws, hinges and two tins of black paint for the flats in the second act'
+    const cut = await ok('POST', '/api/budgets/claims', { item: item(lineId, 300, { description: long }) }, claimant)
+    expect((await view(cut.claimId, claimant)).claim.title).toBe(long.slice(0, 80).trim())
+  })
+
+  it('makes no draft when the first item is refused, and needs a title or an item', async () => {
+    const claimant = await member()
+    const before = (await ok('GET', '/api/budgets/expenses', undefined, claimant)).claims.length
+    expect((await req('POST', '/api/budgets/claims', { item: item(null as never, 100, { spentOn: '2026-12-01' }) }, claimant)).body.code).toBe('budgets.claim.future')
+    expect((await req('POST', '/api/budgets/claims', {}, claimant)).body.code).toBe('core.input.invalid')
+    expect((await ok('GET', '/api/budgets/expenses', undefined, claimant)).claims.length).toBe(before)
+  })
+
   it('refuses a line that is not of an approved budget, and a date in the future', async () => {
     const { budgetId } = await ok('POST', '/api/budgets/budgets', { scope: 'general', name: `Draft ${++n}` }, manager)
     const categoryId = (await rows<{ id: string }>("SELECT id FROM budgets_categories WHERE slug = 'set'"))[0]!.id

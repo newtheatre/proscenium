@@ -79,7 +79,11 @@ test('the director imports the festival\'s own sheet, with Venue and Duration co
     `F1,Brass Band ${RUN},Play,${main},${dayAfter},18:30,45,A brass band.`,
     `F2,Short Play ${RUN},Play,${studio},${dayAfter},19:00,30,A short play.`,
     `F3,Late Set ${RUN},Play,${main},${dayAfter},20:00,20,A late set.`].join('\n')
-  await visit(page, '/console/programme/import')
+  // Importing starts from a button on Productions, not a sidebar entry (UI-42).
+  await visit(page, '/console/programme/productions')
+  await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Import a programme' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Import a programme' }).filter({ visible: true }).first().click()
+  await expect(page).toHaveURL(/\/console\/programme\/import$/)
   await page.getByRole('button', { name: 'New import' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'festival.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) })
@@ -129,6 +133,11 @@ test('publishing the programme announces the festival, and a visitor reads its t
   await noViolations(public_)
   await public_.getByRole('button', { name: `Add Short Play ${RUN} to my plan` }).first().click()
   await expect(public_.getByRole('button', { name: `Remove Short Play ${RUN} from my plan` }).first()).toBeVisible()
+  // The List or Grid choice is kept for the next day, not reset to the screen's width.
+  await public_.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(public_).toHaveURL(/view=list/)
+  await visit(public_, `/festival/${seasonSlug}/${tomorrow}`)
+  await expect(public_.getByRole('button', { name: 'List', exact: true, pressed: true })).toBeVisible()
   await visit(public_, `/festival/${seasonSlug}/plan`)
   await expect(public_.getByRole('heading', { name: 'My plan', level: 1 })).toBeVisible()
   await expect(public_.getByText(`Short Play ${RUN}`).first()).toBeVisible()
@@ -148,14 +157,18 @@ test('as a festival-first site, /events is the timetable and a show\'s page live
 })
 
 test('people counted in while the doors are open show on festival control, and in attendance', async ({ page }) => {
-  // A show whose doors are open now and whose start is in tonight's show night, which ends at 04:00:
-  // in its last half hour the show started ten minutes ago instead of starting in twenty.
+  // A show whose doors are open now and which starts later in tonight's show night (it ends at 04:00);
+  // core refuses to schedule a started show, so the last minutes wait for the next night instead.
+  if (minutesToNightEnd(Date.now()) <= 2) {
+    test.setTimeout(300_000)
+    await page.waitForTimeout((minutesToNightEnd(Date.now()) + 1) * 60_000)
+  }
   const made = await ok(await page.request.post('/api/core/productions', { data: { title: `Doors Open ${RUN}`, kind: 'event', seasonId } }))
   const category = (await ok(await page.request.get(`/api/core/productions?season=${seasonId}`))).rows.find((r: { categoryTermId: string | null }) => r.categoryTermId).categoryTermId
   await ok(await page.request.patch(`/api/core/productions/${made.id}`, { data: { summary: 'Doors open.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true } }))
   await ok(await page.request.post(`/api/core/productions/${made.id}/publish`, { data: {} }))
   const now = Date.now()
-  const start = now + (minutesToNightEnd(now) > 30 ? 20 : -10) * 60_000
+  const start = now + Math.min(20, minutesToNightEnd(now) - 1) * 60_000
   const date = await ok(await page.request.post(`/api/core/productions/${made.id}/performances`, { data: { ...spaces[studio], startsAt: start, endsAt: start + 60 * 60_000, doorsAt: start - 30 * 60_000, capacity: 100 } }))
   await ok(await page.request.post(`/api/core/performances/${date.id}/schedule`, { data: {} }))
   const tap = () => `hct_${Array.from({ length: 26 }, () => 'abcdefghijklmnopqrstuvwxyz234567'[Math.floor(Math.random() * 32)]).join('')}`

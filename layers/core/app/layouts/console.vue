@@ -2,7 +2,7 @@
      each split into everyday work and set-up; a group with nothing the viewer may open is absent,
      not greyed. On a phone the sidebar becomes a drawer. -->
 <script setup lang="ts">
-import { moduleTabOf, resolveEntry, shellOf } from '../../shared/navigation'
+import { areaTabs, moduleTabOf, resolveEntry, shellOf } from '../../shared/navigation'
 
 const { t } = useT()
 const route = useRoute()
@@ -15,6 +15,8 @@ watch(() => route.fullPath, () => { open.value = false })
 const current = computed(() => resolveEntry((navigation.value?.groups ?? []).flatMap(g => [...g.everyday, ...g.setup]), route.path)?.id)
 const { tabs: settingsTabs, name: settingsName } = useModuleSettings(() => current.value)
 provide(CONSOLE_SETTINGS, computed(() => settingsTabs.value.length && current.value ? { scope: current.value, name: settingsName.value } : undefined))
+// The area the page is a tab of: PageFrame draws its tabs under the navbar.
+provide(CONSOLE_AREA, computed(() => areaTabs(navigation.value?.groups ?? [], route.path)))
 
 // From the console, a module's screens in Admin open in the settings window, and a screen in the
 // window that changes its own address (a list's filters) changes the window's ?screen instead.
@@ -37,8 +39,9 @@ const stop = router.beforeEach((to, from) => {
 })
 onBeforeUnmount(stop)
 
-// One menu for the whole sidebar: a collapsible section for each module's group.
-const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, path: route.path, onSelect: () => { open.value = false } }))
+// One menu for the whole sidebar: a collapsible section for each module's group, in headed sections (UI-50).
+const items = computed(() => consoleSidebar(navigation.value?.groups ?? [], { t, path: route.path, onSelect: () => { open.value = false } }))
+const rail = computed(() => withoutHeadings(items.value))
 </script>
 
 <template>
@@ -59,6 +62,7 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
         <NuxtLink
           to="/console"
           class="flex min-w-0 items-center font-semibold"
+          :aria-label="collapsed ? t('core.menu.console') : undefined"
         >
           <BrandMark
             v-if="!collapsed"
@@ -72,13 +76,19 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
         </NuxtLink>
       </template>
       <template #default="{ collapsed }">
+        <ConsolePinned
+          :collapsed="collapsed"
+          @select="open = false"
+        />
+        <!-- Expanded, a section's heading divides it from the last; collapsed, the line between lists does. -->
         <UNavigationMenu
-          :items="items"
+          :items="collapsed ? rail : items"
           orientation="vertical"
           :collapsed="collapsed"
           tooltip
           popover
           :aria-label="t('core.console.navigation')"
+          :ui="{ label: 'pt-3 text-xs font-medium uppercase tracking-wide text-muted', separator: collapsed ? undefined : 'hidden' }"
         />
       </template>
       <template #footer="{ collapsed }">

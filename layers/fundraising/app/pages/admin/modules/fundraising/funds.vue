@@ -11,6 +11,7 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { offer } = useUndo()
 const toast = useToast()
+const { toRefusal } = useRefusal()
 const { data, status, error, refresh } = await useAPI<{ funds: Fund[] }>('/api/fundraising/funds', { key: 'fundraising:funds' })
 const live = computed(() => (data.value?.funds ?? []).filter(f => f.state === 'active'))
 const archived = computed(() => (data.value?.funds ?? []).filter(f => f.state === 'archived'))
@@ -26,24 +27,29 @@ async function change(f: Fund, body: Record<string, unknown>) {
   await $api(`/api/fundraising/funds/${f.id}` as string, { method: 'PATCH', body })
   await refresh()
 }
-async function attempt(f: Fund, body: Record<string, unknown>, undo?: Record<string, unknown>) {
+// Each change says it is done and offers the change back; the old default comes back by being made default again.
+async function attempt(f: Fund, body: Record<string, unknown>, done: string, undo?: { fund: Fund, body: Record<string, unknown> }) {
   try {
     await change(f, body)
-    if (undo) offer(t('fundraising.funds.archived-toast', { name: f.name }), () => change(f, undo))
+    offer(t(done, { name: f.name }), undo && (() => change(undo.fund, undo.body)))
   }
   catch (e) {
-    const r = useRefusal().toRefusal(e)
+    const r = toRefusal(e)
     toast.add({ title: r.reason, description: r.remedy, color: 'error' })
   }
 }
+const makeDefault = (f: Fund) => {
+  const was = live.value.find(d => d.isDefault)
+  return attempt(f, { isDefault: true }, 'fundraising.funds.default-toast', was && { fund: was, body: { isDefault: true } })
+}
 const actions = (f: Fund): DropdownMenuItem[] => [
   { label: t('fundraising.funds.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = f } },
-  ...(!f.isDefault && f.state === 'active' ? [{ label: t('fundraising.funds.make-default'), icon: 'i-lucide-star', onSelect: () => attempt(f, { isDefault: true }) }] : []),
+  ...(!f.isDefault && f.state === 'active' ? [{ label: t('fundraising.funds.make-default'), icon: 'i-lucide-star', onSelect: () => makeDefault(f) }] : []),
   ...(f.isDefault
     ? []
     : [f.state === 'archived'
-        ? { label: t('fundraising.funds.restore'), icon: 'i-lucide-archive-restore', onSelect: () => attempt(f, { archived: false }) }
-        : { label: t('fundraising.funds.archive'), icon: 'i-lucide-archive', onSelect: () => attempt(f, { archived: true }, { archived: false }) }]),
+        ? { label: t('fundraising.funds.restore'), icon: 'i-lucide-archive-restore', onSelect: () => attempt(f, { archived: false }, 'fundraising.funds.restored-toast', { fund: f, body: { archived: true } }) }
+        : { label: t('fundraising.funds.archive'), icon: 'i-lucide-archive', onSelect: () => attempt(f, { archived: true }, 'fundraising.funds.archived-toast', { fund: f, body: { archived: false } }) }]),
 ]
 </script>
 
@@ -78,8 +84,11 @@ const actions = (f: Fund): DropdownMenuItem[] => [
               v-if="f.conditions.length"
               #below
             >
+              <p class="text-xs font-medium text-muted">
+                {{ t('fundraising.funds.conditions-heading') }}
+              </p>
               <ul
-                class="space-y-1 text-sm text-muted"
+                class="mt-1 space-y-1 text-sm text-muted"
                 :aria-label="t('fundraising.funds.conditions', { name: f.name })"
               >
                 <li

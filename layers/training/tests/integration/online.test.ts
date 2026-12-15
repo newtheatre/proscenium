@@ -167,6 +167,9 @@ describe('cards on my training (screen M1)', () => {
     await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections/${saved.body.sectionIds[1]}/reached`, {})
     let mine = (await req(person, 'GET', '/api/training/me')).body
     expect(mine.inProgress).toEqual([expect.objectContaining({ courseId, done: 0, of: 1, lesson: { stepId: stepIds[0], title: 'Fire safety online', reached: 2, sections: 3 }, quiz: null })])
+    // A lesson begun counts as in progress on the catalogue too, though no step is signed off yet.
+    const listed = (await req(person, 'GET', '/api/training/catalogue')).body.courses.find((c: { id: string }) => c.id === courseId)
+    expect(listed).toMatchObject({ mine: { status: 'in-progress', done: 0, of: 1 }, needsSession: false, nextSession: null })
 
     const author = await someone(AUTHOR)
     const quiz = await quizCourse(author, { maxAttempts: 1 })

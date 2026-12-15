@@ -19,6 +19,7 @@ import attentionRoute from '../../server/api/payments/attention.get'
 import retryRoute from '../../server/api/payments/refunds/[id]/retry.post'
 import paidOtherwiseRoute from '../../server/api/payments/refunds/[id]/paid-otherwise.post'
 import attentionCount from '../../server/contributions/core.count/attention'
+import closeCheck from '../../server/contributions/finance.period-close-check/money-in-flight'
 import waitingCount from '../../server/contributions/core.count/refunds-waiting'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { call, deliver, env, inContext, person, rows, sent, server, setModule } from '../../../../tests/integration/helpers'
@@ -242,6 +243,31 @@ describe('refunds through a provider', () => {
     expect(await inContext(() => runJob(waiting!.id), { kind: 'job' })).toBe('done')
     expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([{ system_key: 'payments.card-clearing', amount_minor: -400 }, { system_key: 'tickets.income', amount_minor: 400 }])
     setClock(NOV_16)
+  })
+
+  it('holds the close while a refund waits for its module, and posts it dated when the money went back', async () => {
+    const NOVEMBER = { id: 'fp_nov', startsOn: '2026-11-01', endsOn: '2026-11-30', startsAt: Date.UTC(2026, 10, 1), endsAt: Date.UTC(2026, 11, 1) }
+    const WAITING = { sentence: 'A refund made in this period is waiting for the module that sold it to be switched on again.', to: '/console/payments/refunds' }
+    world.refundAnswer = { state: 'succeeded', providerRef: 're_late' }
+    const paid = await paidByCard(1300)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 300, requestedBy: 'acc_h' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_i'))
+    await setModule('tickets', false)
+    const returnedAt = nowMs()
+    try {
+      await deliver()
+      expect(await refundState(asked.refundId)).toBe('succeeded')
+      expect(await inContext(() => closeCheck.blockers(NOVEMBER))).toContainEqual(WAITING)
+    }
+    finally {
+      await setModule('tickets', true)
+    }
+    const [waiting] = await rows<{ id: string }>("SELECT id FROM core_jobs WHERE name = 'payments.settle-refund' AND state = 'queued' AND payload LIKE ?", `%${asked.refundId}%`)
+    advanceClock(86_400_000)
+    expect(await inContext(() => runJob(waiting!.id), { kind: 'job' })).toBe('done')
+    setClock(NOV_16)
+    expect(await rows('SELECT occurred_at FROM finance_postings WHERE idempotency_key = ?', `payments:refund:${asked.refundId}`)).toEqual([{ occurred_at: returnedAt }])
+    expect(await inContext(() => closeCheck.blockers(NOVEMBER))).not.toContainEqual(WAITING)
   })
 
   it('refunds-never-exceed-payment: a failed refund gives its amount back', async () => {

@@ -6,7 +6,6 @@
 import { subscribersList } from '../../../../../../shared/lists'
 import type { ListPage, SubscriberRow } from '../../../../../../shared/views'
 
-definePageMeta({ layout: 'console' })
 const { t } = useT()
 const { day } = useDates()
 const route = useRoute()

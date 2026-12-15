@@ -27,6 +27,8 @@ import shiftsApply from '../../server/api/front-of-house/performances/[id]/shift
 import shiftsPublishAll from '../../server/api/front-of-house/performances/[id]/shifts/publish.post'
 import occasionPost from '../../server/api/front-of-house/shifts/index.post'
 import bulkPublish from '../../server/api/front-of-house/shifts/publish.post'
+import occasionBulk from '../../server/api/front-of-house/shifts/bulk.post'
+import performancesPublish from '../../server/api/front-of-house/performances/publish.post'
 import shiftPatch from '../../server/api/front-of-house/shifts/[id]/index.patch'
 import publishPost from '../../server/api/front-of-house/shifts/[id]/publish.post'
 import unpublishPost from '../../server/api/front-of-house/shifts/[id]/unpublish.post'
@@ -107,6 +109,7 @@ import handoutCalls from '../../server/api/front-of-house/handout-calls.get'
 import gridGet from '../../server/api/front-of-house/grid.get'
 import batchesGet from '../../server/api/front-of-house/batches/index.get'
 import batchesPost from '../../server/api/front-of-house/batches/index.post'
+import batchesBulk from '../../server/api/front-of-house/batches/bulk.post'
 import batchRemove from '../../server/api/front-of-house/batches/[id]/remove.post'
 import shiftCopy from '../../server/api/front-of-house/shifts/[id]/copy.post'
 import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
@@ -136,6 +139,8 @@ export const handle = server({
   'POST /api/front-of-house/performances/:id/shifts/publish': shiftsPublishAll,
   'POST /api/front-of-house/shifts': occasionPost,
   'POST /api/front-of-house/shifts/publish': bulkPublish,
+  'POST /api/front-of-house/shifts/bulk': occasionBulk,
+  'POST /api/front-of-house/performances/publish': performancesPublish,
   'PATCH /api/front-of-house/shifts/:id': shiftPatch,
   'POST /api/front-of-house/shifts/:id/publish': publishPost,
   'POST /api/front-of-house/shifts/:id/unpublish': unpublishPost,
@@ -216,6 +221,7 @@ export const handle = server({
   'GET /api/front-of-house/grid': gridGet,
   'GET /api/front-of-house/batches': batchesGet,
   'POST /api/front-of-house/batches': batchesPost,
+  'POST /api/front-of-house/batches/bulk': batchesBulk,
   'POST /api/front-of-house/batches/:id/remove': batchRemove,
   'POST /api/front-of-house/shifts/:id/copy': shiftCopy,
 })

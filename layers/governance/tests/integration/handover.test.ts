@@ -195,7 +195,7 @@ describe('writing and ready (GV-13, H2, H3)', () => {
     const { postId, packId } = await openedFor(outgoing)
     const termId = (await rows<{ id: string }>('SELECT id FROM governance_terms WHERE post_id = ?', postId))[0]!.id
     const live = (await req('GET', `/api/governance/handover/${packId}`, undefined, outgoing)).body.sections
-    expect(live).toEqual([expect.objectContaining({ section: 'governance.terms', takenAt: null, blocks: [{ kind: 'figures', rows: [{ label: '1 August 2026 to 31 July 2027', value: 'elected' }] }] })])
+    expect(live).toEqual([expect.objectContaining({ section: 'governance.terms', takenAt: null, blocks: [{ kind: 'figures', rows: [{ label: '1 August 2026 to 31 July 2027', value: 'Elected' }] }] })])
 
     expect((await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)).status).toBe(200)
     expect((await req('POST', `/api/governance/terms/${termId}/end`, { endedOn: '2027-06-30', reason: 'resigned' }, { ...manager, reassertedAt: JUNE_25 })).status).toBe(200)
@@ -203,6 +203,20 @@ describe('writing and ready (GV-13, H2, H3)', () => {
     expect(frozen.state).toBe('ready')
     expect(frozen.sections).toEqual([expect.objectContaining({ section: 'governance.terms', takenAt: JUNE_25, blocks: live[0].blocks })])
     expect((await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)).body.code).toBe('governance.handover.not-open')
+  })
+
+  it('lists the post\'s documents once: live while the pack is written, frozen once it is ready', async () => {
+    const outgoing = await someone([], 'Dana Documents')
+    const { postId, packId } = await openedFor(outgoing)
+    await rows('INSERT INTO governance_documents (id, kind, title, owner_post_id, visibility, created_at, updated_at) VALUES (?, \'governance.policy\', \'Bar licence\', ?, \'staff\', ?, ?)', newId('gvd'), postId, JUNE_25, JUNE_25)
+    const open = (await req('GET', `/api/governance/handover/${packId}`, undefined, outgoing)).body
+    expect(open.documents).toEqual([expect.objectContaining({ title: 'Bar licence' })])
+    expect(open.sections.map((s: { section: string }) => s.section)).not.toContain('governance.documents')
+
+    expect((await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)).status).toBe(200)
+    const ready = (await req('GET', `/api/governance/handover/${packId}`, undefined, outgoing)).body
+    expect(ready.documents).toEqual([])
+    expect(ready.sections).toEqual(expect.arrayContaining([expect.objectContaining({ section: 'governance.documents', blocks: [expect.objectContaining({ kind: 'links' })] })]))
   })
 })
 
@@ -294,14 +308,15 @@ describe('receiving (GV-14, H4, H5)', () => {
     expect((await packsOf(postId))[0]!.incoming).toBe(nextTerm)
   })
 
-  it('reaches an incoming holder with nothing else in the console through Your posts', async () => {
+  it('reaches an incoming holder with nothing else in the console through Your posts, from the moment the pack opens', async () => {
     const outgoing = await someone([], 'Rita Ready')
     const incoming = await someone([], 'Nell New')
     const { postId, packId } = await openedFor(outgoing)
-    await term(postId, incoming, '2027-08-01')
-    expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([])
-    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
     const [post] = await rows<{ name: string }>('SELECT name FROM governance_posts WHERE id = ?', postId)
+    expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([])
+    await term(postId, incoming, '2027-08-01')
+    expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([{ id: packId, postName: post!.name, state: 'open' }])
+    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
     expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([{ id: packId, postName: post!.name, state: 'ready' }])
     expect((await req('GET', '/api/governance/mine', undefined, outgoing)).body.handovers).toEqual([])
     expect(await inContext(() => decideAccess(incoming, `/account/posts/handover/${packId}`))).toEqual({ decision: 'allow' })

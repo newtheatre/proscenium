@@ -107,7 +107,7 @@ export default defineModule({
       { id: 'rehearsals.report', file: 'report' },
     ],
     // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
-    'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.week', menu: 'console', group: 'programme', section: 'everyday', to: '/console/rehearsals', icon: 'i-lucide-calendar-range', ability: 'rehearsals.schedule.view', order: 20 }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
+    'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.week', menu: 'console', area: 'core.calendar', group: 'programme', section: 'everyday', to: '/console/rehearsals', icon: 'i-lucide-calendar-range', ability: 'rehearsals.schedule.view', order: 20 }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
     // RH-39: published calls on the production's timeline.
     'productions.schedule-entry': [{ id: 'rehearsals.calls', file: 'calls' }],
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],

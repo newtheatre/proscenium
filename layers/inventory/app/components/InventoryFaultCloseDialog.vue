@@ -4,7 +4,7 @@
 import { CONDITIONS, type Condition } from '../../shared/states'
 import type { Closing } from '../composables/useFaultPage'
 
-defineProps<{ busy?: boolean }>()
+defineProps<{ busy?: boolean, refusal?: Refusal | null }>()
 const outcome = defineModel<Closing['outcome'] | null>('outcome', { required: true })
 const emit = defineEmits<{ save: [closing: Closing] }>()
 const { t } = useT()
@@ -34,6 +34,7 @@ const submit = () => emit('save', outcome.value === 'repaired'
         novalidate
         @submit="submit"
       >
+        <RefusalNotice :refusal="refusal ?? null" />
         <UFormField
           name="resolution"
           :label="t(outcome === 'written-off' ? 'inventory.fault.why-written-off' : 'inventory.fault.what-was-done')"

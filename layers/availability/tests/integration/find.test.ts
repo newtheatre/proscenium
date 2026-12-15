@@ -13,6 +13,7 @@ import options from '../../server/api/availability/find/options.get'
 import findPeople from '../../server/api/availability/find/people.get'
 import newException from '../../server/api/availability/exceptions/index.post'
 import mine from '../../server/api/availability/me.get'
+import { declaredEntries, mayOpen } from '../../../core/server/interface/navigation'
 
 const app = server({
   'POST /api/core/venues': createVenue,
@@ -74,6 +75,22 @@ describe('who is in a find (F1, T-AV-15)', () => {
     expect(found.body.people.map((p: { name: string }) => p.name)).toEqual(['Ana', 'Ben', 'Cat'])
     expect((await req(person(['availability.find.use']), 'POST', '/api/availability/find', ask({ groupIds: ['crews:find'] }))).status).toBe(403)
     expect((await req(planner, 'GET', '/api/availability/find/options')).body.groups).toContainEqual({ id: 'crews:find', label: 'Find crew' })
+  })
+})
+
+describe('one way in to asking people (Matt\'s ruling, 6 December 2026)', () => {
+  it('lists Find a time for whoever may find or send requests, and tells the screen which of the two they may do', async () => {
+    const sender = person(['availability.request.send'])
+    const both = person(['availability.find.use', 'availability.request.send'])
+    const entries = await inContext(() => declaredEntries())
+    const find = entries.find(e => e.id === 'availability.find')!
+    expect(entries.find(e => e.id === 'availability.requests')).toMatchObject({ unlisted: true, ability: 'availability.request.send' })
+    for (const who of [sender, planner, both]) expect((await inContext(() => mayOpen(who, find), who)).allowed).toBe(true)
+    expect((await inContext(() => mayOpen(person([]), find))).allowed).toBe(false)
+    expect((await req(planner, 'GET', '/api/availability/find/options')).body.requests).toBe(false)
+    expect((await req(both, 'GET', '/api/availability/find/options')).body.requests).toBe(true)
+    // Someone who may only send requests is refused Find a time's options, and the screen sends them to their requests.
+    expect((await req(sender, 'GET', '/api/availability/find/options')).status).toBe(403)
   })
 })
 

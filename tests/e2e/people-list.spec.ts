@@ -46,7 +46,7 @@ test.describe('someone who reads and disables accounts', () => {
     await expect(page).toHaveURL(new RegExp(`/console/people/${id}`))
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Email addresses' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'How they sign in' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'How they sign in' })).toContainText('Only with a link or code sent to their email.')
     await noViolations(page)
     await page.getByRole('button', { name: /more actions|actions/i }).first().click()
     await page.getByRole('menuitem', { name: 'Disable account' }).click()

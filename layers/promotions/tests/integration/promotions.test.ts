@@ -441,6 +441,13 @@ describe('managing promotions', () => {
     expect((await api('GET', '/api/promotions')).body.rows.find((r: { id: string }) => r.id === p.id)).toMatchObject({ used: 3, active: true, codes: [expect.objectContaining({ code: p.code, used: 3 })] })
   })
 
+  it('checks a code as the form does, and words its problem with the form\'s own key', async () => {
+    const spaced = await api('POST', '/api/promotions', body('a b', {}))
+    expect(spaced).toMatchObject({ status: 422, body: { fields: { 'codes.0.code': 'promotions.field.code-short' } } })
+    const odd = await api('POST', '/api/promotions', body('SPRING$', {}))
+    expect(odd).toMatchObject({ status: 422, body: { fields: { 'codes.0.code': 'promotions.field.code-invalid' } } })
+  })
+
   it('offers the kinds the selling modules describe, and narrows tickets to one performance and section', async () => {
     const listed = await api('GET', '/api/promotions')
     const tickets = listed.body.kinds.find((k: { kind: string }) => k.kind === TICKETS)

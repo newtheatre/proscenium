@@ -10,7 +10,7 @@ import { shellOf } from '../shared/navigation'
 const props = defineProps<{ error: NuxtError<Partial<RefusalView> | undefined> }>()
 const { t } = useT()
 const route = useRoute()
-const locale = useUiLocale()
+const locale = await useUiLocale()
 
 const refused = computed(() => props.error.statusCode === 403 && props.error.data?.reason)
 // Only a refusal naming the screen's permission comes from someone the shell admits; staff outside Admin get the plain page.

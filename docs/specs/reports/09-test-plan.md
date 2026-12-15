@@ -1,6 +1,6 @@
 # 8. Test plan
 
-One proof on a real D1 database, then 19 unit, 31 integration and 8 end-to-end cases. The cases that guard privacy and honest totals are marked as never to regress; a change that breaks one is refused, not re-baselined. All suites run on CI. The cases for formulas, pivots, filters and people reports were added on 24 November 2026 with Matt's answers to questions 2 and 5.
+One proof on a real D1 database, then 20 unit, 31 integration and 9 end-to-end cases. The cases that guard privacy and honest totals are marked as never to regress; a change that breaks one is refused, not re-baselined. All suites run on CI. The cases for formulas, pivots, filters and people reports were added on 24 November 2026 with Matt's answers to questions 2 and 5.
 
 ## Proof P-REP-1: a season's figures in time on D1
 
@@ -39,6 +39,7 @@ If a read is too slow, the fallback is a daily summary table owned by the module
 | A formula's totals row is worked out from the totals, so (a ÷ b) on the totals row is not the sum of the row results; division by nought is a dash (B5) | Yes |
 | A pivot that would make more cells across than reports.builder.max-columns is refused with the count (B2) | No |
 | A person row holding anything but an account id, at most one shared key and a number fails validation (core.person-measure) | Yes |
+| Switching the kind clears nothing to ask about without columns; with columns it names the columns and whichever of layout, filter, chart and sharing are set | No |
 
 ## Integration
 
@@ -88,4 +89,5 @@ If a read is too slow, the fallback is a daily summary table owned by the module
 | `producer sees Numbers on their production and nothing for another` |
 | `phone: the table scrolls inside its card and the page never scrolls sideways` |
 | A finance officer builds a report with tickets sold and bar takings by production, months across the top, a formula for bar takings per ticket and a filter on two venues; the page, a kept copy and the CSV agree to the penny |
+| Switching a report with columns to named people asks first, naming what it clears; Go back leaves the column, and switching clears it |
 | A front-of-house manager granted reports.people.view opens a volunteer hours report, sees the recorded banner and no Schedule, Pin or Share; without reports.people.export there is no download, and with it the CSV carries the do-not-forward line |

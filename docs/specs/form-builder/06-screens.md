@@ -109,6 +109,8 @@ Ten templates are designed. Three ship with the first release, because they need
 | Expense claim | `finance.expense-claim` | File upload, a calculated total, an approval stage | Later, with its slot |
 | Production details | `forms.production-fields` | Custom fields in record mode | Later (FB-511) |
 
+**Starting a form.** The New form window has one place to choose how to start, Start from: a blank form, each template, then "A file…" last. Choosing a file opens the file picker at once; the help under the choice then names the file, a button beside it chooses another, and the form takes the file's title until the author writes their own. Creating the form with "A file…" chosen and no file says to choose one, beside the choice. Added 6 December 2026.
+
 ## Filling in a form
 
 - **One page at a time**, with the page title, a progress indicator and Back and Continue. A short form with one page shows no progress indicator.
@@ -118,6 +120,7 @@ Ten templates are designed. Three ship with the first release, because they need
 - **Calculated values** such as a total appear in place and update as answers change.
 - **A review page** before sending lists the answers by page with a Change link for each, when the form has more than one page. The final button names the act in the author's words, such as "Send proposal", and is never "Submit". A question is required unless its label says "(optional)".
 - **Closed, full or not for you.** A form that cannot be answered shows only why, and what would let the person through: sign in, join, or come back when it opens.
+- **A page that cannot load** (a form, one of my responses, a review asked of me) says why in place of the page, never a full-page "not found" for a dropped connection. Where trying again can help it offers Try again; where it cannot (there is no such form, response or review, or it is not theirs) it offers the way back, to My forms for a response or a review. The page keeps its frame and a plain title ("Form", "Your response", "Review") until it has loaded. Added 6 December 2026.
 - **Accessibility.** Each question is one labelled control with its help text attached. Groups of choices are grouped and named. No question depends on colour, dragging or a time limit. This follows the paper's WCAG 2.2 AA rule.
 
 ## Reviewing and deciding

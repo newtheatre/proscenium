@@ -2,7 +2,7 @@
 // (core.locale.language) and, for an instant, in the theatre's time zone (core.locale.time-zone),
 // whatever the viewer's. A value is an instant in milliseconds or a calendar date ("2027-09-01"),
 // which has no time zone and is never shifted by one.
-import { fromAbsolute, getLocalTimeZone, toCalendarDateTime } from '@internationalized/date'
+import { fromAbsolute, getLocalTimeZone, parseDate, toCalendarDateTime } from '@internationalized/date'
 
 export type DateInput = number | string | Date
 
@@ -31,6 +31,8 @@ const SHAPES = {
 type Shape = keyof typeof SHAPES
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
+const WEEK_STARTS = { sunday: 0, monday: 1, saturday: 6 } as const // not-policy: days counted from Sunday, as JavaScript does
+const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?$/ // not-policy: a local date and time's shape
 
 export function useDates() {
   const { t } = useT()
@@ -60,10 +62,17 @@ export function useDates() {
   const dayAxis = (value: DateInput) => format('dayAxis', value)
   const monthBrief = (value: DateInput) => format('monthBrief', value)
   const time = (value: number | Date) => format('time', value)
-  /** "1 Sept 2027 to 4 Sept 2027", or one day when both ends fall on the same one. */
+  /** A stored local date and time with no zone ("2027-07-01T19:30") as it was written: Thu, 1 Jul 2027, 19:30. */
+  function dateTimeLocal(value: string | null | undefined): string {
+    const found = value ? LOCAL_DATE_TIME.exec(value) : null
+    return found ? formats.value.calendar.dateTime.format(new Date(`${found[1]}T${found[2]}:00Z`)) : ''
+  }
+  /** "1 Sept 2027 to 4 Sept 2027", or one day when both ends fall on the same one; times on one day name it once. */
   function range(from: DateInput, to: DateInput, shape: 'day' | 'dayLong' | 'dayNamed' | 'dateTime' = 'day'): string {
     const [first, last] = [format(shape, from), format(shape, to)]
-    return first === last ? first : t('core.dates.range', { from: first, to: last })
+    if (first === last) return first
+    const oneDay = shape === 'dateTime' && typeof to !== 'string' && format('day', from) === format('day', to)
+    return t('core.dates.range', { from: first, to: oneDay ? format('time', to) : last })
   }
 
   /** "2–6 Mar 2027": a span of days as short as the language writes it, sharing the month and year where it can. */
@@ -72,6 +81,21 @@ export function useDates() {
     const at = (v: DateInput) => typeof v === 'string' ? new Date(CALENDAR_DATE.test(v) ? `${v}T00:00:00Z` : v) : v
     const [first, last] = [format('day', from), format('day', to)]
     return first === last ? first : formats.value[calendar ? 'calendar' : 'instant'].day.formatRange(at(from), at(to))
+  }
+
+  /** "19:30 to 22:00": the hours of one sitting, in the theatre's zone; one time when it has no length. */
+  function timeSpan(from: number | Date, to: number | Date): string {
+    const [first, last] = [time(from), time(to)]
+    return first === last ? first : t('core.dates.range', { from: first, to: last })
+  }
+
+  /** The theatre's first day of the week (core.organisation.week-start), counted from Sunday as 0. */
+  const weekStart = computed<number>(() => WEEK_STARTS[settings.value?.['core.organisation.week-start']?.value as keyof typeof WEEK_STARTS] ?? 1)
+  /** The first day of the week that holds a calendar date ("2027-09-01" gives "2027-08-30" for a Monday start). */
+  function weekOf(date: string): string {
+    const at = new Date(`${date}T12:00:00Z`) // not-policy: midday, clear of any zone's edge
+    at.setUTCDate(at.getUTCDate() - (at.getUTCDay() - weekStart.value + 7) % 7) // not-policy: days in a week
+    return at.toISOString().slice(0, 10) // not-policy: the length of a date
   }
 
   /** A month's name from its number, 1 to 12: "August". */
@@ -87,6 +111,10 @@ export function useDates() {
     if (ms === null || ms === undefined) return ''
     return toCalendarDateTime(fromAbsolute(ms, zone.value)).toString().slice(0, 16) // not-policy: the length of a date and time to the minute
   }
+  /** Today in the theatre's zone ("2027-09-01"), as the day a calendar date is compared with. */
+  const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the length of a date
+  /** A calendar date some days on (or back, when negative): ("2027-09-30", 2) gives "2027-10-02". */
+  const addDays = (date: string, days: number) => parseDate(date).add({ days }).toString()
 
-  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, range, span, toLocal }
+  return { language, timeZone, zone, monthName, dayOfYear, day, dayLong, dayNamed, dayBrief, dateTime, brief, monthYear, dayAxis, monthBrief, time, dateTimeLocal, range, span, timeSpan, weekStart, weekOf, toLocal, today, addDays }
 }

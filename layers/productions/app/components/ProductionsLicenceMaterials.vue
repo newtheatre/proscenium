@@ -34,20 +34,19 @@ const actions = (m: MaterialRow): DropdownMenuItem[] => [
 </script>
 
 <template>
-  <div class="space-y-2">
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-sm font-medium text-highlighted">
-        {{ t('productions.materials.title') }}
-      </p>
+  <FieldGroup :title="t('productions.materials.title')">
+    <template
+      v-if="canManage"
+      #actions
+    >
       <UButton
-        v-if="canManage"
         size="sm"
         variant="ghost"
         icon="i-lucide-plus"
         :label="t('productions.materials.new')"
         @click="edit(null)"
       />
-    </div>
+    </template>
     <p
       v-if="!licence.materials.length"
       class="text-sm text-muted"
@@ -80,5 +79,5 @@ const actions = (m: MaterialRow): DropdownMenuItem[] => [
       :currency="licence.currency"
       @saved="emit('changed')"
     />
-  </div>
+  </FieldGroup>
 </template>

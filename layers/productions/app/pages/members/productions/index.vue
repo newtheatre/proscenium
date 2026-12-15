@@ -1,11 +1,14 @@
-<!-- My productions (S13, PD-05): the productions I am on now, each with the positions I hold, opening
-     its workspace. Tasks across them join when tasks are built. -->
+<!-- My productions (S13, PD-05): my open tasks across every production I am on, ticked here, then the
+     productions themselves, each with the positions I hold, opening its workspace. -->
 <script setup lang="ts">
 import type { MyProduction } from '../../../../shared/productions'
 
 const { t } = useT()
 const { range, day } = useDates()
 const { data, status, error, refresh } = await useAPI<{ productions: MyProduction[] }>('/api/productions/mine', { key: 'productions:mine' })
+const current = computed(() => data.value?.productions.filter(p => !p.over) ?? [])
+const over = computed(() => data.value?.productions.filter(p => p.over) ?? [])
+const showOver = ref(false)
 const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firstStartsAt, p.lastEndsAt) : p.firstStartsAt ? day(p.firstStartsAt) : t('productions.mine.no-dates')
 </script>
 
@@ -27,19 +30,50 @@ const when = (p: MyProduction) => p.firstStartsAt && p.lastEndsAt ? range(p.firs
           :title="t('productions.mine.empty')"
           :description="t('productions.mine.empty-help')"
         />
-        <RecordList
+        <div
           v-else
-          :label="t('productions.navigation.mine.label')"
+          class="space-y-6"
         >
-          <RecordListItem
-            v-for="p in d.productions"
-            :key="p.id"
-            :to="`/members/productions/${encodeURIComponent(p.slug)}`"
-            icon="i-lucide-drama"
-            :name="p.title"
-            :description="`${p.positions.join(' · ')} · ${when(p)}`"
+          <ProductionsMyTasks
+            :productions="d.productions"
+            show-production
           />
-        </RecordList>
+          <PageSection :title="t('productions.mine.productions')">
+            <RecordList
+              v-if="current.length"
+              :label="t('productions.navigation.mine.label')"
+            >
+              <RecordListItem
+                v-for="p in current"
+                :key="p.id"
+                :to="`/members/productions/${encodeURIComponent(p.slug)}`"
+                icon="i-lucide-drama"
+                :name="p.title"
+                :description="`${p.positions.join(' · ')} · ${when(p)}`"
+              />
+            </RecordList>
+            <CollapsibleDivider
+              v-model:open="showOver"
+              :label="t('productions.mine.over')"
+              :count="over.length"
+            >
+              <RecordList
+                :label="t('productions.mine.over-label')"
+                flush
+              >
+                <RecordListItem
+                  v-for="p in over"
+                  :key="p.id"
+                  :to="`/members/productions/${encodeURIComponent(p.slug)}`"
+                  icon="i-lucide-drama"
+                  :name="p.title"
+                  :description="`${p.positions.join(' · ')} · ${when(p)}`"
+                  muted
+                />
+              </RecordList>
+            </CollapsibleDivider>
+          </PageSection>
+        </div>
       </template>
     </DataBoundary>
   </PageFrame>

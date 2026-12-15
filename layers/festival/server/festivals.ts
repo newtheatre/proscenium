@@ -41,14 +41,16 @@ const allowed = async (actor: Actor, ability: Ability, seasonId: string) => (awa
 
 /** C1: every season not archived, and each archived one that was a festival, for whoever may see it. */
 export async function listFestivals(actor: Actor): Promise<FestivalListItem[]> {
-  const rows = await all<FestivalSeason & { festivalId: string | null, festivalState: FestivalState | null, days: number, firstDay: string | null, lastDay: string | null }>(
+  const on = await today()
+  const rows = await all<FestivalSeason & { festivalId: string | null, festivalState: FestivalState | null, days: number, firstDay: string | null, lastDay: string | null, running: number }>(
     `SELECT s.id, s.slug, s.name, s.starts_on AS startsOn, s.ends_on AS endsOn, s.state, f.id AS festivalId, f.state AS festivalState,
        (SELECT count(*) FROM festival_days d WHERE d.festival_id = f.id) AS days,
        (SELECT min(operating_day) FROM festival_days d WHERE d.festival_id = f.id) AS firstDay,
-       (SELECT max(operating_day) FROM festival_days d WHERE d.festival_id = f.id) AS lastDay
+       (SELECT max(operating_day) FROM festival_days d WHERE d.festival_id = f.id) AS lastDay,
+       EXISTS (SELECT 1 FROM festival_days d WHERE d.festival_id = f.id AND d.operating_day = ?) AS running
      FROM core_seasons s LEFT JOIN festival_festivals f ON f.season_id = s.id
      WHERE s.state <> 'archived' OR f.id IS NOT NULL
-     ORDER BY s.starts_on DESC, s.name`)
+     ORDER BY s.starts_on DESC, s.name`, on)
   const items: FestivalListItem[] = []
   const sheets = (await can(actor, 'festival.sheet.view')).allowed
   for (const r of rows) {
@@ -56,10 +58,11 @@ export async function listFestivals(actor: Actor): Promise<FestivalListItem[]> {
     const sees = manage || (!!r.festivalId && await allowed(actor, 'festival.timetable.preview', r.id))
     if (!sees && !(r.festivalId && sheets)) continue
     const season: FestivalSeason = { id: r.id, slug: r.slug, name: r.name, startsOn: r.startsOn, endsOn: r.endsOn, state: r.state }
-    const festival = r.festivalId ? { id: r.festivalId, state: r.festivalState!, days: r.days, firstDay: r.firstDay, lastDay: r.lastDay } : null
+    const festival = r.festivalId ? { id: r.festivalId, state: r.festivalState!, days: r.days, firstDay: r.firstDay, lastDay: r.lastDay, running: !!r.running, over: !!r.lastDay && r.lastDay < on } : null
     items.push({ season, festival, mayCreate: manage && !festival && r.state !== 'archived', sheetsOnly: !sees })
   }
-  return items
+  // The festival on today first, so the one being run is at the top.
+  return items.sort((a, b) => Number(!!b.festival?.running) - Number(!!a.festival?.running))
 }
 
 /** FS-1: a season not archived, with no festival yet. The unique index settles two at once. */
@@ -139,9 +142,10 @@ export async function wordDefaults(): Promise<FestivalView['defaults']> {
 }
 
 export async function viewFestival(actor: Actor, row: FestivalRow): Promise<FestivalView> {
-  const [season, days, columns, on, defaults, manage, sheets, attendance, map] = await Promise.all([
+  const [season, days, columns, on, defaults, manage, sheets, attendance, map, control] = await Promise.all([
     seasonById(row.seasonId), daysOf(row.id), columnsOf(row.id, row.seasonId), today(), wordDefaults(), allowed(actor, 'festival.festival.manage', row.seasonId),
     can(actor, 'festival.sheet.view').then(d => d.allowed), can(actor, 'festival.attendance.view').then(d => d.allowed), mapOf(row.id),
+    can(actor, 'festival.control.view').then(d => d.allowed),
   ])
-  return { ...row, map, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets, attendance } }
+  return { ...row, map, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets, attendance, control } }
 }

@@ -1,6 +1,5 @@
 // Copy week (P1; RH-16): the week shown made again a week later as drafts, after a confirm naming how
 // many calls and rooms, then the planner moves on. A refusal, such as a room taken, copies nothing.
-import { parseDate } from '@internationalized/date'
 import type { SeenCall } from '../../server/schedule-view'
 import type { CopySkipped } from '../../server/copy-week'
 import type { CallWarning } from '../../shared/warnings'
@@ -26,7 +25,7 @@ export function useCopyWeek(productionId: () => string, copied: () => Promise<un
   async function copy(from: string, calls: SeenCall[]) {
     const kept = calls.filter(c => c.state !== 'cancelled')
     const rooms = kept.filter(c => c.bookableId).length
-    const week = dates.dayLong(parseDate(from).add({ days: 7 }).toString())
+    const week = dates.dayLong(dates.addDays(from, 7)) // not-policy: a week's days
     const asked = await confirm({
       verb: t('rehearsals.planner.copy-verb'),
       thing: t('rehearsals.planner.copy-confirm.thing', { count: kept.length, week }),

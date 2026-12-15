@@ -58,15 +58,22 @@ const more = (c: Activity) => Math.max(0, c.entries.filter(e => e.recordType).le
       <span class="text-highlighted">{{ words.headline(row) }}</span>
       <span
         v-if="more(row)"
-        class="text-sm text-muted"
-      > {{ t('audit.log.more', { count: more(row) }) }}</span>
+        class="ms-1 text-sm text-muted"
+      >{{ t('audit.log.more', { count: more(row) }) }}</span>
       <span class="block text-sm text-muted">{{ row.ability ? words.ability(row.ability) : row.source ?? words.sourceKind(row.sourceKind) }}</span>
     </template>
     <template #cell-when="{ row }">
       {{ dateTime(row.at) }}
     </template>
     <template #cell-allowed="{ row }">
-      {{ words.allowedBy(row.allowedBy) }}
+      <StatusBadge
+        v-if="row.allowedBy === 'refused'"
+        tone="danger"
+        :label="t('audit.change.refused')"
+      />
+      <template v-else>
+        {{ words.allowedBy(row.allowedBy) }}
+      </template>
     </template>
   </PageList>
 </template>

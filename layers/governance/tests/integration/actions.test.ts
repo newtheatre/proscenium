@@ -14,6 +14,7 @@ import draftGet from '../../server/api/governance/meetings/[id]/minutes-draft.ge
 import actionsGet from '../../server/api/governance/actions/index.get'
 import mineGet from '../../server/api/governance/actions/mine.get'
 import myActionsCount from '../../server/contributions/core.count/my-actions'
+import overdueCount from '../../server/contributions/core.count/actions-overdue'
 import actionsPost from '../../server/api/governance/actions/index.post'
 import actionPatch from '../../server/api/governance/actions/[id].patch'
 import closePost from '../../server/api/governance/actions/[id]/close.post'
@@ -175,6 +176,17 @@ describe('reminders and the overdue digest (X3)', () => {
     setClock(NOV_1 + 7 * DAY)
     await runTask()
     expect(await notices('governance.actions-overdue', member)).toHaveLength(2)
+  })
+})
+
+describe('the console\'s home (GV-29)', () => {
+  it('counts overdue actions for whoever runs the meetings, and none for anyone else', async () => {
+    const c = await committee()
+    const before = await inContext(() => overdueCount.value(manager as never))
+    await ok(req('POST', '/api/governance/actions', { bodyId: c.bodyId, words: 'Overdue one', ownerPostId: c.postId, dueOn: '2026-10-01' }))
+    await ok(req('POST', '/api/governance/actions', { bodyId: c.bodyId, words: 'Not yet due', ownerPostId: c.postId, dueOn: '2026-12-01' }))
+    expect(await inContext(() => overdueCount.value(manager as never))).toBe(before + 1)
+    expect(await inContext(() => overdueCount.value(c.member as never))).toBe(0)
   })
 })
 

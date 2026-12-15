@@ -5,8 +5,7 @@ import type { DraftBody } from '../../../../composables/useInvoiceDraft'
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { data: settings } = usePublicSettings()
-const currency = computed(() => (settings.value?.['core.locale.currency']?.value as string | undefined) ?? 'GBP')
+const { currency } = await useMoney()
 const { data, status, error, refresh } = await useAPI<DraftChoices>('/api/invoicing/invoices/new', { key: 'invoicing:draft-choices' })
 const idempotency = crypto.randomUUID()
 

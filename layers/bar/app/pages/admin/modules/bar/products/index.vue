@@ -4,25 +4,16 @@
      sit below a divider; the search finds a category or a product by name. The allergens home card
      opens it with ?allergens=unchecked, showing only products with a size whose labels are not checked. -->
 <script setup lang="ts">
-import { categoryInput } from '../../../../../../server/input'
-
-interface Variant { id: string, name: string, mixerMeasure: boolean, active: boolean, prices: { listId: string, amountMinor: number | null }[] }
-interface Product { id: string, name: string, ageRestricted: boolean, active: boolean, variants: Variant[] }
-interface Category { id: string, name: string, colour: string | null, parentId: string | null, ageRestricted: boolean, usualPreset: string | null, active: boolean, products: Product[] }
-interface List { id: string, name: string, standard: boolean, active: boolean }
-type Section = Category & { title: string }
+import type { CatalogueCategory as Category, CatalogueList as List, CatalogueProduct as Product, CategoryDraft, PresetName } from '../../../../../composables/useBarCatalogue'
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
+const { toRefusal } = useRefusal()
 const toast = useToast()
 const { offer } = useUndo()
 const { data, status, error, refresh } = await useAPI<{ categories: Category[], lists: List[] }>('/api/bar/catalogue', { key: 'bar:catalogue' })
 
 const standard = computed(() => data.value?.lists.find(l => l.standard)?.id)
-const COLOURS = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
-// Each colour with a swatch of itself beside its plain name.
-const colourItems = computed(() => [{ value: 'none', label: t('bar.screens.products.colour-none') }, ...COLOURS.map(c => ({ value: c, label: t(`bar.screens.colours.${c}`), chip: { color: c } }))])
 
 const route = useRoute()
 const uncheckedOnly = computed(() => route.query.allergens === 'unchecked')
@@ -33,97 +24,29 @@ const query = ref('')
 const searching = ref(false)
 const filtering = computed(() => !!query.value.trim() || uncheckedOnly.value)
 const showRetired = ref(false)
-const matches = (name: string) => name.toLowerCase().includes(query.value.trim().toLowerCase())
 
-// Each top-level category followed by its sub-categories, which are titled with the parent's name.
-// While searching, a category shows when its name matches (with all its products) or any product does.
-const ordered = computed<Section[]>(() => {
-  const all = data.value?.categories ?? []
-  const nameOf = (id: string) => all.find(c => c.id === id)?.name ?? ''
-  const sections = all.filter(c => !c.parentId || !all.some(p => p.id === c.parentId)).flatMap(top => [
-    { ...top, title: top.name },
-    ...all.filter(c => c.parentId === top.id).map(c => ({ ...c, title: t('bar.screens.products.sub-title', { parent: nameOf(top.id), name: c.name }) })),
-  ])
-  if (!filtering.value) return sections
-  return sections.flatMap((c) => {
-    const listed = uncheckedOnly.value ? c.products.filter(p => uncheckedProducts.value.has(p.id)) : c.products
-    if (uncheckedOnly.value && !listed.length) return []
-    if (!query.value.trim() || matches(c.title)) return [{ ...c, products: listed }]
-    const products = listed.filter(p => matches(p.name))
-    return products.length ? [{ ...c, products }] : []
-  })
-})
+const ordered = computed(() => catalogueSections(
+  data.value?.categories ?? [],
+  { query: query.value, uncheckedOnly: uncheckedOnly.value, unchecked: uncheckedProducts.value },
+  (parent, name) => t('bar.screens.products.sub-title', { parent, name }),
+))
 const current = computed(() => ordered.value.filter(c => c.active))
 const retired = computed(() => ordered.value.filter(c => !c.active))
 // The products in a category's sub-categories, for one with none of its own.
 const inSubCategories = (c: Category) => (data.value?.categories ?? []).filter(x => x.parentId === c.id).reduce((n, x) => n + x.products.length, 0)
 
 // A category: new, or renamed, recoloured or retired.
-const category = ref<{ id: string | null, name: string, colour: string, parentId: string, ageRestricted: boolean, usualPreset: string } | null>(null)
-const presets = ref<{ id: string, builtIn: boolean, name: string | null }[]>([])
-const presetLabel = (id: string) => {
-  const p = presets.value.find(x => x.id === id)
-  return !p ? '' : p.builtIn ? t(`bar.presets.${p.id.slice('builtin:'.length)}.name`) : p.name!
-}
-// A sub-category with no usual preset of its own takes its parent's, which "none" then names.
-const presetItems = computed(() => {
-  const parent = data.value?.categories.find(c => c.id === category.value?.parentId)
-  const none = parent?.usualPreset ? t('bar.screens.products.preset-as-parent', { parent: parent.name, preset: presetLabel(parent.usualPreset) }) : t('bar.screens.products.preset-none')
-  return [{ value: 'none', label: none }, ...presets.value.map(p => ({ value: p.id, label: presetLabel(p.id) }))]
-})
-// A sub-category sits under a top-level category in use; one with sub-categories of its own stays top-level.
-const parentItems = computed(() => {
-  const all = data.value?.categories ?? []
-  const self = category.value?.id
-  const hasChildren = !!self && all.some(c => c.parentId === self)
-  const tops = hasChildren ? [] : all.filter(c => c.active && !c.parentId && c.id !== self)
-  return [{ value: 'none', label: t('bar.screens.products.parent-none') }, ...tops.map(c => ({ value: c.id, label: c.name }))]
-})
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const categoryEl = useFormRef('categoryEl')
+const category = ref<CategoryDraft | null>(null)
+const presets = ref<PresetName[]>([])
 async function editCategory(c?: Category) {
-  refusal.value = null
   try {
-    presets.value = (await $api<{ presets: { id: string, builtIn: boolean, name: string | null }[] }>('/api/bar/presets')).presets
+    presets.value = (await $api<{ presets: PresetName[] }>('/api/bar/presets')).presets
   }
   catch (e) {
     toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
     return
   }
-  category.value = c
-    ? { id: c.id, name: c.name, colour: c.colour ?? 'none', parentId: c.parentId ?? 'none', ageRestricted: c.ageRestricted, usualPreset: c.usualPreset ?? 'none' }
-    : { id: null, name: '', colour: 'none', parentId: 'none', ageRestricted: false, usualPreset: 'none' }
-}
-const categoryBody = () => {
-  const c = category.value!
-  return { name: c.name, colour: c.colour === 'none' ? null : c.colour, parentId: c.parentId === 'none' ? null : c.parentId, ageRestricted: c.ageRestricted, usualPreset: c.usualPreset === 'none' ? null : c.usualPreset }
-}
-async function saveCategory() {
-  const c = category.value!
-  refusal.value = null
-  try {
-    const body = categoryBody()
-    if (c.id) {
-      const was = data.value?.categories.find(x => x.id === c.id)
-      await $api(`/api/bar/categories/${c.id}` as string, { method: 'PATCH', body })
-      // Undo puts back what it was.
-      const id = c.id
-      offer(t('bar.screens.products.category-saved'), was && (async () => {
-        await $api(`/api/bar/categories/${id}` as string, { method: 'PATCH', body: { name: was.name, colour: was.colour, parentId: was.parentId, ageRestricted: was.ageRestricted, usualPreset: was.usualPreset } })
-        await refresh()
-      }))
-    }
-    else {
-      await $api('/api/bar/categories', { method: 'POST', body })
-      toast.add({ title: t('bar.screens.products.category-saved'), color: 'success' })
-    }
-    category.value = null
-    await refresh()
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    categoryEl.value?.setErrors(fieldErrors(refusal.value))
-  }
+  category.value = categoryDraft(c)
 }
 // Retiring a category takes it and its products off the till; they stay in it, to come back with it.
 async function setCategoryActive(c: Category, active: boolean) {
@@ -269,78 +192,13 @@ async function move(p: Product, to: number) {
 
     <BarChoices />
 
-    <UModal
-      :open="!!category"
-      :title="category?.id ? t('bar.screens.products.edit-category') : t('bar.screens.products.new-category')"
-      @update:open="v => { if (!v) category = null }"
-    >
-      <template #body>
-        <UForm
-          v-if="category"
-          id="bar-category"
-          ref="categoryEl"
-          :state="category"
-          :validate="() => bodyErrors(categoryInput, categoryBody())"
-          class="space-y-4"
-          novalidate
-          @submit="saveCategory"
-        >
-          <RefusalNotice :refusal="refusal" />
-          <UFormField
-            :label="t('bar.screens.products.category-name')"
-            name="name"
-            required
-          >
-            <UInput v-model="category.name" />
-          </UFormField>
-          <UFormField
-            :label="t('bar.screens.products.colour')"
-            :help="t('bar.screens.products.colour-help')"
-            name="colour"
-          >
-            <USelect
-              v-model="category.colour"
-              :items="colourItems"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('bar.screens.products.parent')"
-            :help="t('bar.screens.products.parent-help')"
-            name="parentId"
-          >
-            <USelectMenu
-              v-model="category.parentId"
-              :items="parentItems"
-              value-key="value"
-            />
-          </UFormField>
-          <UCheckbox
-            v-model="category.ageRestricted"
-            :label="t('bar.screens.products.category-age')"
-            :description="t('bar.screens.products.category-age-help')"
-          />
-          <UFormField
-            :label="t('bar.screens.products.usual-preset')"
-            :help="t('bar.screens.products.usual-preset-help')"
-            name="usualPreset"
-          >
-            <USelectMenu
-              v-model="category.usualPreset"
-              :items="presetItems"
-              value-key="value"
-            />
-          </UFormField>
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="bar-category"
-          :loading="categoryEl?.loading"
-          :label="t('bar.screens.save')"
-        />
-      </template>
-    </UModal>
+    <BarCategoryEdit
+      v-if="data"
+      v-model:category="category"
+      :categories="data.categories"
+      :presets="presets"
+      :refresh="refresh"
+    />
 
     <BarAddProduct
       v-if="data"

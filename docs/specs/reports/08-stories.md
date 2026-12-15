@@ -145,12 +145,14 @@ rules are `scope` (a production's first to last show night, a season's dates), `
 `core.organisation.week-start`), `last-month`, `committee-year` and `last-committee-year` (from
 `core.organisation.year-end`) and `chosen`, all in operating days. `GET /api/reports/figures` reads one
 figure through `readMeasure`, names performances, productions, seasons and venues through
-`core.record-resolver` and gives each performance its start; a figure the reader may not see answers
+`core.record-resolver` and gives each performance its start (on a report about one production a
+performance is named by its start alone, K6); a figure the reader may not see answers
 `hidden` and the page counts it rather than showing nought (M3). The page reads every figure by the
 breakdown and again as a total, in parallel, and writes nothing. Box office contributes Sales and
 attendance (scope production, breakdown performance, seven figures, a bar chart). The page offers the
 breakdowns its figures share among performance, production, season, venue, day and month; module keys
-such as channel wait for the builder. See `layers/reports/tests/integration/ready-made.test.ts`.
+such as channel wait for the builder. A report about a production or a season whose address names no record
+opens on the one playing now (K5, core's `currentProduction`). See `layers/reports/tests/integration/ready-made.test.ts`.
 
 REP-09 to REP-11 are built in Reports. "Keep a copy" and "Download CSV" on a report page post to
 `POST /api/reports/runs`, which works out the question (figures the reader may see, breakdown,
@@ -177,7 +179,9 @@ builder. See `layers/reports/tests/integration/copies.test.ts`.
 REP-12, REP-13, REP-33, REP-42 and REP-43 are built in Reports. `/console/reports/new` (or "Save a copy
 to change" on a ready-made report, which starts from its figures, K2) and `/console/reports/<id>/edit`
 build a report from figures in the catalogue and formula columns, in an order set by dragging or the
-row menu; moving a column renumbers the formulas that name it. A report has one key down the side, an
+row menu; moving a column renumbers the formulas that name it. Changing the report's kind clears its columns,
+layout, filter, chart and sharing; when there are columns the builder first asks, in the kit's
+confirmation, naming the parts it will clear (`kindSwitchClears` in `layers/reports/shared/columns.ts`). A report has one key down the side, an
 optional key across the top (a shared key every figure allows), one filter on a key every figure
 declares, a scope kind with an optional usual record, a period rule, a chart and an optional role to
 share with. `POST` and `PUT /api/reports/definitions` check every rule at once (B1 to B6, D1) and
@@ -205,8 +209,8 @@ REP-35, REP-44 and REP-45 are built in Reports. The builder offers "Named people
 to holders of `reports.people.view`: figures come from core's new `listPersonMeasures` (only those the
 reader may read), at most six, with an optional shared breakdown; formulas, a pivot, a filter, a chart
 and a role are refused (P3, P8; a role with `reports.people.not-shareable`). Such a report is listed
-and opened only for holders of `reports.people.view`. Its page shows the banner "This report shows
-figures about named people. Opening it is recorded." and reads `GET /api/reports/people`, which calls
+and opened only for holders of `reports.people.view`. Its page shows the neutral banner "This report shows
+figures about named people. Opening it is recorded." (information, not a warning) and reads `GET /api/reports/people`, which calls
 `readPersonMeasure` for each figure (core audits every read) and names each person today with core's
 new `accountLabels`; rows are searchable by name and sorted by the first figure. The totals row is
 the module's own `core.measure` total of the same id, where it offers one, and otherwise says there is

@@ -4,6 +4,7 @@ description: Product-design judgment that keeps generated UI from looking "vibe 
 paths: "layers/*/app/pages/**/*.vue, layers/*/app/components/**/*.vue, layers/*/app/layouts/**/*.vue, layers/*/app/composables/**, site/app/**/*.vue"
 metadata:
   source: "Kole Jain, 'Why everyone can tell you're a vibe coder' (YouTube NHOCPS1G1xw, 2026-11-20): five principle headings; elaboration is this skill's own"
+  also: "The further tells summarise the anti-pattern catalogue at impeccable.style/slop (pbakaus/impeccable, Apache-2.0); no files were copied"
   stack: "Nuxt 4.7, @nuxt/ui 4.13"
 ---
 
@@ -73,6 +74,7 @@ A product that offers every option has no opinion: and looks generated.
 - **A deliberate visual identity** set once in `app/app.config.ts` (`ui.colors.primary`, a chosen `neutral` palette) and CSS variables (`--ui-radius`, fonts via `@theme`): not per-component overrides scattered around.
 - **Write real copy.** Specific labels ("Invite teammate", "Export CSV") instead of "Submit", "Click here", "Manage". No lorem ipsum, no placeholder stats, no "Welcome back 👋" filler.
 - **Avoid generic tells** (common in generated UI): gradient hero text and purple-to-blue gradients by default, every section in a bordered card, centered everything, emoji as icons, identical 3-column feature grids, decorative stat cards with invented numbers, multiple competing primary buttons, icons on every label. Use them only when there is a reason.
+- **More tells, from Impeccable's catalogue**, most common on the public site and landing pages: a small kicker or eyebrow chip above every heading; a rounded-square icon tile stacked over each heading; numbered section labels ("01 Discover, 02 Design"); a hero of oversized metrics; grey text on a coloured fill; glass panels, neon glow on dark and radial halos; a hairline border under a wide soft shadow, or a hard offset shadow; a thick coloured stripe down one side of a card (the conformance check already refuses it); one font for everything at one weight, or an italic serif display on cream paper; pulsing dots, marquees and bouncy easing; buzzwords ("world-class", "seamless") and slogan cadence ("Not a feature. A platform."); the same spacing between every block. Each is a reason to look closer, not an automatic fault.
 - **Say no.** If a requested element conflicts with the screen's job, flag it and propose the alternative rather than silently adding clutter.
 
 ## Workflow for a new feature or page

@@ -36,7 +36,6 @@ const orderDetail = (o: Order) => [o.show && o.startsAt ? `${o.show}, ${dateTime
         >
           <RecordList
             :label="t('box-office.account-tab.passes')"
-            flush
           >
             <RecordListItem
               v-for="p in d.passes"

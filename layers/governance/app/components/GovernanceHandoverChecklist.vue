@@ -25,6 +25,7 @@ function add() {
     <RecordList
       v-if="items.length"
       :label="t('governance.handover-record.checklist')"
+      flush
     >
       <RecordListItem
         v-for="item in items"

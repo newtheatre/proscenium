@@ -2,6 +2,7 @@
 // the person's place and the session's times; otherwise the sentence that says why not.
 import type { Place, Session } from '../../server/sessions'
 import type { SessionTimes } from '../../server/learner'
+import type { FirstCourseGap } from '../../server/first'
 
 export interface SessionView {
   session: Session
@@ -9,6 +10,10 @@ export interface SessionView {
   trainers: { accountId: string, name: string | null }[]
   mine: Place | null
   times: SessionTimes
+  /** The reader's own training record for the course, when they hold it now. */
+  held: { expiresAt: number | null } | null
+  /** Courses to take first the reader will not hold by the start. */
+  firstGaps: FirstCourseGap[]
   actions: { book: boolean }
 }
 

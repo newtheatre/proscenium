@@ -4,8 +4,7 @@ import type { CallForm } from '../utils/callForm'
 
 const form = defineModel<CallForm>({ required: true })
 const { t } = useT()
-const rooms = await useAPI<{ bookables: { id: string, name: string, venueName: string | null }[] }>('/api/spaces/bookings/options', { key: 'spaces:book-options' })
-const roomItems = computed(() => (rooms.data.value?.bookables ?? []).map(b => ({ value: b.id, label: b.venueName ? `${b.name}, ${b.venueName}` : b.name })))
+const { items: roomItems } = await useUsualRooms()
 const whereItems = computed(() => [{ value: 'room', label: t('rehearsals.planner.in-a-room') }, { value: 'place', label: t('rehearsals.planner.elsewhere') }])
 </script>
 

@@ -1,5 +1,6 @@
 <!-- The declared results (screens 9 and 14e): for each contest who was elected, any unfilled seats,
-     whether a motion was carried, the turnout, challenges (EL-25), and (console) whether a final result has started its post's terms. -->
+     whether a motion was carried with its votes for, against and abstaining and the turnout, challenges
+     (EL-25), and (console) whether a final result has started its post's terms. -->
 <script setup lang="ts">
 import type { ContestResult, Results } from '../../shared/views'
 
@@ -17,6 +18,12 @@ const facts = computed(() => [
   { label: t('elections.results.turnout'), value: props.results.turnout ?? 0, strong: true },
   ...(props.results.eligible ? [{ label: t('elections.results.eligible'), value: props.results.eligible }] : []),
 ])
+const motionFacts = (f: NonNullable<ContestResult['figures']>) => [
+  { label: t('elections.results.for'), value: f.for, strong: true },
+  { label: t('elections.results.against'), value: f.against },
+  { label: t('elections.results.abstaining'), value: f.abstain },
+  { label: t('elections.results.turnout'), value: props.results.turnout ?? 0 },
+]
 function outcome(r: ContestResult): string {
   if (r.kind === 'motion') return t(r.carried ? 'elections.results.carried' : 'elections.results.not-carried')
   return r.unfilled ? t('elections.results.unfilled', { count: r.unfilled }) : t('elections.results.filled', { count: r.seats })
@@ -70,6 +77,10 @@ function outcome(r: ContestResult): string {
         />
       </template>
       <div class="space-y-2 text-sm">
+        <FactStrip
+          v-if="r.figures"
+          :facts="motionFacts(r.figures)"
+        />
         <p v-if="!r.quorate">
           {{ t('elections.results.inquorate') }}
         </p>

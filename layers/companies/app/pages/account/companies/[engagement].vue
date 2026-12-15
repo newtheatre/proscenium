@@ -15,7 +15,7 @@ const { confirm } = useConfirm()
 const toast = useToast()
 const { deal, extras, stateBadge } = useAgreementWords()
 const { data, status, error, refresh } = await useAPI<{ engagement: Outline }>(() => `/api/companies/engagements/${id.value}`, { key: `companies:mine:${id.value}` })
-const { data: agreement, refresh: refreshAgreement } = await useAPI<{ versions: AgreementVersion[], canAnswer: boolean }>(() => `/api/companies/engagements/${id.value}/agreements`, { key: `companies:mine:agreement:${id.value}` })
+const { data: agreement, status: agreementStatus, error: agreementError, refresh: refreshAgreement } = await useAPI<{ versions: AgreementVersion[], canAnswer: boolean }>(() => `/api/companies/engagements/${id.value}/agreements`, { key: `companies:mine:agreement:${id.value}` })
 const engagement = computed(() => data.value?.engagement ?? null)
 const current = computed(() => agreement.value?.versions.find(v => v.state === 'sent') ?? agreement.value?.versions.find(v => v.state === 'accepted') ?? null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -67,45 +67,52 @@ async function answer(v: AgreementVersion, choice: 'accepted' | 'declined') {
           >
             <StatusBadge v-bind="stateBadge(current)" />
           </template>
-          <EmptyState
-            v-if="!current"
-            :title="t('companies.agreements.none-yet')"
-            :description="t('companies.agreements.none-yet-description')"
-            icon="i-lucide-file-text"
-          />
-          <div
-            v-else
-            class="space-y-4"
+          <DataBoundary
+            :data="agreement"
+            :status="agreementStatus"
+            :error="agreementError"
+            @retry="refreshAgreement()"
           >
-            <FactStrip
-              :facts="[
-                { label: t('companies.agreements.terms'), value: deal(current, engagement!.currency) },
-                ...(extras(current, engagement!.currency) ? [{ label: t('companies.agreements.also'), value: extras(current, engagement!.currency) }] : []),
-              ]"
-            />
-            <MarkdownText
-              v-if="current.clauses"
-              :text="current.clauses"
+            <EmptyState
+              v-if="!current"
+              :title="t('companies.agreements.none-yet')"
+              :description="t('companies.agreements.none-yet-description')"
+              icon="i-lucide-file-text"
             />
             <div
-              v-if="current.state === 'sent' && agreement?.canAnswer"
-              class="flex flex-wrap gap-2"
+              v-else
+              class="space-y-4"
             >
-              <UButton
-                :label="t('companies.agreements.accept')"
-                icon="i-lucide-check"
-                loading-auto
-                @click="answer(current, 'accepted')"
+              <FactStrip
+                :facts="[
+                  { label: t('companies.agreements.terms'), value: deal(current, engagement!.currency) },
+                  ...(extras(current, engagement!.currency) ? [{ label: t('companies.agreements.also'), value: extras(current, engagement!.currency) }] : []),
+                ]"
               />
-              <UButton
-                :label="t('companies.agreements.decline')"
-                color="neutral"
-                variant="outline"
-                loading-auto
-                @click="answer(current, 'declined')"
+              <MarkdownText
+                v-if="current.clauses"
+                :text="current.clauses"
               />
+              <div
+                v-if="current.state === 'sent' && agreement?.canAnswer"
+                class="flex flex-wrap gap-2"
+              >
+                <UButton
+                  :label="t('companies.agreements.accept')"
+                  icon="i-lucide-check"
+                  loading-auto
+                  @click="answer(current, 'accepted')"
+                />
+                <UButton
+                  :label="t('companies.agreements.decline')"
+                  color="neutral"
+                  variant="outline"
+                  loading-auto
+                  @click="answer(current, 'declined')"
+                />
+              </div>
             </div>
-          </div>
+          </DataBoundary>
         </PageSection>
         <div
           v-if="engagement"

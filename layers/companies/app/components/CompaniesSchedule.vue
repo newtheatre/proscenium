@@ -97,6 +97,7 @@ const personActions = (p: PersonRow) => canPeople.value
         <RecordList
           v-else
           :label="t('companies.calls.title')"
+          flush
         >
           <RecordListItem
             v-for="c in data.calls"
@@ -137,6 +138,7 @@ const personActions = (p: PersonRow) => canPeople.value
         <RecordList
           v-else
           :label="t('companies.people.title')"
+          flush
         >
           <RecordListItem
             v-for="p in data.people"

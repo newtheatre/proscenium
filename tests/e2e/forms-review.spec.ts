@@ -59,6 +59,7 @@ test('a panel votes in private, the chair releases the result and decides with a
   // A review nobody is asked for is a problem until somebody is.
   await expect(stages.getByText('Nobody is asked to review here.')).toBeVisible()
   await expect(stages.getByLabel('Least number who must vote')).toBeVisible()
+  await stages.getByRole('tab', { name: 'Moves' }).click()
   await stages.getByRole('checkbox', { name: /^Ask for a reason/ }).last().check()
   await axe(page)
   await stages.getByRole('button', { name: 'Close' }).last().click()

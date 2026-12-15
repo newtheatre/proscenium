@@ -27,6 +27,12 @@ async function submit(values: Record<string, unknown>) {
   if (failed) toast.add({ title: t('inventory.item-form.photos-failed', { count: failed }), color: 'warning' })
   return added
 }
+
+// Labels are the next thing new kit needs (UX pass 3, inventory proposal 1).
+function printLabels(result: unknown) {
+  const ids = (result as { itemIds?: string[] } | undefined)?.itemIds
+  return ids?.length ? { label: t('inventory.item-form.print-labels', { count: ids.length }), to: labelsFor(ids), icon: 'i-lucide-printer' } : undefined
+}
 </script>
 
 <template>
@@ -41,5 +47,6 @@ async function submit(values: Record<string, unknown>) {
     :trail="trail"
     :return-to="item ? `/console/inventory/items/${item.id}` : '/console/inventory'"
     :saved-title="item ? undefined : t('inventory.item-form.added')"
+    :saved-action="item ? undefined : printLabels"
   />
 </template>

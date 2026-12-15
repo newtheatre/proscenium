@@ -9,15 +9,18 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const picked = ref<{ id: string, label: string } | undefined>()
+const tried = ref(false)
 
 watch(open, (now) => {
   if (!now) return
   refusal.value = null
   picked.value = undefined
+  tried.value = false
 })
 
 async function link() {
   const production = picked.value
+  tried.value = true
   if (!production) return
   refusal.value = null
   try {
@@ -40,7 +43,10 @@ async function link() {
     <template #body>
       <div class="space-y-4">
         <RefusalNotice :refusal="refusal" />
-        <UFormField :label="t('companies.field.production')">
+        <UFormField
+          :label="t('companies.field.production')"
+          :error="tried && !picked ? t('companies.engagements.link-needed') : undefined"
+        >
           <CompaniesProductionPicker
             v-model="picked"
             :placeholder="t('companies.field.search-productions')"
@@ -51,7 +57,6 @@ async function link() {
     <template #footer>
       <UButton
         :label="t('companies.engagements.link-button')"
-        :disabled="!picked"
         loading-auto
         @click="link"
       />

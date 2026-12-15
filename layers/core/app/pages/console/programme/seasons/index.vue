@@ -50,6 +50,7 @@ async function run<T>(fn: () => Promise<T>, done: string, undo?: (result: T) => 
 const editing = ref(false)
 const editId = ref<string | null>(null)
 const form = reactive({ name: '', days: { start: '', end: '' }, summary: '' })
+const seasonForm = useFormRef('seasonForm')
 function open(s?: Season) {
   editId.value = s?.id ?? null
   Object.assign(form, s ? { name: s.name, days: { start: s.startsOn, end: s.endsOn }, summary: s.summary ?? '' } : { name: '', days: { start: '', end: '' }, summary: '' })
@@ -146,6 +147,7 @@ const actions = (s: Season) => [[
             <RecordListItem
               v-for="s in current"
               :key="s.id"
+              :to="`/console/programme/seasons/${s.id}`"
               :name="s.name"
               :description="`${span(s)} · ${t('core.counts.productions', { count: s.productions })}`"
             >
@@ -153,21 +155,23 @@ const actions = (s: Season) => [[
                 :tone="TONES[s.state]"
                 :label="t(`core.states.${s.state}`)"
               />
-              <UButton
-                v-if="s.state === 'draft'"
-                :label="t('core.seasons.publish')"
-                icon="i-lucide-globe"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :aria-label="t('core.seasons.publish-named', { name: s.name })"
-                loading-auto
-                @click="move(s, 'published', t('core.seasons.published'))"
-              />
-              <RowActions
-                :items="actions(s)"
-                :label="t('core.seasons.actions-for', { name: s.name })"
-              />
+              <template #trailing>
+                <UButton
+                  v-if="s.state === 'draft'"
+                  :label="t('core.seasons.publish')"
+                  icon="i-lucide-globe"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  :aria-label="t('core.seasons.publish-named', { name: s.name })"
+                  loading-auto
+                  @click="move(s, 'published', t('core.seasons.published'))"
+                />
+                <RowActions
+                  :items="actions(s)"
+                  :label="t('core.seasons.actions-for', { name: s.name })"
+                />
+              </template>
             </RecordListItem>
           </RecordList>
           <CollapsibleDivider
@@ -179,13 +183,16 @@ const actions = (s: Season) => [[
               <RecordListItem
                 v-for="s in archived"
                 :key="s.id"
+                :to="`/console/programme/seasons/${s.id}`"
                 :name="s.name"
                 :description="`${span(s)} · ${t('core.counts.productions', { count: s.productions })}`"
               >
-                <RowActions
-                  :items="actions(s)"
-                  :label="t('core.seasons.actions-for', { name: s.name })"
-                />
+                <template #trailing>
+                  <RowActions
+                    :items="actions(s)"
+                    :label="t('core.seasons.actions-for', { name: s.name })"
+                  />
+                </template>
               </RecordListItem>
             </RecordList>
           </CollapsibleDivider>
@@ -200,6 +207,7 @@ const actions = (s: Season) => [[
       <template #body>
         <UForm
           id="season-form"
+          ref="seasonForm"
           :state="form"
           :validate="() => needs({ name: form.name, days: form.days.start })"
           class="space-y-4"
@@ -237,6 +245,7 @@ const actions = (s: Season) => [[
         <UButton
           type="submit"
           form="season-form"
+          :loading="seasonForm?.loading"
           :label="editId ? t('core.seasons.save-season') : t('core.seasons.add-season')"
         />
       </template>

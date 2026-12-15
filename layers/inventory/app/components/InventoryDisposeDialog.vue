@@ -4,7 +4,7 @@
 import { TAKES_RECIPIENT, type DisposalDraft } from '../composables/useDisposals'
 import type { ItemDetail } from '../../shared/items'
 
-const props = defineProps<{ item: ItemDetail, methods: { value: string, label: string }[], busy?: boolean }>()
+const props = defineProps<{ item: ItemDetail, methods: { value: string, label: string }[], busy?: boolean, refusal?: Refusal | null }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ save: [draft: DisposalDraft] }>()
 const { t } = useT()
@@ -34,6 +34,7 @@ const validate = () => counted.value && (state.quantity < 1 || state.quantity > 
         novalidate
         @submit="emit('save', { ...state })"
       >
+        <RefusalNotice :refusal="refusal ?? null" />
         <UFormField
           name="method"
           :label="t('inventory.disposal.method')"

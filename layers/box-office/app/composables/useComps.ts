@@ -20,6 +20,9 @@ export interface CompEntry {
   route: 'asked' | 'booking'
   reservation: string | null
   givenSoFar?: number
+  company: string | null
+  companyAllowance: number | null
+  companyUsed?: number
   openable?: boolean
 }
 export interface CompOffer { id: string, title: string, label: string | null, startsAt: number, bands: { id: string, name: string }[] }
@@ -31,7 +34,13 @@ export const COMP_TONES = { requested: 'info', approved: 'info', issued: 'succes
 export function useCompWords() {
   const { t } = useT()
   const { dateTime } = useDates()
-  const ticketsFor = (r: CompEntry) => t('box-office.comps.tickets-for', { count: r.quantity, name: r.forName })
+  const ticketsFor = (r: CompEntry) => r.company
+    ? t('box-office.comps.tickets-for-company', { count: r.quantity, name: r.forName, company: r.company })
+    : t('box-office.comps.tickets-for', { count: r.quantity, name: r.forName })
+  /** CO-50: what the company already holds or waits for on the production, against its allowance. */
+  const allowanceLine = (r: CompEntry) => r.company && r.companyAllowance !== null && r.companyUsed !== undefined
+    ? t('box-office.comps.allowance-line', { company: r.company, used: r.companyUsed, allowance: r.companyAllowance })
+    : null
   const when = (r: CompEntry) => `${r.show}, ${dateTime(r.startsAt)}`
   const seats = (r: CompEntry) => r.reservation ? t('box-office.comps.reservation', { reference: r.reservation }) : r.band
   /** How the tickets came to be given: asked for and decided, or made free on a booking. */
@@ -42,7 +51,7 @@ export function useCompWords() {
     if (r.state === 'declined' && r.decidedBy) return t('box-office.comps.how.declined', words)
     return t('box-office.comps.asked-by', words)
   }
-  return { ticketsFor, when, seats, how }
+  return { ticketsFor, allowanceLine, when, seats, how }
 }
 
 export async function useComps() {

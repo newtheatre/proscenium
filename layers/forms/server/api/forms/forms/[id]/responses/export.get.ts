@@ -5,6 +5,7 @@ import { getRouterParam, setResponseHeader } from 'h3'
 import { z } from 'zod'
 import { csvFile, defineRoute, refuse, requireAbility, siteUrl, theatreTimeZone, useSetting } from '#kit'
 import { getFields, getVersion, requireForm } from '../../../../../forms'
+import { requirePlace } from '../../../../../slots'
 import { cells, columnsOf, figureColumns, listResponses, readAnswers, storedFigures } from '../../../../../responses'
 import { figureCell } from '../../../../../../shared/figures'
 import type { Definition } from '../../../../../../shared/engine'
@@ -19,6 +20,7 @@ const input = z.object({
   value: z.string().max(300).optional(), // not-policy: shape bound
   stage: z.string().max(64).optional(), // not-policy: shape bound
   special: z.enum(['1']).optional(),
+  place: z.string().max(64).optional(), // not-policy: shape bound
 })
 
 export default defineRoute({ ability: 'forms.response.export', record: event => ['forms.form', getRouterParam(event, 'id')], rateLimit: 'export', input }, async (event, { input, record, actor, unit }) => {
@@ -32,7 +34,8 @@ export default defineRoute({ ability: 'forms.response.export', record: event => 
   const columns = all.filter(c => special || c.dataClass !== 'special')
   // The calculations follow the answers, under their export names; one worked out from special-category answers goes as they do.
   const figures = figureColumns(liveDef).filter(c => special || !c.restricted)
-  const filter = { from: input.from, to: input.to, questionId: input.question, value: input.value, stage: input.stage, reader: actor.accountId ?? undefined }
+  const place = input.place ? (await requirePlace(form.id, input.place)).id : undefined
+  const filter = { from: input.from, to: input.to, questionId: input.question, value: input.value, stage: input.stage, place, reader: actor.accountId ?? undefined }
   const most = await useSetting('forms.limits.export-rows') as number
 
   // Times read as the theatre's clock does, in a shape a spreadsheet takes as a date and time.

@@ -2,7 +2,8 @@
 <script setup lang="ts">
 import type { NoticeLine } from '../../shared/views'
 
-const props = defineProps<{ notices: NoticeLine[] }>()
+// `flush` inside a PageSection; it holds only while no divider follows, which a flush list cannot sit above.
+const props = defineProps<{ notices: NoticeLine[], flush?: boolean }>()
 const { t } = useT()
 const { dateTime } = useDates()
 const open = computed(() => props.notices.filter(n => n.state !== 'cancelled'))
@@ -19,6 +20,7 @@ const describe = (n: NoticeLine) => [
   <div class="space-y-4">
     <RecordList
       v-if="open.length"
+      :flush="flush && !cancelled.length"
       :label="t('communications.navigation.notices.label')"
     >
       <RecordListItem

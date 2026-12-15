@@ -18,6 +18,13 @@ describe('invoice arithmetic', () => {
     expect(lineTax(750, 0)).toBe(0)
   })
 
+  it('rounds a deduction line like its positive twin, half away from zero (ruling R6)', () => {
+    expect(lineNet(1500, -333)).toBe(-500)
+    expect(lineNet(1, -500)).toBe(-1)
+    expect(lineTax(-1999, 2000)).toBe(-400)
+    expect(lineTax(-1997, 2000)).toBe(-399)
+  })
+
   it('pads a number to the series\' digits', () => {
     expect(formatNumber('INV-', 4, 42)).toBe('INV-0042')
     expect(formatNumber('', 3, 12345)).toBe('12345')

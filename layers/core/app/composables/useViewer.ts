@@ -14,6 +14,14 @@ export interface Viewer {
   onShift?: { performanceId: string, label: string, params?: Record<string, string>, until: number, to: string }
 }
 
+// The entry's own page, or a page below it (`/admin/x` is not under `/admin/xy`); a shell's home
+// (`/admin`, `/members`) covers only itself, since holding it says nothing about the pages below.
+function within(to: string, entry: string): boolean {
+  const path = to.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
+  const home = entry.split('/').filter(Boolean).length <= 1
+  return path === entry || (!home && path.startsWith(`${entry}/`))
+}
+
 const ANONYMOUS: Viewer = { signedIn: false, sides: ['audience'], navigation: [] }
 
 export function useViewer() {
@@ -25,5 +33,7 @@ export function useViewer() {
     refresh: fetched.refresh,
     has: (side: Viewer['sides'][number]) => viewer.value.sides.includes(side),
     entries: (shell: ShellName) => viewer.value.navigation.filter(e => e.shell === shell),
+    /** Whether an address will open for this person: it sits under an entry they were given, so a link to it may be offered. */
+    opens: (to: string) => viewer.value.navigation.some(e => within(to, e.to)),
   }
 }

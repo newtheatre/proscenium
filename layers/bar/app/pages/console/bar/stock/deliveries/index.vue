@@ -18,7 +18,7 @@ const columns = computed(() => [
 </script>
 
 <template>
-  <PageFrame :title="t('bar.navigation.stock-levels.label')">
+  <PageFrame :title="t('bar.screens.stock-tabs.deliveries')">
     <template #primary>
       <UButton
         to="/console/bar/stock/deliveries/new"

@@ -3,8 +3,10 @@ import { z } from 'zod'
 
 const id = z.string().max(40) // not-policy: ids are short
 
+const TITLE_MAX = 80 // not-policy: the column's bound
+
 export const claimFields = z.object({
-  title: z.string().trim().min(1).max(80), // not-policy: the column's bound
+  title: z.string().trim().min(1).max(TITLE_MAX),
   requestId: id.nullable().optional(),
   payRoute: z.enum(['bank-transfer', 'parent-body', 'cash', 'cheque']).optional(),
 }).strict()
@@ -37,3 +39,12 @@ export const approval = z.object({
     partReason: z.string().trim().min(1).max(300).nullable().optional(), // not-policy: the column's bound
   }).strict()).max(200), // not-policy: a sanity bound on one claim's items; none for a second approval
 }).strict()
+
+/** A new claim: a title, or its first item, from whose description it is then titled (BC-19). */
+export const newClaimFields = claimFields.extend({
+  title: claimFields.shape.title.optional(),
+  item: itemFields.optional(),
+}).strict().refine(v => !!v.title || !!v.item, { path: ['title'], message: 'required' })
+
+/** The title a claim takes from its first item when none was given. */
+export const titleFrom = (description: string) => description.slice(0, TITLE_MAX).trim()

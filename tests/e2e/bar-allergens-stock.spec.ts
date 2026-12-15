@@ -96,6 +96,8 @@ test.describe('the public chart', () => {
     await expect(page.getByText(/^Printed /)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Allergens at the bar', level: 1 })).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
+    // A long list fits more to a page: narrow margins on A4 landscape.
+    await expect(page.locator('.print-sheet')).toHaveCSS('page', 'landscape-narrow')
     await expect(row.getByRole('cell').nth(11)).toHaveText('May contain')
   })
   test('downloads the chart as a PDF made on the server, the same branded sheet', async ({ page }) => {

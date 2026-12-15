@@ -60,6 +60,7 @@ async function add() {
         <UFormField
           name="accountId"
           :label="t('communications.subscribers.person')"
+          required
         >
           <PersonPicker
             v-model="form.accountId"
@@ -71,6 +72,7 @@ async function add() {
           name="statement"
           :label="t('communications.subscribers.statement')"
           :help="t('communications.subscribers.statement-help')"
+          required
         >
           <UTextarea
             v-model="form.statement"

@@ -22,6 +22,7 @@ interface View {
   history: History[]
   subject: { label: string, to: string | null } | null
   holders: { accountId: string, name: string, addedAt: number }[]
+  lapsedHolders: { accountId: string, name: string, addedAt: number, heldUntil: string }[]
   closeDue: boolean
   canManage: boolean
   canApprove: boolean
@@ -32,6 +33,7 @@ interface View {
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -53,7 +55,9 @@ const facts = computed(() => {
     { label: t('budgets.screens.figures.budgeted'), value: money(v.totals.budgetedMinor), strong: true },
     { label: t('budgets.screens.figures.committed'), value: money(v.totals.committedMinor) },
     { label: t('budgets.screens.figures.spent'), value: money(v.totals.actualMinor) },
-    { label: t('budgets.screens.figures.remaining'), value: v.totals.remainingMinor < 0 ? t('budgets.screens.over-by', { amount: money(-v.totals.remainingMinor) }) : money(v.totals.remainingMinor) },
+    v.totals.remainingMinor < 0
+      ? { label: t('budgets.screens.figures.remaining'), value: t('budgets.screens.over-by', { amount: money(-v.totals.remainingMinor) }), tone: 'warning' as const }
+      : { label: t('budgets.screens.figures.remaining'), value: money(v.totals.remainingMinor) },
     ...(v.totals.pendingMinor ? [{ label: t('budgets.screens.figures.pending'), value: money(v.totals.pendingMinor) }] : []),
     ...(v.lines.some(l => l.kind === 'income') ? [{ label: t('budgets.screens.figures.income'), value: t('budgets.screens.figures.income-of', { received: money(v.totals.incomeActualMinor), planned: money(v.totals.incomeBudgetedMinor) }) }] : []),
     { label: t('budgets.screens.budget.year'), value: text.year(b.value.yearStartsOn) },
@@ -84,6 +88,9 @@ const share = (l: Line) => l.figures.budgetedMinor ? Math.min(100, Math.round(10
 function complain(e: unknown) {
   const r = toRefusal(e)
   toast.add({ title: r.reason, description: r.remedy, color: 'error' })
+}
+async function renameBudget(name: string) {
+  await $api(`/api/budgets/budgets/${id.value}` as string, { method: 'PATCH', body: { name } })
 }
 async function reload() {
   await Promise.all([refresh(), refreshNuxtData('budgets:list')])
@@ -150,7 +157,7 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
 <template>
   <PageFrame
     :title="b?.name ?? t('budgets.navigation.budgets.label')"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }]"
+    :trail="budgetsCrumb"
   >
     <template
       v-if="b"
@@ -240,7 +247,9 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
           :title="t('budgets.screens.budget.funds')"
           :description="t('budgets.screens.budget.funds-help')"
         >
-          <RecordList :label="t('budgets.screens.budget.funds')">
+          <RecordList
+            :label="t('budgets.screens.budget.funds')"
+          >
             <RecordListItem
               v-for="s in data.subBudgets"
               :key="s.id"
@@ -256,6 +265,7 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
           v-if="b.state !== 'closed' || data.holders.length"
           :budget-id="b.id"
           :holders="data.holders"
+          :lapsed="b.state === 'closed' ? [] : data.lapsedHolders"
           :can-manage="data.canManage && b.state !== 'closed'"
           @changed="refresh()"
         />
@@ -296,8 +306,9 @@ const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.valu
     <BudgetsRenameDialog
       v-if="b"
       v-model:open="renaming"
-      :budget-id="b.id"
       :name="b.name"
+      :label="t('budgets.screens.new.name')"
+      :save-name="renameBudget"
       @renamed="reload()"
     />
   </PageFrame>

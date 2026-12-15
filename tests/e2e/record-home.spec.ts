@@ -17,6 +17,10 @@ test.describe('someone who may view the gallery', () => {
 
   test('console home is a queue: the urgent card first, a zero-count card absent', async ({ page }) => {
     await visit(page, '/console')
+    // One list, most urgent first, with how much is waiting beside its heading (UI-43).
+    const waiting = page.getByRole('region', { name: /^Waiting for you/ })
+    await expect(waiting.getByRole('heading', { level: 2 })).toContainText('Waiting for you')
+    await expect(waiting.getByRole('list').first().locator('> li').first()).toContainText('Overdue')
     const text = await page.getByRole('main').innerText()
     expect(text.indexOf('Overdue')).toBeGreaterThan(-1)
     expect(text.indexOf('Overdue')).toBeLessThan(text.indexOf('Good to know'))
@@ -33,6 +37,27 @@ test.describe('someone who may view the gallery', () => {
     expect(text).not.toContain('Never shown') // a figure that fails is left out
     expect(text).not.toContain('Nothing is waiting for you')
     await noViolations(page)
+  })
+
+  test('a home card names the three soonest, each a link, and the way to its page', async ({ page }) => {
+    await visit(page, '/console')
+    const card = page.getByRole('listitem').filter({ hasText: '3 sample drafts are waiting.' })
+    await expect(card.getByRole('link', { name: /Hamlet/ })).toHaveAttribute('href', '/console/gallery/drafts?draft=d0')
+    await expect(card.getByRole('link', { name: /Twelfth Night/ })).toBeVisible()
+    await expect(card.getByText('Woyzeck')).toHaveCount(0)
+    await expect(card.getByRole('link', { name: 'Review drafts' })).toHaveAttribute('href', '/console/gallery/drafts')
+  })
+
+  test('a console home that cannot be read says so and offers Try again, never "nothing is waiting"', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await page.route('**/api/core/home**', route => route.abort())
+    await page.locator('a[href="/console"]').first().click()
+    const failed = page.getByRole('alert').filter({ has: page.getByRole('button', { name: 'Try again' }) })
+    await expect(failed).toBeVisible()
+    await expect(page.getByText('Nothing is waiting for you')).toHaveCount(0)
+    await page.unroute('**/api/core/home**')
+    await failed.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByText('3 sample drafts are waiting.')).toBeVisible()
   })
 
   test('the record page has a status with a word, one primary action, a summary strip and tabs', async ({ page }) => {
@@ -52,6 +77,30 @@ test.describe('someone who may view the gallery', () => {
     await noViolations(page)
   })
 
+  test('a notice that says nothing leaves no band, and a primary action that is working says so', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await expect(page.locator('[data-slot="record-notice"]')).toBeHidden()
+    await visit(page, '/console/gallery/productions/prod-busy')
+    await expect(page.locator('[data-slot="record-notice"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled()
+  })
+
+  test('a record still being read keeps its frame, title and trail, with a skeleton for the rest', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-loading')
+    await expect(page.getByRole('heading', { level: 1, name: 'Hamlet' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Loading' })).toBeAttached()
+    await expect(page.getByRole('tablist')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open the form' })).toHaveCount(0)
+    await expect(page.getByText('On sale')).toHaveCount(0)
+    await noViolations(page)
+  })
+
+  test('a state picks its colour, and a summary fact that needs someone is marked', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-1')
+    await expect(page.getByText('On sale', { exact: true }).locator('xpath=ancestor-or-self::*[contains(@class, "success")][1]')).toBeAttached()
+    await expect(page.locator('dd.text-warning', { hasText: '3' })).toBeVisible()
+  })
+
   test('the history panel says when the person may not see it', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-1')
     await page.getByRole('button', { name: 'History', exact: true }).click()
@@ -65,6 +114,17 @@ test.describe('someone with the history ability', () => {
   test('sees the history panel, empty when nothing has changed', async ({ page }) => {
     await visit(page, '/console/gallery/productions/prod-9')
     await page.getByRole('button', { name: 'History', exact: true }).click()
+    await expect(page.getByText('Nothing has changed yet')).toBeVisible()
+  })
+
+  test('a history that fails to load says so and offers Try again', async ({ page }) => {
+    await visit(page, '/console/gallery/productions/prod-9')
+    await page.route('**/api/core/history**', route => route.abort())
+    await page.getByRole('button', { name: 'History', exact: true }).click()
+    const failed = page.getByRole('alert').filter({ hasText: 'The history could not be loaded' })
+    await expect(failed).toBeVisible()
+    await page.unroute('**/api/core/history**')
+    await failed.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('Nothing has changed yet')).toBeVisible()
   })
 })

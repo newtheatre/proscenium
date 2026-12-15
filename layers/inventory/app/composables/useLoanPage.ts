@@ -40,6 +40,8 @@ export function useLoanPage(loan: Ref<LoanDetail | null | undefined>, refresh: (
     const l = loan.value
     if (l?.can.approve && open.value) return { label: t('inventory.loan.approve'), icon: 'i-lucide-check', run: approve }
     if (l?.can.submit) return { label: t('inventory.loan.submit'), icon: 'i-lucide-send', run: submit }
+    // Once agreed, the next step is at the desk: handing it out, then taking it back (S6).
+    if (l?.can.issue) return { label: t(l.state === 'out' ? 'inventory.loan.desk-back' : 'inventory.loan.desk-out'), icon: 'i-lucide-scan-barcode', to: `/console/inventory/desk?loan=${encodeURIComponent(l.id)}` }
     return undefined
   })
   // A wanted line is matched before the loan goes out: listed, or promised once approved (L6).

@@ -1,10 +1,11 @@
 <!-- M4 A session (training-records part 5): when, where, who runs it, places left in words and the
-     person's own place, with the one action their place allows. -->
+     person's own place, with the one action their place allows. Someone who already holds the course
+     is told so before they book, and anyone who will lack a course to take first by then is warned. -->
 <script setup lang="ts">
 import type { SessionView } from '../../../../composables/useSessionPlace'
 
 const { t } = useT()
-const { dateTime, time } = useDates()
+const { dateTime, time, day } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<SessionView>(() => `/api/training/sessions/${encodeURIComponent(id.value)}`, { key: `training:session:${id.value}` })
@@ -36,6 +37,10 @@ const mine = computed(() => {
     return { tone: 'info' as const, label: t('training.session.waiting', { count: position, position }) }
   }
   return { tone: m.state === 'absent' ? 'neutral' as const : 'success' as const, label: t(`training.place-states.${m.state}`) }
+})
+const gapsShown = computed(() => {
+  const d = data.value
+  return !!d && !d.held && d.session.status === 'published' && (!d.mine || d.mine.state === 'booked' || d.mine.state === 'waiting')
 })
 const trail = computed(() => [
   { label: t('training.navigation.home.label'), to: '/members/training' },
@@ -76,6 +81,18 @@ const trail = computed(() => [
         </template>
         <div class="space-y-6">
           <RefusalNotice :refusal="refusal" />
+          <UAlert
+            v-if="d.held && !d.mine"
+            color="success"
+            variant="subtle"
+            icon="i-lucide-award"
+            :title="d.held.expiresAt ? t('training.session.held-until', { course: d.session.courseTitle, date: day(d.held.expiresAt) }) : t('training.session.held', { course: d.session.courseTitle })"
+          />
+          <TrainingFirstGaps
+            v-if="gapsShown"
+            :gaps="d.firstGaps"
+            :starts-at="d.session.startsAt"
+          />
           <UAlert
             v-if="note"
             color="neutral"

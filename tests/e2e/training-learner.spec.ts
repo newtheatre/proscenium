@@ -66,7 +66,9 @@ test.describe('as a learner', () => {
     await expect(page.getByText('You have a place').first()).toBeVisible()
 
     await visit(page, '/members/training')
-    await expect(page.getByText(new RegExp(`You are on ${title}`))).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(title) }).first()).toBeVisible()
+    await noViolations(page)
     await visit(page, '/members/training/mine')
     await expect(page.getByText('No training records yet')).toBeVisible()
     await noViolations(page)

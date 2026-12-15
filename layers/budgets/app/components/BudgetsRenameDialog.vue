@@ -1,11 +1,10 @@
-<!-- Renaming a budget. -->
+<!-- Renaming a budget or a claim: the caller says what the name is called and saves it. -->
 <script setup lang="ts">
-const props = defineProps<{ budgetId: string, name: string }>()
+const props = defineProps<{ name: string, label: string, saveName: (name: string) => Promise<void> }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ renamed: [] }>()
 
 const { t } = useT()
-const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const form = reactive({ name: '' })
 const formEl = useFormRef('formEl')
@@ -19,7 +18,7 @@ watch(open, (now) => {
 async function save() {
   refusal.value = null
   try {
-    await $api(`/api/budgets/budgets/${props.budgetId}` as string, { method: 'PATCH', body: { name: form.name.trim() } })
+    await props.saveName(form.name.trim())
     open.value = false
     emit('renamed')
   }
@@ -48,7 +47,7 @@ async function save() {
         <RefusalNotice :refusal="refusal" />
         <UFormField
           name="name"
-          :label="t('budgets.screens.new.name')"
+          :label="label"
           required
         >
           <UInput

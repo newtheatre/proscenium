@@ -39,14 +39,22 @@ const collection = computed(() => (data.value && !('moved' in data.value) ? data
 const current = computed(() => collection.value?.productions.filter(p => !p.past) ?? [])
 const past = computed(() => collection.value?.productions.filter(p => p.past) ?? [])
 
+const origin = useRequestURL().origin
+const absolute = (url: string) => new URL(url, origin).toString()
+// A social card's image must be a full address; the stored one is the site's own path.
 useSeoMeta({
   title: () => collection.value?.name ?? '',
   description: () => markdownText(collection.value?.summary) || undefined,
-  ogImage: () => collection.value?.image?.url,
+  ogTitle: () => collection.value?.name ?? '',
+  ogDescription: () => markdownText(collection.value?.summary) || undefined,
+  ogType: 'website',
+  ogUrl: () => (collection.value ? absolute(`/collections/${collection.value.slug}`) : undefined),
+  ogImage: () => (collection.value?.image ? absolute(collection.value.image.url) : undefined),
+  ogImageAlt: () => collection.value?.image?.alt || undefined,
+  twitterCard: () => (collection.value?.image ? 'summary_large_image' : 'summary'),
 })
-const origin = useRequestURL().origin
 useHead(() => ({
-  link: collection.value ? [{ key: 'canonical', rel: 'canonical', href: new URL(`/collections/${collection.value.slug}`, origin).toString() }] : [],
+  link: collection.value ? [{ key: 'canonical', rel: 'canonical', href: absolute(`/collections/${collection.value.slug}`) }] : [],
 }))
 </script>
 

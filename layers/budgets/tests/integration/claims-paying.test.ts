@@ -6,7 +6,7 @@ import { changeSetting, changeSettings, createUnit, newId, setClock } from '#kit
 import { setAccessProvider } from '#kit/access'
 import { call, env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { identityAccess } from '../../../core/server/identity/access'
-import { ensureSystemAccounts } from '../../../finance/server/services'
+import { ensureSystemAccounts, vatReport } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { ensureModuleDefaults } from '../../../core/server/identity/defaults'
 import { settlePart } from '../../server/paying'
@@ -252,6 +252,21 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect((await rows<{ action: string }>("SELECT action FROM budgets_claim_events WHERE claim_id = ? AND action = 'payment-reversed'", claimId)).length).toBe(1)
   })
 
+  it.skipIf(keptOff('payments'))('offers the payer the claim\'s payment on its own page: what is owed, never on their own claim or once paid', async () => {
+    const payer = await member(PAY)
+    const claimant = await member()
+    const claimId = await approved(claimant, 2_400)
+    const own = await approved(payer, 300)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toEqual({ owedMinor: 2_400, paymentsOn: true })
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, treasurer)).toPay).toBeNull()
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, claimant)).toPay).toBeNull()
+    expect((await ok('GET', `/api/budgets/claims/${own}`, undefined, payer)).toPay).toBeNull()
+    await ok('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claimId, amountMinor: 900 }], method: 'bank-transfer', paidOn: '2026-11-24' }, payer)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toEqual({ owedMinor: 1_500, paymentsOn: true })
+    await ok('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claimId, amountMinor: 1_500 }], method: 'bank-transfer', paidOn: '2026-11-24' }, payer)
+    expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).toPay).toBeNull()
+  })
+
   it('refuses the later of two payments made at once on one claim, so the one that pays it off is told so', async () => {
     const payer = await member(PAY)
     const claimId = await approved(await member(), 2_000)
@@ -308,7 +323,7 @@ describe('paying claims while Payments is off (ruling 8)', () => {
     const claimant = await member()
     const claimId = await approved(claimant, 1_800)
     const own = await approved(payer, 400)
-    expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.payments-on')
+    if (!keptOff('payments')) expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.payments-on')
     await setModule('payments', false)
     try {
       expect((await ok('GET', '/api/budgets/to-pay', undefined, payer)).paymentsOn).toBe(false)
@@ -325,5 +340,47 @@ describe('paying claims while Payments is off (ruling 8)', () => {
     finally {
       await setModule('payments', true)
     }
+  })
+})
+
+// Last in the file: it registers the theatre for VAT.
+describe('input VAT on claims under cash accounting (ruling R8)', () => {
+  async function setting(key: string, value: unknown) {
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), key, value, { reason: 'test', confirm: true })
+      await unit.commit()
+    })
+  }
+  const purchases = (from: string, to: string) => inContext(async () => (await vatReport(from, to)).purchases.map(r => ({ code: r.code, netMinor: r.netMinor, taxMinor: r.taxMinor })))
+  const paid = (payer: Actor, claimId: string, amountMinor: number, paidOn: string) =>
+    ok('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claimId, amountMinor }], method: 'bank-transfer', paidOn }, payer)
+
+  it.skipIf(keptOff('payments'))('counts a claim\'s VAT as it is paid, each payment its share, and at approval under standard accounting', async () => {
+    await setting('finance.tax.number', 'GB123456789')
+    await setting('finance.tax.registered', true)
+    await setting('finance.tax.scheme', 'cash')
+    const payer = await member(PAY)
+    const claimant = await member()
+    const { lineId, holder } = await approvedBudget()
+    const { claimId } = await ok('POST', '/api/budgets/claims', { title: 'Paint for the flats' }, claimant)
+    const { itemId } = await ok('POST', `/api/budgets/claims/${claimId}/items`, { ...item(lineId, 1_200), taxCode: 'standard' }, claimant)
+    await ok('POST', `/api/budgets/claims/${claimId}/submit`, { declared: true }, claimant)
+    expect((await approve(claimId, holder, [{ id: itemId, lineId, approvedMinor: 1_200 }])).status).toBe(200)
+    expect(await purchases('2026-11-01', '2026-11-30')).toEqual([])
+
+    const DEC_3 = Date.UTC(2026, 11, 3, 12)
+    setClock(DEC_3)
+    const later = { ...payer, reassertedAt: DEC_3 }
+    await paid(later, claimId, 600, '2026-12-02')
+    expect(await purchases('2026-12-01', '2026-12-31')).toEqual([{ code: 'standard', netMinor: 500, taxMinor: 100 }])
+    await paid(later, claimId, 600, '2026-12-03')
+    expect(await purchases('2026-12-01', '2026-12-31')).toEqual([{ code: 'standard', netMinor: 1_000, taxMinor: 200 }])
+    expect(await purchases('2026-11-01', '2026-11-30')).toEqual([])
+
+    await setting('finance.tax.scheme', 'standard')
+    expect(await purchases('2026-11-01', '2026-11-30')).toEqual([{ code: 'standard', netMinor: 1_000, taxMinor: 200 }])
+    expect(await purchases('2026-12-01', '2026-12-31')).toEqual([])
+    setClock(NOV_24)
   })
 })

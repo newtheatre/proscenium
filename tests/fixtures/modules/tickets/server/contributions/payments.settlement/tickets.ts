@@ -7,11 +7,14 @@ async function order(id: string) {
   return first<{ amount_minor: number, deferred_minor: number, performance_id: string | null }>('SELECT * FROM tickets_orders WHERE id = ?', id)
 }
 
+// The code its tickets sell at, as a test sets it: none unless named.
+const taxCode = () => (globalThis as { ticketsTaxCode?: string }).ticketsTaxCode
+
 function entries(o: { amount_minor: number, deferred_minor: number, performance_id: string | null }, sign: number): OwnerEntry[] {
   const out: OwnerEntry[] = []
   const earned = o.amount_minor - o.deferred_minor
-  if (earned) out.push({ account: { key: 'tickets.income' }, amountMinor: sign * earned, performanceId: o.performance_id })
-  if (o.deferred_minor) out.push({ account: { key: 'tickets.deferred' }, amountMinor: sign * o.deferred_minor, performanceId: o.performance_id })
+  if (earned) out.push({ account: { key: 'tickets.income' }, amountMinor: sign * earned, performanceId: o.performance_id, taxCode: taxCode() })
+  if (o.deferred_minor) out.push({ account: { key: 'tickets.deferred' }, amountMinor: sign * o.deferred_minor, performanceId: o.performance_id, taxCode: taxCode() })
   return out
 }
 
@@ -27,7 +30,7 @@ export default {
   },
   async refunded(_unit: UnitView, part: Part, refund: { amountMinor: number }) {
     const o = await order(part.record)
-    return [{ account: { key: 'tickets.income' }, amountMinor: refund.amountMinor, performanceId: o?.performance_id ?? null }]
+    return [{ account: { key: 'tickets.income' }, amountMinor: refund.amountMinor, performanceId: o?.performance_id ?? null, taxCode: taxCode() }]
   },
   // Kept after all: an order paid since refuses, as its money really is owed back; any other is income.
   async kept(unit: UnitView, part: Part) {

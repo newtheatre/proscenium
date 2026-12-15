@@ -242,14 +242,14 @@ export default defineModule({
       scope: 'production',
       period: 'scope',
       breakdown: 'performance',
-      figures: ['box-office.tickets-sold', 'box-office.tickets-comp', 'box-office.admitted', 'box-office.capacity', 'box-office.capacity-filled', 'box-office.gross', 'box-office.net'],
+      figures: ['box-office.tickets-sold', 'box-office.tickets-reserved', 'box-office.tickets-comp', 'box-office.admitted', 'box-office.capacity', 'box-office.capacity-filled', 'box-office.face-value', 'box-office.gross', 'box-office.net'],
       chart: 'bar',
       ability: 'box-office.report.view',
       order: 10,
     }],
     // Setting up Box office (part 5): the ticket types it sells, and prices for them, which selling needs.
     'core.setup-step': [{ id: 'box-office.ticket-types', file: 'ticket-types' }, { id: 'box-office.prices', file: 'prices' }],
-    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
+    'core.measure': ['tickets-sold', 'tickets-reserved', 'tickets-comp', 'tickets-issued', 'face-value', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
     'maintenance.open-address': [
@@ -366,6 +366,8 @@ export default defineModule({
     'payments.desk-basket': [{ id: 'box-office' }],
     // BO-75: a company's named guests get complimentary tickets.
     'companies.guest-issuer': [{ id: 'box-office', file: 'box-office' }],
+    // Companies part 13: a company's asks are complimentary ticket requests like any other.
+    'companies.comp-issuer': [{ id: 'box-office', file: 'box-office' }],
     // A performance with bookings is not cancelled, rescheduled or moved until someone decides what happens to them.
     'core.change-guard': [{ id: 'box-office' }],
     // N7: who booked, for a notice from Communications about a performance or a production.
@@ -377,11 +379,12 @@ export default defineModule({
     'core.change-impact': [{ id: 'box-office' }],
     // The booking button on the public pages: on sale, a few left, sold out, not yet, or closed.
     'core.booking-action': [{ id: 'box-office' }],
+    'core.navigation-area': [{ id: 'box-office.orders', group: 'box-office', icon: 'i-lucide-receipt', order: 20 }],
     'core.navigation': [
       { id: 'box-office.sell', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/sell', icon: 'i-lucide-ticket', ability: 'box-office.order.view', order: 10 },
-      { id: 'box-office.orders', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/orders', icon: 'i-lucide-receipt', ability: 'box-office.order.view', order: 20 },
-      { id: 'box-office.performances', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/performances', icon: 'i-lucide-calendar', ability: 'box-office.performance.manage', order: 30 },
-      { id: 'box-office.reports', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/reports/sales', icon: 'i-lucide-chart-column', ability: 'box-office.report.view', order: 38 },
+      { id: 'box-office.orders', menu: 'console', area: 'box-office.orders', group: 'box-office', section: 'everyday', to: '/console/box-office/orders', icon: 'i-lucide-receipt', ability: 'box-office.order.view', order: 20 },
+      { id: 'box-office.performances', menu: 'console', unlistedFor: 'core.productions', group: 'box-office', section: 'everyday', to: '/console/box-office/performances', icon: 'i-lucide-calendar', ability: 'box-office.performance.manage', order: 30 },
+      { id: 'box-office.reports', menu: 'console', unlisted: true, area: 'box-office.orders', group: 'box-office', section: 'everyday', to: '/console/box-office/reports/sales', icon: 'i-lucide-chart-column', ability: 'box-office.report.view', order: 38 },
       { id: 'box-office.passes', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/passes', icon: 'i-lucide-id-card', ability: 'box-office.pass.manage', order: 37 },
       { id: 'box-office.comps', menu: 'console', group: 'box-office', section: 'everyday', to: '/console/box-office/comps', icon: 'i-lucide-gift', ability: 'box-office.comp.request', order: 35, count: 'box-office.comps-waiting' },
       // The door in live mode: the camera reads tickets one after another (Matt's option B, 2026-11-17).
@@ -411,10 +414,13 @@ export default defineModule({
     'core.record-resolver': [{ id: 'box-office.comp-request', file: 'comp-request' }, { id: 'box-office.order', file: 'order' }],
     // Orders found by reference or buyer in the command palette.
     'core.search-source': [{ id: 'box-office.orders', record: 'box-office.order', ability: 'box-office.order.view', route: '/api/box-office/search', shells: ['console'] }],
-    // The Tickets tab and fact on a production's page (show walkthrough, decision 1).
+    // The Tickets section of a production's Dates tab, and its fact (show walkthrough, decision 1; UI-46).
     'core.record-tab': [
-      { id: 'box-office.production', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTickets', order: 10 },
+      { id: 'box-office.production', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTickets', order: 10, within: 'dates' },
       { id: 'box-office.account', record: 'core.account', ability: 'box-office.order.view', component: 'BoxOfficeAccountTab', order: 20 },
+      // UI-48: the night's sales and its door, as tabs on the performance's own page.
+      { id: 'box-office.performance', record: 'core.performance', ability: 'box-office.performance.manage', onRecord: true, component: 'BoxOfficePerformanceTickets', order: 10 },
+      { id: 'box-office.door', record: 'core.performance', ability: 'box-office.ticket.admit', onRecord: true, component: 'BoxOfficePerformanceDoor', order: 15 },
     ],
     'core.record-fact': [{ id: 'box-office.production-tickets', record: 'core.production', ability: 'box-office.performance.manage', component: 'BoxOfficeProductionTicketsFact', order: 10 }],
     // Comps requests waiting for a decision, on the console home of whoever may decide them.
@@ -565,6 +571,35 @@ export default defineModule({
         'en-GB': {
           subject: 'Your reservation has been released: {{ show }}, {{ when }}',
           body: 'Your reservation **{{ reference }}** for **{{ show }}**, {{ when }}, was not paid for in time, so the seats have gone back on sale. Nothing was charged.\n\nWe have kept your booking. If you still come, show your booking reference at the box office: if seats are still free, we will seat you and you pay then.',
+        },
+      },
+    }, {
+      // Companies part 13 (CO-49): the contact who asked for a company, once an approver decides.
+      id: 'box-office.company-comps-issued',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets approved: {{ show }}',
+          body: 'The box office at {{ theatre }} has approved the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nThe tickets have been emailed to {{ forName }}.',
+          action: 'Open Your companies',
+        },
+      },
+    }, {
+      id: 'box-office.company-comps-declined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { company: 'text' as const, tickets: 'text' as const, forName: 'text' as const, show: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Complimentary tickets not given: {{ show }}',
+          body: 'The box office at {{ theatre }} has declined the request for **{{ company }}**: {{ tickets }} for **{{ forName }}**, for **{{ show }}**, {{ when }}.\n\nNo tickets have been sent. If you would like to know why, get in touch with the box office.',
+          action: 'Open Your companies',
         },
       },
     }, {

@@ -27,10 +27,12 @@ const facts = computed(() => report.value
       { label: t(report.value.dueMinor < 0 ? 'finance.screens.vat.to-reclaim' : 'finance.screens.vat.to-pay'), value: money(Math.abs(report.value.dueMinor)) },
     ]
   : [])
+// Figures on the right edge, so the pounds line up down the column.
+const figure = { class: { th: 'text-end', td: 'text-end tabular-nums' } }
 const columns = computed(() => [
   { accessorKey: 'label', header: t('finance.screens.vat.code') },
-  { accessorKey: 'netMinor', header: t('finance.screens.vat.net'), cell: ({ row }: { row: { original: Row } }) => money(row.original.netMinor) },
-  { accessorKey: 'taxMinor', header: t('finance.screens.vat.vat'), cell: ({ row }: { row: { original: Row } }) => money(row.original.taxMinor) },
+  { accessorKey: 'netMinor', header: t('finance.screens.vat.net'), cell: ({ row }: { row: { original: Row } }) => money(row.original.netMinor), meta: figure },
+  { accessorKey: 'taxMinor', header: t('finance.screens.vat.vat'), cell: ({ row }: { row: { original: Row } }) => money(row.original.taxMinor), meta: figure },
 ])
 const sides = computed(() => report.value
   ? ([['sales', report.value.sales, report.value.otherOutputMinor], ['purchases', report.value.purchases, report.value.otherInputMinor]] as const)
@@ -60,6 +62,7 @@ async function download() {
       <UButton
         :label="t('finance.screens.vat.download')"
         icon="i-lucide-download"
+        loading-auto
         @click="download"
       />
     </template>
@@ -106,18 +109,17 @@ async function download() {
           :facts="facts"
           row
         />
-        <section
+        <PageSection
           v-for="s in sides"
           :key="s.side"
-          class="space-y-2"
+          :title="t(`finance.screens.vat.${s.side}`)"
         >
-          <h2 class="text-base font-semibold">
-            {{ t(`finance.screens.vat.${s.side}`) }}
-          </h2>
           <UTable
             v-if="s.rows.length"
             :data="s.rows"
             :columns="columns"
+            :caption="t(`finance.screens.vat.${s.side}`)"
+            :ui="{ caption: 'sr-only' }"
           />
           <p
             v-else
@@ -125,7 +127,7 @@ async function download() {
           >
             {{ t('finance.screens.vat.none') }}
           </p>
-        </section>
+        </PageSection>
       </div>
     </DataBoundary>
   </PageFrame>

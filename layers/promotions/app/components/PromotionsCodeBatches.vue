@@ -6,14 +6,15 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useT()
 const { day } = useDates()
 const { $api } = useNuxtApp()
-const { toRefusal } = useRefusal()
+const { toRefusal, fieldErrors } = useRefusal()
 const { confirm } = useConfirm()
 
 const base = computed(() => `/api/promotions/${encodeURIComponent(props.promotionId)}/batches`)
 const open = ref(false)
 const making = ref<PromotionBatchForm>(blankBatch())
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const retireRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const batchForm = useFormRef('batchForm')
 
 const nameOf = (b: PromotionCodeBatch) => b.prefix ? t('promotions.batch.named', { count: b.count, prefix: b.prefix }) : t('promotions.batch.plain', { count: b.count })
 const factsOf = (b: PromotionCodeBatch) => t('promotions.batch.facts', { used: b.used, left: b.left, made: day(b.createdAt) })
@@ -24,7 +25,6 @@ function start() {
   open.value = true
 }
 async function make() {
-  busy.value = true
   refusal.value = null
   try {
     await $api(base.value, { method: 'POST', body: batchBody(making.value) })
@@ -33,21 +33,26 @@ async function make() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
+    batchForm.value?.setErrors(fieldErrors(refusal.value))
   }
 }
 async function retire(b: PromotionCodeBatch) {
   const ok = await confirm({ verb: t('promotions.batch.retire'), thing: nameOf(b), consequence: t('promotions.batch.retire-consequence', { count: b.left }), button: t('promotions.batch.retire-button') })
   if (!ok) return
-  await $api(`${base.value}/${encodeURIComponent(b.id)}/retire`, { method: 'POST', body: {} })
-  emit('changed')
+  retireRefusal.value = null
+  try {
+    await $api(`${base.value}/${encodeURIComponent(b.id)}/retire`, { method: 'POST', body: {} })
+    emit('changed')
+  }
+  catch (e) {
+    retireRefusal.value = toRefusal(e)
+  }
 }
 </script>
 
 <template>
   <div class="space-y-2">
+    <RefusalNotice :refusal="retireRefusal" />
     <RecordList
       v-if="batches.length"
       :label="t('promotions.batch.list')"
@@ -96,6 +101,7 @@ async function retire(b: PromotionCodeBatch) {
       <template #body>
         <UForm
           id="promotion-batch"
+          ref="batchForm"
           :state="making"
           class="space-y-4"
           novalidate
@@ -110,7 +116,7 @@ async function retire(b: PromotionCodeBatch) {
           :label="t('promotions.batch.make-button')"
           type="submit"
           form="promotion-batch"
-          :loading="busy"
+          :loading="batchForm?.loading"
         />
       </template>
     </UModal>

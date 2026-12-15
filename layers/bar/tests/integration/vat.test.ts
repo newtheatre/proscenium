@@ -112,13 +112,14 @@ describe('VAT on bar sales', () => {
     const asked = await send('POST', `/api/bar/sales/${reference}/refund`, { reasonTermId: stock.reason, stockOutcome: 'returned', lines: [{ lineId: line('VAT bitter, Pint'), quantity: 1 }], expectedTotalMinor: 500 })
     expect(asked.status, JSON.stringify(asked.body)).toBe(200)
     await commit(unit => confirmRefund(unit.view(), asked.body.refundId, manager.accountId!))
-    expect(await balance('finance.vat-output')).toBe(-167 + 83)
+    // Ruling R2: half the pints takes half the 167 the sale posted, half up; the last refund takes the rest.
+    expect(await balance('finance.vat-output')).toBe(-167 + 84)
   })
 
   it('gives taxTotals the sales by code for a return', async () => {
     const totals = await inContext(() => taxTotals({ startsAt: NOW - 86_400_000, endsAt: NOW + 86_400_000 }))
     const standard = totals.filter(t => t.taxCode === 'standard')
-    expect(standard.find(t => t.vatAccount === 'output')?.amountMinor).toBe(-84)
-    expect(standard.find(t => t.accountKind === 'income' && !t.vatAccount)).toMatchObject({ amountMinor: -833 + 417, taxMinor: -167 + 83 })
+    expect(standard.find(t => t.vatAccount === 'output')?.amountMinor).toBe(-83)
+    expect(standard.find(t => t.accountKind === 'income' && !t.vatAccount)).toMatchObject({ amountMinor: -833 + 416, taxMinor: -167 + 84 })
   })
 })

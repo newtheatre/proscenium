@@ -188,3 +188,41 @@ describe('the names deadline (CO-29, L1, L5)', () => {
     }
   })
 })
+
+describe('the names deadline at festival scale (CO-29)', () => {
+  it('reminds every contact and then releases every allocation of thirty in one run', async () => {
+    const issuer = await inContext(() => guestIssuer())
+    const made: { id: string, holdRef: string, contact: Actor }[] = []
+    for (let i = 0; i < 30; i++) {
+      h = await house(4)
+      const contact = await account()
+      const [companyId, engagementId, id] = [newId('cpy'), newId('cpe'), newId('cpg')]
+      await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, ?, 0, 0)', companyId, `Festival company ${companyId}`)
+      await rows('INSERT INTO companies_contacts (id, company_id, account_id, receives, created_at, updated_at) VALUES (?, ?, ?, \'["guests"]\', 0, 0)', newId('cpc'), companyId, contact.accountId)
+      await rows('INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) VALUES (?, ?, \'visiting\', ?, ?, \'confirmed\', \'GBP\', 0, 0)', engagementId, companyId, h.productionId, `Festival show ${i}`)
+      await rows('INSERT INTO companies_allocations (id, engagement_id, performance_id, places, names_due_at, created_at, updated_at) VALUES (?, ?, ?, 2, ?, 0, 0)', id, engagementId, h.performanceId, NOV_16 + 3_600_000)
+      const holdRef = await inContext(async () => {
+        const unit = createUnit()
+        const { holdRef } = await issuer!.hold(unit.view(), { performanceId: h.performanceId, places: 2, label: `Guests of festival company ${i}` })
+        unit.add({ sql: 'UPDATE companies_allocations SET hold_ref = ? WHERE id = ?', params: [holdRef, id] })
+        await unit.commit()
+        return holdRef
+      })
+      made.push({ id, holdRef, contact })
+    }
+    const ids = JSON.stringify(made.map(m => m.id))
+    await deadlines()
+    expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE type_key = \'companies.guests-due\' AND account_id IN (SELECT value FROM json_each(?))', JSON.stringify(made.map(m => m.contact.accountId)))).toEqual([{ n: 30 }])
+
+    setClock(NOV_16 + 3_600_001)
+    try {
+      await deadlines()
+      expect(await rows('SELECT state, count(*) AS n FROM companies_allocations WHERE id IN (SELECT value FROM json_each(?)) GROUP BY state', ids)).toEqual([{ state: 'released', n: 30 }])
+      expect(await rows('SELECT count(*) AS n FROM box_office_claims WHERE hold_id IN (SELECT value FROM json_each(?)) AND state = \'held\'', JSON.stringify(made.map(m => m.holdRef)))).toEqual([{ n: 0 }])
+      expect(await rows('SELECT count(*) AS n FROM core_audit WHERE action = \'state\' AND record_id IN (SELECT engagement_id FROM companies_allocations WHERE id IN (SELECT value FROM json_each(?)))', ids)).toEqual([{ n: 30 }])
+    }
+    finally {
+      setClock(NOV_16)
+    }
+  })
+})

@@ -96,7 +96,9 @@ describe('triage (GV-11, F2)', () => {
     expect(listed.find(r => r.id === first)).toMatchObject({ state: 'acknowledged', handledBy: 'Tia Triager', reporter: 'Someone' })
     expect((await req('POST', `/api/governance/feedback/${first}/triage`, { to: 'acknowledged' }, triager)).body.code).toBe('governance.feedback.moved')
     expect((await req('POST', `/api/governance/feedback/${first}/triage`, { to: 'new' }, triager)).status).not.toBe(200)
-    expect((await req('POST', `/api/governance/feedback/${first}/triage`, { to: 'done' }, triager)).status).toBe(200)
+    expect((await req('POST', `/api/governance/feedback/${first}/triage`, { to: 'done', note: 'Fixed in the next release' }, triager)).status).toBe(200)
+    const done = (await req('GET', '/api/governance/feedback', undefined, triager)).body.reports.find((r: { id: string }) => r.id === first)
+    expect(done).toMatchObject({ state: 'done', triageNote: 'Fixed in the next release' })
   })
 
   it('forwards only with a link, and the second of two triagers is told it has moved', async () => {

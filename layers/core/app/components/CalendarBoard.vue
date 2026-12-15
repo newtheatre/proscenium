@@ -4,6 +4,8 @@
      crosses midnight is drawn once, on its night. Each block shows its state three ways: a word, an
      edge style and a colour, the colour one of the eight named calendar colours. -->
 <script setup lang="ts">
+import { today } from '@internationalized/date'
+
 export interface CalendarItem {
   id: string
   title: string
@@ -40,18 +42,24 @@ const props = withDefaults(defineProps<{
   columns?: { id: string, label: string }[]
   /** What the list says when there is nothing. */
   empty?: string
-}>(), { month: undefined, columns: () => [], empty: 'Nothing in this period.' })
+  /** A one-line key to the colours this calendar gives meaning to, drawn above it. */
+  legend?: { colour: CalendarItem['colour'], label: string }[]
+}>(), { month: undefined, columns: () => [], empty: undefined, legend: () => [] })
 
 const emit = defineEmits<{ day: [day: string], move: [move: { id: string, day: string }] }>()
 /** `day-note`: a line under each day's heading in the week and list views, such as who is away. */
-defineSlots<{ 'day-note'?: (props: { day: string }) => unknown }>()
+/** `column-note`: under a column's heading in the day view, such as a link to book that room on that day. */
+defineSlots<{ 'day-note'?: (props: { day: string }) => unknown, 'column-note'?: (props: { column: string, day: string }) => unknown }>()
 const dates = useDates()
+const { t } = useT()
+// Today, in the theatre's days, is ringed in the month and week so the eye finds it at once.
+const todayIs = computed(() => today(dates.zone.value).toString())
 
 // An item belongs to every day from its day to its last one.
 const covers = (item: CalendarItem, day: string) => item.day <= day && day <= (item.lastDay ?? item.day)
 const ordered = computed(() => [...props.items].sort((a, b) => (a.startsAt === undefined ? -1 : 0) - (b.startsAt === undefined ? -1 : 0) || (a.startsAt ?? 0) - (b.startsAt ?? 0) || a.title.localeCompare(b.title)))
 const on = (day: string) => ordered.value.filter(i => covers(i, day))
-const when = (item: CalendarItem) => item.startsAt === undefined ? 'All day' : `${dates.time(item.startsAt)}${item.endsAt ? `–${dates.time(item.endsAt)}` : ''}`
+const when = (item: CalendarItem) => item.startsAt === undefined ? t('core.calendar.all-day') : `${dates.time(item.startsAt)}${item.endsAt ? `–${dates.time(item.endsAt)}` : ''}`
 const edge = { solid: 'border-solid', dashed: 'border-dashed', dotted: 'border-dotted', double: 'border-double border-4' } as const
 
 const MONTH_SHOWS = 3 // not-policy: blocks in a month cell before "more"
@@ -69,6 +77,22 @@ watch(() => props.columns, (cols) => {
 
 <template>
   <div>
+    <ul
+      v-if="legend.length"
+      class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted"
+      :aria-label="t('core.calendar.key')"
+    >
+      <li
+        v-for="entry in legend"
+        :key="entry.colour"
+        class="flex items-center gap-1.5"
+      >
+        <span
+          :class="`calendar-${entry.colour}`"
+          class="inline-block size-3.5 rounded-sm border-2 border-(--cal-edge) bg-(--cal-fill)"
+        />{{ entry.label }}
+      </li>
+    </ul>
     <!-- The List view: always at phone width for the month and week, and wherever it is chosen. -->
     <div
       :class="view === 'list' ? '' : (view === 'day' ? 'hidden' : 'sm:hidden')"
@@ -78,7 +102,7 @@ watch(() => props.columns, (cols) => {
         v-if="!listDays.length"
         class="text-muted"
       >
-        {{ empty }}
+        {{ empty ?? t('core.calendar.nothing') }}
       </p>
       <section
         v-for="d in listDays"
@@ -134,10 +158,11 @@ watch(() => props.columns, (cols) => {
           <UButton
             :label="String(Number(d.slice(8)))"
             :aria-label="dates.dayLong(d)"
-            variant="ghost"
+            :aria-current="d === todayIs ? 'date' : undefined"
+            :variant="d === todayIs ? 'solid' : 'ghost'"
             color="neutral"
             size="xs"
-            :class="month && !d.startsWith(month) ? 'text-muted' : ''"
+            :class="month && !d.startsWith(month) && d !== todayIs ? 'text-muted' : ''"
             @click="emit('day', d)"
           />
           <ul class="mt-1 space-y-1">
@@ -155,7 +180,7 @@ watch(() => props.columns, (cols) => {
           </ul>
           <UButton
             v-if="on(d).length > MONTH_SHOWS"
-            :label="`${on(d).length - MONTH_SHOWS} more`"
+            :label="t('core.calendar.more', { count: on(d).length - MONTH_SHOWS })"
             variant="link"
             color="neutral"
             size="xs"
@@ -172,6 +197,7 @@ watch(() => props.columns, (cols) => {
       :on="on"
       :when="when"
       :edges="edge"
+      :today="todayIs"
       @day="emit('day', $event)"
       @move="emit('move', $event)"
     >
@@ -207,7 +233,7 @@ watch(() => props.columns, (cols) => {
         v-if="columns.length > 1"
         v-model="chosen"
         :items="columns.map(c => ({ value: c.id, label: c.label }))"
-        aria-label="Column"
+        :aria-label="t('core.calendar.column')"
         class="sm:hidden"
       />
       <ol
@@ -224,11 +250,16 @@ watch(() => props.columns, (cols) => {
           <h3 class="mb-2 text-sm font-semibold">
             {{ c.label }}
           </h3>
+          <slot
+            name="column-note"
+            :column="c.id"
+            :day="day"
+          />
           <p
             v-if="!on(day).some(i => i.column === c.id)"
             class="text-sm text-muted"
           >
-            Free
+            {{ t('core.calendar.free') }}
           </p>
           <ul class="space-y-1">
             <li

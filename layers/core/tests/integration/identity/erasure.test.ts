@@ -109,12 +109,13 @@ describe('asking for erasure (ID-16)', () => {
     const { browser, accountId, mine } = await person()
     const id = await askAndConfirm(browser, mine)
     await env.DB.prepare('UPDATE core_data_requests SET not_before = 1 WHERE id = ?').bind(id).run()
+    await env.DB.prepare('INSERT INTO core_navigation_pins (account_id, entry_id, position) VALUES (?, \'core.productions\', 0)').bind(accountId).run()
     sent.length = 0
     await runReview()
     const [account] = await rows<any>('SELECT * FROM core_accounts WHERE id = ?', accountId)
     expect(account).toMatchObject({ name: null, preferred_name: null, pronouns: null, phone: null, audience_email_id: null })
     expect(account.anonymised_at).toBeGreaterThan(0)
-    for (const table of ['core_account_emails', 'core_passkeys', 'core_sessions', 'core_account_tokens', 'core_recovery_codes'])
+    for (const table of ['core_account_emails', 'core_passkeys', 'core_sessions', 'core_account_tokens', 'core_recovery_codes', 'core_navigation_pins'])
       expect(await rows(`SELECT count(*) AS n FROM ${table} WHERE account_id = ?`, accountId)).toEqual([{ n: 0 }])
     // The sign-in link that made the account was issued to the address before the account existed.
     expect(await rows('SELECT count(*) AS n FROM core_account_tokens WHERE address = ?', mine)).toEqual([{ n: 0 }])

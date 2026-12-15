@@ -10,19 +10,25 @@ const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ works: MyWork[] }>('/api/festival/mine/works', { key: 'festival:works-mine' })
 const asking = ref<{ work: MyWork, what: TakeDown } | null>(null)
 const busy = ref(false)
+const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+
+function ask(work: MyWork, what: TakeDown) {
+  refusal.value = null
+  asking.value = { work, what }
+}
 
 async function takeDown() {
   if (!asking.value) return
   const { work, what } = asking.value
   busy.value = true
+  refusal.value = null
   try {
     await $api(`/api/festival/works/${work.id}/take-down` as string, { method: 'POST', body: { what } })
     toast.add({ title: t(`festival.works.mine.done.${what}`, { title: work.title }), color: 'success' })
     asking.value = null
   }
   catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
+    refusal.value = toRefusal(e)
   }
   busy.value = false
   await refresh()
@@ -68,15 +74,18 @@ useSeoMeta({ title: () => t('festival.navigation.works-mine.label') })
             <UButton
               v-if="w.hasImage && w.imageShown"
               :label="t('festival.works.mine.hide-image')"
+              :aria-label="t('festival.works.mine.hide-image-of', { title: w.title })"
+              color="neutral"
               variant="outline"
-              @click="asking = { work: w, what: 'hide-image' }"
+              @click="ask(w, 'hide-image')"
             />
             <UButton
               v-if="w.state === 'shown'"
               :label="t('festival.works.withdraw')"
+              :aria-label="t('festival.works.mine.withdraw-work', { title: w.title })"
               variant="outline"
               color="error"
-              @click="asking = { work: w, what: 'withdraw' }"
+              @click="ask(w, 'withdraw')"
             />
           </template>
         </RecordListItem>
@@ -87,10 +96,17 @@ useSeoMeta({ title: () => t('festival.navigation.works-mine.label') })
       :title="asking ? t(`festival.works.mine.ask.${asking.what}`, { title: asking.work.title }) : ''"
       :description="t('festival.works.mine.ask.help')"
     >
+      <template
+        v-if="refusal"
+        #body
+      >
+        <RefusalNotice :refusal="refusal" />
+      </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
           <UButton
             :label="t('festival.works.mine.keep')"
+            color="neutral"
             variant="ghost"
             @click="asking = null"
           />

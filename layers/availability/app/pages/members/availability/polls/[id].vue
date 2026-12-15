@@ -1,12 +1,13 @@
 <!-- Answer a poll (S9, rule F7): yes, if need be or no for each time, beside the person's own
-     availability then; one save, changeable until the poll closes. Nobody else's answers show. -->
+     availability then; one save, changeable until the poll closes. Nobody else's answers show. Until
+     the person has answered, each time starts at what their availability already says. -->
 <script setup lang="ts">
 import { z } from 'zod'
 import { VOTE_ORDER, type PollView, type Vote } from '../../../../composables/usePolls'
+import type { ShownLevel } from '../../../../../shared/levels'
 
 const route = useRoute()
 const { t } = useT()
-const dates = useDates()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const { toRefusal } = useRefusal()
@@ -17,8 +18,10 @@ const { data, status, error, refresh } = await useAPI<PollView>(() => `/api/avai
 if (data.value?.organiser && !data.value.asked) await navigateTo(`/members/find-a-time/${id.value}`, { replace: true })
 
 const answers = reactive<Record<string, Vote | undefined>>({})
+const SUGGESTED: Partial<Record<ShownLevel, Vote>> = { free: 'yes', maybe: 'if-need-be', busy: 'no' }
+const fresh = computed(() => !!data.value && !Object.keys(data.value.mine).length)
 watch(data, (d) => {
-  for (const s of d?.slots ?? []) answers[s.id] = d!.mine[s.id]
+  for (const s of d?.slots ?? []) answers[s.id] = d!.mine[s.id] ?? (fresh.value ? SUGGESTED[d!.myLevels[s.id] ?? 'unknown'] : undefined)
 }, { immediate: true })
 const schema = z.object({}).catchall(z.enum(VOTE_ORDER, { message: t('availability.poll.answer-needed') }))
 const items = VOTE_ORDER.map(v => ({ value: v, label: words.vote(v) }))
@@ -41,7 +44,7 @@ async function save() {
 <template>
   <PageFrame
     :title="data?.poll.title ?? t('availability.poll.title')"
-    :description="data ? t('availability.poll.from', { organiser: data.poll.organiser || t('availability.sent.former'), due: dates.dateTime(data.poll.answersBy) }) : undefined"
+    :description="data ? t('availability.poll.from', { organiser: data.poll.organiser || t('availability.sent.former'), due: words.due(data.poll.answersBy) }) : undefined"
     width="reading"
     :trail="[{ label: t('availability.asked.title'), to: '/members/availability/requests' }]"
   >
@@ -71,6 +74,9 @@ async function save() {
           />
           <p class="text-sm text-muted">
             {{ t('availability.poll.private') }}
+            <template v-if="fresh && d.poll.open">
+              {{ t('availability.poll.suggested') }}
+            </template>
           </p>
           <UForm
             :schema="schema"

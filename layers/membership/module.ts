@@ -156,9 +156,9 @@ export default defineModule({
     }],
     // The application form a scheme asks applicants to answer (MEM-03, MEM-12); a decision stage on it is approval (AP1).
     'forms.slot': [
-      { id: 'membership.application', subject: 'membership.scheme', attach: 'membership.scheme.manage', label: 'membership.forms.application.label', limit: 1 },
+      { id: 'membership.application', subject: 'membership.scheme', attach: 'membership.scheme.manage', label: 'membership.forms.application.label', limit: 1, named: true, to: '/admin/modules/membership/schemes/{subject}' },
       // MEM-34: what a theatre keeps about its members, such as course and year, for every membership.
-      { id: 'membership.member-fields', subject: 'membership.membership', attach: 'membership.scheme.manage', edit: 'membership.membership.fields', mode: 'record' as const, label: 'membership.forms.member-fields.label', limit: 1 },
+      { id: 'membership.member-fields', subject: 'membership.membership', attach: 'membership.scheme.manage', edit: 'membership.membership.fields', mode: 'record' as const, label: 'membership.forms.member-fields.label', limit: 1, to: '/admin/modules/membership/schemes' },
     ],
     // Membership's lines of the privacy notice's "what we hold" table (/policies/privacy).
     // The terms a person agrees to by joining. Their text is content/policies/membership/*.md.
@@ -270,7 +270,7 @@ export default defineModule({
       { id: 'membership.membership', file: 'membership' },
       { id: 'membership.verification-list', file: 'verification-list' },
     ],
-    // Setting up membership (MEM-45): the first scheme is required; a list only for a scheme that checks one.
+    // Setting up membership (MEM-45): the first scheme is required; how members are verified is done once every open scheme's verifier is set up.
     'core.setup-step': [{ id: 'membership.first-scheme', file: 'first-scheme' }, { id: 'membership.verification-list', file: 'verification-list' }],
     // Applications waiting on staff: beside the Members entry, and as a card on the console home.
     // ::membership-schemes in a theatre's own "Join us" page (MEM-10).

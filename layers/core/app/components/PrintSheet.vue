@@ -1,7 +1,8 @@
 <!-- A page as it prints: the theatre's logo (or name) and when it was printed at the head, the title in
      the brand's heading font over a rule in the brand's colour, and in the foot of every page the
      theatre and the page numbers. On screen it draws only its content. A labels sheet has no head or
-     foot and narrow margins; each label carries the brand itself. See docs/kit/interface.md, Printing. -->
+     foot and narrow margins; each label carries the brand itself. A dense chart can ask for narrow
+     margins and keep its head and foot. See docs/kit/interface.md, Printing. -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   title: string
@@ -9,7 +10,8 @@ const props = withDefaults(defineProps<{
   printedAt: number
   orientation?: 'portrait' | 'landscape'
   variant?: 'document' | 'labels'
-}>(), { subtitle: undefined, orientation: 'portrait', variant: 'document' })
+  margins?: 'normal' | 'narrow'
+}>(), { subtitle: undefined, orientation: 'portrait', variant: 'document', margins: 'normal' })
 
 const { t } = useT()
 const { time, dayNamed } = useDates()
@@ -28,6 +30,7 @@ useHead(() => ({
     class="print-sheet"
     :data-orientation="orientation"
     :data-variant="variant"
+    :data-margins="margins"
   >
     <header
       v-if="variant === 'document'"

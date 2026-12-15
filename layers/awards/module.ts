@@ -90,7 +90,7 @@ export default defineModule({
     'core.erasure-handler': [{ id: 'awards', file: 'awards' }],
     'core.requirement': [{ id: 'awards', file: 'awards' }],
     // Nominations: a published form attached to an award type, whose approval can issue the award.
-    'forms.slot': [{ id: 'awards.nomination', subject: 'awards.type', attach: 'awards.type.manage', label: 'awards.forms.nomination.label', source: 'awards.type' }],
+    'forms.slot': [{ id: 'awards.nomination', subject: 'awards.type', attach: 'awards.type.manage', label: 'awards.forms.nomination.label', source: 'awards.type', to: '/admin/modules/awards/types?type={subject}' }],
     'forms.source': [{ id: 'awards.type', file: 'type' }],
     'forms.outcome-action': [{ id: 'awards.issue-award', file: 'issue-award' }],
     'forms.template': [{ id: 'awards.nomination', file: 'nomination' }],

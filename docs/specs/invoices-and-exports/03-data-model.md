@@ -73,9 +73,9 @@ All ten checked free against Foundations' index (tab 4 of Foundations) and the p
 | `due_on` | local date | nullable until issue; on or after `issue_on` | internal | keep | Frozen |
 | supplied\_on | local date | nullable | internal | keep | The time of supply, when it differs from issue\_on (a hire that ended before the invoice); printed on a VAT invoice and used by the VAT report (rules I-41, I-46). Frozen |
 | `currency` | currency | not null | internal | keep | The core's currency in the first release. Frozen |
-| `net_minor` | minor units | not null, at least 0 | internal | keep | Sum of lines. Frozen |
-| `tax_minor` | minor units | not null, sum of the lines' tax; 0 while the theatre is not VAT-registered | internal | keep | Frozen |
-| `total_minor` | minor units | not null, equals net plus tax (CHECK) | internal | keep | Frozen |
+| `net_minor` | minor units | not null; may be below 0 when a company settlement's deductions outweigh its shares | internal | keep | Sum of lines. Frozen |
+| `tax_minor` | minor units | not null, sum of the lines' tax, below 0 when deductions carry VAT; 0 while the theatre is not VAT-registered | internal | keep | Frozen |
+| `total_minor` | minor units | not null, at least 0, equals net plus tax (CHECK) | internal | keep | Frozen |
 | `allocated_minor` | minor units | not null, 0 to `total_minor` (CHECK) | internal | keep | Kept by the unit that adds an allocation, with the predicate on the statement (rule I-22) |
 | `state` | text | one of the list in part 3 | internal | keep |  |
 | `notes` | text | 0 to 1,000 characters | free text | redact | Printed on the invoice. Frozen |
@@ -103,9 +103,9 @@ Indexes: unique (`direction`, `number`) where direction is out; unique (`party_m
 | `position` | integer | not null; unique with `invoice_id` | internal | keep |  |
 | `description` | text | 1 to 300 characters | free text | redact |  |
 | `quantity_milli` | integer | not null, 1 to 1,000,000,000 | internal | keep | Thousandths: 2.5 hours is 2500 |
-| `unit_minor` | minor units | not null, at least 0 | internal | keep |  |
+| `unit_minor` | minor units | not null, at least 0, except on a line an owner raised, which may be negative (ruling R6, 5 December 2026; `invoicing_lines_amounts`) | internal | keep |  |
 | `net_minor` | minor units | not null; equals quantity times unit, rounded half away from zero (rule I-05) | internal | keep |  |
-| `tax_code` | text | not null; a code in `finance_tax_codes`: `none` while the theatre is not VAT-registered, otherwise an active code other than `none` (rule I-06) | internal | keep |  |
+| `tax_code` | text | not null; a code in `finance_tax_codes`: `none` while the theatre is not VAT-registered, otherwise an active code other than `none`, except that a line an owner raised may carry `none` when its owner names it (rule I-06) | internal | keep |  |
 | `tax_minor` | minor units | not null, 0 when `tax_code` is none (CHECK) | internal | keep |  |
 | tax\_rate\_bp | integer | not null, default 0; 0 to 10,000 | internal | keep | The code's rate in basis points, copied when the line is saved, so 20% is 2000 (rule I-42). For a bill, tax\_minor is typed and this is only the check (rule I-43) |
 | `account_id` | ref `finance_accounts` | nullable; set when `owner_key` is null | internal | keep | An account this module may post to (rule I-07) |
@@ -210,7 +210,7 @@ Unique (`profile_id`, `account_id`, coalesce(`posting_kind`, '')).
 | `profile_id` | ref `invoicing_export_profiles` | not null | internal | keep |  |
 | cadence columns | as Reports | as Reports | internal | keep | Usually monthly, a few days after the month ends |
 | `send_to` | email | not null | personal | clear | Usually a role address (the union's finance office). Retention: none needed, the row is staff-managed and its address is cleared if the person asks |
-| `only_closed` | boolean | not null, default true | internal | keep | Wait for the period's close before sending (rule E-12) |
+| `only_closed` | boolean | not null, default true | internal | keep | Wait for the period's close before sending (rule E-12); always on in effect for a range of whole periods (ruling 22) |
 | `paused_at` | timestamp | nullable | internal | keep |  |
 | `created_by` | account, actor | nullable | internal | keep | On merge: alias |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |

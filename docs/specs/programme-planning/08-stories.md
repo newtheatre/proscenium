@@ -286,3 +286,45 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **By itself.** The daily task `programme-planning.close-plans` (04:25) closes every open plan whose season's last day is at least `programme-planning.plans.close-after` ago, so with the default of a day a plan closes the day after its season ends. A plan reopened after that closes again on the next run.
 - **By hand.** The plan page's menu has "Close the plan" and, once closed, "Reopen the plan", both under `programme-planning.plan.manage` (`POST /api/programme-planning/plans/<id>/close` and `.../reopen`). Closing shows a toast with Undo. Reopening puts the plan back to published if it was ever published, otherwise to planning. Each move raises the plan's version, so open boards reload, and is audited with who or what closed it.
 - **Closed.** Every board write, the call's new proposals and the publish are refused with `programme-planning.plan.closed`, as before.
+
+## As built: deciding from the entry, the proposal as sent, and proposing from My entries (5 December 2026)
+
+- **The entry page (screen 6).** A candidate's primary action is Accept, to whoever may decide it (`may.decide`: `entry.decide` and not on the entry); Decline and Withdraw sit in the menu. Accepting goes through the board's own decide call with the plan's version, so a stale page reloads rather than writes. Once accepted the primary action is "Open the production". The facts strip names who proposed it.
+- **The proposal.** An entry that came through the call shows "The proposal" at the top of Details, the answers as the proposer sent them (`GET /api/programme-planning/entries/<id>/proposal`), to whoever may read the call form's responses; anyone else sees no section.
+- **The plan page (screen 2).** One primary action, "Open the board", then All entries and Call and slots; adding an entry, bringing a production, telling acts and closing the plan are in the menu, so the season's name is never cut short. Tray rows open their entry.
+- **My entries (screen 12).** An open call is offered at the top ("Propose a show"). A proposal sent back for changes reads "Changes asked for" and leads to the response with "Send the changes"; any other proposal sent through the call offers "What you sent". `MyEntry.responseId` is the applicant's own response, never another person's.
+
+## As built: the board's menus and panels (6 December 2026)
+
+- **Menus.** What a tray entry, a row of "Placed on this day" and a warning offer is worked out in `useBoardMenus` (unit tested), so the board page only owns its dialogues. Acknowledging stays with whoever may manage the plan.
+- **The warnings panel and the publish review** head each group with a real heading: the panel by kind (with "Will not publish" beside a hard kind), the review's "Stops the publish", "Worth a look" and "Stay as drafts". The tray, the day's list and each group's list carry their names for a screen reader.
+
+## As built: the entry page's windows (6 December 2026)
+
+- **When it can play.** Add is never greyed out: pressed with a time missing, or an end before the start, it says so beside the field ("Choose a time after the start."). Each window's menu is named for its kind and times, so a screen reader can tell two apart. The windows and the placed lists fill their sections.
+
+## UI/UX pass 3: the call's stages, its place on the plan and the board's opening (6 December 2026)
+
+Matt approved these on 6 December 2026 from the pass's review of Productions and Programme planning
+(its proposals 1 to 3, 6 to 8 and 12).
+
+| Id | Story | Acceptance criteria | Rules |
+| --- | --- | --- | --- |
+| PP-35 | As a programmer I shortlist proposals and invite some to pitch | The "Call for proposals" template has the stages Shortlisted and Invited to pitch, both in review, reached by "Shortlist" from Being considered and "Invite to pitch" from Shortlisted; a proposal can be accepted or declined from either, and the board's Accept and Decline move it from there. They are the form's own stages: no entry state is added. The festival call keeps its first stages | E4, E5 |
+| PP-36 | As a programmer I see where each proposal is in the call | A candidate from the call shows its response's stage, in the form's words, as a badge beside its state on the entry page, in the plan page's tray and in the Entries list's "Call stage" column. The amber badge "Changes asked for" marks one back with its proposer, and the filter "Waiting on the proposer" finds them | Screen 2, 5, 6 |
+| PP-37 | As a programmer the plan page tells me where the call is | The facts strip says "Call: Open until 14 Dec, 8 proposals" (or Opens, Paused, Closed), leading to Call and slots for whoever may manage the plan, and a line under it gives the next step: "7 to decide before the call closes", leading to Entries to decide. A proposal back with its proposer is not counted as to decide | Screen 2 |
+| PP-38 | As a programmer the console home says when proposals wait for me | Under Needs doing, for holders of `programme-planning.entry.decide`: "8 proposals to decide (call closes 14 Dec)", with each season's count leading to its entries to decide; absent when there are none. Only proposals the person may decide are counted (not one they are on, nor one on a closed plan, nor one back with its proposer) | Screen 1 |
+| PP-39 | As a programmer the Day view opens at the shows | The Day view scrolls inside itself, so the spaces stay in view, and opens just above the plan's first block that day, or at 17:00 when nothing is placed | PP-03 |
+| PP-40 | As a programmer I see why somebody named on a proposal is not among its people | Under People, for whoever may read the proposal: "Maya Goldberg was named on the proposal but has no account with that email address yet" for each person named with an address no account has, or "... but has not yet confirmed that email address on their account" where an account has it unverified. The applicant is left out, being on the entry already. There is no Invite: core offers modules no invitation to send | PP-09 |
+| PP-41 | As a proposer I find my proposals in one place | My entries' links to a proposal carry where they came from, so the response page's back link returns there ("Back"); My forms leaves out a call response once it has its entry, and its count on My account does too | Screen 12 |
+
+- **As built.** The stage is read in the same statement as the entries (`server/call-stage.ts`): the response named by the entry's `source_ref`, while sent, and the stage's name in the version it answered. The plan page's call comes from forms' `slotForms`, which now also returns each placement's `opensAt` and `closesAt`; the overview gains `proposals` and `toDecide`. The home card is `programme-planning.to-decide` on `core.home-card` and `core.count`, read from `GET /api/programme-planning/to-decide`. The call's slot sets forms' new `listedByHost`, so My forms marks a call response with an entry `elsewhere` and leaves it out.
+
+## UI/UX pass 3: the festival call (6 December 2026)
+
+Matt approved these from the third UI and UX pass (proposals P1 and P2 of the festival and companies review).
+
+| Id | Story | Done when |
+| --- | --- | --- |
+| PP-42 | As a festival act, I say which company or society I am applying for | The festival call template asks an optional "Company or society" (key `company`, after the title); the season's call does not. Programme planning answers Companies' `companies.entry-company` point with that answer for an entry from the call, read from the response when Companies asks. No event carries the name (events carry no free text) |
+| PP-43 | As an act whose entry was accepted, I go from My entries to my visit | An accepted entry under My entries shows the links other modules give through the new code point `programme-planning.entry-links`; Companies gives "Manage your visit" to the entry's engagement for a live contact of its company. A contributor that fails gives no link rather than failing the page |

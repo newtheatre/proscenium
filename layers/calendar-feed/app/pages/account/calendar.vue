@@ -10,6 +10,6 @@ const { t } = useT()
     :trail="[{ label: t('core.account.title'), to: '/account' }]"
     width="reading"
   >
-    <CalendarFeedPanel />
+    <CalendarFeedPanel immediate />
   </PageFrame>
 </template>

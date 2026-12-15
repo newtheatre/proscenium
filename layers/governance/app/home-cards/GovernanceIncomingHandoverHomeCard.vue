@@ -9,7 +9,7 @@ const to = computed(() => ready.value.length === 1 ? `/account/posts/handover/${
 </script>
 
 <template>
-  <GovernanceHomeCardBody
+  <HomeCardLink
     :text="t('governance.home-cards.incoming', { count: props.count ?? 0 })"
     :to="to"
     :action="t(ready.length === 1 ? 'governance.home-cards.incoming-action' : 'governance.home-cards.incoming-action-many')"

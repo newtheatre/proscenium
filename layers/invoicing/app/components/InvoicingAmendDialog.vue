@@ -83,6 +83,7 @@ async function save() {
       <UButton
         type="submit"
         form="invoicing-amend"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.amend.save')"
       />
     </template>

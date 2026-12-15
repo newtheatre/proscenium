@@ -53,7 +53,7 @@ async function start() {
 </script>
 
 <template>
-  <PageFrame :title="t('bar.navigation.stock-levels.label')">
+  <PageFrame :title="t('bar.screens.stock-tabs.counts')">
     <template #primary>
       <UButton
         icon="i-lucide-plus"

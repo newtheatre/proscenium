@@ -194,12 +194,14 @@ Any module may import core's services without listing core: `import { notifyAddr
   `core.notification-type` (wording inline, variables `url` or `text`, `{{ theatre }}` filled by
   core; a phrase your server code builds into a variable comes from your catalogue through
   `wordsFrom(catalogue)` from `#kit`, never an English literal; `siteWords()` looks a key up in every
-  module's catalogue, for words naming another module's keys). It throws on failure, so your job
+  module's catalogue, `i18n/en-GB.json` and its parts in `i18n/en-GB/`, for words naming another
+  module's keys). It throws on failure, so your job
   retries; nothing is sent until the sending domain is set and verified. In tests, `setMailer(fn)` from `layers/core/server/notifications/mailer.ts`
   records messages instead of sending them.
 - `notify(unit, typeKey, { to, variables?, dedupeKey?, senderKey?, subject? })` tells accounts
   something (C-29). `to` is an account id or a set of them, each optionally
-  `{ accountId, variables?, dedupeKey? }`. It adds the notifications, their deliveries and inbox
+  `{ accountId, variables?, dedupeKey?, subject? }`, where a recipient's own `subject` stands in
+  for the shared one (a reminder to each member about their own membership). It adds the notifications, their deliveries and inbox
   items to your unit set-wise (a handful of statements up to `core.units.set-rows-limit`), so they
   exist only if your change is saved. Email goes out after the commit from the job
   `core.send-notifications`, at the address `addressesFor` gives for the type's side, and is
@@ -222,7 +224,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   notification's payload once every delivery is finished and any sealed variables left after seven
   days.
 - `notifyAddresses(unit, typeKey, { to, variables?, record?, senderKey? })` is the set form of
-  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale? }`, written
+  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale?, record? }` (a
+  `record` of its own over the shared one), written
   set-wise, an address on the suppression list skipped, and a repeated dedupe key answered with the
   earlier notification (`{ sent: false, notificationId }`).
 - **Words a person wrote (N1).** A type whose subject and body are written in the site, such as a
@@ -250,6 +253,11 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+  A file `detachFile` removed can be put back while `core.files.deleted-retention` lasts with
+  `POST /api/core/files/<id>/restore`, for every slot: it needs the slot's ability on the owner,
+  comes back as it was (in use or waiting), sets aside the file a one-file slot holds, and refuses a
+  file that never passed its check (404) or whose period has passed (410). Offer it as the Undo of
+  your module's Remove; a file removed with `discardFiles` has no restore period.
 - `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
   removes, in one statement and with no restore period, the files of every owner `owners.sql`
   selects (its parameters numbered from `?1`; with `except`, every owner it does not select, so that
@@ -299,7 +307,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   registry refuses a personal, free-text or special column there, since anyone holding the address
   reads them. `siteMarker()` gives the marker (the host the feed was first served from, kept in
   `core.calendar.site-marker`); `icsFile(name, events)` from `#modules/calendar-feed` writes any
-  other calendar file with the same escaping and folding.
+  other calendar file with the same escaping and folding, and `feedSubscribed(accountId)` says whether
+  a calendar has fetched the person's current address (a page can then show a link in place of the panel).
 - Busy elsewhere (C-66): `personBusy(accountId, from, to)` and `personsBusy(accountIds, from, to)`
   from the support module `person-busy` (require it, import `#modules/person-busy`) merge every
   `core.person-busy` contribution overlapping `[from, to)` into `{ accountId, kind, from, to, firm,
@@ -375,6 +384,14 @@ because row width varies by table and D1 refuses a string over 2 MB. Either limi
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
 hundred at a time.
 
+**Reading once per request.** Every D1 call is a trip from the Worker to the database, and a trip
+costs far more than the query. A service read that one request asks for several times (a checkout
+asks for its performance three times) goes through `readOnce(key, read)`: the first caller reads,
+later callers with the same key share that answer, each as its own copy. A unit's commit forgets
+every such answer, so nothing read before a change is served after it. `getPerformance`,
+`getProduction` and Payments' card companies use it. Reads that do not depend on each other go
+together in a `Promise.all` rather than one after another.
+
 ## Events, jobs and tasks
 
 `unit.announce(name, payload)` writes the event and, in the same batch, a job for each listener in
@@ -382,6 +399,8 @@ a module that is switched on. Payloads hold ids, numbers, enums and `code()` val
 person's words. Jobs run from two queues (`prompt` and `bulk`); the job row is the truth, so a
 duplicate message runs once and a lost one is sent again by the sweep. A failed job is retried
 with back-off (`core.jobs.backoff`) and is dead after its attempts, announcing `core.job.died`.
+The generated registry loads a listener's, job's or task's file when it first runs, not when the
+Worker starts, so background code adds nothing to the Worker's startup time.
 A job that cannot go on yet calls `job.defer(code)`: what it did commits, the attempt is given
 back, and it runs again after a pause that doubles with each deferral (`job.deferrals`); a
 deferral never makes a job dead.
@@ -390,6 +409,10 @@ Core alone may declare `events.listens: { deliverable: '<listener>' }`, the list
 `POST /api/core/jobs/<id>/cancel`, ability `core.job.manage`) cancels a job that has not started. A
 switched-off module's jobs wait. Tasks are declared with `every`, `dailyAt` or `weeklyOn` in the
 theatre's time zone (UTC until setup sets it); the cron trigger runs only the latest due slot, once.
+Each minute the scheduler asks, in one read for every task, which slots are already queued or still
+running, and writes only the new ones, so the tick costs a handful of trips to D1 however many tasks
+there are. The Worker uses Smart Placement (`nuxt.config.ts`) so it runs near D1 rather than near
+the visitor.
 A task that sweeps many items gives each its own unit with `inOwnUnits(items, work, { event, what })`:
 it answers how many committed, passes over a refusal (another run got there first) and logs anything
 else under `event`, so one bad item never holds up the rest.
@@ -660,10 +683,18 @@ record: every page that listens must still be right, only slower, without it.
   `send(data, { keep })` passes a message to the others, and with `keep` the room holds it for a
   device that arrives later (`ask()`, or starting to listen, brings it marked `kept`). The room
   forgets what it kept when the last device leaves. A device cannot publish on any other channel.
-  The till's linked sale (`device.payments.till`, in `PaymentsTill.vue`) is the pattern: each
+  The till's linked sale (`device.payments.till`, in `usePaymentsTillLink`) is the pattern: each
   message is the whole sale with a revision number, the newest wins, and money is never passed
   this way. A till panel must take up a `modelValue` it did not emit (Bar's `adopt`, Box office's
-  `restore`).
+  `restore`); `useTillPanel` below tells it when.
+- **Till panels.** A panel (`app/till-panels/<Name>.vue`, named by a `payments.desk-basket`
+  contribution) takes `modelValue`, `locked`, `summary`, `settled` and, if it declares it,
+  `pricing`, and emits `update:modelValue`. `useTillPanel<Sale>(props, emit, { given, emptied })`
+  (Payments) is the panel's side of that: `say(sale)` states the panel's sale, or `null` for
+  nothing; `given(sale)` is called with a sale the panel did not say (a linked device, or a
+  payment picked up after a reload); `emptied({ paid, byTill })` is called when the panel holds
+  nothing, with `paid` true after a payment and `byTill` false when it is only the panel's own
+  `null` coming back. A panel does not compare values or watch `locked` to work these out.
 - **Another account's room.** A module that has decided an account may join another's room signs
   it a grant (`signGrant({ room, accountId, expires })`); the page keeps it and passes it to
   `useRealtime(channel, on, { grant })`, and the ticket route trades it for tickets to that room
@@ -778,7 +809,12 @@ is the override, and only the kit's settings code may pass it (the conformance r
 changes freshness alone: a privileged ability still needs a strong sign-in. Reads never ask for a
 fresh sign-in (Matt, 17 November): a route answering a GET or HEAD sets `reads` on the context and
 `can` then skips freshness, so a screen loads, and flags such as `canChange` hold, however long ago
-the person confirmed; the save or action asks. A setting that a table's
+the person confirmed; the save or action asks. The one exception is a download that takes data off
+the site (Matt, 10 December 2026): a route declared `fresh: true` asks for a fresh sign-in although it
+only reads (the audit log's export and a list's subscriber export). It needs an ability, and the kit
+passes `{ fresh: true }` to `can` for it. `PageList` fetches its export through `$api`
+(`useDownload`), so the confirm dialogue opens over the list and the file then saves; a plain link
+would save the refusal as the file. A setting that a table's
 `retention`, or a column's `retain until`, names is a retention period and always confirms: the
 registry makes it `onChange: 'confirm'` unless it asks for a reason. A section is reset by saving it with
 `reset: true` on each of its settings.
@@ -844,6 +880,9 @@ duration setting, held in seconds, into milliseconds.
 `addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
 calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
 reach the next day.
+The pure formatters underneath, which read no setting, are in `#kit/formats`: `dayInWords(date)`
+("14 March 2027", in British English) and `minorFormatter(currency, language?)`. Kit code that
+cannot import the settings store, such as `formatSetting` in `#kit/settings`, uses these.
 
 ## The interface
 
@@ -944,6 +983,16 @@ otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit
 since 29 November 2026, so every change the tests run is audited. The run's summary names any listed
 source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
 run that does not see it means it can come off.
+
+The ratchet judges only what the tests run, so CI also lists what they never reach. After the shards'
+reports merge, `bun run audit:reach` reads the merged coverage (`coverage/coverage-final.json`) and
+finds every changing route (POST, PUT, PATCH, DELETE), job, listener and task whose handler (the
+function its file hands to `defineRoute`, `defineJob` and the rest) ran no statement. A route stopped
+by its ability check before its handler counts as not reached. Each one must be listed under
+`unreached` in `audit-baseline.json`; a new one fails CI naming itself (add an integration test that
+runs it), and a listed one a test now reaches fails until it is taken off. `AUDIT_BASELINE=write bun
+run audit:reach` rewrites the list after a coverage run. `bun run metrics` counts it as "Changing
+sources no test reaches".
 
 ## Measurements still owed
 

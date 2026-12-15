@@ -13,7 +13,7 @@ const route = useRoute()
 const router = useRouter()
 const [{ data, status, error, refresh }, { data: open, refresh: refreshOpen }] = await Promise.all([
   useAPI<Mine>('/api/front-of-house/me/shifts', { key: 'front-of-house:my-shifts' }),
-  useAPI<{ shifts: OpenShift[] }>('/api/front-of-house/open-shifts', { key: 'front-of-house:open-shifts', default: () => ({ shifts: [] }) }),
+  useAPI<{ shifts: OpenShift[], more: boolean }>('/api/front-of-house/open-shifts', { key: 'front-of-house:open-shifts', default: () => ({ shifts: [], more: false }) }),
 ])
 
 // The tab is in the address, so a link (an email's "See open shifts") lands on the right one.
@@ -53,6 +53,7 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
         <FrontOfHouseOpenShifts
           v-if="view === 'open'"
           :shifts="open?.shifts ?? []"
+          :more="open?.more"
         />
         <div
           v-else
@@ -93,7 +94,6 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
           >
             <RecordList
               :label="t('front-of-house.my-shifts.given-up')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.givenUp"
@@ -116,7 +116,6 @@ const hours = (minutes: number) => t('front-of-house.hours.count', { count: Math
           >
             <RecordList
               :label="t('front-of-house.my-shifts.past')"
-              flush
             >
               <RecordListItem
                 v-for="s in d.past"

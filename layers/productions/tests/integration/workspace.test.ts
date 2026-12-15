@@ -75,13 +75,29 @@ describe('My productions and the workspace (PD-05)', () => {
     expect(body.productions).toEqual([expect.objectContaining({ id: on.id, positions: ['Director', 'Cast member, Puck'] })])
   })
 
+  it('keeps a finished run\'s dates and lists it after the runs still to come, as over (PD-51)', async () => {
+    const [done, coming] = [await production(), await production()]
+    const kay = await account('Kay Lowe')
+    for (const p of [done, coming]) await req('POST', `/api/productions/${p.id}/team`, { accountId: kay, positionId: await position('Director') })
+    const venue = await req('POST', '/api/core/venues', { name: `Workspace venue ${++n}` })
+    const add = async (p: { id: string }, startsAt: number) => (await req('POST', `/api/core/productions/${p.id}/performances`, { venueId: venue.body.venueId, spaceId: venue.body.spaceId, startsAt, endsAt: startsAt + 7_200_000, capacity: 100 })).body.id as string
+    const past = Date.now() - 3 * 86_400_000
+    // A run played out: its performance completed, as core records it after the night.
+    await env.DB.prepare('UPDATE core_performances SET state = \'completed\', completed_at = ends_at WHERE id = ?').bind(await add(done, past)).run()
+    await env.DB.prepare('UPDATE core_performances SET state = \'scheduled\' WHERE id = ?').bind(await add(coming, Date.now() + 9 * 86_400_000)).run()
+    const { body } = await req('GET', '/api/productions/mine', undefined, as(kay))
+    expect(body.productions.map((p: any) => [p.id, p.over])).toEqual([[coming.id, false], [done.id, true]])
+    expect(body.productions[1]).toMatchObject({ firstStartsAt: past, lastEndsAt: past + 7_200_000 })
+  })
+
   it('opens the workspace for the team and refuses anyone else as if it did not exist', async () => {
     const p = await production()
     const [ned, ola] = [await account('Ned Cole'), await account('Ola Finn')]
     await req('POST', `/api/productions/${p.id}/team`, { accountId: ned, positionId: await position('Stage manager') })
     const open = await req('GET', `/api/productions/workspace/${p.slug}`, undefined, as(ned))
     expect(open.status).toBe(200)
-    expect(open.body).toMatchObject({ production: { id: p.id, moved: false }, canSchedule: true })
+    expect(open.body).toMatchObject({ production: { id: p.id, moved: false }, canSchedule: true, canManage: false })
+    expect((await req('GET', `/api/productions/workspace/${p.slug}`)).body.canManage).toBe(true)
     expect(open.body.team.map((m: any) => m.name)).toEqual(['Ned Cole'])
     expect((await req('GET', `/api/productions/workspace/${p.slug}`, undefined, as(ola))).status).toBe(404)
   })

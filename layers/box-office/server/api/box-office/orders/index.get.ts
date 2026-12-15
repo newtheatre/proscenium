@@ -3,10 +3,10 @@
 // name or verified address through findAccounts.
 import { and, count, eq, ne, or, sql } from 'drizzle-orm'
 import { getQuery } from 'h3'
-import { defineRoute, first, readListQuery, searchWords, useDb } from '#kit'
-import { accountLabel, findAccounts, getPerformance, getProduction } from '#modules/core'
+import { defineRoute, readListQuery, searchWords, useDb } from '#kit'
+import { findAccounts } from '#modules/core'
 import { orders } from '../../../db/schema'
-import { passOf } from '../../../orders'
+import { staffOrderRows } from '../../../order-rows'
 import source from '../../../lists/orders'
 import { ordersList } from '../../../../shared/lists'
 import { ordersReached, performancesReached } from '../../../reach'
@@ -30,21 +30,6 @@ export default defineRoute({ ability: 'box-office.order.view', rateLimit: 'defau
   }).from(orders).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
   const [{ n: total }] = await db.select({ n: count() }).from(orders).where(where) as [{ n: number }]
 
-  const rows = []
-  for (const o of found) {
-    // A pass sold on its own has no performance: its row shows no show.
-    const line = await first<{ performance_id: string, comp: number }>('SELECT performance_id, comp_request_id IS NOT NULL AS comp FROM box_office_order_lines WHERE order_id = ? AND performance_id IS NOT NULL ORDER BY id LIMIT 1', o.id)
-    const performance = line ? await getPerformance(line.performance_id) : null
-    rows.push({
-      ...o,
-      buyer: o.accountId ? await accountLabel(o.accountId) : null,
-      show: performance ? (await getProduction(performance.productionId)).title : null,
-      startsAt: performance?.startsAt ?? null,
-      // Issued free from a request for complimentary tickets: shown as such, not as paid.
-      complimentary: !!line?.comp,
-      // Booked on a pass: named, with whether the pass itself is paid for.
-      pass: await passOf(o.id),
-    })
-  }
+  const rows = await staffOrderRows(found)
   return { rows, total, dropped: read.dropped, ignoredWords, searchTooShort }
 })

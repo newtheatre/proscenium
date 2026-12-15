@@ -5,9 +5,7 @@ import type { MeetingView, Response } from '../../../../composables/useMeetings'
 
 const route = useRoute()
 const { t } = useT()
-const { $api } = useNuxtApp()
 const toast = useToast()
-const { toRefusal, phrase } = useRefusal()
 const { confirm } = useConfirm()
 const words = useMeetingWords()
 
@@ -18,17 +16,7 @@ const open = computed(() => m.value?.state === 'arranged' && !m.value.over)
 const facts = computed(() => (['going', 'pending', 'not-going'] as Response[]).map(r => ({ label: words.response(r), value: String(data.value?.counts[r] ?? 0) })))
 const changing = ref(false)
 
-async function act(path: string, body: object, done: string) {
-  try {
-    await $api(`/api/availability/meetings/${id.value}/${path}`, { method: 'POST', body })
-    toast.add({ title: done, color: 'success' })
-    await refresh()
-  }
-  catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: phrase(refusal.reason) ?? t('availability.mine.failed'), description: phrase(refusal.remedy), color: 'error' })
-  }
-}
+const act = useAvailabilityAct(() => `/api/availability/meetings/${id.value}`, refresh)
 const answer = (response: Exclude<Response, 'pending'>) => act('respond', { response }, t('availability.meeting.answered'))
 async function cancel() {
   if (!await confirm({ verb: t('availability.meeting.cancel'), thing: m.value?.title ?? '', consequence: t('availability.meeting.cancel-help') })) return
@@ -142,7 +130,6 @@ async function saved() {
           <PageSection :title="t('availability.meeting.invited')">
             <FactStrip
               :facts="facts"
-              framed
               row
             />
             <RecordList

@@ -1,6 +1,7 @@
 // Local dates in the theatre's time zone (R7). The zone is unset until setup, and until then no
 // theatre date is computed: a caller gets a refusal rather than a date in the wrong zone.
 import { nowMs, localDateOf, localParts } from './clock'
+import { dayInWords } from './formats'
 import { Refusal } from './refusal'
 import { useSetting } from './settings-store'
 
@@ -34,12 +35,6 @@ export async function momentInWords(at: number): Promise<string> {
   const zone = await theatreTimeZone()
   const p = localParts(at, zone)
   return `${dayInWords(localDateOf(at, zone))} at ${pad(p.hour)}:${pad(p.minute)}`
-}
-
-/** A local date in words for a message, such as "14 March 2027". */
-export function dayInWords(date: string): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d))
 }
 
 /** A local date in words in the theatre's language, for a message or a document: "14 March 2027". */

@@ -7,13 +7,13 @@ code, any VAT that moved with no code, and what is to pay or to reclaim. It is t
 
 ## Where the figures come from, and why
 
-**The ledger, by the day each posting happened.** Every sale, refund and fee already carries its code
+**The ledger, by the period each posting was filed in, or by when it was known.** Every sale, refund and fee already carries its code
 and its VAT on the entry (part 3, "VAT on sales"), and the VAT itself sits on Finance's two VAT
 accounts. Reading the ledger through `taxTotals` means every module's VAT is counted, including one
 written after this report, with no module having to report its sales to Finance. A till sale or a
 ticket bought online is a cash sale: the money and the supply happen together, so its tax point is the
 day it was paid, which is the posting's `occurred_at`. That is true on both schemes, so the ledger's
-date is right for them under standard and cash accounting alike.
+date is right for them under standard and cash accounting alike. Over whole periods the report reads the ledger by the period each posting was filed in, so a late posting counts once (cross-module ruling R1, below); over any other range it counts by the later of that date and when the posting was recorded (week review ruling 10, FIN-W1), so a late posting goes on the next return rather than one already filed.
 
 **Which entries are sales and which are purchases.** A coded entry on an income or liability account
 is a sale (ticket money is credited to Box office's deferred ticket income, a liability, with its code),
@@ -26,7 +26,9 @@ under cash accounting it is each payment, in proportion to the money. The ledger
 So a module whose documents have their own tax point contributes to the code point
 `finance.vat-figures` (`figures({ from, to, scheme })` returning sales and purchases by code), and
 Finance leaves that module's postings out of what it reads from the ledger
-(`taxTotals(range, { exceptModules })`). Invoices is the one such module today (rule I-46). Nothing is
+(`taxTotals(range, { exceptModules })`). A module may answer `null` for a scheme, and its postings are
+then read from the ledger under that scheme. Invoices gives its figures under both schemes (rule I-46);
+Budgets only under cash accounting, where a claim's input VAT counts as it is paid (ruling R8). Nothing is
 counted twice and nothing is missed: a module either gives its figures or is read from the ledger.
 
 **Other VAT.** Movement on the two VAT accounts beyond the coded entries is shown as its own line,
@@ -39,7 +41,16 @@ contributors' own figures.
 **The range** opens on the last closed accounting period, else this month so far, and may be any days
 (a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range of whole
 periods reads the ledger by the period each posting was filed in (`ledgerRangeOf`), so a posting dated
-into a period already closed counts once, in the return for the period it was filed in. A range whose
+into a period already closed counts once, in the return for the period it was filed in. Invoices'
+own figures follow the same rule (cross-module ruling R1): over whole periods an invoice or credit note
+counts in the period its tax point was filed in when it was issued, and a payment in the period its
+received date was filed in when it was recorded (`filedWithinSql`, which repeats the posting's choice
+with the closes of that moment); so one backdated into a closed period counts in the next open one, and
+a filed return never changes. Any other range (a VAT quarter out of step with the periods, say, when
+the year starts mid-month) counts a posting by the later of its date and when it was recorded, and Invoices'
+own figures by the later of the tax point and when the invoice was issued or the payment recorded (week
+review ruling 10, FIN-W1): a posting backdated past the end of a range is left to the next, which takes
+it, so here too nothing counts twice or is missed. A range whose
 last day is before its first is refused (`finance.vat.backwards`).
 
 ## What Invoices keeps

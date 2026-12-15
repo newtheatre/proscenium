@@ -45,3 +45,13 @@ test('a report is scheduled from its page, listed in words and paused', async ({
   await page.getByRole('menuitem', { name: 'Pause' }).click()
   await expect(row).toContainText('Paused')
 })
+
+test('Reports is one sidebar entry, and Schedules is one of its tabs (UI-42)', async ({ page }) => {
+  await visit(page, '/console/reports/schedules')
+  const sidebar = page.getByRole('navigation', { name: 'Console' })
+  await expect(sidebar.getByRole('link', { name: 'Reports', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(sidebar.getByRole('link', { name: 'Schedules', exact: true })).toHaveCount(0)
+  const tabs = page.getByRole('navigation', { name: 'Reports', exact: true })
+  await expect(tabs.getByRole('link', { name: 'Schedules', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(tabs.getByRole('link', { name: 'Reports', exact: true })).toHaveAttribute('href', '/console/reports')
+})

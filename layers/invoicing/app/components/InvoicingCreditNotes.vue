@@ -12,7 +12,9 @@ const text = useInvoiceText()
     v-if="credits"
     :title="t('invoicing.screens.credit.against')"
   >
-    <RecordList :label="t('invoicing.screens.credit.against')">
+    <RecordList
+      :label="t('invoicing.screens.credit.against')"
+    >
       <RecordListItem
         :to="`/console/invoicing/${base}/${credits.id}`"
         icon="i-lucide-receipt-text"
@@ -24,7 +26,9 @@ const text = useInvoiceText()
     v-if="notes.length"
     :title="t('invoicing.screens.credit.notes')"
   >
-    <RecordList :label="t('invoicing.screens.credit.notes')">
+    <RecordList
+      :label="t('invoicing.screens.credit.notes')"
+    >
       <RecordListItem
         v-for="n in notes"
         :key="n.id"

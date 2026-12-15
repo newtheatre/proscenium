@@ -216,7 +216,7 @@ export default defineModule({
     'core.practice-check': [{ id: 'front-of-house.night', file: 'night' }, { id: 'front-of-house.incident', file: 'incident' }],
     'core.calendar-feed': [{ id: 'front-of-house.shifts', file: 'shifts', from: ['front_of_house_duties.name', 'front_of_house_shifts.title', 'core_productions.title', 'core_venues.name', 'core_spaces.name'] }],
     // A crew call's sign-up questions, answered once each (FH-49, CC1, CC2).
-    'forms.slot': [{ id: 'front-of-house.crew-call', subject: 'front-of-house.crew-call', attach: 'front-of-house.crew-call.manage', label: 'front-of-house.crew-calls.slot', limit: 1 }],
+    'forms.slot': [{ id: 'front-of-house.crew-call', subject: 'front-of-house.crew-call', attach: 'front-of-house.crew-call.manage', label: 'front-of-house.crew-calls.slot', limit: 1, named: true, to: '/console/front-of-house/crew-calls/{subject}?tab=questions' }],
     // Front of house's lines of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'front-of-house.assignments', holds: 'Shifts you signed up for, whether you came and the hours you gave', why: 'To run performances safely and recognise volunteers\' time', basis: 'Our legitimate interests in staffing performances', keptFor: 'front-of-house.retention.assignments', order: 200 },
@@ -253,18 +253,24 @@ export default defineModule({
         { slug: 'other', label: 'Other' },
       ],
     }],
+    // UI-48: the night's rota, and its night report in the Reports tab, on the performance's own page.
+    'core.record-tab': [
+      { id: 'front-of-house.rota', record: 'core.performance', ability: 'front-of-house.shift.view', onRecord: true, component: 'FrontOfHousePerformanceRota', order: 30 },
+      { id: 'front-of-house.night-report', record: 'core.performance', ability: ['front-of-house.night-report.view', 'front-of-house.night-report.write'], onRecord: true, component: 'FrontOfHousePerformanceNightReport', order: 40, within: 'reports' },
+    ],
+    'core.navigation-area': [{ id: 'front-of-house.rota', group: 'front-of-house', icon: 'i-lucide-calendar-range', order: 10 }],
     'core.navigation': [
       { id: 'front-of-house.shifts', menu: 'members', to: '/members/front-of-house', icon: 'i-lucide-calendar-clock', ability: 'front-of-house.shift.sign-up', order: 30 },
       // The reporter's own incidents (FH-8): shown once they have reported one.
       { id: 'front-of-house.my-reports', menu: 'members', to: '/members/front-of-house/reports', icon: 'i-lucide-shield-alert', ability: 'front-of-house.incident.report', order: 31, count: 'front-of-house.my-reports', hideEmpty: true },
       { id: 'front-of-house.handouts', menu: 'live', to: '/live/front-of-house/handouts', icon: 'i-lucide-shirt', ability: 'front-of-house.handout.record', order: 12 },
       { id: 'front-of-house.tonight', menu: 'live', to: '/live/front-of-house', icon: 'i-lucide-drama', ability: ['front-of-house.shift.view', 'front-of-house.incident.report', 'front-of-house.emergency-card.view'], order: 10 },
-      { id: 'front-of-house.rota', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/rota', icon: 'i-lucide-calendar-range', ability: 'front-of-house.shift.view', order: 10 },
-      { id: 'front-of-house.grid', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/grid', icon: 'i-lucide-grid-3x3', ability: 'front-of-house.shift.view', order: 12 },
+      { id: 'front-of-house.rota', menu: 'console', area: 'front-of-house.rota', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/rota', icon: 'i-lucide-calendar-range', ability: 'front-of-house.shift.view', order: 10 },
+      { id: 'front-of-house.grid', menu: 'console', area: 'front-of-house.rota', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/grid', icon: 'i-lucide-grid-3x3', ability: 'front-of-house.shift.view', order: 12 },
       { id: 'front-of-house.incidents', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/incidents', icon: 'i-lucide-shield-alert', ability: 'front-of-house.incident.view', order: 20 },
-      { id: 'front-of-house.crew-calls', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/crew-calls', icon: 'i-lucide-users-round', ability: 'front-of-house.crew-call.manage', order: 15 },
+      { id: 'front-of-house.crew-calls', menu: 'console', area: 'front-of-house.rota', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/crew-calls', icon: 'i-lucide-users-round', ability: 'front-of-house.crew-call.manage', order: 15 },
       { id: 'front-of-house.night-reports', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/night-reports', icon: 'i-lucide-notebook-pen', ability: 'front-of-house.night-report.view', order: 30 },
-      { id: 'front-of-house.hours', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/volunteer-hours', icon: 'i-lucide-clock', ability: 'front-of-house.hours.view', order: 30 },
+      { id: 'front-of-house.hours', menu: 'console', area: 'core.people', group: 'people', section: 'everyday', to: '/console/people/volunteer-hours', icon: 'i-lucide-clock', ability: 'front-of-house.hours.view', order: 30 },
       { id: 'front-of-house.duties', menu: 'admin', group: 'modules', to: '/admin/modules/front-of-house/duties', icon: 'i-lucide-badge-check', ability: 'front-of-house.duty.manage', order: 60 },
       { id: 'front-of-house.rota-templates', menu: 'admin', group: 'modules', to: '/admin/modules/front-of-house/rota-templates', icon: 'i-lucide-layout-list', ability: 'front-of-house.duty.manage', order: 70 },
       { id: 'front-of-house.checklists', menu: 'admin', group: 'modules', to: '/admin/modules/front-of-house/checklists', icon: 'i-lucide-list-checks', ability: 'front-of-house.checklist.manage', order: 80 },
@@ -282,7 +288,7 @@ export default defineModule({
     // The roles part 7 suggests, made when the module is first switched on (FH-4).
     'core.role-preset': [
       { id: 'front-of-house.volunteer', key: 'volunteer', name: 'Volunteer', description: 'Signs up for shifts, reports incidents and opens the emergency card.', abilities: ['front-of-house.shift.sign-up', 'front-of-house.incident.report', 'front-of-house.emergency-card.view'], opensMembersArea: true },
-      { id: 'front-of-house.manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Runs the rota, duties and checklists, reviews incidents and reads night reports and hours.', abilities: ['front-of-house.shift.manage', 'front-of-house.checklist.manage', 'front-of-house.duty.manage', 'front-of-house.incident.manage', 'front-of-house.night-report.sign-off', 'front-of-house.night-report.view', 'front-of-house.hours.view', 'front-of-house.emergency-card.view', 'front-of-house.crew-call.manage', 'front-of-house.crew-call.view-needs', 'front-of-house.handout.record'], opensMembersArea: true },
+      { id: 'front-of-house.manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Runs the rota, duties and checklists, reviews incidents and reads night reports and hours, and can take shifts like any volunteer.', abilities: ['front-of-house.shift.sign-up', 'front-of-house.incident.report', 'front-of-house.shift.manage', 'front-of-house.checklist.manage', 'front-of-house.duty.manage', 'front-of-house.incident.manage', 'front-of-house.night-report.sign-off', 'front-of-house.night-report.view', 'front-of-house.hours.view', 'front-of-house.emergency-card.view', 'front-of-house.crew-call.manage', 'front-of-house.crew-call.view-needs', 'front-of-house.handout.record'], opensMembersArea: true },
     ],
     'core.merge-handler': [{ id: 'front-of-house.assignments', file: 'assignments' }],
     'core.upcoming': [{ id: 'front-of-house.shifts', file: 'shifts' }, { id: 'front-of-house.crew-questions', file: 'crew-questions' }],

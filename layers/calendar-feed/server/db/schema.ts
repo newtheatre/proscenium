@@ -8,6 +8,8 @@ export const tokens = defineTable('calendar_feed_tokens', {
   tokenHash: col.internal(text('token_hash').notNull()),
   generation: col.internal(integer('generation').notNull().default(1)),
   createdAt: col.createdAt(),
+  // The first time a calendar fetched this address; cleared by Reset, as the old subscription stops.
+  fetchedAt: col.timestamp('fetched_at'),
 }, {
   realm: 'members',
   subject: 'account_id',

@@ -1,7 +1,8 @@
 <!-- Starting a practice (PM-S2) and why one ended (PM-S6), at the address a lesson's "Try it in
      practice" opens. Starting makes or resumes the person's store, shows "Setting up a practice
      theatre" meanwhile, and then opens the scenario's live page in its place. A store that has ended
-     arrives here with ?ended, and the screen says why and offers to start again. -->
+     arrives here with ?ended, and the screen says why, offers to start again, and leads back to the
+     practice list or, where a course opened it, to My training. -->
 <script setup lang="ts">
 import type { RefusalView } from '../../utils/refusal'
 
@@ -12,10 +13,8 @@ const route = useRoute()
 const { remember, start } = usePracticeActions()
 const { data: list, refresh } = usePracticeList()
 const id = computed(() => String(route.params.scenario))
-const label = computed(() => {
-  const s = list.value?.scenarios.find(c => c.id === id.value)
-  return s ? t(s.label) : t('core.practice.title')
-})
+const scenario = computed(() => list.value?.scenarios.find(c => c.id === id.value))
+const label = computed(() => scenario.value ? t(scenario.value.label) : t('core.practice.title'))
 useHead({ title: () => label.value })
 
 type Stage = 'starting' | 'ended' | 'other' | 'unavailable' | 'failed'
@@ -86,6 +85,14 @@ onMounted(async () => {
           size="xl"
           to="/practice"
           :label="t('core.practice.back')"
+        />
+        <UButton
+          v-if="scenario?.openedBy"
+          color="neutral"
+          variant="outline"
+          size="xl"
+          to="/members/training"
+          :label="t('core.practice.back-to-training')"
         />
       </template>
     </EmptyState>

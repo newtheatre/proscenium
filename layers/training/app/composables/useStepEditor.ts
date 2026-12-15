@@ -62,13 +62,16 @@ export function stepBody(d: StepDraft): Record<string, unknown> {
   return { id: d.id, kind: d.kind, title: d.title.trim(), neededFor: d.neededFor, changed: d.changed || undefined, ...BY_KIND[d.kind](d) }
 }
 
-export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>) {
+export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>, minutes: Ref<number | null>) {
   const { t } = useT()
   const act = useTrainingAct()
   const toast = useToast()
   const { toRefusal } = useRefusal()
   const { drafts, put, move, remove, menu } = useDraftList<StepDraft>()
   watch(steps, (s) => { drafts.value = s.map(draftOf) }, { immediate: true })
+  // About how long the course takes; an empty box clears it.
+  const duration = ref<number | null>(null)
+  watch(minutes, (m) => { duration.value = m }, { immediate: true })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   const saving = ref(false)
   const editing = ref<StepDraft | null>(null)
@@ -77,7 +80,7 @@ export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>) {
     refusal.value = null
     saving.value = true
     try {
-      await act(`/api/training/courses/${encodeURIComponent(courseId.value)}/steps`, { method: 'PUT', body: { steps: drafts.value.map(stepBody) } })
+      await act(`/api/training/courses/${encodeURIComponent(courseId.value)}/steps`, { method: 'PUT', body: { steps: drafts.value.map(stepBody), durationMinutes: duration.value || null } })
       toast.add({ title: t('training.step-editor.saved'), color: 'success' })
       return true
     }
@@ -90,5 +93,5 @@ export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>) {
     }
   }
 
-  return { drafts, refusal, saving, editing, put, move, remove, menu, save }
+  return { drafts, duration, refusal, saving, editing, put, move, remove, menu, save }
 }

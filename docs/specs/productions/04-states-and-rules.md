@@ -15,7 +15,7 @@ A team member is current from `joined_on` until `left_on`. There is no other sta
 | Leave | Same, or the person themselves | Sets `left_on` (today by default). Keeps the credit unless "Remove the credit" is ticked (someone who dropped out before the run) |
 | Remove the last lead | Same | Allowed, with a warning that nobody will hold `productions.team-lead`. Never refused: a theatre can still manage through the preset role |
 | Share contact details | The person only | Their own switch, per production, in My productions. Nobody else sees or changes it |
-| Offer credited people | Automatic | When a production has credits linked to accounts that hold no team position (an accepted entry's proposed team, a credit added in core), the Team tab shows "3 people are credited but not on the team" with Add beside each, the position matched by the credit's role words. Nothing is added silently |
+| Offer credited people | Automatic | When a production has credits linked to accounts that hold no team position (an accepted entry's proposed team, a credit added in core), the People tab (UI-47) says "3 people are credited but not on the team" and offers "Add to the team" in each one's row (the workspace's team shows Add beside each), the position matched by the credit's role words. Nothing is added silently |
 
 _Diagram in the [planning doc](https://claude.ai/artifact/TaJ813JJiX2RWRyUKn64iF): joining and leaving a team, the credit at each step._
 
@@ -84,7 +84,7 @@ _Diagram in the [planning doc](https://claude.ai/artifact/TaJ813JJiX2RWRyUKn64iF
 
 | Change | Who | Rule |
 | --- | --- | --- |
-| Add | `productions.licence.manage` | Starts at to-apply, or not-needed with a reason, or held-by-company (only on a production of kind visiting or hire). An accepted entry with `rightsStatus` needed makes one to-apply licence titled after the production; none-needed makes one not-needed; held-by-company makes one held-by-company; unknown makes nothing and the readiness line asks |
+| Add | `productions.licence.manage` | Starts at to-apply, or not-needed with a reason, or held-by-company (only on a production of kind visiting or hire). An accepted entry with `rightsStatus` needed makes one to-apply licence titled after the production; none-needed makes one not-needed, reason "An original work"; held-by-company makes one held-by-company on a visiting or hire production, and nothing on any other kind; unknown makes nothing and the readiness line asks. A production that has a licence already gets none (week review ruling 8, Matt, 10 December 2026) |
 | Apply | Same | Needs `applied_on` |
 | Grant | Same | Needs `decided_on`; the fee columns must match the basis |
 | Refuse | Same | Needs `decided_on`. A refused licence may be applied for again (back to applied) |

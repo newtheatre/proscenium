@@ -13,7 +13,7 @@ import answerRequest from '../../server/api/availability/requests/[id]/answer.po
 import closeRequest from '../../server/api/availability/requests/[id]/close.post'
 import remind from '../../server/api/availability/requests/[id]/remind.post'
 import withdrawPerson from '../../server/api/availability/requests/[id]/withdraw.post'
-import { closeRequest as closeForSource, openRequest, sendReminders, sweepRequests } from '../../server/requests'
+import { closeRequest as closeForSource, openRequest, sendReminders, sweepRequests, waitingCount } from '../../server/requests'
 
 const app = server({
   'POST /api/availability/requests': newRequest,
@@ -91,6 +91,20 @@ describe('reminders (R3, T-AV-13)', () => {
     expect(await told('availability.request-reminder', ben)).toBe(2)
   })
 
+  it('reminds one person asked by thirty requests in the one run, within the unit\'s statement limit', async () => {
+    setClock(on(1))
+    const eve = await account('Eve')
+    const planner = person(['availability.request.send'])
+    crews.set('crews:busy', { label: 'Busy', members: [eve.accountId!], planners: [planner.accountId!] })
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      await open(planner, 'crews:busy', { title: `Week ${i}` })
+    }
+    setClock(on(7))
+    await run(sendReminders)
+    expect(await told('availability.request-reminder', eve)).toBe(30)
+  })
+
   it('lets the organiser remind everyone still asked once a day, and nobody else', async () => {
     setClock(on(2))
     const [ana, ben] = [await account('Ana'), await account('Ben')]
@@ -142,6 +156,23 @@ describe('joiners and leavers (R2, R6, T-AV-14)', () => {
   })
 })
 
+describe('following groups at a realistic count', () => {
+  it('asks and tells a joiner of thirty requests\' group in the one daily run, within the unit\'s statement limit', async () => {
+    setClock(on(1))
+    const [fay, gil] = [await account('Fay'), await account('Gil')]
+    const planner = person(['availability.request.send'])
+    crews.set('crews:many', { label: 'Many', members: [fay.accountId!], planners: [planner.accountId!] })
+    for (let i = 0; i < 30; i++) {
+      resetRateLimits()
+      await open(planner, 'crews:many', { title: `Term ${i}` })
+    }
+    crews.set('crews:many', { label: 'Many', members: [fay.accountId!, gil.accountId!], planners: [planner.accountId!] })
+    setClock(on(2, 4))
+    await run(sweepRequests)
+    expect(await told('availability.request-opened', gil)).toBe(30)
+  })
+})
+
 describe('what each person sees (S4, S5, S11)', () => {
   it('shows the organiser everyone by name with counts, the asked only their own state, and a stranger nothing', async () => {
     setClock(on(1))
@@ -150,6 +181,9 @@ describe('what each person sees (S4, S5, S11)', () => {
     crews.set('crews:seen', { label: 'Seen', members: [ana.accountId!, ben.accountId!], planners: [planner.accountId!] })
     const id = await open(planner, 'crews:seen', { title: 'Panto' })
     expect((await req(ben, 'POST', `/api/availability/requests/${id}/answer`, {})).status).toBe(200)
+    // The home card and the menu count only what still waits for an answer.
+    expect(await inContext(() => waitingCount(ana.accountId!))).toBe(1)
+    expect(await inContext(() => waitingCount(ben.accountId!))).toBe(0)
 
     const list = await req(planner, 'GET', '/api/availability/requests/sent')
     expect(list.body.groups).toContainEqual({ id: 'crews:seen', label: 'Seen' })

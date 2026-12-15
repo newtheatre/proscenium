@@ -48,6 +48,7 @@ FR-03 unblocks FR-14 and FR-38; FR-04 unblocks FR-16, FR-27, FR-32, FR-39 and FR
 | FR-21 | As fundraising staff, I see whether each gift can be claimed, and why not | Status and reason per G1 to G5, recomputed on receipt, on declaring and on ending | FR-20 |
 | FR-22 | As a donor who gave at the till or as a guest, I add Gift Aid afterwards from a link | Single-use token link; declaration made; eligible gifts covered; the link cannot be used twice | FR-15, FR-20 |
 | FR-23 | As a donor, I see my giving and cancel my declaration in My account | Your giving section; cancel from today or later; past gifts stay covered; ended email | FR-20 |
+| FR-23a | As a donor who gave without Gift Aid, I add it to my gifts from Your giving without giving again | Offered while Gift Aid is on, no enduring declaration is in force and a gift of mine received in the past four years lacks one; enduring only, the wording shown and its version stored; made on the strength of that received gift (ruling 12), covering it, my other gifts of the past four years and future ones; confirmation email | FR-20, FR-22, FR-23 |
 | FR-24 | As a Gift Aid officer, I enter a paper declaration and end or supersede one | Paper form with upload; supersede on new address; end with reason; never edits a row (G7) | FR-20 |
 | FR-25 | As a Gift Aid officer, I prepare a claim | One live claim at a time; gathers eligible gifts up to a date, oldest first, to 1,000 schedule lines; refresh; make ready copies the rate | FR-21 |
 | FR-26 | As a Gift Aid officer, I download the schedule for Charities Online | HMRC's columns and formats; aggregation of £20 and under to £1,000 lines within a period; audited read; rate-limited; never stored | FR-25 |
@@ -60,7 +61,7 @@ FR-03 unblocks FR-14 and FR-38; FR-04 unblocks FR-16, FR-27, FR-32, FR-39 and FR
 | Id | Story | Done when | Needs |
 | --- | --- | --- | --- |
 | FR-30 | As a sponsorship officer, I record a sponsorship from approach to end | States of part 3 by hand and by task; renewal reminder; renew makes a new linked row | Companies picker, or a typed name |
-| FR-31 | As a sponsorship officer, I track the benefits we owe | Benefits checklist with due dates; overdue shown on the overview | FR-30 |
+| FR-31 | As a sponsorship officer, I track the benefits we owe | Benefits checklist with due dates; overdue shown on Sponsorships (C11) | FR-30 |
 | FR-32 | As a treasurer, an agreed sponsorship is invoiced and its payment recorded | `fundraising.sponsorship.agreed` announced; `invoicing.line-owner` gives lines and entries; paid and credited heard; without Invoices, payment recorded by FR-04 | FR-30; Invoices and exports |
 | FR-33 | As a visitor, I see the theatre's sponsors; as staff, I see a company's sponsorships on its page | Supporters page and production page show active acknowledged sponsors with logo and link; record tab on the company | FR-30; Companies |
 
@@ -87,7 +88,7 @@ FR-03 unblocks FR-14 and FR-38; FR-04 unblocks FR-16, FR-27, FR-32, FR-39 and FR
 | --- | --- | --- | --- |
 | FR-49 | As a fundraising lead, I record a grant application from planned to the funder's decision | States of part 3 and GR1 to GR4; funder from Companies or typed; files attached; deadline reminder once | FR-05; Companies picker |
 | FR-50 | As a treasurer, I record payments from a funder against an award | GR5 and M7 through FR-04; more than the award asks for confirmation; closing short needs a reason | FR-49, FR-04 |
-| FR-51 | As a fundraising lead, I track the reports a funder is owed | GR6: reports added on award; reminders; overdue on the overview and in a health check; sent or waived | FR-49 |
+| FR-51 | As a fundraising lead, I track the reports a funder is owed | GR6: reports added on award; reminders; overdue on the console home and in a health check; sent or waived | FR-49 |
 | FR-52 | As a committee, I see grants in Reports and on a production | Grant figures of part 4; record tab on the production; `fundraising.grant.awarded` announced for Budgets | FR-49; core.measure |
 | FR-53 | As a front of house manager, I record cash we collected for another charity and when we handed it over | SD8: charity, date, amount, two different counters; no ledger entry, donation, total, measure or claim line; hand-over date fixes it; held past `fundraising.collections.hand-over-notice` raises a health check; works with Gift Aid off | FR-01; core.health |
 

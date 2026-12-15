@@ -9,8 +9,7 @@ import { TILL_COUNTER, tillKey, useTillCounter, type TillPerformance, type TillR
 import { TILL_FOUND, useTillFound } from '../composables/useTillFound'
 import { useTillPasses, type TillRefusal } from '../composables/useTillPasses'
 import { useTillSold } from '../composables/useTillSold'
-
-interface PendingExchange { orderId: string, reference: string, performanceId: string, lines: { lineId: string, bandId: string, ticketTypeId: string }[], expectedDifferenceMinor: number }
+import { readTillExchange, type TillExchange } from '../utils/tillExchange'
 
 /** `settled`: the till payment just taken that this panel sold something in, until the next customer. `pricing`: the till's codes and promotions picked, which the summary was priced with. */
 const props = defineProps<{ modelValue: unknown, locked: boolean, summary: { lines: { label: string, amountMinor: number }[], amountMinor: number } | null, settled?: string | null, pricing?: { codes: string[], staff: { promotionId: string, reason?: string }[] } }>()
@@ -33,17 +32,7 @@ const route = useRoute()
 const router = useRouter()
 
 // An exchange to dearer tickets, from the booking's page: the difference is all this panel holds.
-function readExchange(value: unknown): PendingExchange | null {
-  if (typeof value !== 'string') return null
-  try {
-    const parsed = JSON.parse(value) as PendingExchange
-    return parsed && typeof parsed.orderId === 'string' && Array.isArray(parsed.lines) && Number.isInteger(parsed.expectedDifferenceMinor) ? parsed : null
-  }
-  catch {
-    return null
-  }
-}
-const exchange = ref<PendingExchange | null>(readExchange(route.query.exchange))
+const exchange = ref<TillExchange | null>(readTillExchange(route.query.exchange))
 function dropExchange() {
   exchange.value = null
   const { exchange: _, ...query } = route.query
@@ -138,10 +127,7 @@ const found = useTillFound({ refusal, performances, admit, money, pass: { look: 
 provide(TILL_FOUND, found)
 const { order, matches, query, find, clear } = found
 
-function tell(value: unknown) {
-  lastSaid = JSON.stringify(value)
-  emit('update:modelValue', value)
-}
+const tell = (value: Record<string, unknown> | null) => panel.say(value)
 // The receipt's lines for a walk-up sale: one for each kind of ticket in the sale, at its price, so
 // the total shows before the server's. A code or discount is the till's, and its saving the till's line.
 function sendReceipt(rows: TillRow[]) {
@@ -195,8 +181,6 @@ onMounted(() => {
   }
 })
 
-// What the panel last said, so a value the till hands back can be told from its own.
-let lastSaid = 'null'
 // The till hands back what a sale was for when it picks a payment up after a reload: the
 // performance and how many of each ticket are shown again, as they were.
 async function restore(value: { performanceId?: unknown, lines?: unknown, admit?: unknown, passes?: unknown, buy?: unknown, collect?: unknown, cover?: unknown, fromHold?: unknown }) {
@@ -212,26 +196,23 @@ async function restore(value: { performanceId?: unknown, lines?: unknown, admit?
   await passes.restore(value)
 }
 
-// The till empties every panel after a sale, and when the seller clears the sale.
-watch(() => [props.modelValue, props.locked] as const, ([now], [, wasLocked]) => {
-  if (now !== null && now !== undefined) {
-    if (typeof now === 'object' && JSON.stringify(now) !== lastSaid) void restore(now as Record<string, unknown>)
-    return
-  }
-  // A holder ticket still to be named, such as a wheelchair space, is not in the sale yet, so the
-  // panel says there is nothing; its own word coming back leaves the ticket waiting to be named.
-  if (lastSaid === 'null' && naming.value.some(r => unnamed(r) > 0)) return
-  // Emptied by the till rather than by this panel saying there is nothing.
-  const fromTill = lastSaid !== 'null'
-  lastSaid = 'null'
-  if (exchange.value) dropExchange()
-  empty()
-  // The next buyer never sees who the last one was, nor uses their passes.
-  if (passes.hasPasses.value || passFound.value) passes.drop()
-  if (!order.value || mode.value !== 'collect') return
-  // After a sale the booking is found again, to show it paid; the receipt's Clear puts it away.
-  if (fromTill && !wasLocked) clear()
-  else if (order.value.state === 'reserved') void find(order.value.reference)
+// The till hands the panel a sale it did not say (restore), and empties every panel after a sale
+// and when the seller clears the sale.
+const panel = useTillPanel<Record<string, unknown>>(props, (event, value) => emit(event, value), {
+  given: value => void restore(value),
+  emptied: ({ paid, byTill }) => {
+    // A holder ticket still to be named, such as a wheelchair space, is not in the sale yet, so the
+    // panel says there is nothing; its own word coming back leaves the ticket waiting to be named.
+    if (!byTill && naming.value.some(r => unnamed(r) > 0)) return
+    if (exchange.value) dropExchange()
+    empty()
+    // The next buyer never sees who the last one was, nor uses their passes.
+    if (passes.hasPasses.value || passFound.value) passes.drop()
+    if (!order.value || mode.value !== 'collect') return
+    // After a sale the booking is found again, to show it paid; the receipt's Clear puts it away.
+    if (byTill && !paid) clear()
+    else if (order.value.state === 'reserved') void find(order.value.reference)
+  },
 })
 
 const { sold: soldOrders, refusal: soldRefusal, busy: soldBusy, admit: admitSold } = useTillSold(() => props.settled)
@@ -266,27 +247,13 @@ function upgradeToPass() {
     :one-section="oneSection"
     @admit="admitSold"
   />
-  <div
+  <BoxOfficeTillExchange
     v-else-if="exchange"
-    class="space-y-3 rounded-lg border border-default p-4"
-  >
-    <h3 class="font-medium">
-      {{ t('box-office.screens.panel.exchange.title', { reference: exchange.reference }) }}
-    </h3>
-    <p class="text-sm">
-      {{ t('box-office.screens.panel.exchange.description', { count: exchange.lines.length }) }}
-    </p>
-    <p class="font-medium">
-      {{ t('box-office.screens.panel.due', { amount: money(exchange.expectedDifferenceMinor) }) }}
-    </p>
-    <UButton
-      :label="t('box-office.screens.panel.exchange.cancel')"
-      color="neutral"
-      variant="link"
-      :disabled="locked"
-      @click="dropExchange"
-    />
-  </div>
+    :exchange="exchange"
+    :due="money(exchange.expectedDifferenceMinor)"
+    :locked="locked"
+    @cancel="dropExchange"
+  />
   <div
     v-else
     class="space-y-4"
@@ -332,25 +299,14 @@ function upgradeToPass() {
         :locked="locked"
         @stop="dropHold"
       />
-      <section
+      <BoxOfficeTillWalkUp
         v-if="performances.length && performance"
-        class="space-y-4"
-        :aria-labelledby="`walk-up-${performance.performanceId}`"
+        v-model:performance-id="performanceId"
+        :performance="performance"
+        :free="bands.length === 1 ? bands[0]!.free : null"
+        :choices="choices"
+        :locked="locked"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            :id="`walk-up-${performance.performanceId}`"
-            class="font-medium"
-          >
-            {{ t('box-office.screens.panel.walk-up', { title: performance.title, when: dateTime(performance.startsAt) }) }}
-          </h3>
-          <UBadge
-            v-if="bands.length === 1"
-            color="neutral"
-            variant="outline"
-            :label="t('box-office.screens.panel.left', { count: bands[0]!.free })"
-          />
-        </div>
         <p
           v-if="performance.state === 'paused'"
           class="text-sm text-muted"
@@ -389,19 +345,7 @@ function upgradeToPass() {
             @done="reserved"
           />
         </template>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <USelect
-            v-if="choices.length > 1"
-            v-model="performanceId"
-            :items="choices"
-            :disabled="locked"
-            variant="ghost"
-            icon="i-lucide-calendar"
-            :aria-label="t('box-office.screens.panel.another')"
-            class="min-w-0"
-          />
-        </div>
-      </section>
+      </BoxOfficeTillWalkUp>
     </template>
 
     <UCheckbox

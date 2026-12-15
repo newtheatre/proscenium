@@ -76,17 +76,11 @@ const filters = [{
       :empty="{ title: t('core.access.queue.empty'), description: t('core.access.queue.empty-description'), icon: 'i-lucide-accessibility' }"
     >
       <template #primary>
-        <UButton
-          icon="i-lucide-file-pen-line"
-          :label="t('core.access.apply-for.button')"
-          @click="start('apply')"
-        />
-        <UButton
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-send"
-          :label="t('core.access.invite.button')"
-          @click="start('invite')"
+        <PageActions
+          :actions="[
+            { label: t('core.access.apply-for.button'), icon: 'i-lucide-file-pen-line', onSelect: () => start('apply') },
+            { label: t('core.access.invite.button'), icon: 'i-lucide-send', onSelect: () => start('invite') },
+          ]"
         />
       </template>
       <template #cell-name="{ row }">

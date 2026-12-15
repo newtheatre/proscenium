@@ -7,11 +7,18 @@ definePageMeta({ layout: 'console' })
 
 const { t } = useT()
 const { day } = useDates()
-const kind = ref<'all' | 'certificate' | 'declaration'>('all')
+const route = useRoute()
+const router = useRouter()
+const KINDS = ['all', 'certificate', 'declaration'] as const
+type Kind = typeof KINDS[number]
+const kind = computed<Kind>({
+  get: () => KINDS.find(k => k !== 'all' && k === route.query.kind) ?? 'all',
+  set: v => router.replace({ query: { ...route.query, kind: v === 'all' ? undefined : v } }),
+})
 const query = computed(() => kind.value === 'all' ? {} : { kind: kind.value })
 const { data, status, error, refresh } = await useAPI<{ evidence: EvidenceView[] }>('/api/training/evidence', { key: 'training:evidence-queue', query })
 const chosen = ref<EvidenceView | null>(null)
-const kinds = computed(() => (['all', 'certificate', 'declaration'] as const).map(value => ({ value, label: t(`training.evidence-queue.kind.${value}`) })))
+const kinds = computed(() => KINDS.map(value => ({ value, label: t(`training.evidence-queue.kind.${value}`) })))
 const nameOf = (e: EvidenceView) => e.person ?? t('training.teaching.no-name')
 
 async function decided() {

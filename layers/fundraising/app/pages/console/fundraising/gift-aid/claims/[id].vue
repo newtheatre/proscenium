@@ -21,12 +21,12 @@ const submitting = ref(false)
 const paying = ref(false)
 const name = (r: Row) => r.aggregated ? t('fundraising.claim.aggregated', { count: r.gifts }) : [r.title, r.firstName, r.lastName].filter(Boolean).join(' ')
 const columns = computed<TableColumn<Row>[]>(() => [
-  { accessorKey: 'row', header: '#' },
+  { accessorKey: 'row', header: '#', meta: figureColumn },
   { id: 'name', header: t('fundraising.claim.donor') },
   { accessorKey: 'house', header: t('fundraising.gift-aid.house') },
   { accessorKey: 'postcode', header: t('fundraising.gift-aid.postcode-label') },
   { id: 'date', header: t('fundraising.claim.date') },
-  { id: 'amount', header: t('fundraising.donation.amount') },
+  { id: 'amount', header: t('fundraising.donation.amount'), meta: figureColumn },
 ])
 const forHmrc = computed(() => data.value && c.value
   ? [
@@ -41,7 +41,10 @@ const forHmrc = computed(() => data.value && c.value
 </script>
 
 <template>
-  <PageFrame :title="c ? title(c) : t('fundraising.navigation.claims.label')">
+  <PageFrame
+    :title="c ? title(c) : t('fundraising.navigation.claims.label')"
+    :trail="[{ label: t('fundraising.navigation.claims.label'), to: '/console/fundraising/gift-aid/claims' }]"
+  >
     <template
       v-if="c"
       #status
@@ -92,17 +95,7 @@ const forHmrc = computed(() => data.value && c.value
           :title="t('fundraising.claim.for-hmrc')"
           :description="t('fundraising.claim.for-hmrc-help')"
         >
-          <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[14rem_1fr]">
-            <template
-              v-for="[label, value] in forHmrc"
-              :key="label"
-            >
-              <dt class="text-muted">
-                {{ label }}
-              </dt>
-              <dd>{{ value }}</dd>
-            </template>
-          </dl>
+          <FundraisingDetailList :details="forHmrc.map(([label, value]) => ({ label: label!, value: value! }))" />
         </PageSection>
         <FundraisingClaimSmallDonations
           v-if="c.smallDonations.taxYear"
@@ -111,12 +104,12 @@ const forHmrc = computed(() => data.value && c.value
           :buildings="data.buildings"
         />
         <PageSection :title="t('fundraising.claim.schedule')">
-          <p
+          <EmptyState
             v-if="!data.schedule.rows.length"
-            class="text-muted"
-          >
-            {{ t('fundraising.claim.no-rows') }}
-          </p>
+            icon="i-lucide-list"
+            :title="t('fundraising.claim.no-rows-title')"
+            :description="t('fundraising.claim.no-rows')"
+          />
           <TableOrList
             v-else
             :rows="data.schedule.rows"
@@ -140,7 +133,7 @@ const forHmrc = computed(() => data.value && c.value
                 :description="[day(row.date), row.postcode].filter(Boolean).join(' · ')"
                 :to="row.donationId ? `/console/fundraising/donations/${row.donationId}` : undefined"
               >
-                {{ money(row.amountMinor, c.currency) }}
+                <span class="tabular-nums">{{ money(row.amountMinor, c.currency) }}</span>
               </RecordListItem>
             </template>
           </TableOrList>

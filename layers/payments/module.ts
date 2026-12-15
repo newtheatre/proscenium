@@ -257,11 +257,12 @@ export default defineModule({
     // The combined till, from the palette and the console home.
     'core.quick-action': [{ id: 'payments.sell', to: '/live/till', icon: 'i-lucide-shopping-basket', ability: 'payments.session.open', keywords: 'payments.quick-actions.sell.keywords', order: 10 }],
     // The console's Money group (Box office specification, part 5). Finance adds its own screens there.
+    'core.navigation-area': [{ id: 'payments.payments', group: 'money', icon: 'i-lucide-wallet', order: 20 }],
     'core.navigation': [
-      { id: 'payments.attention', menu: 'console', group: 'money', section: 'everyday', to: '/console/payments/attention', icon: 'i-lucide-bell-ring', ability: 'payments.attempt.reconcile', order: 20, count: 'payments.attention' },
-      { id: 'payments.refunds', menu: 'console', group: 'money', section: 'everyday', to: '/console/payments/refunds', icon: 'i-lucide-undo-2', ability: 'payments.refund.approve', order: 30, count: 'payments.refunds-waiting' },
+      { id: 'payments.attention', menu: 'console', group: 'money', section: 'everyday', area: 'payments.payments', to: '/console/payments/attention', icon: 'i-lucide-bell-ring', ability: 'payments.attempt.reconcile', order: 20, count: 'payments.attention' },
+      { id: 'payments.refunds', menu: 'console', group: 'money', section: 'everyday', area: 'payments.payments', to: '/console/payments/refunds', icon: 'i-lucide-undo-2', ability: 'payments.refund.approve', order: 30, count: 'payments.refunds-waiting' },
       // Every session, with the seller's own above them; a seller who may not see everyone's sees only theirs.
-      { id: 'payments.sessions', menu: 'console', group: 'money', section: 'everyday', to: '/console/payments/sessions', icon: 'i-lucide-receipt', ability: ['payments.session.view', 'payments.session.open'], order: 40 },
+      { id: 'payments.sessions', menu: 'console', group: 'money', section: 'everyday', area: 'payments.payments', to: '/console/payments/sessions', icon: 'i-lucide-receipt', ability: ['payments.session.view', 'payments.session.open'], order: 40 },
       { id: 'payments.providers', menu: 'admin', group: 'modules', to: '/admin/modules/payments/providers', icon: 'i-lucide-credit-card', ability: 'payments.provider.manage', order: 10 },
       // The combined till's tile on the Tonight hub.
       { id: 'payments.live-till', menu: 'live', to: '/live/till', icon: 'i-lucide-shopping-basket', ability: 'payments.session.open', order: 20 },

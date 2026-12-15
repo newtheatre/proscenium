@@ -8,6 +8,7 @@ import { call, inContext, person, rows, server, setModule } from '../../../../te
 import tabsGet from '../../server/api/bar/tabs/index.get'
 import tabsPost from '../../server/api/bar/tabs/index.post'
 import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
+import closeTabPost from '../../server/api/bar/tabs/[id]/close.post'
 import closePost from '../../server/api/bar/openings/[id]/close.post'
 import salesGet from '../../server/api/bar/sales/index.get'
 import itemPost from '../../server/api/bar/stock/items/index.post'
@@ -21,6 +22,7 @@ const handle = server({
   'GET /api/bar/tabs': tabsGet,
   'POST /api/bar/tabs': tabsPost,
   'POST /api/bar/tabs/:id/charge': chargePost,
+  'POST /api/bar/tabs/:id/close': closeTabPost,
   'POST /api/bar/openings/:id/close': closePost,
   'GET /api/bar/sales': salesGet,
   'POST /api/bar/stock/items': itemPost,
@@ -167,6 +169,19 @@ describe('switching bar tabs off (ruling 15)', () => {
       expect(listed).toMatchObject({ enabled: false, settleOnly: true, mayOpen: false, mayPick: false })
       expect(listed.tabs.map((t: { id: string }) => t.id)).toContain(left)
       expect((await open('Later Lou')).body.code).toBe('bar.tabs.off')
+    }
+    finally {
+      await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
+    }
+  })
+
+  it('still closes a floating tab that owes nothing, so it holds nothing open', async () => {
+    const empty = (await open('Empty Eve')).body.id as string
+    await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', false, { reason: 'test' }))
+    try {
+      const closed = await send('POST', `/api/bar/tabs/${empty}/close`, {})
+      expect(closed.status, JSON.stringify(closed.body)).toBe(200)
+      expect((await tab(empty)).state).toBe('settled')
     }
     finally {
       await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))

@@ -89,7 +89,16 @@ async function makeKey(purpose: string, at: number): Promise<{ sql: string, para
   }
 }
 
-async function currentKey(purpose: string): Promise<KeyRow> {
+/** The current key, read once per request: a page of door codes signs each with the same key. */
+function currentKey(purpose: string): Promise<KeyRow> {
+  const cache = useContext().cache
+  const key = `signing:${purpose}`
+  const found = (cache[key] as Promise<KeyRow> | undefined) ?? (cache[key] = readCurrentKey(purpose))
+  found.catch(() => { cache[key] = undefined })
+  return found
+}
+
+async function readCurrentKey(purpose: string): Promise<KeyRow> {
   const db = useEnv().DB
   const select = () => db.prepare("SELECT * FROM core_signing_keys WHERE purpose = ? AND state = 'current'").bind(purpose).first<KeyRow>()
   const found = await select()
@@ -184,6 +193,7 @@ export async function rotateSigningKeys(unit: UnitView): Promise<{ made: number,
   let made = 0
   let retired = 0
   for (const [purpose, { decl }] of useRegistry().signing) {
+    useContext().cache[`signing:${purpose}`] = undefined
     const rows = (await db.prepare("SELECT id, state, created_at, checking_from FROM core_signing_keys WHERE purpose = ? AND state IN ('current', 'checking')").bind(purpose).all<KeyRow>()).results
     const current = rows.find(r => r.state === 'current')
     if (!current || rotationDue(decl, current.created_at) <= at) {
@@ -246,6 +256,7 @@ export async function retireSigningKey(unit: UnitView, id: string, options: { co
   unit.audit({ action: 'update', ability: 'core.signing-key.retire', record: ['core.signing-key', row.id], detail: { purpose: row.purpose, state: 'retired', was: row.state } })
   privateKeys.delete(row.id)
   publicKeys.delete(row.id)
+  useContext().cache[`signing:${row.purpose}`] = undefined
   if (row.state !== 'current') return { id: row.id, state: 'retired' }
   const key = await makeKey(row.purpose, at)
   unit.add({ sql: key.sql, params: key.params })

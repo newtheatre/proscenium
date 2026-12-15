@@ -5,7 +5,7 @@ import { getQuery, getRouterParam } from 'h3'
 import { defineRoute, readListQuery, useDb } from '#kit'
 import type { Actor } from '#kit'
 import { entries } from '../../../../../db/schema'
-import { entriesSource, placedCount } from '../../../../../lists/entries'
+import { entriesSource, placedCount, stageKind, stageName } from '../../../../../lists/entries'
 import { requirePlan } from '../../../../../plans'
 import { reviewOf } from '../../../../../publish'
 import { asksAttention } from '../../../../../../shared/warnings'
@@ -28,7 +28,7 @@ export default defineRoute({
   const found = await db.select({
     id: entries.id,
     title: sql<string>`coalesce((SELECT p.title FROM core_productions p WHERE p.id = ${entries.productionId}), ${entries.title})`,
-    state: entries.state, kind: entries.kind, source: entries.source, wanted: entries.performancesWanted, placed: sql<number>`${placedCount}`, added: entries.createdAt,
+    state: entries.state, stage: sql<string | null>`${stageName}`, stageKind: sql<string | null>`${stageKind}`, kind: entries.kind, source: entries.source, wanted: entries.performancesWanted, placed: sql<number>`${placedCount}`, added: entries.createdAt,
   }).from(entries).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
   const [{ n: total }] = await db.select({ n: count() }).from(entries).where(where) as [{ n: number }]
   return { rows: found, total, dropped: read.dropped }

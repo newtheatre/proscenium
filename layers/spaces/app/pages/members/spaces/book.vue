@@ -2,25 +2,17 @@
      person fills it in, a line under the form says what would happen: booked at once, sent for a
      decision, or refused with the rule's reason and the nearest free time. -->
 <script setup lang="ts">
-import { parseDateTime, parseDate, toZoned, today } from '@internationalized/date'
+import type { SelectMenuItem } from '@nuxt/ui'
+import { parseDate, today } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
-import { seriesDates, weekdayOf, type Frequency } from '../../../../shared/series'
+import { keptDates, seriesDates, weekdayOf, type Frequency } from '../../../../shared/series'
+import { spanOf } from '../../../../shared/when'
+import type { BookingCheck, Verdict } from '../../../components/SpacesCheckVerdict.vue'
 
 interface Bookable { id: string, name: string, kind: 'space' | 'resource', venueName: string | null, external: boolean, approvalNote: string | null, guidance: string | null, capacity: number | null, manage: boolean, override: boolean, purposes: string[] }
 interface Purpose { id: string, name: string, description: string | null, tier: number, openTo: string, needsProduction: boolean, mayRepeat: boolean }
 interface Options { bookables: Bookable[], purposes: Purpose[], productions: { id: string, title: string }[], slotMinutes: number }
-interface Check {
-  outcome: 'confirm' | 'request' | 'refused'
-  rule: string | null
-  reason: string | null
-  remedy: string | null
-  external: boolean
-  blockers: { kind: string, startsAt: number, endsAt: number, label?: string }[]
-  nearest: { startsAt: number, endsAt: number } | null
-  waiting: number
-  overridden: string[]
-  bumps: boolean
-}
+type Check = BookingCheck & { waiting: number }
 interface Occurrence { date: string, startsAt: number | null, endsAt: number | null, outcome: 'confirm' | 'request' | 'refused', rule: string | null, code: string | null, reason: string | null }
 interface SeriesCheck { occurrences: Occurrence[], needsDecision: boolean }
 
@@ -61,7 +53,7 @@ const staffAnywhere = computed(() => !!data.value?.bookables.some(b => b.manage)
 const purposeItems = computed(() => (data.value?.purposes ?? []).map(p => ({ value: p.id, label: p.name, description: p.description ?? undefined })))
 const productionItems = computed(() => [{ value: NONE, label: t('spaces.book.no-production') }, ...(data.value?.productions ?? []).map(p => ({ value: p.id, label: p.title }))])
 // Rooms that allow the purpose; rooms booked elsewhere come last under their own heading (SP-11).
-const bookableItems = computed(() => {
+const bookableItems = computed<SelectMenuItem[][]>(() => {
   const open = (data.value?.bookables ?? []).filter(b => !form.purposeId || b.purposes.includes(form.purposeId))
   const label = (b: Bookable) => b.venueName && b.kind === 'space' ? `${b.name} (${b.venueName})` : b.name
   const here = open.filter(b => !b.external).map(b => ({ value: b.id, label: label(b) }))
@@ -76,25 +68,15 @@ watch(() => form.purposeId, () => {
 
 // B4: "Book again" from a booking moved aside fills in what it was for and where, but no time.
 interface Again { booking: { purposeId: string, productionId: string | null, bookableId: string, title: string, attendees: number | null, notes: string | null } }
-const again = one(route.query.again)
-const before = again ? await $api<Again>(`/api/spaces/bookings/${encodeURIComponent(again)}`).catch(() => null) : null
-if (before) {
-  const b = before.booking
+const again = one(route.query.again) ?? ''
+const { data: before } = await useAPI<Again>(`/api/spaces/bookings/${encodeURIComponent(again)}`, { key: `spaces:again:${again}`, immediate: !!again })
+if (before.value) {
+  const b = before.value.booking
   Object.assign(form, { purposeId: b.purposeId, productionId: b.productionId ?? NONE, bookableId: b.bookableId, title: b.title, attendees: b.attendees, notes: b.notes ?? '' })
 }
 
 const clock = (ms: number) => dates.toLocal(ms).slice(11) // not-policy: the time part of "2027-09-01T19:30"
-/** The instants the form describes. An end at or before the start is past midnight, on the next day. */
-const span = computed(() => {
-  if (!form.day || !form.start || !form.end) return null
-  try {
-    const startsAt = toZoned(parseDateTime(`${form.day}T${form.start}`), dates.zone.value).toDate().getTime()
-    const endDay = form.end <= form.start ? parseDate(form.day).add({ days: 1 }).toString() : form.day
-    const endsAt = toZoned(parseDateTime(`${endDay}T${form.end}`), dates.zone.value).toDate().getTime()
-    return { startsAt, endsAt }
-  }
-  catch { return null }
-})
+const span = computed(() => spanOf(form.day, form.start, form.end, dates.zone.value))
 
 const ask = computed(() => {
   if (form.repeat || !form.purposeId || !form.bookableId || !span.value) return null
@@ -124,14 +106,10 @@ watchDebounced(ask, async (body) => {
 // A series (part 3, R1 to R5): every date is checked, and a refused one is booked only when left out.
 const MINUTE = 60_000 // not-policy: unit of time
 const COUNT_HORIZON = 800 // not-policy: days enough for 104 monthly dates
-const weekdayItems = computed(() => [1, 2, 3, 4, 5, 6, 7].map(d => ({ value: String(d), label: t(`spaces.book.weekday.${d}`) })))
-const frequencyItems = computed(() => (['daily', 'weekly', 'fortnightly', 'monthly-by-weekday'] as const).map(f => ({ value: f, label: t(`spaces.book.frequency.${f}`) })))
-const endItems = computed(() => [{ value: 'date', label: t('spaces.book.end-by-date') }, { value: 'count', label: t('spaces.book.end-by-count') }])
-const byWeekday = computed(() => form.frequency === 'weekly' || form.frequency === 'fortnightly')
 watch(() => [form.repeat, form.day], () => {
   if (form.repeat && !form.weekdays.length && form.day) form.weekdays = [String(weekdayOf(form.day))]
 })
-const weekdays = computed(() => byWeekday.value ? form.weekdays.map(Number) : null)
+const weekdays = computed(() => form.frequency === 'weekly' || form.frequency === 'fortnightly' ? form.weekdays.map(Number) : null)
 const lastDate = computed(() => {
   if (form.endBy === 'date') return form.lastDate
   if (!form.day || !form.count) return ''
@@ -176,12 +154,8 @@ async function checkSeriesNow(body = seriesAsk.value) {
   finally { checking.value = false }
 }
 watchDebounced(seriesAsk, body => checkSeriesNow(body), { debounce: 400, deep: true }) // not-policy: a pause in typing
-const seriesCounts = computed(() => {
-  const all = series.value?.occurrences ?? []
-  const kept = all.filter(o => !leftOut.value.includes(o.date))
-  return { all: all.length, kept: kept.length, blocked: kept.filter(o => o.outcome === 'refused').length }
-})
-const seriesVerdict = computed(() => {
+const seriesCounts = computed(() => keptDates(series.value?.occurrences ?? [], leftOut.value))
+const seriesVerdict = computed<Verdict | null>(() => {
   const s = series.value
   if (!s) return null
   const { blocked, kept } = seriesCounts.value
@@ -195,7 +169,7 @@ const mayOverride = computed(() => !!bookable.value?.override && (form.overrideR
   || !!check.value?.overridden.length || (check.value?.outcome === 'refused' && OVERRIDABLE.includes(check.value.rule ?? ''))
   || !!series.value?.occurrences.some(o => o.outcome === 'refused' && OVERRIDABLE.includes(o.rule ?? ''))))
 
-const verdict = computed(() => {
+const verdict = computed<Verdict | null>(() => {
   const c = check.value
   if (!c) return null
   if (c.outcome === 'refused') {
@@ -209,9 +183,7 @@ const verdict = computed(() => {
   }
   return { color: 'success' as const, icon: 'i-lucide-circle-check', title: t('spaces.book.will-confirm'), description: c.overridden.length ? t('spaces.book.overriding') : undefined }
 })
-function takeNearest() {
-  const n = check.value?.nearest
-  if (!n) return
+function takeNearest(n: { startsAt: number, endsAt: number }) {
   form.day = dates.toLocal(n.startsAt).slice(0, 10) // not-policy: the date part
   form.start = clock(n.startsAt)
   form.end = clock(n.endsAt)
@@ -219,16 +191,13 @@ function takeNearest() {
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
-const validate = () => needs({
+const TITLE_MIN = 3 // not-policy: as the title's minimum
+const validate = () => [...needs({
   purposeId: form.purposeId, bookableId: form.bookableId, day: form.day, start: form.start, end: form.end, title: form.title,
   ...(purpose.value?.needsProduction ? { productionId: form.productionId === NONE ? '' : form.productionId } : {}),
   ...(form.repeat && form.endBy === 'date' ? { lastDate: form.lastDate } : {}),
   ...(form.repeat && form.endBy === 'count' ? { count: form.count ? String(form.count) : '' } : {}),
-})
-const titled = computed(() => form.title.trim().length >= 3) // not-policy: as the title's minimum
-const ready = computed(() => form.repeat
-  ? !!seriesAsk.value && !!series.value && titled.value && !seriesCounts.value.blocked && seriesCounts.value.kept > 0
-  : !!ask.value && titled.value && check.value?.outcome !== 'refused')
+}), ...(form.title.trim() && form.title.trim().length < TITLE_MIN ? [{ name: 'title', message: t('spaces.book.what-short') }] : [])]
 const submitLabel = computed(() => {
   if (form.repeat && series.value) return t(series.value.needsDecision ? 'spaces.book.request-some' : 'spaces.book.book-some', { n: seriesCounts.value.kept, m: seriesCounts.value.all })
   return check.value?.outcome === 'request' ? t('spaces.book.send-request') : t('spaces.book.book')
@@ -296,231 +265,160 @@ async function save() {
           novalidate
           @submit="save"
         >
-          <UFormField
-            :label="t('spaces.book.purpose')"
-            name="purposeId"
-            required
+          <FieldGroup
+            :title="t('spaces.book.group.what')"
+            first
           >
-            <USelect
-              v-model="form.purposeId"
-              :items="purposeItems"
-              :placeholder="t('spaces.book.purpose-placeholder')"
-              class="min-w-64"
+            <UFormField
+              :label="t('spaces.book.purpose')"
+              name="purposeId"
+              required
+            >
+              <USelect
+                v-model="form.purposeId"
+                :items="purposeItems"
+                :placeholder="t('spaces.book.purpose-placeholder')"
+                class="min-w-64"
+              />
+            </UFormField>
+            <UFormField
+              v-if="purpose?.needsProduction"
+              :label="t('spaces.book.production')"
+              name="productionId"
+              :help="d.productions.length ? undefined : t('spaces.book.no-productions')"
+              required
+            >
+              <USelectMenu
+                v-model="form.productionId"
+                :items="productionItems"
+                value-key="value"
+                class="min-w-64"
+              />
+            </UFormField>
+            <UFormField
+              :label="t('spaces.book.what')"
+              name="title"
+              :help="t('spaces.book.what-help')"
+              required
+            >
+              <UInput
+                v-model="form.title"
+                :maxlength="120"
+              />
+            </UFormField>
+          </FieldGroup>
+          <FieldGroup :title="t('spaces.book.group.where')">
+            <UFormField
+              :label="t('spaces.book.room')"
+              name="bookableId"
+              required
+            >
+              <USelectMenu
+                v-model="form.bookableId"
+                :items="bookableItems"
+                value-key="value"
+                :placeholder="t('spaces.book.room-placeholder')"
+                class="min-w-64"
+              />
+            </UFormField>
+            <UAlert
+              v-if="bookable?.guidance"
+              color="neutral"
+              variant="subtle"
+              icon="i-lucide-info"
+              :description="bookable.guidance"
             />
-          </UFormField>
-          <UFormField
-            v-if="purpose?.needsProduction"
-            :label="t('spaces.book.production')"
-            name="productionId"
-            :help="d.productions.length ? undefined : t('spaces.book.no-productions')"
-            required
-          >
-            <USelect
-              v-model="form.productionId"
-              :items="productionItems"
-              class="min-w-64"
+            <SpacesWhenFields
+              v-model:day="form.day"
+              v-model:start="form.start"
+              v-model:end="form.end"
+              with-day
             />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.room')"
-            name="bookableId"
-            required
-          >
-            <USelect
-              v-model="form.bookableId"
-              :items="bookableItems"
-              :placeholder="t('spaces.book.room-placeholder')"
-              class="min-w-64"
-            />
-          </UFormField>
-          <UAlert
-            v-if="bookable?.guidance"
-            color="neutral"
-            variant="subtle"
-            icon="i-lucide-info"
-            :description="bookable.guidance"
-          />
-          <SpacesWhenFields
-            v-model:day="form.day"
-            v-model:start="form.start"
-            v-model:end="form.end"
-            with-day
-          />
-          <template v-if="purpose?.mayRepeat">
-            <UCheckbox
-              v-model="form.repeat"
-              :label="t('spaces.book.repeat')"
-              :description="t('spaces.book.repeat-help')"
-            />
+            <template v-if="purpose?.mayRepeat">
+              <UCheckbox
+                v-model="form.repeat"
+                :label="t('spaces.book.repeat')"
+                :description="t('spaces.book.repeat-help')"
+              />
+              <SpacesRepeatFields
+                v-if="form.repeat"
+                v-model:frequency="form.frequency"
+                v-model:weekdays="form.weekdays"
+                v-model:end-by="form.endBy"
+                v-model:last-date="form.lastDate"
+                v-model:count="form.count"
+              />
+            </template>
             <div
-              v-if="form.repeat"
-              class="space-y-4 border-s border-default ps-4"
+              v-if="form.repeat && (seriesVerdict || seriesRefusal)"
+              class="space-y-2"
             >
-              <UFormField
-                :label="t('spaces.book.frequency')"
-                name="frequency"
-              >
-                <USelect
-                  v-model="form.frequency"
-                  :items="frequencyItems"
-                  class="min-w-64"
-                />
-              </UFormField>
-              <UFormField
-                v-if="byWeekday"
-                :label="t('spaces.book.weekdays')"
-                name="weekdays"
-              >
-                <UCheckboxGroup
-                  v-model="form.weekdays"
-                  :items="weekdayItems"
-                  orientation="horizontal"
-                />
-              </UFormField>
-              <UFormField
-                :label="t('spaces.book.ends')"
-                name="endBy"
-              >
-                <URadioGroup
-                  v-model="form.endBy"
-                  :items="endItems"
-                  orientation="horizontal"
-                />
-              </UFormField>
-              <UFormField
-                v-if="form.endBy === 'date'"
-                :label="t('spaces.book.last-date')"
-                name="lastDate"
-                required
-              >
-                <FieldDate v-model="form.lastDate" />
-              </UFormField>
-              <UFormField
-                v-else
-                :label="t('spaces.book.count')"
-                name="count"
-                required
-              >
-                <FieldNumber
-                  v-model="form.count"
-                  :min="2"
-                  :max="104"
-                />
-              </UFormField>
+              <RefusalNotice :refusal="seriesRefusal" />
+              <SpacesCheckVerdict
+                :verdict="seriesVerdict"
+                :check="null"
+                :checking="checking"
+              />
+              <SpacesSeriesDates
+                v-if="series"
+                v-model:left-out="leftOut"
+                :occurrences="series.occurrences"
+              />
             </div>
-          </template>
-          <div
-            v-if="form.repeat && (seriesVerdict || seriesRefusal)"
-            aria-live="polite"
-            class="space-y-2"
-          >
-            <RefusalNotice :refusal="seriesRefusal" />
-            <UAlert
-              v-if="seriesVerdict"
-              :color="seriesVerdict.color"
-              variant="subtle"
-              :icon="checking ? 'i-lucide-loader-circle' : seriesVerdict.icon"
-              :title="seriesVerdict.title"
-              :description="seriesVerdict.description"
+            <SpacesCheckVerdict
+              v-if="!form.repeat"
+              :verdict="verdict"
+              :check="check"
+              :checking="checking"
+              @take="takeNearest"
             />
-            <SpacesSeriesDates
-              v-if="series"
-              v-model:left-out="leftOut"
-              :occurrences="series.occurrences"
-            />
-          </div>
-          <div
-            v-if="!form.repeat && verdict"
-            aria-live="polite"
-          >
-            <UAlert
-              :color="verdict.color"
-              variant="subtle"
-              :icon="checking ? 'i-lucide-loader-circle' : verdict.icon"
-              :title="verdict.title"
-              :description="verdict.description"
+            <UFormField
+              v-if="mayOverride"
+              :label="t('spaces.book.override')"
+              :help="t('spaces.book.override-help')"
             >
-              <template
-                v-if="check?.nearest"
-                #actions
-              >
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  :label="t('spaces.book.take-nearest', { when: dates.range(check.nearest.startsAt, check.nearest.endsAt, 'dateTime') })"
-                  @click="takeNearest"
-                />
-              </template>
-            </UAlert>
-            <ul
-              v-if="check?.blockers.length"
-              class="mt-2 space-y-1 text-sm text-muted"
+              <UTextarea
+                v-model="form.overrideReason"
+                :rows="2"
+                :maxlength="300"
+              />
+            </UFormField>
+          </FieldGroup>
+          <FieldGroup :title="t('spaces.book.group.more')">
+            <UFormField
+              v-if="staffAnywhere"
+              :label="t('spaces.book.for')"
+              :help="t('spaces.book.for-help')"
             >
-              <li
-                v-for="(b, i) in check.blockers"
-                :key="i"
-              >
-                {{ t(`spaces.book.blocker.${b.kind}`, { what: b.label ?? t('spaces.calendar.booked'), from: dates.time(b.startsAt), to: dates.time(b.endsAt) }) }}
-              </li>
-            </ul>
-          </div>
-          <UFormField
-            v-if="mayOverride"
-            :label="t('spaces.book.override')"
-            :help="t('spaces.book.override-help')"
-          >
-            <UTextarea
-              v-model="form.overrideReason"
-              :rows="2"
-              :maxlength="300"
-            />
-          </UFormField>
-          <UFormField
-            v-if="staffAnywhere"
-            :label="t('spaces.book.for')"
-            :help="t('spaces.book.for-help')"
-          >
-            <PersonPicker
-              v-model="form.bookedFor"
-              :placeholder="t('spaces.book.for-me')"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.what')"
-            name="title"
-            :help="t('spaces.book.what-help')"
-            required
-          >
-            <UInput
-              v-model="form.title"
-              :maxlength="120"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.attendees')"
-            :help="bookable?.capacity ? t('spaces.book.capacity', { count: bookable.capacity }) : undefined"
-          >
-            <FieldNumber
-              v-model="form.attendees"
-              :min="1"
-              :max="10000"
-            />
-          </UFormField>
-          <UFormField :label="t('spaces.book.notes')">
-            <UTextarea
-              v-model="form.notes"
-              :rows="3"
-              :maxlength="1000"
-            />
-          </UFormField>
+              <PersonPicker
+                v-model="form.bookedFor"
+                :placeholder="t('spaces.book.for-me')"
+              />
+            </UFormField>
+            <UFormField
+              :label="t('spaces.book.attendees')"
+              :help="bookable?.capacity ? t('spaces.book.capacity', { count: bookable.capacity }) : undefined"
+            >
+              <FieldNumber
+                v-model="form.attendees"
+                :min="1"
+                :max="10000"
+              />
+            </UFormField>
+            <UFormField :label="t('spaces.book.notes')">
+              <UTextarea
+                v-model="form.notes"
+                :rows="3"
+                :maxlength="1000"
+              />
+            </UFormField>
+          </FieldGroup>
           <RefusalNotice :refusal="refusal" />
           <div class="flex gap-2">
             <UButton
               type="submit"
               :label="submitLabel"
               :loading="formEl?.loading"
-              :disabled="!ready"
             />
             <UButton
               to="/members/spaces"

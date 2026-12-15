@@ -104,7 +104,6 @@ async function added(owes: number) {
             :title="t('bar.my-tab.history')"
           >
             <RecordList
-              flush
               :label="t('bar.my-tab.history')"
             >
               <RecordListItem

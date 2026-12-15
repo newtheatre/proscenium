@@ -89,6 +89,8 @@ const practiceTo = computed(() => `/practice/${encodeURIComponent(props.section.
     <template v-if="section.kind === 'practice'">
       <UButton
         v-if="practiceOpen"
+        color="neutral"
+        variant="outline"
         icon="i-lucide-monitor-play"
         :to="practiceTo"
         :label="t('training.lesson.try-practice', { scenario: t(scenario!.label) })"

@@ -5,19 +5,15 @@
      day's list (PP-04, PP-07). Warnings opens the side panel of every warning over the days read. Publish opens
      the review (PP-06). Someone else's change reads the board again (P8). -->
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
 import type { BoardAnswer, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
-import type { Placed } from '../../../../composables/usePlacedToday'
-import { canAcknowledge } from '../../../../../shared/warnings'
-import type { Warning } from '../../../../../shared/warnings'
+import type { Joining, Weighing } from '../../../../composables/useBoardMenus'
 
 definePageMeta({ layout: 'console' })
 
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
-const warningWords = useWarningWords()
 const { dayBrief, dayLong } = useDates()
 const route = useRoute()
 const router = useRouter()
@@ -48,7 +44,6 @@ const go = (to: string | null) => { if (to) router.push({ query: { ...route.quer
 const reload = () => Promise.all([refresh(), refreshEntries(), refreshSeason(), refreshSlots()])
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
 useBoardLive(() => planId.value, reload)
-const { decide, remove, rubOut, leave } = writes
 const { placed: placedToday, words: placedWords, targetOf, hostsFor } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
 const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes, (e, host) => {
   if (hostsFor(e.id).some(h => h.value === host)) joining.value = { ...e, host }
@@ -64,61 +59,18 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
-const joining = ref<{ id: string, title: string, host?: string, pencil?: boolean } | null>(null)
+const joining = ref<Joining | null>(null)
 const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
-function entryActions(e: Entry): DropdownMenuItem[] {
-  const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
-  return page.value?.may.manageEntries ? [opening, ...decisions(e)] : [opening]
-}
-function decisions(e: Entry): DropdownMenuItem[] {
-  const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
-  const inSlot = slots.value.length ? [{ label: t('programme-planning.slot.place-in'), icon: 'i-lucide-calendar-range', onSelect: () => toSlot(e) }] : []
-  if (e.state === 'accepted') {
-    return [
-      { label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) },
-      ...inSlot,
-      { label: t('programme-planning.line-up.open'), icon: 'i-lucide-list-ordered', onSelect: () => { joining.value = { id: e.id, title: e.title } } },
-      withdraw,
-    ]
-  }
-  return [
-    { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
-    ...(slots.value.length ? [{ label: t('programme-planning.slot.pencil-in'), icon: 'i-lucide-calendar-range', onSelect: () => toSlot(e) }] : []),
-    { label: t('programme-planning.line-up.pencil-open'), icon: 'i-lucide-list-plus', onSelect: () => { joining.value = { id: e.id, title: e.title, pencil: true } } },
-    { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
-    { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
-    withdraw,
-  ]
-}
-
-function placedActions(p: Placed): DropdownMenuItem[] {
-  if (!page.value?.may.manage) return []
-  const acts = p.item.lineUp.map(a => a.pencil
-    ? { label: t('programme-planning.line-up.rub-out', { title: a.title }), icon: 'i-lucide-eraser', onSelect: () => rubOut({ id: a.itemId, title: a.title }) }
-    : { label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) })
-  return [...(p.movable ? moves(p) : []), ...acts, ...(p.item.placement?.warnings ?? []).flatMap(w => acknowledging(w, p.title))]
-}
-function moves(p: Placed): DropdownMenuItem[] {
-  const at = { title: p.title, spaceId: p.spaceId, startsAt: p.item.from }
-  return p.pencil
-    ? [
-        { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => open({ kind: 'move-pencil', pencilId: p.item.record.id, ...at }) },
-        { label: t('programme-planning.pencil.remove'), icon: 'i-lucide-eraser', color: 'error' as const, onSelect: () => rubOut({ id: p.item.record.id, title: p.title }) },
-      ]
-    : [
-        { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => open({ kind: 'move', performanceId: p.item.record.id, ...at }) },
-        { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
-      ]
-}
-// W11: a soft warning can be acknowledged once weighed, or the acknowledgement withdrawn; a pencil's are notes.
-function acknowledging(w: Warning, title: string): DropdownMenuItem[] {
-  if (w.note || !canAcknowledge(w.kind)) return []
-  const warning = warningWords(w)
-  return [w.acknowledged
-    ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title })) }
-    : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title } } }]
-}
-const weighing = ref<{ key: string, warning: string, title: string } | null>(null)
+const weighing = ref<Weighing | null>(null)
+const { entryActions, placedActions, acknowledging } = useBoardMenus({
+  may: () => page.value?.may,
+  hasSlots: () => slots.value.length > 0,
+  writes,
+  place: open,
+  toSlot,
+  join: (e) => { joining.value = e },
+  weigh: (w) => { weighing.value = w },
+})
 const { rows: warningRows, groups: warningGroups, asking } = useBoardWarnings(() => board.value)
 const warningsOpen = ref(false)
 const acknowledgingOpen = computed({ get: () => !!weighing.value, set: (v) => { if (!v) weighing.value = null } })
@@ -300,7 +252,7 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
     <ProgrammePlanningWarningsPanel
       v-model:open="warningsOpen"
       :groups="warningGroups"
-      :actions="r => page?.may.manage ? acknowledging(r.warning, r.title) : []"
+      :actions="r => acknowledging(r.warning, r.title)"
       @show="d => { warningsOpen = false; go(d) }"
     />
     <ProgrammePlanningPublishDialog

@@ -26,8 +26,8 @@ export const invoicesList = defineList('invoicing.invoices', {
     party: { label: 'Party', card: true },
     issued: { label: 'Issued', sort: 'issued' },
     due: { label: 'Due', sort: 'due', card: true },
-    total: { label: 'Total', card: true },
-    owed: { label: 'Outstanding' },
+    total: { label: 'Total', card: true, figure: true },
+    owed: { label: 'Outstanding', figure: true },
     state: { label: 'State', card: true },
   },
   views: {
@@ -65,8 +65,8 @@ export const billsList = defineList('invoicing.bills', {
     supplier: { label: 'Supplier', card: true },
     issued: { label: 'Dated', sort: 'issued' },
     due: { label: 'Due', sort: 'due', card: true },
-    total: { label: 'Total', card: true },
-    owed: { label: 'Outstanding' },
+    total: { label: 'Total', card: true, figure: true },
+    owed: { label: 'Outstanding', figure: true },
     state: { label: 'State', card: true },
   },
   views: {

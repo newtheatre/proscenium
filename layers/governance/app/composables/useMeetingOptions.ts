@@ -11,6 +11,10 @@ export function useMeetingOptions(bodyId: () => string, open: Ref<boolean>) {
   const data = shallowRef<MeetingOptions | null>(null)
   watch([open, path], async ([isOpen, url]) => {
     if (!isOpen) return
+    if (!bodyId()) {
+      data.value = null
+      return
+    }
     try { data.value = await $api<MeetingOptions>(url) }
     catch { data.value = null }
   }, { immediate: true })

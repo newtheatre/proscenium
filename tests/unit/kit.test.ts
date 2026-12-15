@@ -142,6 +142,8 @@ describe('settings', () => {
   })
   it('format a quotable value for a page', () => {
     expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'GBP' })).toBe('£1.50')
+    // Each currency has its own minor digits: yen has none, so 150 is ¥150, not ¥2 (S-CORE-1).
+    expect(formatSetting(entries['box-office.fees.booking'], 150, { currency: 'JPY' })).toMatch(/¥150$/)
   })
   it('refuse a default outside the limits', () => {
     expect(() => defineSettings('x', { 'a.b': setting.integer({ default: 99, min: 1, max: 10, unit: 'x.u', change: 'x.settings.manage' }) })).toThrow(DeclarationError)
@@ -664,5 +666,29 @@ describe('calendar arithmetic on local dates', () => {
     expect(addMonths('2026-09-01', 12)).toBe('2027-09-01')
     expect(addMonths('2027-01-31', 1)).toBe('2027-03-03')
     expect(addMonths('2027-03-01', -2)).toBe('2027-01-01')
+  })
+})
+
+describe('readOnce (WSAF finding 15)', () => {
+  it('reads once per request, hands each caller a copy, and forgets on forgetReads', async () => {
+    const { forgetReads, readOnce, runInContext } = await import('#kit/context')
+    let reads = 0
+    const read = async () => ({ n: ++reads, list: [1] })
+    await runInContext({ env: {} as never }, async () => {
+      const [a, b] = await Promise.all([readOnce('k', read), readOnce('k', read)])
+      expect(reads).toBe(1)
+      a.list.push(2)
+      expect(b.list).toEqual([1])
+      expect((await readOnce('k', read)).list).toEqual([1])
+      forgetReads()
+      expect((await readOnce('k', read)).n).toBe(2)
+    })
+    // Another request reads afresh.
+    await runInContext({ env: {} as never }, async () => expect((await readOnce('k', read)).n).toBe(3))
+    // A failed read is not kept.
+    await runInContext({ env: {} as never }, async () => {
+      await expect(readOnce('bad', () => Promise.reject(new Error('no')))).rejects.toThrow('no')
+      expect(await readOnce('bad', async () => 'yes')).toBe('yes')
+    })
   })
 })

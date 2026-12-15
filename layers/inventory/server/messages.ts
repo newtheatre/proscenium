@@ -2,7 +2,7 @@
 // outside borrower by email alone, and the department through whoever may approve its loans.
 import { sql, type SQL } from 'drizzle-orm'
 import { useDb, useSetting, type UnitView } from '#kit'
-import { holdersOf, notify, notifyAddress, operatingDayOf } from '#modules/core'
+import { holdersOf, notify, notifyAddresses, operatingDayOf } from '#modules/core'
 import { ERASED } from '#kit/db'
 import { LOAN_SELECT, type Row } from './loan-reading'
 
@@ -47,15 +47,12 @@ export async function loanFacts(where: SQL): Promise<LoanFacts[]> {
 
 export interface Telling { loan: LoanFacts, variables: Record<string, string>, dedupeKey: string }
 
-/**
- * Each borrower in one set: account holders through notify, outside borrowers by email only
- * (notifyAddress takes one address a call). A loan with neither is told nothing.
- */
+/** Each borrower in one set: account holders through notify, outside borrowers by email only. A loan with neither is told nothing. */
 export async function tellBorrowers(unit: UnitView, type: string, tellings: Telling[]): Promise<void> {
   const accounts = tellings.filter(t => t.loan.accountId)
   if (accounts.length) await notify(unit, type, { to: accounts.map(t => ({ accountId: t.loan.accountId!, variables: t.variables, dedupeKey: t.dedupeKey })) })
-  for (const t of tellings.filter(t => !t.loan.accountId && t.loan.email))
-    await notifyAddress(unit, type, { address: t.loan.email!, variables: t.variables, dedupeKey: t.dedupeKey, record: ['inventory.loan', t.loan.id] })
+  const outside = tellings.filter(t => !t.loan.accountId && t.loan.email)
+  if (outside.length) await notifyAddresses(unit, type, { to: outside.map(t => ({ address: t.loan.email!, variables: t.variables, dedupeKey: t.dedupeKey, record: ['inventory.loan', t.loan.id] as [string, string] })) })
   for (const t of tellings) unit.audit({ action: 'create', record: ['inventory.loan', t.loan.id], detail: { notification: type } })
 }
 

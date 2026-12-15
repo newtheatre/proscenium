@@ -48,3 +48,9 @@ export function seriesDates(input: { frequency: Frequency, first: string, last: 
   }
   return out
 }
+
+/** How many dates a check gave, how many are kept once some are left out, and how many kept ones are refused. */
+export function keptDates(occurrences: { date: string, outcome: string }[], leftOut: string[]): { all: number, kept: number, blocked: number } {
+  const kept = occurrences.filter(o => !leftOut.includes(o.date))
+  return { all: occurrences.length, kept: kept.length, blocked: kept.filter(o => o.outcome === 'refused').length }
+}

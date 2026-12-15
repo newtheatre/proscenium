@@ -15,12 +15,17 @@ const { data, status, error, refresh } = await useAPI<{ topics: Topic[] }>('/api
 // A topic's words: <module>.notification-topics.<name>.label and .description.
 const words = (topic: Topic, part: 'label' | 'description') => t(`${topic.module}.notification-topics.${topic.id.slice(topic.module.length + 1)}.${part}`)
 
+// The answer is shallow, so a change replaces the topic rather than writing into it.
+function update(id: string, change: Partial<Topic>) {
+  if (data.value) data.value = { topics: data.value.topics.map(x => x.id === id ? { ...x, ...change } : x) }
+}
+
 const busy = ref<string | null>(null)
 async function toggle(topic: Topic, on: boolean) {
   busy.value = topic.id
   try {
     await $api(`/api/core/me/notifications/${topic.id}` as '/api/core/me/notifications/:topic', { method: 'PUT', body: { on } })
-    topic.on = on
+    update(topic.id, { on })
     toast.add({ title: t(on ? 'core.me.notifications.now-on' : 'core.me.notifications.now-off', { topic: words(topic, 'label') }), color: 'success' })
   }
   catch (e) {
@@ -36,7 +41,7 @@ async function setOften(topic: Topic, digest: Often) {
   busy.value = topic.id
   try {
     await $api(`/api/core/me/notifications/${topic.id}` as '/api/core/me/notifications/:topic', { method: 'PUT', body: { on: topic.on, digest } })
-    topic.digest = digest
+    update(topic.id, { digest })
     toast.add({ title: t(`core.me.notifications.often-saved.${digest}`, { topic: words(topic, 'label') }), color: 'success' })
   }
   catch (e) {

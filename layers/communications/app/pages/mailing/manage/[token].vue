@@ -10,7 +10,7 @@ const path = computed(() => `/api/communications/manage/${encodeURIComponent(Str
 const { data, status, error, refresh } = await useAPI<ManageView>(() => path.value, { key: `communications:manage:${String(route.params.token)}` })
 useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 useSeoMeta({ title: () => t('communications.manage.title'), robots: 'noindex' })
-const { done, linkSent, act, sendLink } = useManageLink(path)
+const { done, linkSent, refusal, act, sendLink } = useManageLink(path)
 </script>
 
 <template>
@@ -31,6 +31,7 @@ const { done, linkSent, act, sendLink } = useManageLink(path)
           </template>
           <template v-else>
             <p>{{ t(view.state === 'unsubscribed' ? 'communications.manage.left-already' : 'communications.manage.body', { list: view.list }) }}</p>
+            <RefusalNotice :refusal="refusal" />
             <div class="flex flex-wrap gap-3">
               <UButton
                 v-if="view.state !== 'unsubscribed'"

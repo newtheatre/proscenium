@@ -12,7 +12,7 @@ Companies requires only Finance and Payments, and reaches every other module thr
 | `uses` | `box-office`, `spaces`, `invoicing`, `programme-planning`, `festival`, `communications`, `budgets`, `productions`, `forms`, `reports` |
 | Tables | 13 (part 2) |
 | Record types | `companies.company`, `companies.contact`, `companies.engagement`, `companies.agreement`, `companies.allocation`, `companies.settlement` |
-| Facts | `companies.contact-of` |
+| Facts | `companies.contact-of`, `companies.comps-contact` |
 | Topics | `companies.dealings` (transactional, not optional) |
 
 ## Fact
@@ -20,6 +20,8 @@ Companies requires only Finance and Payments, and reaches every other module thr
 **`companies.contact-of`**, record-scoped. True for an account that is a live contact (no `ended_at`) of: the company itself (scope `companies.company`); the company of a live engagement (scope `companies.engagement`); the company of the live engagement on a production (scope `core.production`, and so its performances). Read from the contacts table on every check, through the account scope, so it changes with the batch that adds or ends a contact or links an engagement; nothing is stored to fall out of date.
 
 Defaults offered to the theatre (Identity's fact mapping), replacing the `visiting-company` grant that Box office's part 6 names: on a production, `box-office.report.view` and `finance.ledger.view`; on an engagement, `companies.engagement.view-own`, `companies.guest.name`, `companies.people.manage-own`, `companies.agreement.answer`, `companies.settlement.answer`. Productions maps `productions.task.view` and its show-report view to the same fact (agreed with spec 4).
+
+**`companies.comps-contact`**, record-scoped on `companies.company` (part 13, CT4). True for a live contact (G4) of a company with a live complimentary tickets arrangement. Its default ability is `companies.comps.ask`; nobody holds it as a role. A fact of its own, since new defaults on `contact-of` would never reach a site already running.
 
 ## Services
 
@@ -52,6 +54,8 @@ For modules that list `companies` in `requires`. None of this round's specs does
 | `companies.hire-source` | code | `{ bookings(ids) -> [{ bookingId, spaceId, place, title, startsAt, endsAt, state }], linkable(text, actor), mayLink(bookingId, actor) }`; Companies keeps which hire each booking is for (as built, 12-build-notes) | Spaces (amendment; part 9, Q4) |
 | `companies.settlement-note` | code | `{ id, lines(engagement) -> [{ label, amountMinor, currency, link }] }`; read only, never posted | Budgets (awards) |
 | `companies.settlement-charge` | code | `{ key, lines(engagement) -> [{ key, label, amountMinor, currency, sourceRef }], entries(unit, line) }`; the contributor posts the income side on its own accounts | Inventory (kit hire, later) |
+| `companies.entry-company` | code | `{ companyNameFor(entryId) -> name \| null }`: the company name an accepted programme entry's proposal gave (a festival call's "Company or society" answer), so acceptance finds or makes that company (CO-51). Reads only | Programme planning (PP-42) |
+| `companies.comp-issuer` | code | `{ offers(companyRef), request(unit, ask) -> { requestId, issued }, cancel(unit, request), list(companyRef) }`: the selling module that turns a company's asks for complimentary tickets into requests, issued at once within its allowance or left for an approver (part 13, CT5 to CT9) | Box office |
 
 With no contributor to `companies.guest-issuer`, guest places are recorded and named but issued by hand at the box office, and the screen says so. With none to `companies.hire-source`, a hire is confirmed on its calls alone (E3).
 
@@ -76,6 +80,7 @@ With no contributor to `companies.guest-issuer`, guest places are recorded and n
 | `spaces.booking-link` | Spaces | `companies.hires`: a room booking linked to a hire names it (the company and engagement to someone who may view it or is its contact, otherwise "a hire"), and is agreed while the hire is confirmed (as built, 12-build-notes) |
 | `programme-planning.entry-contacts` | Programme planning | Given an entry and company, the contacts set to receive `schedule` |
 | `programme-planning.entry-source` | Programme planning | For a season: engagements with no production yet, for the tray's "From Companies" group |
+| `programme-planning.entry-links` | Programme planning | An accepted entry's link to the engagement it opened, for a live contact of its company, shown on My entries (CO-53, PP-43) |
 | `festival.sheet-section` | Festival | `companies.calls`: a space's get-ins, get-outs and calls for an operating day, with each company's day-of contact (phone only with `companies.contact.view-details`) |
 | `invoicing.line-owner` | Invoicing | For a settlement: counterparty, direction and lines (`lines`); at issue and credit, the Companies half of the posting (`entries`). Billing details and the company picker go through `invoicing.counterparty` |
 

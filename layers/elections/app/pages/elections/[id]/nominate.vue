@@ -1,5 +1,5 @@
-<!-- Nominate someone (screen 4, EL-12): a seat contest, the nominee's address and the name for the
-     ballot paper; the nominee is asked to accept and stands only if they do (N3). -->
+<!-- Nominate someone (screen 4, EL-12): a seat contest, the nominee chosen by name from those who may
+     vote, and the name for the ballot paper; the nominee is asked to accept and stands only if they do (N3). -->
 <script setup lang="ts">
 import { nominateInput } from '../../../../server/input'
 
@@ -7,16 +7,22 @@ const { t } = useT()
 const { viewer } = useViewer()
 const { send, refusal } = useElectionsAct()
 const nominateForm = useFormRef('nominateForm')
-const state = reactive({ contestId: undefined as string | undefined, email: '', ballotName: '' })
+const state = reactive({ contestId: undefined as string | undefined, accountId: undefined as string | undefined, ballotName: '' })
 const { data, status, error, refresh, back, contests, trail } = await useSeatContests(state)
+const route = useRoute()
+const nominees = computed(() => `/api/elections/${encodeURIComponent(String(route.params.id))}/nominees`)
 const done = ref(false)
 
+// The ballot name starts as the person's own, until changed.
+function picked(person: { name: string | null } | undefined) {
+  if (person?.name && !state.ballotName) state.ballotName = person.name
+}
 async function nominate() {
-  const body = { email: state.email, ballotName: state.ballotName }
+  const body = { accountId: state.accountId, ballotName: state.ballotName }
   if (await send(`/api/elections/contests/${encodeURIComponent(state.contestId!)}/nominate`, body, { form: nominateForm.value })) done.value = true
 }
 function another() {
-  Object.assign(state, { email: '', ballotName: '' })
+  Object.assign(state, { accountId: undefined, ballotName: '' })
   done.value = false
 }
 </script>
@@ -86,15 +92,16 @@ function another() {
           />
         </UFormField>
         <UFormField
-          name="email"
-          :label="t('elections.nominate.email')"
-          :help="t('elections.nominate.email-help')"
+          name="accountId"
+          :label="t('elections.nominate.person')"
+          :help="t('elections.nominate.person-help')"
           required
         >
-          <UInput
-            v-model="state.email"
-            type="email"
-            autocomplete="off"
+          <PersonPicker
+            v-model="state.accountId"
+            :endpoint="nominees"
+            :placeholder="t('elections.nominate.person-placeholder')"
+            @picked="picked"
           />
         </UFormField>
         <UFormField

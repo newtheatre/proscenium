@@ -14,6 +14,9 @@ import followPerformances from '../../server/listeners/follow-performances'
 import followProduction from '../../server/listeners/follow-production'
 import followDocuments from '../../server/listeners/follow-documents'
 import followCalls from '../../server/listeners/follow-calls'
+import followEntries from '../../server/listeners/follow-entries'
+import { rightsSecuredCheck } from '../../server/publish-guard'
+import overdueGet from '../../server/api/productions/overdue.get'
 import teamPost from '../../server/api/productions/[id]/team/index.post'
 import leavePost from '../../server/api/productions/[id]/team/[member]/leave.post'
 import templatesGet from '../../server/api/productions/templates/index.get'
@@ -48,6 +51,7 @@ const handle = server({
   'POST /api/productions/:id/tasks/apply': applyPost,
   'POST /api/productions/:id/tasks/:task/tick': tickPost,
   'PATCH /api/productions/:id/tasks/:task': taskPatch,
+  'GET /api/productions/overdue': overdueGet,
 })
 const lead = person(['core.production.create', 'core.production.edit', 'core.performance.schedule', 'core.venue.manage', 'productions.team.manage', 'productions.task.manage', 'productions.template.manage'])
 
@@ -270,5 +274,101 @@ describe('closing by rule (PD-16, PD-17)', () => {
     expect((await task(tech)).state).toBe('done')
     await listen(followCalls, 'rehearsals.call.cancelled', { ...call('rcal_two'), kindRemains: false })
     expect(await task(tech)).toMatchObject({ state: 'open', closed_by_rule: 0 })
+  })
+})
+
+describe('UI/UX pass 3 (PD-47, PD-48, PD-50)', () => {
+  it('names the tasks a second template would make twice, and skips them when asked (PD-47)', async () => {
+    const p = await production()
+    const main = await template([{ kind: 'task', title: 'Get-in', anchor: 'created', offsetDays: 0 }, { kind: 'task', title: 'Tech', anchor: 'created', offsetDays: 1 }])
+    const studio = await template([{ kind: 'task', title: 'get-in', anchor: 'created', offsetDays: 0 }, { kind: 'task', title: 'Dress', anchor: 'created', offsetDays: 2 }])
+    expect((await req('POST', `/api/productions/${p}/tasks/apply`, { templateId: main })).body).toEqual({ made: 2 })
+    const listed = (await req('GET', `/api/productions/${p}/tasks`)).body.templates
+    expect(listed.find((x: any) => x.id === studio).duplicates).toEqual(['get-in'])
+    expect(listed.find((x: any) => x.id === main).duplicates).toEqual([])
+    expect((await req('POST', `/api/productions/${p}/tasks/apply`, { templateId: studio, skipDuplicates: true })).body).toEqual({ made: 1 })
+    expect((await rows<{ title: string }>('SELECT title FROM productions_tasks WHERE production_id = ? ORDER BY title', p)).map(r => r.title)).toEqual(['Dress', 'Get-in', 'Tech'])
+    // Left unasked, applying makes every item, as before.
+    expect((await req('POST', `/api/productions/${p}/tasks/apply`, { templateId: studio })).body).toEqual({ made: 1 })
+  })
+
+  it('lists the productions most behind for the home card, each only for somebody who may see its tasks (PD-48)', async () => {
+    const [behind, worse] = [await production(), await production()]
+    const late = (p: string, title: string) => req('POST', `/api/productions/${p}/tasks`, { kind: 'task', title, dueOn: '2020-01-01' })
+    await late(behind, 'Posters')
+    await late(worse, 'Flyers')
+    await late(worse, 'Props')
+    const { body } = await req('GET', '/api/productions/overdue')
+    const mine = body.productions.filter((x: any) => [behind, worse].includes(x.productionId))
+    expect(mine.map((x: any) => [x.productionId, x.count])).toEqual([[worse, 2], [behind, 1]])
+    expect(body.productions.length).toBeLessThanOrEqual(3)
+    expect((await req('GET', '/api/productions/overdue', undefined, person([]))).body.productions).toEqual([])
+  })
+
+  it('makes the rights task not needed for a proposal that needs no rights, and still applies the default template (PD-50)', async () => {
+    const own = async () => (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
+    const [newWriting, published] = [await own(), await own()]
+    await listen(followEntries, 'programme-planning.entry.accepted', { entryId: 'ppen_new', productionId: newWriting, rightsStatus: 'none-needed' })
+    await listen(followEntries, 'programme-planning.entry.accepted', { entryId: 'ppen_pub', productionId: published, rightsStatus: 'needed' })
+    // Both of the template's items that wait on the rights: the task and its milestone.
+    expect(await rows('SELECT title, state, not_needed_reason FROM productions_tasks WHERE production_id = ? ORDER BY sort', newWriting)).toEqual([
+      { title: 'Apply for the rights', state: 'not-needed', not_needed_reason: 'new writing, per the proposal' },
+      { title: 'Rights secured', state: 'not-needed', not_needed_reason: 'new writing, per the proposal' },
+    ])
+    expect(await rows('SELECT id FROM productions_tasks WHERE production_id = ?', published)).toEqual([])
+    await performance(newWriting, Date.UTC(2027, 5, 10, 19, 30))
+    await listen(followPerformances, 'core.performance.scheduled', { productionId: newWriting })
+    const made = await rows<{ title: string, state: string }>('SELECT title, state FROM productions_tasks WHERE production_id = ?', newWriting)
+    expect(made).toHaveLength(12)
+    expect(made.filter(x => x.title === 'Apply for the rights')).toEqual([{ title: 'Apply for the rights', state: 'not-needed' }])
+    // An ordinary tick: a lead reopens it like any other.
+    const rights = (await rows<{ id: string }>('SELECT id FROM productions_tasks WHERE production_id = ? AND title = \'Apply for the rights\'', newWriting))[0]!.id
+    expect((await req('POST', `/api/productions/${newWriting}/tasks/${rights}/tick`, { to: 'open' })).status).toBe(200)
+    expect((await task(rights)).state).toBe('open')
+  })
+
+  it('still applies the default template when a lead reopened the rights task before the first performance (PD-50)', async () => {
+    const changed = (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
+    await listen(followEntries, 'programme-planning.entry.accepted', { entryId: 'ppen_changed', productionId: changed, rightsStatus: 'none-needed' })
+    const rights = (await rows<{ id: string }>('SELECT id FROM productions_tasks WHERE production_id = ? AND title = \'Apply for the rights\'', changed))[0]!.id
+    expect((await req('POST', `/api/productions/${changed}/tasks/${rights}/tick`, { to: 'open' })).status).toBe(200)
+    await performance(changed, Date.UTC(2027, 5, 12, 19, 30))
+    await listen(followPerformances, 'core.performance.scheduled', { productionId: changed })
+    const made = await rows<{ title: string, state: string }>('SELECT title, state FROM productions_tasks WHERE production_id = ?', changed)
+    expect(made).toHaveLength(12)
+    expect(made.filter(x => x.title === 'Apply for the rights')).toEqual([{ title: 'Apply for the rights', state: 'open' }])
+  })
+
+  it('makes a licence from what the accepted entry said about the rights (rule 87, PD-21)', async () => {
+    const made = async (kind: string, rightsStatus: string) => {
+      const title = `Entry ${++n}`
+      const id = (await req('POST', '/api/core/productions', { title, kind })).body.id as string
+      await listen(followEntries, 'programme-planning.entry.accepted', { entryId: `ppen_${n}`, productionId: id, rightsStatus })
+      return { id, title, licences: await rows('SELECT work_title, kind, state, not_needed_reason FROM productions_licences WHERE production_id = ?', id) }
+    }
+    const needed = await made('own', 'needed')
+    expect(needed.licences).toEqual([{ work_title: needed.title, kind: 'performance', state: 'to-apply', not_needed_reason: null }])
+    const none = await made('own', 'none-needed')
+    expect(none.licences).toEqual([{ work_title: none.title, kind: 'performance', state: 'not-needed', not_needed_reason: 'original-work' }])
+    const visiting = await made('visiting', 'held-by-company')
+    expect(visiting.licences).toEqual([{ work_title: visiting.title, kind: 'performance', state: 'held-by-company', not_needed_reason: null }])
+    // Held-by-company is only for a visiting company or a hire, as on Add; unknown makes nothing, and the readiness line asks.
+    expect((await made('own', 'held-by-company')).licences).toEqual([])
+    const unknown = await made('own', 'unknown')
+    expect(unknown.licences).toEqual([])
+    expect(await inContext(() => rightsSecuredCheck.check(unknown.id))).toMatchObject({ done: false, sentence: 'Rights not secured', needed: true })
+  })
+
+  it('makes the rights tasks once when acceptance is heard twice in one batch', async () => {
+    const twice = (await req('POST', '/api/core/productions', { title: `Own ${++n}`, kind: 'own' })).body.id as string
+    await inContext(async () => {
+      const unit = createUnit()
+      const accepted = { name: 'programme-planning.entry.accepted', payload: { entryId: 'ppen_twice', productionId: twice, rightsStatus: 'none-needed' } }
+      await followEntries(accepted as never, unit.view())
+      await followEntries(accepted as never, unit.view())
+      await unit.commit()
+    })
+    expect(await rows('SELECT title FROM productions_tasks WHERE production_id = ? ORDER BY sort', twice)).toEqual([{ title: 'Apply for the rights' }, { title: 'Rights secured' }])
+    expect(await rows('SELECT state FROM productions_licences WHERE production_id = ?', twice)).toEqual([{ state: 'not-needed' }])
   })
 })

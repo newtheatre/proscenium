@@ -76,23 +76,23 @@ async function unpin(row: Pins['pins'][number]) {
         >
           {{ t('reports.pins.none') }}
         </p>
-        <ul
+        <RecordList
           v-else-if="data"
-          class="divide-y divide-default"
+          :label="t('reports.pins.title')"
         >
-          <li
+          <RecordListItem
             v-for="row in data.pins"
             :key="row.id"
-            class="flex items-center justify-between gap-2 py-2"
+            icon="i-lucide-pin"
+            :name="row.post"
           >
-            <span>{{ row.post }}</span>
             <IconButton
               icon="i-lucide-pin-off"
               :label="t('reports.pins.remove', { post: row.post })"
               @click="unpin(row)"
             />
-          </li>
-        </ul>
+          </RecordListItem>
+        </RecordList>
         <UForm
           id="reports-pin"
           ref="formEl"

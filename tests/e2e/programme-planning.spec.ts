@@ -44,12 +44,18 @@ const noViolations = async (page: Page) => {
 
 test('a programmer starts a plan, adds an entry and brings a draft production onto the board', async ({ page }) => {
   await visit(page, '/console/programme')
+  // Plans is a tab of Seasons, not a sidebar entry of its own (UI-42).
+  const tabs = page.getByRole('navigation', { name: 'Seasons', exact: true })
+  await expect(tabs.getByRole('link', { name: 'Seasons', exact: true })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'Plans', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Plans', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: `Start a plan for ${seasonName}` }).click()
   await expect(page.getByRole('heading', { name: seasonName })).toBeVisible()
   await expect(page.getByText('Nothing waiting')).toBeVisible()
   await noViolations(page)
 
-  await page.getByRole('button', { name: 'Add an entry' }).click()
+  await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
+  await page.getByRole('menuitem', { name: 'Add an entry' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Add an entry' }).click()
   await expect(dialog.getByText('This is needed.')).toBeVisible()
@@ -59,7 +65,8 @@ test('a programmer starts a plan, adds an entry and brings a draft production on
   await expect(page.getByText('Brass Quintet', { exact: true })).toBeVisible()
   await expect(page.getByText('To decide · No running time · 0 of 1 placed')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Bring a production' }).click()
+  await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
+  await page.getByRole('menuitem', { name: 'Bring a production' }).click()
   const bringing = page.getByRole('dialog')
   await bringing.getByRole('button', { name: 'Production', exact: true }).click()
   await page.getByRole('option', { name: draftTitle }).click()
@@ -88,8 +95,7 @@ test('the entries list shows the plan\'s entries and filters them (screen 5)', a
 test('the call page offers a slot made from start times, drawn in the Season view (screens 4, 7 and 8)', async ({ page }) => {
   await visit(page, '/console/programme')
   await page.getByRole('link', { name: new RegExp(seasonName) }).click()
-  await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
-  await page.getByRole('menuitem', { name: 'Call and slots' }).click()
+  await page.getByRole('link', { name: 'Call and slots' }).click()
   await expect(page.getByRole('heading', { name: 'Call and slots', level: 1 })).toBeVisible()
   await expect(page.getByText('No slots offered yet')).toBeVisible()
   await noViolations(page)
@@ -144,16 +150,20 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   const column = page.getByRole('region', { name: `Board Hall ${RUN}` })
   const placed = page.getByRole('region', { name: 'Placed on this day' })
   const nightMusic = placed.getByRole('listitem').filter({ hasText: 'Night Music' })
+  const tray = page.getByRole('listitem').filter({ has: handle })
   // A drag is a gesture timed against the page's animation frames, so a missed one is tried again,
   // measuring afresh each time; it stops as soon as the show is placed.
   await expect(async () => {
     if (await nightMusic.count()) return
     await page.mouse.up()
-    await column.scrollIntoViewIfNeeded()
-    await expect(handle).toBeVisible()
+    // The day is taller than the window, so "if needed" could leave 09:00 and the grip off screen: put the
+    // column's top (09:00) at the top of what scrolls, then bring the tray's row into view beside it.
+    await column.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    await tray.evaluate(el => el.scrollIntoView({ block: 'nearest' }))
+    await expect(handle).toBeInViewport({ ratio: 1 })
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     const grip = (await handle.boundingBox())!
-    const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
+    const row = (await tray.boundingBox())!
     const space = (await column.boundingBox())!
     const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
     await page.mouse.move(from.x, from.y)

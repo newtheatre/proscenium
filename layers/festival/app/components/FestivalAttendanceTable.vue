@@ -7,14 +7,14 @@ import type { AttendanceRow } from '../../shared/attendance'
 
 const props = defineProps<{ rows: AttendanceRow[], label: string, heading: string, day?: boolean, link?: (row: AttendanceRow) => string }>()
 const { t } = useT()
-const { dayNamed } = useDates()
-const figure = (n: number | null) => n === null ? '–' : n.toLocaleString('en-GB')
+const { dayNamed, language } = useDates()
+const figure = (n: number | null) => n === null ? '–' : n.toLocaleString(language.value)
 const name = (r: AttendanceRow) => props.day ? dayNamed(r.key) : r.label
 const columns = computed<TableColumn<AttendanceRow>[]>(() => [
   { id: 'name', header: props.heading, cell: ({ row }) => name(row.original) },
-  { id: 'admitted', header: t('festival.attendance.admitted'), cell: ({ row }) => figure(row.original.admitted), meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
-  { id: 'countedIn', header: t('festival.attendance.counted-in'), cell: ({ row }) => figure(row.original.countedIn), meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
-  { id: 'stars', header: t('festival.attendance.stars'), cell: ({ row }) => figure(row.original.stars), meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
+  { id: 'admitted', header: t('festival.attendance.admitted'), cell: ({ row }) => figure(row.original.admitted), meta: figureColumn },
+  { id: 'countedIn', header: t('festival.attendance.counted-in'), cell: ({ row }) => figure(row.original.countedIn), meta: figureColumn },
+  { id: 'stars', header: t('festival.attendance.stars'), cell: ({ row }) => figure(row.original.stars), meta: figureColumn },
 ])
 </script>
 

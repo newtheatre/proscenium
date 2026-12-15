@@ -2,7 +2,7 @@
 // are reminded (N4) and nudged (A2), unconfirmed rooms flagged (B6) and old calls' people forgotten. Each is safe to repeat.
 import { sql } from 'drizzle-orm'
 import { all, nowMs, retentionSeconds, useDb, useSetting, type UnitView } from '#kit'
-import { holdersOf, notify } from '#modules/core'
+import { holdersOf, notify, type NotifyRecipient } from '#modules/core'
 import { callPeople } from './db/schema'
 import { giveUpRoom } from './rooms'
 import { callTexts, lineFor, type Person } from './telling'
@@ -37,20 +37,18 @@ async function expire(unit: UnitView, at: number): Promise<number> {
 
 interface Due { call_id: string, account_id: string, from_at: number | null, until_at: number | null, called_at: number }
 
-/** Messages of one type to people grouped by call, each with their own line about it. */
+/** Messages of one type to people on any number of calls, in one set, each with their own line about their call. */
 async function tellEach(unit: UnitView, type: string, due: Due[], key: (d: Due) => string): Promise<void> {
-  const byCall = new Map<string, Due[]>()
-  for (const d of due) byCall.set(d.call_id, [...byCall.get(d.call_id) ?? [], d])
-  const texts = await callTexts([...byCall.keys()])
-  for (const [callId, people] of byCall) {
-    const text = texts.get(callId)!
-    const to = await Promise.all(people.map(async (d) => {
-      const person: Person = { accountId: d.account_id, fromAt: d.from_at, untilAt: d.until_at }
-      return { accountId: d.account_id, dedupeKey: key(d), variables: { yours: await lineFor(text, person) } }
-    }))
+  if (!due.length) return
+  const texts = await callTexts([...new Set(due.map(d => d.call_id))])
+  const to = await Promise.all(due.map(async (d): Promise<NotifyRecipient> => {
+    const text = texts.get(d.call_id)!
     const w = text.words
-    await notify(unit, type, { to, variables: { production: w.production, call: w.call, when: w.when, slug: w.slug, callId }, subject: ['rehearsals.call', callId] })
-  }
+    const person: Person = { accountId: d.account_id, fromAt: d.from_at, untilAt: d.until_at }
+    const variables = { production: w.production, call: w.call, when: w.when, slug: w.slug, callId: d.call_id, yours: await lineFor(text, person) }
+    return { accountId: d.account_id, dedupeKey: key(d), variables, subject: ['rehearsals.call', d.call_id] }
+  }))
+  await notify(unit, type, { to })
 }
 
 const DUE = `SELECT p.call_id, p.account_id, p.from_at, p.until_at, coalesce(p.from_at, c.starts_at) AS called_at
@@ -77,12 +75,15 @@ async function nudge(unit: UnitView, at: number): Promise<number> {
 async function unconfirmed(unit: UnitView, at: number): Promise<number> {
   const before = await settingMs('rehearsals.rooms.warn-before')
   const due = await all<{ id: string, starts_at: number, bookable_id: string | null }>('SELECT id, starts_at, bookable_id FROM rehearsals_calls WHERE state = \'published\' AND room_state = \'requested\' AND starts_at > ? AND starts_at <= ? ORDER BY id', at, at + before)
+  const to: NotifyRecipient[] = []
   for (const { id, starts_at, bookable_id } of due) {
     const managers = await holdersOf('rehearsals.schedule.manage', ['rehearsals.call', id])
     if (!managers.length) continue
     const w = await callWords(id)
-    await notify(unit, 'rehearsals.manager.room-unconfirmed', { to: managers, variables: { production: w.production, call: w.call, when: w.when, room: w.room || 'The room', slug: w.slug, callId: id }, dedupeKey: `room-unconfirmed:${id}:${starts_at}:${bookable_id}`, subject: ['rehearsals.call', id] })
+    const variables = { production: w.production, call: w.call, when: w.when, room: w.room || 'The room', slug: w.slug, callId: id }
+    for (const accountId of managers) to.push({ accountId, variables, dedupeKey: `room-unconfirmed:${id}:${starts_at}:${bookable_id}`, subject: ['rehearsals.call', id] })
   }
+  if (to.length) await notify(unit, 'rehearsals.manager.room-unconfirmed', { to })
   return due.length
 }
 

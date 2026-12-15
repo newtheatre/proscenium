@@ -35,6 +35,7 @@ export interface Sponsorship extends SponsorshipLine {
   companyId: string | null
   companyName: string | null
   logoFileId: string | null
+  withdrawReason: string | null
 }
 export interface Benefit { id: string, kindTermId: string, kind: string, detail: string | null, quantity: number, dueOn: string | null, deliveredAt: number | null, deliveredByName: string | null }
 export interface SponsorshipOptions { seasons: { id: string, name: string }[], levels: { id: string, label: string }[], benefitKinds: { id: string, label: string }[], companies: { id: string, title: string }[] }

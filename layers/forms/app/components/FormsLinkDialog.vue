@@ -3,7 +3,9 @@
      to the builder's Open control. The same terms apply where a form is attached to another
      module's record (`place`): there it also has a closing date and a switch, and saving attaches it. -->
 <script setup lang="ts">
-interface Link { audience: 'anyone' | 'signed_in', opensAt: number | null, closesAt: number | null, responseCap: number | null, responseCount: number, onePerPerson: boolean, status: 'active' | 'paused' | 'ended' }
+import { formsTermsBody, formsTermsFrom, type FormsStoredTerms, type FormsTerms } from '../utils/forms-terms'
+
+type Link = FormsStoredTerms & { responseCount: number }
 
 const props = defineProps<{ formId: string, anonymous: boolean, place?: { slot: string, subject: string } }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -20,7 +22,7 @@ async function copy(text: string) {
   setTimeout(() => { copied.value = false }, 2000) // not-policy: how long the button says it copied
 }
 
-const state = reactive({ audience: 'anyone' as Link['audience'], opensAt: null as number | null, closesAt: null as number | null, responseCap: null as number | null, onePerPerson: false, taking: true })
+const state = ref<FormsTerms>(formsTermsFrom(null, !!props.place))
 const address = ref('')
 const shared = ref(false)
 const count = ref(0)
@@ -30,7 +32,6 @@ const elsewhere = ref<string[]>([])
 const loading = ref(false)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
-const audiences = computed(() => (['anyone', 'signed_in'] as const).map(value => ({ value, label: t(`forms.screens.link.audience-${value}`) })))
 
 watch(open, async (now) => {
   if (!now) return
@@ -48,9 +49,7 @@ watch(open, async (now) => {
     elsewhere.value = got.elsewhere
     shared.value = got.link !== null
     count.value = got.link?.responseCount ?? 0
-    Object.assign(state, got.link
-      ? { audience: got.link.audience, opensAt: got.link.opensAt, closesAt: got.link.closesAt, responseCap: got.link.responseCap, onePerPerson: got.link.onePerPerson, taking: got.link.status === 'active' }
-      : { audience: props.place ? 'signed_in' : 'anyone', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, taking: true })
+    state.value = formsTermsFrom(got.link, !!props.place)
   }
   catch (e) {
     refusal.value = toRefusal(e)
@@ -62,7 +61,7 @@ watch(open, async (now) => {
 async function save() {
   refusal.value = null
   try {
-    await $api((props.place ? `${at.value}/${props.formId}` : `/api/forms/forms/${props.formId}/link`) as string, { method: 'PUT', body: { audience: state.audience, opensAt: state.opensAt, closesAt: state.closesAt, responseCap: state.responseCap, onePerPerson: state.onePerPerson, status: props.place && !state.taking ? 'paused' : 'active' } })
+    await $api((props.place ? `${at.value}/${props.formId}` : `/api/forms/forms/${props.formId}/link`) as string, { method: 'PUT', body: formsTermsBody(state.value, !!props.place) })
     toast.add({ title: t(shared.value ? 'forms.screens.link.saved' : props.place ? 'forms.screens.slot.attached' : 'forms.screens.link.shared'), color: 'success' })
     shared.value = true
     emit('saved')
@@ -127,64 +126,11 @@ async function save() {
             />
           </UFieldGroup>
         </UFormField>
-        <UFormField
-          name="audience"
-          :label="t('forms.screens.link.audience')"
-        >
-          <USelect
-            v-model="state.audience"
-            :items="audiences"
-            class="min-w-56"
-          />
-        </UFormField>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField
-            name="opensAt"
-            :label="t('forms.screens.link.opens')"
-            :hint="t('forms.screens.details.optional')"
-          >
-            <FieldDateTime v-model="state.opensAt" />
-          </UFormField>
-          <UFormField
-            v-if="place"
-            name="closesAt"
-            :label="t('forms.screens.link.closes')"
-            :hint="t('forms.screens.details.optional')"
-          >
-            <FieldDateTime v-model="state.closesAt" />
-          </UFormField>
-        </div>
-        <UFormField
-          name="responseCap"
-          :label="t('forms.screens.link.cap')"
-          :hint="t('forms.screens.details.optional')"
-          :help="t('forms.screens.link.cap-help')"
-        >
-          <FieldNumber
-            v-model="state.responseCap"
-            :min="1"
-          />
-        </UFormField>
-        <UFormField
-          name="onePerPerson"
-          :help="anonymous ? t('forms.screens.link.once-anonymous') : t('forms.screens.link.once-help')"
-        >
-          <USwitch
-            v-model="state.onePerPerson"
-            :disabled="anonymous"
-            :label="t('forms.screens.link.once')"
-          />
-        </UFormField>
-        <UFormField
-          v-if="place"
-          name="status"
-          :help="t('forms.screens.link.taking-help')"
-        >
-          <USwitch
-            v-model="state.taking"
-            :label="t('forms.screens.link.taking')"
-          />
-        </UFormField>
+        <FormsTermsFields
+          v-model="state"
+          :anonymous="anonymous"
+          :place="!!place"
+        />
       </UForm>
     </template>
     <template

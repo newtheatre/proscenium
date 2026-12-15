@@ -13,6 +13,7 @@ import changeSeries from '../../server/api/spaces/series/[id]/change/index.post'
 import checkChange from '../../server/api/spaces/series/[id]/change/check.post'
 import confirmSeries from '../../server/api/spaces/series/[id]/confirm.post'
 import declineSeries from '../../server/api/spaces/series/[id]/decline.post'
+import waiting from '../../server/contributions/core.count/requests-waiting'
 import { NOV_24, bookable, place, purpose, ready, realDecider, withRealDeciders } from './stage'
 
 const app = server({
@@ -221,10 +222,20 @@ describe('deciding a series (A7, SP-29)', () => {
   it('sends a whole series for a decision and confirms or declines it at once', async () => {
     const r = await room()
     const p = await purpose(5, { approval: 'approval' })
-    const a = (await req(member(), 'POST', '/api/spaces/series', weekly(r.id, p, '2027-01-05', '2027-01-19'))).body
+    const boss = decider()
+    const count = () => inContext(() => waiting.value(boss), boss)
+    const before = await count()
+    const who = member()
+    const a = (await req(who, 'POST', '/api/spaces/series', weekly(r.id, p, '2027-01-05', '2027-01-19'))).body
     expect(a.state).toBe('requested')
-    expect((await req(decider(), 'POST', `/api/spaces/series/${a.seriesId}/confirm`, {})).body).toMatchObject({ confirmed: 3 })
+    // Three dates waiting are one request to decide.
+    expect(await count()).toBe(before + 1)
+    expect((await req(boss, 'POST', `/api/spaces/series/${a.seriesId}/confirm`, {})).body).toMatchObject({ confirmed: 3 })
     expect(await states(a.seriesId)).toEqual(['confirmed', 'confirmed', 'confirmed'])
+    expect(await count()).toBe(before)
+    // The booker's message opens the series' first date.
+    const [opening] = await rows<{ id: string }>('SELECT id FROM spaces_bookings WHERE series_id = ? ORDER BY starts_at LIMIT 1', a.seriesId)
+    expect(await rows('SELECT i.link FROM core_inbox_items i WHERE i.account_id = ? AND i.link LIKE \'/members/spaces/bookings/%\'', who.accountId)).toEqual([{ link: `/members/spaces/bookings/${opening!.id}` }])
     const b = (await req(member(), 'POST', '/api/spaces/series', { ...weekly(r.id, p, '2027-01-05', '2027-01-19'), startsLocal: '10:00' })).body
     expect(code(await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, {}))).toBe('spaces.booking.note-needed')
     expect((await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, { note: 'Not this term.' })).body).toMatchObject({ declined: 3 })

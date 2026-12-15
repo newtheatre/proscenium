@@ -137,8 +137,8 @@ export default defineModule({
       // Claims marked paid outside the app while Payments is off (ruling 8).
       { id: 'paid-outside', name: 'Claims paid outside the app', kind: 'asset' },
     ],
-    // The Budget tab and fact on a production's page (BC-11).
-    'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],
+    // The Budget section of a production's Money tab, and its fact (BC-11, UI-46).
+    'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40, within: 'money' }],
     'core.record-fact': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionFact', order: 40 }],
     'core.erasure-handler': [{ id: 'budgets', file: 'budgets' }],
     // The command palette's searches (spec 05).
@@ -249,18 +249,21 @@ export default defineModule({
     ],
     // Warns, never blocks, of claims still undecided with items spent in the period (BC-36).
     'finance.period-close-check': [{ id: 'budgets.claims-to-come', file: 'claims-to-come' }],
+    // Ruling R8: under cash accounting a claim's input VAT counts as it is paid.
+    'finance.vat-figures': [{ id: 'budgets' }],
     // Approved claims paid through Payments: the part clears claims payable and raises paid (BC-30, BC-31).
     'payments.disbursement': [{ id: 'budgets' }],
     // A bill line charged to a budget line, warning when over, fulfilling a request on approval (IE-24).
     'invoicing.cost-coding': [{ id: 'budgets' }],
     // BC-41: awards shown on a company's settlement, never posted.
     'companies.settlement-note': [{ id: 'awards' }],
+    'core.navigation-area': [{ id: 'budgets.budgets', group: 'money', icon: 'i-lucide-piggy-bank', order: 50 }],
     'core.navigation': [
-      { id: 'budgets.budgets', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets', icon: 'i-lucide-piggy-bank', ability: 'budgets.budget.view', order: 85 },
+      { id: 'budgets.budgets', menu: 'console', group: 'money', section: 'everyday', area: 'budgets.budgets', to: '/console/budgets', icon: 'i-lucide-piggy-bank', ability: 'budgets.budget.view', order: 85 },
       // Shown to whoever has a request waiting on them: holders hold budgets one by one, so no ability names them all.
-      { id: 'budgets.approvals', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/approvals', icon: 'i-lucide-inbox', order: 86, count: 'budgets.approvals', hideEmpty: true },
-      { id: 'budgets.awards', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/awards', icon: 'i-lucide-award', ability: 'budgets.award.manage', order: 88 },
-      { id: 'budgets.to-pay', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/to-pay', icon: 'i-lucide-banknote-arrow-up', ability: 'budgets.claim.pay', order: 87 },
+      { id: 'budgets.approvals', menu: 'console', group: 'money', section: 'everyday', area: 'budgets.budgets', to: '/console/budgets/approvals', icon: 'i-lucide-inbox', order: 86, count: 'budgets.approvals', hideEmpty: true },
+      { id: 'budgets.awards', menu: 'console', group: 'money', section: 'everyday', area: 'budgets.budgets', to: '/console/budgets/awards', icon: 'i-lucide-award', ability: 'budgets.award.manage', order: 88 },
+      { id: 'budgets.to-pay', menu: 'console', group: 'money', section: 'everyday', area: 'budgets.budgets', to: '/console/budgets/to-pay', icon: 'i-lucide-banknote-arrow-up', ability: 'budgets.claim.pay', order: 87 },
       // BC-39: on My account only for a contact of a company with a live award.
       { id: 'budgets.funding', menu: 'account', group: 'theatre', to: '/account/funding', match: '/account/funding', icon: 'i-lucide-hand-coins', ability: 'signed-in', order: 39, count: 'budgets.funding', hideEmpty: true },
       { id: 'budgets.expenses', menu: 'members', to: '/members/expenses', icon: 'i-lucide-receipt', ability: ['budgets.claim.make', 'budgets.request.make'], order: 40 },

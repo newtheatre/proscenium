@@ -28,7 +28,8 @@ async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>
   })
 }
 
-const sold = (key: string, production: string, amount: number, kind: 'sale' | 'refund' = 'sale', occurredAt?: number) => commit(unit => postEntries(unit.view(), {
+// Recorded when it happened, so a day's export holds it (FIN-W1).
+const sold = (key: string, production: string, amount: number, kind: 'sale' | 'refund' = 'sale', occurredAt?: number) => (setClock(occurredAt ?? NOV_16), commit(unit => postEntries(unit.view(), {
   key,
   source: { module: 'tickets', type: 'tickets.order', id: key },
   kind,
@@ -37,7 +38,7 @@ const sold = (key: string, production: string, amount: number, kind: 'sale' | 'r
     { account: { key: 'tickets.clearing', scope: 'ppa_card' }, amountMinor: amount },
     { account: { key: 'tickets.income' }, amountMinor: -amount, productionId: production, performanceId: `prf_${production}` },
   ],
-}))
+})).finally(() => setClock(NOV_16)))
 
 beforeAll(async () => {
   setClock(NOV_16)

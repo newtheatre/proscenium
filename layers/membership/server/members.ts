@@ -3,7 +3,8 @@
 // address through findAccounts. Applications are in their own queue, so pending rows are left out.
 // The list route reads a page; the export reads the whole view.
 import { and, count, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
-import { all, can, readListQuery, searchWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { accountScope, all, can, readListQuery, searchWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, findAccounts } from '#modules/core'
 import { recordFieldColumns, recordFieldValues } from '#modules/forms'
 import { memberships } from './db/schema'
@@ -55,7 +56,8 @@ export async function readMembers(query: Record<string, string | string[] | unde
   const { words, ignoredWords, searchTooShort } = searchWords(typed)
   const prefix = String(await useSetting('membership.numbers.prefix') ?? '').toLowerCase()
   const digits = typed.toLowerCase().replace(prefix, '').replace(/\s+/g, '')
-  const byNumber = /^\d{1,9}$/.test(digits) ? sql`${memberships.accountId} IN (SELECT account_id FROM membership_members WHERE number = ${Number(digits)})` : undefined // not-policy: the shape of a member number
+  // A number held under an account since merged finds the membership through the scope (rule X2).
+  const byNumber = /^\d{1,9}$/.test(digits) ? sql`EXISTS (SELECT 1 FROM membership_members n WHERE n.number = ${Number(digits)} AND n.account_id IN (${accountScope(sql`${memberships.accountId}`)}))` : undefined // not-policy: the shape of a member number
   const byPerson = words.length ? sql`${memberships.accountId} IN (${await findAccounts(unit, actor, typed, membersList.id)})` : undefined
   const where = and(read.where(), ne(memberships.state, 'pending'), inArray(memberships.state, ['active', 'ended']), byStatus, typed ? (or(byNumber, byPerson) ?? sql`0`) : undefined)
 
@@ -71,9 +73,10 @@ export async function readMembers(query: Record<string, string | string[] | unde
   const rows: MemberRow[] = []
   for (const m of found) {
     const scheme = schemes.get(m.schemeId!)!
-    const number = await all<{ number: number }>('SELECT min(number) AS number FROM membership_members WHERE account_id = ?', m.accountId) // exact-account: the row's own account, for its number
+    // Through the scope, as memberNumber reads them: a merge may leave the number under the other account.
+    const number = await all<{ number: number }>(`SELECT min(number) AS number FROM membership_members WHERE account_id IN (${accountScopeSql('?1')})`, m.accountId)
     // Joined is the person's earliest start date, so back-dated and imported members, and corrected dates, read true.
-    const first = await all<{ since: string | null }>("SELECT min(starts_on) AS since FROM membership_memberships WHERE account_id = ? AND state IN ('active', 'ended')", m.accountId) // exact-account: the row's own account, for its join date
+    const first = await all<{ since: string | null }>(`SELECT min(starts_on) AS since FROM membership_memberships WHERE account_id IN (${accountScopeSql('?1')}) AND state IN ('active', 'ended')`, m.accountId)
     rows.push({
       id: m.id,
       accountId: m.accountId,

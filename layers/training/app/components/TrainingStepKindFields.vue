@@ -1,6 +1,8 @@
 <!-- The fields one kind of step needs in the step editor: material for in-person steps, how many times
      for repeated ones, the activity that counts, what evidence is asked for, and the form a quiz or a
-     declaration uses (attached to the course on its Forms tab). A lesson's sections are written apart. -->
+     declaration uses (attached to the course on its Forms tab). The form opens in forms' builder over
+     the step editor, as does a quiz just created; once it closes the forms to choose from are read
+     again, and focus returns to Edit the form. A lesson's sections are written apart. -->
 <script setup lang="ts">
 import { EVIDENCE_EXPIRY, EVIDENCE_FILE, SHOW_ANSWERS } from '../../shared/states'
 import type { StepDraft } from '../composables/useStepEditor'
@@ -26,12 +28,36 @@ async function createQuiz() {
   creating.value = true
   const formId = await props.choices.createQuiz?.()
   creating.value = false
-  if (formId) draft.value.formId = formId
+  if (!formId) return
+  draft.value.formId = formId
+  build(formId)
+}
+
+// Loaded when first opened, so the step editor does not carry the builder.
+const root = useTemplateRef<HTMLElement>('root')
+const building = ref<{ formId: string, title: string }>()
+const layerOpen = ref(false)
+let reread: Promise<unknown> | undefined
+function build(formId: string) {
+  const forms = [...props.choices.quizForms, ...props.choices.declarationForms]
+  building.value = { formId, title: forms.find(f => f.id === formId)?.title ?? '' }
+  layerOpen.value = true
+}
+watch(layerOpen, (now) => {
+  if (!now) reread = props.choices.reload?.()
+})
+async function back() {
+  await reread
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-step-form-edit]')?.focus()
 }
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div
+    ref="root"
+    class="space-y-4"
+  >
     <UFormField
       v-if="draft.kind !== 'lesson'"
       :label="t('training.step-editor.guidance')"
@@ -166,13 +192,21 @@ async function createQuiz() {
           v-if="draft.formId"
           color="neutral"
           variant="link"
-          icon="i-lucide-external-link"
-          :to="`/console/forms/${encodeURIComponent(draft.formId)}`"
-          target="_blank"
+          icon="i-lucide-pencil-ruler"
+          data-step-form-edit
           :label="t('training.step-editor.edit-form')"
+          @click="build(draft.formId)"
         />
       </div>
     </UFormField>
+    <LazyFormsBuilderLayer
+      v-if="building"
+      v-model:open="layerOpen"
+      :form-id="building.formId"
+      :title="building.title || undefined"
+      @changed="choices.reload?.()"
+      @closed="back"
+    />
     <template v-if="draft.kind === 'quiz'">
       <UFormField
         :label="t('training.step-editor.attempts')"

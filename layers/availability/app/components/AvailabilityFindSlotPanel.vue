@@ -34,29 +34,29 @@ function arrange(slot: SlotTime) {
         v-if="who && chosen"
         class="space-y-5"
       >
-        <UButton
-          :label="f.isPicked(chosen) ? t('availability.poll.picked-one') : t('availability.poll.pick')"
-          :icon="f.isPicked(chosen) ? 'i-lucide-check' : 'i-lucide-plus'"
-          :aria-pressed="f.isPicked(chosen)"
-          :disabled="!f.isPicked(chosen) && f.picked.value.length >= SLOTS_MAX"
-          color="neutral"
-          variant="outline"
-          @click="f.pick(chosen)"
-        />
-        <UButton
-          v-if="canArrange && !offered.replacesMeeting.value"
-          :label="t('availability.meeting.arrange')"
-          icon="i-lucide-calendar-plus"
-          color="neutral"
-          variant="outline"
-          class="ms-2"
-          @click="arrange(chosen)"
-        />
-        <AvailabilityTurnInto
-          class="ms-2"
-          :group-ids="f.choices.groupIds"
-          :body="{ date: chosen.date, start: chosen.start, end: chosen.end, title: null, groupIds: f.choices.groupIds, accountIds: f.choices.accountIds }"
-        />
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            :label="f.isPicked(chosen) ? t('availability.poll.picked-one') : t('availability.poll.pick')"
+            :icon="f.isPicked(chosen) ? 'i-lucide-check' : 'i-lucide-plus'"
+            :aria-pressed="f.isPicked(chosen)"
+            :disabled="!f.isPicked(chosen) && f.picked.value.length >= SLOTS_MAX"
+            color="neutral"
+            variant="outline"
+            @click="f.pick(chosen)"
+          />
+          <UButton
+            v-if="canArrange && !offered.replacesMeeting.value"
+            :label="t('availability.meeting.arrange')"
+            icon="i-lucide-calendar-plus"
+            color="neutral"
+            variant="outline"
+            @click="arrange(chosen)"
+          />
+          <AvailabilityTurnInto
+            :group-ids="f.choices.groupIds"
+            :body="{ date: chosen.date, start: chosen.start, end: chosen.end, title: null, groupIds: f.choices.groupIds, accountIds: f.choices.accountIds }"
+          />
+        </div>
         <AvailabilityUnder18Notes :late="f.lateAt(chosen)" />
         <UAlert
           v-for="(s, i) in takenHere"

@@ -255,10 +255,10 @@ describe('the VAT report (IE-41)', () => {
     expect(today.ownFigures).toEqual(['invoicing'])
     const csv = await (await call(handle, 'GET', `/api/finance/vat/report.csv?from=${on}&to=${on}`, { actor: { ...treasurer, reassertedAt: nowMs() } })).text()
     expect(csv.split('\r\n')).toEqual(expect.arrayContaining(['VAT on sales,Standard rate,50.00,10.00', 'Output VAT,,,10.00', 'To pay (negative to reclaim),,,10.00']))
-    // Supplied earlier, it counts on the day of supply, not the day it was issued.
+    // Supplied on a day already past, it goes on the range it was issued in, never on one gone by (FIN-W1).
     await issued([{ unitMinor: 3000, taxCode: 'standard' }], { suppliedOn: '2026-11-02' })
-    expect((await report(on, on)).outputMinor).toBe(1000)
-    expect((await report('2026-11-02', '2026-11-02')).sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 3000, taxMinor: 600 })])
+    expect((await report('2026-11-02', '2026-11-02')).sales).toEqual([])
+    expect((await report(on, on)).outputMinor).toBe(1600)
   })
 
   it('under cash accounting counts a part-paid invoice\'s VAT in proportion to the money received', async () => {
@@ -294,7 +294,8 @@ describe('the VAT report (IE-41)', () => {
     await set('finance.tax.scheme', 'standard')
     const claim = (expectedVatMinor: number, actor = claimer) => json('POST', `/api/invoicing/vat/relief/${id}`, { expectedVatMinor }, actor)
     expect((await claim(2000, reader)).status).toBe(403)
-    expect((await claim(1999)).body.code).toBe('invoicing.vat.relief-differs')
+    const differs = await claim(1999)
+    expect(differs.body).toMatchObject({ code: 'invoicing.vat.relief-differs', reason: 'The relief shown was £19.99 but £20.00 is due.' })
     const before = (await report(day(), day())).inputMinor
     expect((await claim(2000)).status).toBe(200)
     expect(await listed()).toEqual([])
@@ -314,7 +315,7 @@ describe('health checks', () => {
     await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor + 1 WHERE id = ?').bind(open!.id).run()
     const found = await inContext(() => ledgerAgrees.check())
     expect(found.state).toBe('failing')
-    expect(found.sentence).toContain('Debtors')
+    expect(found.sentence).toMatch(/^Debtors is £[\d,]+\.\d\d in the ledger but the invoices out outstanding come to £[\d,]+\.\d\d\.$/)
     await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor - 1 WHERE id = ?').bind(open!.id).run()
   })
 

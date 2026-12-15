@@ -23,7 +23,11 @@ export const tabFilters = z.object({
   owed: z.enum(['yes']).optional(),
 }).strict()
 
-export interface TabListRow { id: string, name: string | null, kind: 'staff' | 'floating', outlet: string | null, openedAt: number, sales: number, totalMinor: number, limitMinor: number | null, state: string }
+export interface TabListRow { id: string, name: string | null, kind: 'staff' | 'floating', outlet: string | null, openedAt: number, sales: number, totalMinor: number, limitMinor: number | null, state: string, closedEmpty: boolean }
+
+// A floating tab closed owing nothing is stored as settled with no payment (ruling 16); it is shown as closed with
+// nothing owed until the bar's next migration gives it a state of its own (week review ruling 4).
+const CLOSED_EMPTY = "(t.state = 'settled' AND t.part_id IS NULL AND t.total_minor = 0) AS closedEmpty"
 
 const PAGE = 200 // not-policy: one screen of tabs
 
@@ -40,8 +44,8 @@ export async function listTabs(filters: z.infer<typeof tabFilters>): Promise<Tab
   const owed = filters.owed === 'yes'
   const name = filters.name ? `%${filters.name.toLowerCase()}%` : null
   const [from, to] = await bounds(filters)
-  return await all<TabListRow>(
-    `SELECT t.id, t.holder_name AS name, t.kind, o.name AS outlet, t.opened_at AS openedAt, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.state,
+  const rows = await all<Omit<TabListRow, 'closedEmpty'> & { closedEmpty: number }>(
+    `SELECT t.id, t.holder_name AS name, t.kind, o.name AS outlet, t.opened_at AS openedAt, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.state, ${CLOSED_EMPTY},
             (SELECT count(*) FROM bar_sales s WHERE s.tab_id = t.id AND s.state <> 'void') AS sales
        FROM bar_tabs t LEFT JOIN bar_outlets o ON o.id = t.outlet_id
       WHERE (?1 = 0 OR (t.kind = 'staff' AND t.state = 'open')) AND (?2 IS NULL OR t.kind = ?2) AND (?3 IS NULL OR t.state = ?3) AND (?4 IS NULL OR t.outlet_id = ?4)
@@ -49,13 +53,14 @@ export async function listTabs(filters: z.infer<typeof tabFilters>): Promise<Tab
       ORDER BY CASE WHEN ?1 = 1 THEN t.opened_at ELSE -t.opened_at END, t.id LIMIT ?8`, // not-policy: numbered parameters
     owed ? 1 : 0, filters.kind ?? null, filters.state ?? null, filters.outlet ?? null, from, to, name, PAGE,
   )
+  return rows.map(r => ({ ...r, closedEmpty: !!r.closedEmpty }))
 }
 
-interface TabFull { id: string, kind: 'staff' | 'floating', name: string | null, state: string, outletId: string | null, outlet: string | null, totalMinor: number, limitMinor: number | null, currency: string, openedBy: string | null, holder: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null }
+interface TabFull { id: string, kind: 'staff' | 'floating', name: string | null, state: string, outletId: string | null, outlet: string | null, totalMinor: number, limitMinor: number | null, currency: string, openedBy: string | null, holder: string | null, openedAt: number, closedAt: number | null, partId: string | null, reason: string | null, closedEmpty: number }
 
 const tabOf = (tabId: string) => first<TabFull>(
   `SELECT t.id, t.kind, t.holder_name AS name, t.state, t.outlet_id AS outletId, o.name AS outlet, t.total_minor AS totalMinor, t.limit_minor AS limitMinor, t.currency,
-          t.opened_by AS openedBy, t.holder_account AS holder, t.opened_at AS openedAt, t.closed_at AS closedAt, t.part_id AS partId, r.label AS reason
+          t.opened_by AS openedBy, t.holder_account AS holder, t.opened_at AS openedAt, t.closed_at AS closedAt, t.part_id AS partId, r.label AS reason, ${CLOSED_EMPTY}
      FROM bar_tabs t LEFT JOIN bar_outlets o ON o.id = t.outlet_id LEFT JOIN core_terms r ON r.id = t.write_off_reason_term WHERE t.id = ?`,
   tabId,
 )
@@ -85,7 +90,7 @@ export async function tabRecord(actor: Actor, tabId: string) {
     ? await first<{ id: string, name: string | null, state: string, closedAt: number | null }>('SELECT k.id, k.holder_name AS name, k.state, k.closed_at AS closedAt FROM bar_tabs t JOIN bar_tabs k ON k.id = t.joined_to WHERE t.id = ?', tabId)
     : null
   const { holder: _holder, ...shown } = tab!
-  return { tab: { ...shown, openedBy: tab!.openedBy ? names[tab!.openedBy] ?? null : null, joinedTo }, sales, barred, mayChange: tab!.state === 'open' && barred === null }
+  return { tab: { ...shown, closedEmpty: !!tab!.closedEmpty, openedBy: tab!.openedBy ? names[tab!.openedBy] ?? null : null, joinedTo }, sales, barred, mayChange: tab!.state === 'open' && barred === null }
 }
 
 export const writeOffInput = z.object({ reasonTermId: id, expectedTotalMinor: z.number().int().min(0) }).strict()

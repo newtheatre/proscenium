@@ -50,7 +50,7 @@ Fifty-two named cases (18 team, 14 tasks, 14 rights, 6 show reports; four added 
 | --- | --- | --- | --- |
 | Grant needs a date and terms | integration | Grant a royalty licence without `royalty_bp` | Refused by the check |
 | Held by company only for visiting | integration | Set held-by-company on an own production | Refused |
-| Entry makes a licence | integration | Hear an accepted entry with `rightsStatus` needed, then one with unknown | One to-apply licence; then none and a readiness line |
+| Entry makes a licence | integration | Hear an accepted entry with `rightsStatus` needed, none-needed, held-by-company on visiting and on own, then unknown | One to-apply licence titled after the production; one not-needed; one held-by-company; none; then none and the needed line "Rights not secured" |
 | Terms warn, never refuse | integration | Licence for five performances; schedule a sixth | Scheduled; warning and readiness line shown |
 | Publish guard, warn | integration | Setting warn; publish an own production with an applied licence | Published; needed line "Rights not secured" |
 | Publish guard, refuse | integration | Setting refuse; same | Refused, naming the licence |

@@ -9,7 +9,7 @@ import { addResponse, slotFormVersion, slotQuiz } from '#modules/forms'
 import { courseOrRefuse, getStep } from './courses'
 import { theatreDay } from './days'
 import { addSignOff, evaluateAward, progressOn, samePerson } from './progress'
-import { whenOf } from './sessions'
+import { whenOf } from './when'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 const SLOT = 'training.quiz'

@@ -184,7 +184,11 @@ export interface MeetingDetail {
   access: { manage: boolean, member: boolean, mine: AttendanceStatus | null }
   /** For a manager's draft: whether sending the agenda now is late (M2), so a reason is asked first. */
   notice: { late: boolean, days: number } | null
+  /** GV-23.7: the minutes' latest version and whether it waits for approval, for members and managers. */
+  minutes?: MinutesState | null
 }
+
+export interface MinutesState { latest: number | null, waiting: boolean, maySignOff: boolean }
 
 /** Your meetings (M4): a meeting the reader is on the list for, their own attendance and its calendar file. */
 export interface MyMeeting extends MeetingRow { mine: AttendanceStatus, where: string | null, calendar: string }

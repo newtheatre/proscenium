@@ -1,4 +1,4 @@
-<!-- Where a production plays: each venue with its address and access, linking to its page. -->
+<!-- Where a production plays: each venue with its address and access, its name the one link to its page. -->
 <script setup lang="ts">
 defineProps<{ venues: ShowPageVenue[] }>()
 const { t } = useT()
@@ -54,15 +54,6 @@ const addressOf = (v: ShowPageVenue) => [...v.address.lines, [v.address.locality
           />
         </li>
       </ul>
-      <UButton
-        :to="`/venues/${v.slug}`"
-        :label="t('public-site.production.venue-more', { venue: v.name })"
-        trailing-icon="i-lucide-arrow-right"
-        color="neutral"
-        variant="link"
-        size="sm"
-        class="px-0"
-      />
     </div>
   </section>
 </template>

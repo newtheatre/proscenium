@@ -86,6 +86,9 @@ Matt chose a full builder for the first release (question 5): columns of figures
 - **K3. A ready-made report whose figures all belong to other modules** may be contributed only by Reports itself (the season at a glance, the committee year in numbers), so a module never presents another module's figures as its own report.
 - **K4. A ready-made report may name extra figures** (`extraFigures`, up to six) that join it only when their module is on and the reader may see them, such as Budgets' and Companies' on Per-show finance. An extra figure is left out silently otherwise, never refuses the report and never narrows its breakdowns. On rows or across a pivot it does not break down by, its cells are blank with the reason "not broken down this way", and its total still shows. A saved copy of the report keeps only its figures.
 
+- **K5. A report about a production or a season opens on the one playing now.** With no record in its address (and, for a saved report, no usual record), a production's report opens on the production of the next show night from today, else of the last one, and a season's on the season holding today (the later-starting of two), else the next to start, else the last to end. It is worked out on the server, so a link without a scope answers at once; only where there is no production or season at all does the page ask for one. A schedule still names its record, as the one playing now moves on.
+- **K6. A performance's row is named by its start alone on a report about its production,** since every row there is that production's ("Sun 6 Dec 2026, 19:30"). On any other report it is named by its production and start ("A Christmas Carol, Sun 6 Dec 2026, 19:30"). The page and every copy name it the same way.
+
 ## People reports (P)
 
 Matt asked for figures per person, such as volunteer hours, in the first release (question 2). They come only from `core.person-measure` (tab 2), and these rules hold on top of every rule above.

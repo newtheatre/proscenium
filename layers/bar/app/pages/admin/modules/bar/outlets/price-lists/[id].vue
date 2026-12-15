@@ -113,7 +113,6 @@ function onStandard(v: Variant): string {
           :title="c.name"
         >
           <RecordList
-            flush
             :label="c.name"
           >
             <template

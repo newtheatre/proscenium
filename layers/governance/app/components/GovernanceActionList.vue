@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { ActionRow } from '../../shared/governance'
 
-const props = defineProps<{ actions: ActionRow[], label: string, edit?: boolean, close?: boolean, showMeeting?: boolean }>()
+const props = defineProps<{ actions: ActionRow[], label: string, edit?: boolean, close?: boolean, showMeeting?: boolean, flush?: boolean }>()
 const emit = defineEmits<{ edit: [action: ActionRow], close: [action: ActionRow, state: 'done' | 'dropped'] }>()
 const { t } = useT()
 const { day } = useDates()
@@ -28,7 +28,10 @@ function menu(a: ActionRow) {
 </script>
 
 <template>
-  <RecordList :label="label">
+  <RecordList
+    :label="label"
+    :flush="flush"
+  >
     <RecordListItem
       v-for="a in actions"
       :key="a.id"

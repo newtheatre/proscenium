@@ -18,9 +18,8 @@ watch(visible, (now) => {
   }
   else pause()
 })
-const now = ref(Date.now())
-useIntervalFn(() => { now.value = Date.now() }, 5_000) // not-policy: how often the age is checked
-const stale = computed(() => !!data.value && isStale(data.value.readAt, now.value, data.value.refreshMs))
+const now = useClock(5_000) // not-policy: how often the age is checked
+const stale = computed(() => !!data.value && now.value !== null && isStale(data.value.readAt, now.value, data.value.refreshMs))
 const context = computed(() => data.value?.festival ? [data.value.festival.name, data.value.day ? dayNamed(data.value.day) : null].filter(Boolean).join(' · ') : undefined)
 </script>
 

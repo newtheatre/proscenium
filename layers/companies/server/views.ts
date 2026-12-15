@@ -3,6 +3,7 @@ import { all, can, first, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import { addressesFor } from '#modules/core'
 import type { EngagementKind, Receives } from '../shared/companies'
+import { waitingByEngagement } from './waiting'
 import type { NoteEngagement, NoteLine, SettlementNote } from './points/settlement-note'
 import type { AllocationRow, CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow, GuestRow } from '../shared/views'
 
@@ -62,9 +63,11 @@ async function contactsOf(companyId: string): Promise<ContactRow[]> {
 
 /** The Engagements list: every engagement with its company, production and dates, newest first. */
 export async function listEngagements(): Promise<EngagementListRow[]> {
-  return all<EngagementListRow>(`SELECT e.id, e.title, e.kind, e.state, e.production_id AS productionId, c.id AS companyId, c.name AS company,
+  const waiting = await waitingByEngagement()
+  const rows = await all<Omit<EngagementListRow, 'waiting'>>(`SELECT e.id, e.title, e.kind, e.state, e.production_id AS productionId, c.id AS companyId, c.name AS company,
       (SELECT min(p.starts_at) FROM core_performances p WHERE p.production_id = e.production_id) AS firstDate, ${LAST_DATE} AS lastDate
     FROM companies_engagements e JOIN companies_companies c ON c.id = e.company_id ORDER BY e.created_at DESC`)
+  return rows.map(r => ({ ...r, waiting: waiting.get(r.id) ?? null }))
 }
 
 /** One engagement for its staff page: the outline, the production, and its history newest first. */

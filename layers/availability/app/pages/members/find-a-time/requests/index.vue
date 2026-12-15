@@ -45,7 +45,6 @@ async function sent(id: string) {
           icon="i-lucide-send"
           :title="t('availability.sent.none')"
           :description="t('availability.sent.none-help')"
-          :action="d.groups.length ? { label: t('availability.sent.new'), icon: 'i-lucide-send', onClick: () => { adding = true } } : undefined"
         />
         <RecordList
           v-else

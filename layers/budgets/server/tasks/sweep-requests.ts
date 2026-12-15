@@ -8,5 +8,5 @@ import { daily } from '../requests'
 export default defineTask(async (unit) => {
   await daily(unit)
   await closeLapsedAwards(unit, await today())
-  await remindUnanswered(unit, await today())
+  await remindUnanswered(await today())
 })

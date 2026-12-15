@@ -21,6 +21,12 @@ async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>
     return out
   })
 }
+// Each posting is recorded when it happened, as a till records it: a day's range then holds it (FIN-W1).
+async function recorded(posting: Parameters<typeof postEntries>[1]) {
+  setClock(posting.occurredAt ?? NOV_30)
+  await commit(unit => postEntries(unit.view(), posting))
+  setClock(NOV_30)
+}
 const set = (key: string, value: unknown) => commit(unit => changeSetting(unit.view(), key, value, { reason: 'test', confirm: true }))
 const get = async (path: string, actor = treasurer) => {
   const response = await call(handle, 'GET', path, { actor: { ...actor, reassertedAt: nowMs() } })
@@ -87,15 +93,15 @@ beforeAll(async () => {
   await commit(async (unit) => {
     for (const id of ['finance', 'payments', 'tickets']) await ensureSystemAccounts(unit.view(), id)
   })
-  await commit(unit => postEntries(unit.view(), sale('fin07:1', 1000, 200, NOV_30)))
-  await commit(unit => postEntries(unit.view(), sale('fin07:2', -250, -50, NOV_30)))
-  await commit(unit => postEntries(unit.view(), fee('fin07:3', 100, 20, NOV_30)))
-  await commit(unit => postEntries(unit.view(), journal('fin07:4', 30, NOV_30)))
-  await commit(unit => postEntries(unit.view(), sale('fin07:5', 5000, 1000, NOV_30 - DAY)))
-  await commit(unit => postEntries(unit.view(), deferredSale('fin07:6', 1000, 200, NOV_30 - 2 * DAY)))
-  await commit(unit => postEntries(unit.view(), assetBought('fin07:7', 500, 100, NOV_30 - 2 * DAY)))
-  await commit(unit => postEntries(unit.view(), outsideSale('fin07:8', 800, NOV_30 - 3 * DAY)))
-  await commit(unit => postEntries(unit.view(), sale('fin07:9', 400, 80, NOV_30 - 3 * DAY)))
+  await recorded(sale('fin07:1', 1000, 200, NOV_30))
+  await recorded(sale('fin07:2', -250, -50, NOV_30))
+  await recorded(fee('fin07:3', 100, 20, NOV_30))
+  await recorded(journal('fin07:4', 30, NOV_30))
+  await recorded(sale('fin07:5', 5000, 1000, NOV_30 - DAY))
+  await recorded(deferredSale('fin07:6', 1000, 200, NOV_30 - 2 * DAY))
+  await recorded(assetBought('fin07:7', 500, 100, NOV_30 - 2 * DAY))
+  await recorded(outsideSale('fin07:8', 800, NOV_30 - 3 * DAY))
+  await recorded(sale('fin07:9', 400, 80, NOV_30 - 3 * DAY))
 })
 
 describe('the VAT return (FIN-07)', () => {

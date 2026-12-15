@@ -120,14 +120,14 @@ function addToCalendar() {
           class="flex justify-between gap-4 py-2"
         >
           <span>{{ ticketsLine(t, line.count, line.label) }}</span>
-          <span>{{ price(line.amountMinor) }}</span>
+          <span class="tabular-nums">{{ price(line.amountMinor) }}</span>
         </li>
         <li
           v-if="booking.bookingFeeMinor"
           class="flex justify-between gap-4 py-2"
         >
           <span>{{ t('box-office.basket.booking-fee') }}</span>
-          <span>{{ money(booking.bookingFeeMinor, booking.currency) }}</span>
+          <span class="tabular-nums">{{ money(booking.bookingFeeMinor, booking.currency) }}</span>
         </li>
         <li
           v-for="extra in extras"
@@ -135,11 +135,11 @@ function addToCalendar() {
           class="flex justify-between gap-4 py-2"
         >
           <span>{{ extra.label }}</span>
-          <span>{{ money(extra.amountMinor, booking.currency) }}</span>
+          <span class="tabular-nums">{{ money(extra.amountMinor, booking.currency) }}</span>
         </li>
         <li class="flex justify-between gap-4 py-2 font-semibold">
           <span>{{ allDue ? t('box-office.manage.total-due') : t('box-office.basket.total') }}</span>
-          <span>{{ price(totalMinor) }}</span>
+          <span class="tabular-nums">{{ price(totalMinor) }}</span>
         </li>
       </ul>
       <p

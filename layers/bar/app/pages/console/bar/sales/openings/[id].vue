@@ -94,7 +94,6 @@ const methodLine = (m: Summary['methods'][number]) => m.refundedMinor ? t('bar.s
         <template v-else>
           <PageSection :title="t('bar.screens.opening.by-category')">
             <RecordList
-              flush
               :label="t('bar.screens.opening.by-category')"
             >
               <RecordListItem
@@ -112,7 +111,6 @@ const methodLine = (m: Summary['methods'][number]) => m.refundedMinor ? t('bar.s
             :description="t('bar.screens.opening.by-method-help')"
           >
             <RecordList
-              flush
               :label="t('bar.screens.opening.by-method')"
             >
               <RecordListItem
@@ -127,7 +125,6 @@ const methodLine = (m: Summary['methods'][number]) => m.refundedMinor ? t('bar.s
           </PageSection>
           <PageSection :title="t('bar.screens.performance-tab.top')">
             <RecordList
-              flush
               :label="t('bar.screens.performance-tab.top')"
             >
               <RecordListItem
@@ -143,7 +140,6 @@ const methodLine = (m: Summary['methods'][number]) => m.refundedMinor ? t('bar.s
             :title="t('bar.screens.opening.stock-used')"
           >
             <RecordList
-              flush
               :label="t('bar.screens.opening.stock-used')"
             >
               <RecordListItem

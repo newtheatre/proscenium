@@ -16,7 +16,7 @@ const { data, status, error, refresh } = await useAPI<PostView>(() => path.value
 const dialogs = useTemplateRef('dialogs')
 const archiving = useArchiving(() => path.value, () => data.value?.post.name ?? '', refresh)
 const trail = computed(() => data.value
-  ? [{ label: t('governance.navigation.committee.label'), to: '/console/governance' }, { label: data.value.body.name, to: `/console/governance/bodies/${encodeURIComponent(data.value.body.id)}` }]
+  ? [{ label: t('governance.navigation.committee.label'), to: '/console/governance' }, { label: data.value.body.name, to: `/console/governance?body=${encodeURIComponent(data.value.body.id)}` }]
   : [])
 const tabs = computed(() => [{ id: 'terms', label: t('governance.post-record.tab.terms') }, ...(data.value?.mayManageHandover ? [{ id: 'checklist', label: t('governance.checklist.tab') }] : [])])
 const primary = computed(() => data.value?.mayManageTerms && !data.value.post.archived && !data.value.body.archived ? { label: t('governance.committee.record'), icon: 'i-lucide-user-plus' } : undefined)

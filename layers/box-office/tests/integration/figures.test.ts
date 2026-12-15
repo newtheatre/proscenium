@@ -11,6 +11,7 @@ import { recordAnswer } from '../../../payments/server/services'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { deliver, env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
+import { salesSummary } from '../../server/reports'
 
 const reader = person(['box-office.report.view'])
 const manager = person(['box-office.order.cancel', 'box-office.order.refund'])
@@ -92,6 +93,27 @@ describe('Box office\'s ticket figures', () => {
   it('finds nothing outside the period or for another production', async () => {
     expect(await read('tickets-issued', { from: '2026-12-01', to: '2026-12-31' })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 0 }] })
     expect(await read('tickets-issued', { scope: { production: newId('prd') } })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 0 }] })
+  })
+})
+
+describe('the figures the sales report shows (BO-76)', () => {
+  it('reads face value from confirmed ticket lines, without complimentary ones, as the sales report did', async () => {
+    const report = await inContext(() => salesSummary(h.productionId))
+    expect(await read('face-value')).toEqual({ state: 'ok', rows: [{ keys: {}, value: report.totals.valueMinor, currency: 'GBP' }] })
+    expect(report.totals.valueMinor).toBe(2400)
+    expect(await read('face-value', { by: ['box-office.channel'] })).toEqual({ state: 'ok', rows: [{ keys: { 'box-office.channel': 'online' }, value: 2400, currency: 'GBP' }] })
+    expect(await read('face-value', { scope: { production: newId('prd') } })).toEqual({ state: 'ok', rows: [] })
+  })
+  it('counts tickets on reserved orders apart from tickets sold', async () => {
+    expect(await read('tickets-reserved')).toEqual({ state: 'ok', rows: [{ keys: {}, value: 0 }] })
+    const held = await house(5, { startsAt: Date.UTC(2026, 10, 22, 19, 30) })
+    const made = await buy(held, 2)
+    if (!made.ok) throw new Error(made.code)
+    await env.DB.prepare("UPDATE box_office_orders SET state = 'reserved', account_id = ? WHERE id = ?").bind(reader.accountId, made.basket.orderId).run()
+    const scope = { production: held.productionId }
+    expect(await read('tickets-reserved', { scope })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 2 }] })
+    expect(await read('tickets-sold', { scope })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 0 }] })
+    expect((await inContext(() => salesSummary(held.productionId))).totals.reserved).toBe(2)
   })
 })
 

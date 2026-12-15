@@ -1,27 +1,17 @@
 <!-- Elections (screen 12): every election, newest voting first, with its state, voting window and,
-     for whoever may see counts, how many have voted. Managers start a new one here. -->
+     for whoever may see counts, how many have voted. Final and cancelled ones sit below a divider.
+     Managers start a new one here. -->
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui'
 import type { ElectionListing } from '../../../../shared/views'
 
-type Row = ElectionListing['elections'][number]
-
 const { t } = useT()
-const { range } = useDates()
-const { electionStatus } = useElectionWords()
 const { data, status, error, refresh } = await useAPI<ElectionListing>('/api/elections', { key: 'elections:list' })
-const to = (row: Row) => `/console/elections/${encodeURIComponent(row.id)}`
-const windowOf = (row: Row) => range(row.votingOpensAt, row.votingClosesAt, 'dateTime')
-function turnoutOf(row: Row): string {
-  if (!row.turnout) return t('elections.list.turnout-unknown')
-  return row.turnout.entitled ? t('elections.list.turnout-of', { voted: row.turnout.voted, entitled: row.turnout.entitled }) : t('elections.list.turnout', { count: row.turnout.voted })
-}
-const columns = computed<TableColumn<Row>[]>(() => [
-  { accessorKey: 'title', header: t('elections.list.title') },
-  { id: 'state', header: t('elections.list.state') },
-  { id: 'window', header: t('elections.list.window') },
-  { id: 'turnout', header: t('elections.list.turnout-heading') },
-])
+const DONE = ['final', 'cancelled']
+const showDone = ref(false)
+const current = computed(() => (data.value?.elections ?? []).filter(e => !DONE.includes(e.state)))
+const done = computed(() => (data.value?.elections ?? []).filter(e => DONE.includes(e.state)))
+// Turnout is a column only for someone who may see a count; otherwise every row would say "Not shown".
+const anyTurnout = computed(() => (data.value?.elections ?? []).some(e => e.turnout))
 </script>
 
 <template>
@@ -46,33 +36,35 @@ const columns = computed<TableColumn<Row>[]>(() => [
         :title="t('elections.list.none.title')"
         :description="t('elections.list.none.description')"
       />
-      <TableOrList
+      <div
         v-else
-        :rows="data.elections"
-        :columns="columns"
-        :label="t('elections.navigation.elections.label')"
-        :to="to"
-        :row-key="row => row.id"
+        class="space-y-4"
       >
-        <template #state-cell="{ row }">
-          <StatusBadge v-bind="electionStatus(row.original.state)" />
-        </template>
-        <template #window-cell="{ row }">
-          {{ windowOf(row.original) }}
-        </template>
-        <template #turnout-cell="{ row }">
-          {{ turnoutOf(row.original) }}
-        </template>
-        <template #item="{ row }">
-          <RecordListItem
-            :to="to(row)"
-            :name="row.title"
-            :description="`${windowOf(row)} · ${turnoutOf(row)}`"
-          >
-            <StatusBadge v-bind="electionStatus(row.state)" />
-          </RecordListItem>
-        </template>
-      </TableOrList>
+        <ElectionsTable
+          v-if="current.length"
+          :rows="current"
+          :label="t('elections.navigation.elections.label')"
+          :show-turnout="anyTurnout"
+        />
+        <p
+          v-else
+          class="text-sm text-muted"
+        >
+          {{ t('elections.list.none-current') }}
+        </p>
+        <CollapsibleDivider
+          v-if="done.length"
+          v-model:open="showDone"
+          :label="t('elections.list.done')"
+          :count="done.length"
+        />
+        <ElectionsTable
+          v-if="showDone && done.length"
+          :rows="done"
+          :label="t('elections.list.done')"
+          :show-turnout="anyTurnout"
+        />
+      </div>
     </DataBoundary>
   </PageFrame>
 </template>

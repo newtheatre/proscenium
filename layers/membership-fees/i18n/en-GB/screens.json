@@ -34,5 +34,9 @@
   "membership-fees.prices.from": "From",
   "membership-fees.prices.from-help": "Anybody who has already applied keeps the price they were quoted.",
   "membership-fees.prices.save": "Save price",
-  "membership-fees.prices.saved": "Price saved"
+  "membership-fees.prices.saved": "Price saved",
+  "membership-fees.pay.states.to-pay": "To pay",
+  "membership-fees.pay.states.checking": "Checking",
+  "membership-fees.pay.states.paid": "Paid",
+  "membership-fees.pay.states.closed": "Closed"
 }

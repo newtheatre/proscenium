@@ -3,7 +3,7 @@ import { defineTask } from '#kit'
 import { chaseApprovers, sweepOverBudget, sweepRetention } from '../sweeps'
 
 export default defineTask(async (unit) => {
-  await chaseApprovers(unit)
   await sweepRetention(unit)
-  await sweepOverBudget(unit)
+  await chaseApprovers()
+  await sweepOverBudget()
 })

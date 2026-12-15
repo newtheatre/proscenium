@@ -14,6 +14,7 @@ const TONE: Record<MyStatus, Tone> = {
   'not-started': 'neutral',
 }
 const DAY = 86_400 // not-policy: seconds in a day
+const HOUR = 60 // not-policy: minutes in an hour
 
 export function useTrainingWords() {
   const { t } = useT()
@@ -30,5 +31,9 @@ export function useTrainingWords() {
     if (days % 30 === 0) return t('training.course.valid-months', { count: days / 30 }) // not-policy: days in a month as settings write them
     return t('training.course.valid-days', { count: days })
   }
-  return { status, ways, validFor }
+  /** About how long a course takes: whole hours as hours, anything else in minutes. */
+  const duration = (minutes: number) => minutes >= HOUR && minutes % HOUR === 0
+    ? t('training.course.duration-hours', { count: minutes / HOUR })
+    : t('training.course.duration-minutes', { count: minutes })
+  return { status, ways, validFor, duration }
 }

@@ -79,7 +79,7 @@ export interface TeamPage {
   underEighteen: string[]
 }
 
-export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }
+export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, over: boolean, positions: string[] }
 
 export interface Workspace {
   production: { id: string, slug: string, title: string, moved: boolean }
@@ -87,6 +87,8 @@ export interface Workspace {
   canSchedule: boolean
   canRights: boolean
   canReports: boolean
+  /** A lead: the Team tab adds, changes and sees people leave in place. */
+  canManage: boolean
   /** PD-46: for leads, the accounts under 18 today; empty for anyone else. */
   underEighteen: string[]
   tabs: { id: string, labelKey: string, component: string, order: number }[]
@@ -146,7 +148,8 @@ export interface TaskRow {
 export interface TaskPage {
   tasks: TaskRow[]
   canManage: boolean
-  templates: { id: string, name: string }[]
+  /** Live templates; `duplicates` are its items' titles this production already has from another template (PD-47). */
+  templates: { id: string, name: string, duplicates: string[] }[]
   positions: { id: string, name: string }[]
   team: { accountId: string, name: string }[]
   departments: { id: string, name: string }[]

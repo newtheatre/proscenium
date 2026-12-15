@@ -13,6 +13,7 @@ const { data, status, error, refresh } = await useAPI<BuilderForm & { id: string
 <template>
   <PageFrame
     :title="data?.name ?? t('reports.builder.edit-title')"
+    width="reading"
     :trail="[{ label: t('reports.title'), to: '/console/reports' }, ...(data ? [{ label: data.name, to: `/console/reports/${id}` }] : [])]"
   >
     <DataBoundary

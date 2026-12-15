@@ -1,9 +1,9 @@
 // Ready-made reports (rules K1 to K3) and the dates a report covers. A report lists only when its
 // module is on and the reader holds its ability; each figure is still checked when it is read.
 import { can, log, nowMs, refuse, usePoint, useSetting, type Actor, type MeasureScope } from '#kit'
-import { getProduction, getVenue, listMeasures, listPerformances, listSeasons, operatingDayOf, type MeasureListing } from '#modules/core'
+import { currentProduction, getProduction, getVenue, listMeasures, listPerformances, listSeasons, operatingDayOf, type MeasureListing } from '#modules/core'
 import { keyLabels, nameable } from './keys'
-import type { FigureColumn, PeriodRule, ReadyMade, ReportColumn, ReportView, ScopeKind } from '../shared/reports'
+import { currentSeason, type FigureColumn, type PeriodRule, type ReadyMade, type ReportColumn, type ReportView, type ScopeKind } from '../shared/reports'
 import { previousDate } from '#kit/clock'
 import { lastPeriod, weekStart } from '#kit/cadence'
 
@@ -63,11 +63,20 @@ export async function viewBase(columns: ReportColumn[], actor: Actor, query: Vie
   const breakdowns: string[] = []
   for (const k of candidates) if (await nameable(k)) breakdowns.push(k)
   const kind = query.scope?.kind ?? usual.scopeKind
-  const scope = { kind, id: query.scope?.id ?? null, title: query.scope ? await scopeTitle(query.scope.kind, query.scope.id) : null }
+  const asked = query.scope ?? await currentScope(usual.scopeKind)
+  const scope = { kind, id: asked?.id ?? null, title: asked ? await scopeTitle(asked.kind, asked.id) : null, ...(asked && !query.scope ? { current: true } : {}) }
   const rule = query.period ?? usual.periodRule
-  const period = await viewPeriod(rule, query, scope)
+  const period = await viewPeriod(rule, { ...query, scope: asked }, scope)
   const mayCreate = (await can(actor, 'reports.report.create' as never)).allowed
   return { columns, breakdowns, mayCreate, keyLabels: await keyLabels(breakdowns), scopeKind: usual.scopeKind, periodRule: usual.periodRule, period: { rule, ...period }, scope }
+}
+
+/** With no record in the address, the one playing now (K5); null where there is none, so the page asks. */
+async function currentScope(kind: ScopeKind): Promise<{ kind: 'production' | 'season', id: string } | null> {
+  if (kind !== 'production' && kind !== 'season') return null
+  const today = await operatingDayOf(nowMs())
+  const id = kind === 'production' ? await currentProduction(today) : currentSeason(await listSeasons(), today)
+  return id ? { kind, id } : null
 }
 
 /** The dates a view shows: the rule's own, or today until the page has what the rule needs. */

@@ -93,3 +93,12 @@ describe('practice addresses (T-PM-13, T-PM-16)', () => {
     expect(practiceKey('door:prf_1', false)).toBe('door:prf_1')
   })
 })
+
+describe('a route\'s fresh option (downloads that take data off the site)', () => {
+  it('is true, and only on a route that requires an ability', () => {
+    expect(() => checkRouteDeclaration({ ability: 'core.audit.view', rateLimit: 'export', fresh: true })).not.toThrow()
+    expect(() => checkRouteDeclaration({ ability: 'signed-in', rateLimit: 'export', fresh: true })).toThrow(/fresh/)
+    expect(() => checkRouteDeclaration({ public: true, rateLimit: 'export', fresh: true })).toThrow(/fresh/)
+    expect(() => checkRouteDeclaration({ ability: 'core.audit.view', rateLimit: 'export', fresh: false as never })).toThrow(/fresh/)
+  })
+})

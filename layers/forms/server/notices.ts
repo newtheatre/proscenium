@@ -29,7 +29,7 @@ async function quietly(what: string, responseId: string, tell: () => Promise<voi
 export async function tellReceived(unit: UnitView, form: { title: string }, response: About): Promise<void> {
   const variables = { form: form.title, reference: response.reference }
   await quietly('received', response.id, async () => {
-    if (response.personId) await notify(unit, 'forms.received', { to: response.personId, variables: { ...variables, link: await mine(response.id) }, subject: record(response.id), dedupeKey: `received:${response.id}` })
+    if (response.personId) await notify(unit, 'forms.received', { to: response.personId, variables: { ...variables, link: await mine(response.id), response: response.id }, subject: record(response.id), dedupeKey: `received:${response.id}` })
     else if (response.respondentEmail) await notifyAddress(unit, 'forms.received-guest', { address: response.respondentEmail, variables, record: record(response.id), dedupeKey: `received:${response.id}` })
   })
 }
@@ -45,7 +45,7 @@ export async function tellMoved(unit: UnitView, form: { title: string }, respons
   const variables = { form: form.title, reference: response.reference, status }
   await quietly('moved', response.id, async () => {
     if (response.personId) {
-      await notify(unit, move.to.kind === 'returned' ? 'forms.returned' : 'forms.status', { to: response.personId, variables: { ...variables, link: await mine(response.id) }, subject: record(response.id), dedupeKey })
+      await notify(unit, move.to.kind === 'returned' ? 'forms.returned' : 'forms.status', { to: response.personId, variables: { ...variables, link: await mine(response.id), response: response.id }, subject: record(response.id), dedupeKey })
     }
     else if (response.respondentEmail && move.to.kind === 'returned') {
       // Somebody signed out is sent a fresh link to make their changes through (R-19).

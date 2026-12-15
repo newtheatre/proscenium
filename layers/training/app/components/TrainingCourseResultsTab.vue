@@ -47,6 +47,7 @@ const facts = (q: QuizResult) => [
             <RecordList
               v-if="q.lockedOut.length"
               :label="t('training.course-results.locked-list', { quiz: q.title })"
+              flush
             >
               <RecordListItem
                 v-for="p in q.lockedOut"

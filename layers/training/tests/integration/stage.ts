@@ -92,6 +92,12 @@ import videoUsage from '../../server/api/training/videos/usage.get'
 import videoUse from '../../server/api/training/courses/[id]/videos/[video]/index.get'
 import deleteVideo from '../../server/api/training/courses/[id]/videos/[video]/delete.post'
 import personTraining from '../../server/api/training/people/[id]/training.get'
+import getNotes from '../../server/api/training/courses/[id]/notes.get'
+import putNotes from '../../server/api/training/courses/[id]/notes.put'
+import getFirst from '../../server/api/training/courses/[id]/first.get'
+import putFirst from '../../server/api/training/courses/[id]/first.put'
+import sessionFirst from '../../server/api/training/sessions/[id]/first.get'
+import askForCourse from '../../server/api/training/courses/[id]/requests.post'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
@@ -182,6 +188,12 @@ export const training = server({
   'GET /api/training/videos/usage': videoUsage,
   'GET /api/training/courses/:id/videos/:video': videoUse,
   'POST /api/training/courses/:id/videos/:video/delete': deleteVideo,
+  'GET /api/training/courses/:id/notes': getNotes,
+  'PUT /api/training/courses/:id/notes': putNotes,
+  'GET /api/training/courses/:id/first': getFirst,
+  'PUT /api/training/courses/:id/first': putFirst,
+  'GET /api/training/sessions/:id/first': sessionFirst,
+  'POST /api/training/courses/:id/requests': askForCourse,
 })
 
 /** 24 November 2026, 10:00 in London. */

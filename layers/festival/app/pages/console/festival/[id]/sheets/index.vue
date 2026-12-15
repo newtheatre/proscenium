@@ -23,6 +23,7 @@ useSeoMeta({ title: () => t('festival.sheets.title') })
   <PageFrame
     :title="t('festival.sheets.title')"
     :description="data?.festival"
+    :trail="[{ label: t('festival.navigation.festivals.label'), to: '/console/festival' }]"
   >
     <DataBoundary
       :data="data"

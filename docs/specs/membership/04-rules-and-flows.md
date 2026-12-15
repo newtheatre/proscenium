@@ -133,7 +133,7 @@ The journey for a scheme with `join_mode` `apply`. Steps 3 to 5 exist only when 
 - **J2.** If every requirement is already met at the end of that unit (a free scheme with no check, or a check that passes at once), the same unit activates the membership. A person joining a free, unchecked scheme is a member in one request.
 - **J3.** One open application per person per scheme, by unique index. A second attempt returns the first.
 - **J4.** Applying is refused, with a remedy, when the person already holds the scheme currently and is outside its renewal window (the remedy says when renewal opens), when the scheme is not open, or when it is `staff-only`.
-- **J5.** An application has an `expires_at`, set from `membership.applications.expire-after`. A daily task moves an application past it to `expired`, voids its charge and cancels its open payment intent. An application waiting on staff (verification or approval) does not expire while it waits; the clock runs only while the next step is the applicant's.
+- **J5.** An application has an `expires_at`, set from `membership.applications.expire-after`. A daily task moves an application past it to `expired`, voids its charge and cancels its open payment intent. An application waiting on staff (verification or approval) does not expire while it waits; the clock runs only while the next step is the applicant's. Each application expires in its own unit, so one that cannot be voided leaves the rest to go. An application that moved on after the task read it (taken into a staff check, approved, paid or withdrawn meanwhile) is not expired and its charge is not voided: the expiry is guarded on the row still being pending past its time, and that unit is refused (`membership.application.moved`).
 - **J6.** A person may withdraw their own application at any time before it is active. It moves to `ended` with reason `by-holder`, and the form response is withdrawn with Forms' `withdrawSlotResponse` in the same unit (as built, 1 December 2026).
 - **J7.** Joining never asks for a name, an address or a password. Those are the account's. The form slot's `features` forbid a payment question, because payment is the fees module's step.
 
@@ -217,7 +217,7 @@ These rules belong to `membership-fees`. With that module off, no scheme can req
 | Last reminder | `membership.reminders.final` before the end | The holder |
 | Lapsed | The day after the end of grace, when `membership.reminders.after-lapse` is on | The holder, always on the audience side, because the members' area is gone |
 
-- **R8.** Reminders are sent by a daily task. Each is recorded in `last_reminder` in the same unit that queues it, so a task run twice sends once. A holder who has already renewed gets none.
+- **R8.** Reminders are sent by a daily task. Each is recorded in `last_reminder` in the same unit that queues it, so a task run twice sends once. A holder who has already renewed gets none. Each kind goes set-wise in units of at most `core.units.set-rows-limit` memberships, so a cohort whose memberships all end on one day is told together.
 - **R9.** Reminders are service messages about something the person holds. They are transactional in core's sense and have no marketing preference switch.
 
 ## Ending

@@ -4,7 +4,7 @@
 // set-wise; nobody is told twice about one change.
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { getPerformance, holdersOf, notify, placeName } from '#modules/core'
-import { LIVE_STATES } from './db/schema'
+import { LIVE_STATES, shifts as shiftTable } from './db/schema'
 import { getShift, shiftTimes, type DutyInput, type Shift } from './shifts'
 import { getCrewCall } from './crew-calls'
 import { formatter, partFormatters, shiftDetails, shiftWords } from './words'
@@ -67,6 +67,30 @@ export async function addOccasionShift(unit: UnitView, input: OccasionInput): Pr
 
   unit.audit({ action: 'create', record: ['front-of-house.shift', id] })
   return id
+}
+
+export interface OccasionSetInput { title: string, places: number, briefing?: string | null, signUp?: boolean, crewCallId?: string | null, shifts: { venueId?: string | null, dutyId: string, callAt: number, endsAt: number }[] }
+
+/** Several shifts not tied to a performance (the grid's picked cells), alike but for venue, duty and times, as one set. */
+export async function addOccasionShifts(unit: UnitView, input: OccasionSetInput): Promise<string[]> {
+  if (input.crewCallId) {
+    const call = await getCrewCall(input.crewCallId)
+    if (!call || call.state === 'archived') refuse('front-of-house.crew-call.archived', 'That crew call is archived or does not exist.', { status: 422, fields: { crewCallId: 'Choose another crew call.' } }) // not-policy: HTTP status
+  }
+  if (input.shifts.some(s => s.endsAt <= s.callAt)) refuse('front-of-house.shift-times', 'A shift must end after its call time.', { status: 422, fields: { endsAt: 'Must be after the call time.' } }) // not-policy: HTTP status
+  const asked = [...new Set(input.shifts.map(s => s.dutyId))]
+  const inUse = await all<{ id: string }>('SELECT id FROM front_of_house_duties WHERE id IN (SELECT value FROM json_each(?)) AND archived_at IS NULL', JSON.stringify(asked))
+  if (inUse.length !== asked.length) refuse('front-of-house.duty-archived', 'One of those duties is archived or does not exist.', { remedy: 'Choose another duty.' })
+  const at = nowMs()
+  const rows: Record<string, unknown>[] = []
+  for (const s of input.shifts) {
+    const times = await shiftTimes({ callAt: s.callAt, endsAt: s.endsAt, signUp: input.signUp ?? true })
+    rows.push({ title: input.title, venueId: s.venueId ?? null, dutyId: s.dutyId, places: input.places, ...times, briefing: input.briefing ?? null, state: 'draft', crewCallId: input.crewCallId ?? null, createdAt: at, updatedAt: at })
+  }
+  const ids = unit.insertSet(shiftTable, rows)
+  unit.expect(rows.length)
+  unit.audit(ids.map(id => ({ action: 'create', record: ['front-of-house.shift', id] as const })))
+  return ids
 }
 
 // ---------------------------------------------------------------------------------------------

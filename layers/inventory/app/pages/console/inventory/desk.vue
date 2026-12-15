@@ -1,18 +1,40 @@
 <!-- The kit desk (S6, wireframe 3; INV-22, INV-23): scan a loan, a label or a tag; tick what goes out
      or comes back. Going out asks who is collecting and checks what the kit needs of them; only a
-     holder of the override can let it go to someone who does not meet it, choosing why (K4). -->
+     holder of the override can let it go to someone who does not meet it, choosing why (K4). The send
+     button is never disabled: pressed too soon, it says what is missing beside it. -->
 <script setup lang="ts">
 import { OVERRIDE_REASONS } from '../../../../shared/states'
+import { deskHoldUp } from '../../../utils/desk'
 
 definePageMeta({ layout: 'live' })
 
 const { t } = useT()
 const { range } = useDates()
 const { mode, code, loan, collector, overrideReason, choices, refusal, busy, waiting, ticked, unmet, scan, send } = useKitDesk()
+const route = useRoute()
+// The loan page and the item page send people here with the loan or the tag to open.
+onMounted(() => {
+  const asked = [route.query.code, route.query.loan].find((v): v is string => typeof v === 'string')
+  if (asked) void scanned(asked)
+})
+// The camera stays open for a run of labels, saying what each one did under the picture.
+const cameraSaid = ref<{ text: string, color: 'success' | 'error' } | null>(null)
+async function scanned(read: string) {
+  code.value = read
+  const answer = await scan()
+  cameraSaid.value = answer ? { text: answer.said, color: answer.ok ? 'success' : 'error' } : null
+}
 const modes = computed(() => [{ value: 'out', label: t('inventory.desk.mode.out') }, { value: 'back', label: t('inventory.desk.mode.back') }])
 const reasonItems = computed(() => OVERRIDE_REASONS.map(r => ({ value: r, label: t(`inventory.desk.override-reasons.${r}`) })))
-const blocked = computed(() => unmet.value.length > 0 && !overrideReason.value)
 const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out' : 'inventory.desk.take-back', { count: ticked.value.length }))
+// What stops the send is said beside the button, until anything it names changes.
+const why = ref<string | null>(null)
+watch([ticked, overrideReason, mode], () => { why.value = null })
+function press() {
+  const hold = deskHoldUp({ mode: mode.value, ticked: ticked.value.length, unmet: unmet.value.length, canOverride: !!loan.value?.canOverride, reason: !!overrideReason.value })
+  if (hold) why.value = t(`inventory.desk.hold.${hold}`)
+  else void send()
+}
 </script>
 
 <template>
@@ -53,6 +75,13 @@ const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out
           color="neutral"
           variant="outline"
           :label="t('inventory.desk.find')"
+        />
+        <CodeScanButton
+          icon-only
+          continuous
+          :status="cameraSaid?.text"
+          :status-color="cameraSaid?.color"
+          @scanned="scanned"
         />
       </UForm>
       <RefusalNotice :refusal="refusal" />
@@ -117,13 +146,21 @@ const action = computed(() => t(mode.value === 'out' ? 'inventory.desk.check-out
             :placeholder="t('inventory.desk.override-choose')"
           />
         </UFormField>
-        <div class="flex justify-end">
+        <div
+          v-if="waiting.length"
+          class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2"
+        >
+          <p
+            class="text-sm text-error"
+            role="status"
+          >
+            {{ why }}
+          </p>
           <UButton
             :label="action"
             :loading="busy"
-            :disabled="!ticked.length || blocked"
             size="lg"
-            @click="send"
+            @click="press"
           />
         </div>
       </template>

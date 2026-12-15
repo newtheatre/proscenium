@@ -75,15 +75,15 @@ export async function recordRefusal(unit: UnitView, input: RefusalInput, by: str
 
   const at = nowMs()
   const id = newId('bage')
-  await ensureOpening(unit, input.outletId, by, at)
+  // A refusal is never kept off the register: with last night's opening held, it is recorded there (week review ruling 1).
+  const openingId = await ensureOpening(unit, input.outletId, { by, at, whenHeld: 'record' })
   unit.add(sql`INSERT INTO bar_age_checks (id, opening_id, sale_id, outcome, refusal_term, variant_id, basket_key, refusal_scope, description, by, at, created_at)
     SELECT ${id}, o.id, NULL, 'refused', ${input.reasonTermId}, ${variantId}, ${input.basketKey ?? null}, ${scope}, ${description}, ${by}, ${at}, ${at}
       FROM bar_openings o WHERE o.outlet_id = ${input.outletId} AND o.state = 'open' AND ${assertTerm(input.reasonTermId, REASONS)}`)
     .expect(1, { code: 'bar.age-check.bad-reason', reason: 'That reason is not on the list.', remedy: 'Choose a reason from the list.' })
   // The audit entry and the event say a refusal was recorded, never what the description says.
   unit.audit({ action: 'create', record: ['bar.age-check', id], detail: { outcome: 'refused', outletId: input.outletId, described: !!description } })
-  const opening = await first<{ id: string }>("SELECT id FROM bar_openings WHERE outlet_id = ? AND state = 'open'", input.outletId)
-  unit.announce('bar.age-check.refused', { ageCheckId: id, openingId: opening?.id ?? '' }, { record: ['bar.age-check', id] })
+  unit.announce('bar.age-check.refused', { ageCheckId: id, openingId }, { record: ['bar.age-check', id] })
   return id
 }
 

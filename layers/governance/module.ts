@@ -173,13 +173,14 @@ export default defineModule({
     ],
     'core.file-access': [{ id: 'governance.document', file: 'document' }, { id: 'governance.handover-pack', file: 'handover-pack' }],
     'core.setup-step': [{ id: 'governance.bodies', file: 'bodies' }],
+    'core.navigation-area': [{ id: 'governance.committee', group: 'governance', icon: 'i-lucide-landmark', order: 10 }, { id: 'governance.meetings', group: 'governance', icon: 'i-lucide-calendar-days', order: 22 }],
     'core.navigation': [
-      { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
+      { id: 'governance.committee', menu: 'console', area: 'governance.committee', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
-      { id: 'governance.meetings', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/meetings', match: '/console/governance/meetings', icon: 'i-lucide-calendar-days', ability: 'governance.meeting.view', order: 22 },
-      { id: 'governance.actions', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/actions', icon: 'i-lucide-square-check-big', ability: 'governance.meeting.manage', order: 23 },
+      { id: 'governance.meetings', menu: 'console', area: 'governance.meetings', group: 'governance', section: 'everyday', to: '/console/governance/meetings', match: '/console/governance/meetings', icon: 'i-lucide-calendar-days', ability: 'governance.meeting.view', order: 22 },
+      { id: 'governance.actions', menu: 'console', area: 'governance.meetings', group: 'governance', section: 'everyday', to: '/console/governance/actions', icon: 'i-lucide-square-check-big', ability: 'governance.meeting.manage', order: 23 },
       { id: 'governance.handover', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/handover', match: '/console/governance/handover', icon: 'i-lucide-package-open', ability: 'governance.handover.write', order: 25 },
-      { id: 'governance.feedback', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
+      { id: 'governance.feedback', menu: 'console', area: 'governance.committee', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
       { id: 'governance.my-meetings', menu: 'account', group: 'theatre', to: '/account/meetings', icon: 'i-lucide-calendar-days', ability: 'signed-in', order: 39, count: 'governance.my-meetings', hideEmpty: true },
       { id: 'governance.my-actions', menu: 'account', group: 'theatre', to: '/account/actions', icon: 'i-lucide-square-check-big', ability: 'signed-in', order: 40, count: 'governance.my-actions', hideEmpty: true },
@@ -199,14 +200,17 @@ export default defineModule({
       { id: 'governance.mine', file: 'mine' }, { id: 'governance.my-meetings', file: 'my-meetings' }, { id: 'governance.my-actions', file: 'my-actions' }, { id: 'governance.committee-home', file: 'committee-home' },
       { id: 'governance.incoming-handover', file: 'incoming-handover' },
       { id: 'governance.my-handover', file: 'my-handover' }, { id: 'governance.documents-due', file: 'documents-due' }, { id: 'governance.feedback-waiting', file: 'feedback-waiting' },
+      { id: 'governance.actions-overdue', file: 'actions-overdue' },
     ],
     // Members' home: the next meeting and open actions, and a pack to receive (the incoming holder may hold
-    // nothing in the console). GV-20: a handover to write or receive, documents due, feedback for triagers.
+    // nothing in the console). GV-20: a handover to write or receive, documents due, feedback for triagers;
+    // GV-29: overdue actions for whoever runs the body's meetings.
     'core.home-card': [
       { id: 'governance.committee', home: 'members', ability: 'signed-in', component: 'GovernanceCommitteeHomeCard', urgency: 'info', count: 'governance.committee-home' },
       { id: 'governance.incoming-handover', home: 'members', ability: 'signed-in', component: 'GovernanceIncomingHandoverHomeCard', urgency: 'today', count: 'governance.incoming-handover' },
       { id: 'governance.handover', home: 'console', ability: 'governance.handover.write', component: 'GovernanceHandoverHomeCard', urgency: 'today', count: 'governance.my-handover' },
       { id: 'governance.documents-due', home: 'console', ability: 'governance.document.view', component: 'GovernanceDocumentsHomeCard', urgency: 'today', count: 'governance.documents-due' },
+      { id: 'governance.actions-overdue', home: 'console', ability: 'governance.meeting.manage', component: 'GovernanceActionsHomeCard', urgency: 'today', count: 'governance.actions-overdue' },
       { id: 'governance.feedback', home: 'console', ability: 'governance.feedback.triage', component: 'GovernanceFeedbackHomeCard', urgency: 'info', count: 'governance.feedback-waiting' },
     ],
     'core.measure': ['documents-overdue', 'documents-lapsed', 'feedback-open', 'posts-vacant'].map(file => ({ id: `governance.${file}`, file })),
@@ -216,7 +220,7 @@ export default defineModule({
     'communications.audience-source': [{ id: 'governance.body-members', file: 'body-members' }, { id: 'governance.post-holders', file: 'post-holders' }],
     'core.health-check': ['minutes-unwritten', 'committee-out-of-date', 'posts-vacant', 'documents-lapsed', 'holders-unmet'].map(file => ({ id: `governance.${file}`, file })),
     // GV-15, GV-16: a production's documents of other modules' kinds, and its required ones on readiness.
-    'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50 }],
+    'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50, within: 'paperwork' }],
     'core.record-check': [{ id: 'governance.production-documents', file: 'production-documents' }],
     'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).

@@ -55,12 +55,17 @@ const findings = computed(() => venue.value.spaces.filter(s => s.findingIt))
 const spacesWithAccess = computed(() => venue.value.spaces.filter(s => s.access.length || s.accessInfo))
 const hasAccess = computed(() => venue.value.access.length > 0 || !!venue.value.accessInfo || spacesWithAccess.value.length > 0)
 
-useSeoMeta({
-  title: () => venue.value.name,
-  description: () => markdownText(venue.value.description) || addressLines.value.join(', ') || undefined,
-})
 // The origin is read here, during setup: inside the head callback the request is no longer to hand.
 const origin = useRequestURL().origin
+const description = () => markdownText(venue.value.description) || addressLines.value.join(', ') || undefined
+useSeoMeta({
+  title: () => venue.value.name,
+  description,
+  ogTitle: () => venue.value.name,
+  ogDescription: description,
+  ogType: 'website',
+  ogUrl: () => new URL(`/venues/${venue.value.slug}`, origin).toString(),
+})
 useHead(() => ({
   link: [{ key: 'canonical', rel: 'canonical', href: new URL(`/venues/${venue.value.slug}`, origin).toString() }],
 }))
@@ -90,12 +95,13 @@ useHead(() => ({
           <UButton
             :to="mapUrl"
             target="_blank"
-            :label="t('public-site.venue.map')"
             icon="i-lucide-map-pin"
             trailing-icon="i-lucide-external-link"
             color="neutral"
             variant="outline"
-          />
+          >
+            {{ t('public-site.venue.map') }}<span class="sr-only">{{ t('public-site.booking.new-tab') }}</span>
+          </UButton>
         </template>
       </UPageHeader>
       <UPageBody class="max-w-3xl space-y-10 pb-10 lg:pb-12">

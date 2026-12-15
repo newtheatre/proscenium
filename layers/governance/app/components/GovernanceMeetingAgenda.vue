@@ -1,5 +1,5 @@
 <!-- The agenda (GV-23.2): items in order, each with its presenter, marked when members only (M8).
-     "Matters arising" lists the body's open actions live. Until the meeting is held a manager adds,
+     "Matters arising" lists the body's open actions from earlier meetings, overdue ones marked. Until the meeting is held a manager adds,
      changes and removes items and puts them in order by dragging, the handle's arrow keys or the menu. -->
 <script setup lang="ts">
 import type { ActionRow, MeetingItem } from '../../shared/governance'
@@ -9,7 +9,7 @@ const emit = defineEmits<{ add: [], edit: [item: MeetingItem], remove: [item: Me
 const { t } = useT()
 const { day } = useDates()
 const line = (i: MeetingItem) => [i.presenter, i.notes].filter(Boolean).join(' · ')
-const arisingLine = (a: ActionRow) => [a.owner, a.dueOn ? t('governance.actions-list.due', { date: day(a.dueOn) }) : null].filter(Boolean).join(' · ')
+const arisingLine = (a: ActionRow) => [a.owner, a.dueOn ? t('governance.actions-list.due', { date: day(a.dueOn) }) : null, a.overdue ? t('governance.actions-list.overdue') : null].filter(Boolean).join(' · ')
 
 function onReorder({ id, from, to }: { id: string, from: number, to: number }) {
   const item = props.items[from]

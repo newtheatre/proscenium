@@ -74,7 +74,7 @@ async function noticeSource(actor: Actor, key: string, given: AudienceParams) {
   return { source, params }
 }
 
-/** Whoever changes, tests or schedules a notice needs its sources' abilities too, not only the person who made it. */
+/** Whoever changes, tests, schedules, unschedules or deletes a notice needs its sources' abilities too; cancelling does not (ruling 14). */
 export async function requireNoticeSource(actor: Actor, row: CampaignRow): Promise<void> {
   if (row.kind !== 'notice') return
   for (const { source, params } of audienceOf(row).include) await requireSourceAbility(actor, await audienceSource(source), params)
@@ -106,7 +106,8 @@ export async function changeDraft(unit: UnitView, actor: Actor, id: string, inpu
 }
 
 /** A draft that was never scheduled can be deleted. */
-export function deleteDraft(unit: UnitView, id: string): void {
+export async function deleteDraft(unit: UnitView, actor: Actor, id: string): Promise<void> {
+  await requireNoticeSource(actor, await campaignById(id))
   unit.add(sql`DELETE FROM communications_campaigns WHERE id = ${id} AND state = 'draft' AND scheduled_for IS NULL`)
     .expect(1, { code: 'communications.campaign.not-deletable', reason: 'Only a draft that was never scheduled can be deleted.' })
   unit.audit({ action: 'delete', record: ['communications.campaign', id] })
@@ -151,8 +152,8 @@ export async function scheduleCampaign(unit: UnitView, actor: Actor, id: string,
 }
 
 /** Back to draft, while sending has not started. */
-export async function unscheduleCampaign(unit: UnitView, id: string): Promise<void> {
-  await campaignById(id)
+export async function unscheduleCampaign(unit: UnitView, actor: Actor, id: string): Promise<void> {
+  await requireNoticeSource(actor, await campaignById(id))
   unit.add(sql`UPDATE communications_campaigns SET state = 'draft', updated_at = ${nowMs()} WHERE id = ${id} AND state = 'scheduled'`)
     .expect(1, { code: 'communications.campaign.started', reason: 'Sending has started, so it can only be cancelled now.' })
   unit.audit({ action: 'state', record: ['communications.campaign', id], detail: { to: 'draft' } })

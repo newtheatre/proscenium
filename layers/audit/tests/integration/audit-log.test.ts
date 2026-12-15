@@ -126,6 +126,13 @@ describe('the export', () => {
     expect(lines[1]).toContain(`seats.performance,${performanceId},seats_ledger:i seats_performances:u`)
   })
 
+  it('asks for a fresh sign-in, although it only reads', async () => {
+    const stale = person(['audit.log.export'], { reassertedAt: Date.now() - 24 * 60 * 60 * 1000 })
+    const response = await call(handle, 'GET', '/api/audit/export', { actor: stale })
+    expect(response.status).toBe(403)
+    expect(((await response.json()) as { code: string }).code).toBe('core.access.not-fresh')
+  })
+
   it('needs audit.log.export', async () => {
     expect((await call(handle, 'GET', '/api/audit/export', { actor: auditor })).status).toBe(403)
   })

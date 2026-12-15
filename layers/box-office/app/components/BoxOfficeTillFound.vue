@@ -39,10 +39,7 @@ watch(verdict, (v) => {
       <h3 class="font-medium">
         {{ t('box-office.screens.panel.order', { reference: order.reference }) }}
       </h3>
-      <StatusBadge
-        :tone="order.state === 'confirmed' ? 'success' : order.state === 'cancelled' ? 'neutral' : 'warning'"
-        :label="t(`box-office.screens.panel.states.${order.state}`)"
-      />
+      <StatusBadge v-bind="tillStateBadge(order.state, t)" />
     </div>
     <p
       v-if="about(order)"
@@ -87,29 +84,36 @@ watch(verdict, (v) => {
       :description="t('box-office.screens.panel.pending.description')"
       :actions="[{ label: t('box-office.screens.panel.pending.cancel'), color: 'neutral', variant: 'outline', loading: busy, onClick: () => { void cancelPending() } }]"
     />
-    <div
+    <UForm
       v-if="order.state === 'reserved' && addChoices.length"
-      class="flex items-end gap-2"
+      :state="{ adding }"
+      :validate="() => needs({ adding })"
+      novalidate
+      @submit="addTicket"
     >
+      <!-- The button sits on the select's own row, so an error line under it cannot push it out of line. -->
       <UFormField
+        name="adding"
         :label="t('box-office.screens.panel.add')"
-        class="grow"
       >
-        <USelect
-          v-model="adding"
-          :items="addChoices"
-          :placeholder="t('box-office.screens.panel.add-placeholder')"
-          :disabled="locked || busy"
-        />
+        <div class="flex gap-2">
+          <USelect
+            v-model="adding"
+            class="min-w-0 flex-1"
+            :items="addChoices"
+            :placeholder="t('box-office.screens.panel.add-placeholder')"
+            :disabled="locked || busy"
+          />
+          <UButton
+            type="submit"
+            :label="t('box-office.screens.panel.add-button')"
+            color="neutral"
+            variant="outline"
+            :disabled="locked || busy"
+          />
+        </div>
       </UFormField>
-      <UButton
-        :label="t('box-office.screens.panel.add-button')"
-        color="neutral"
-        variant="outline"
-        :disabled="locked || busy || !adding"
-        @click="addTicket"
-      />
-    </div>
+    </UForm>
     <div
       v-if="order.state === 'reserved' && order.lines.length > 1"
       class="flex flex-wrap gap-2"

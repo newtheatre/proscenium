@@ -39,6 +39,7 @@ A change that touches many rows is written set-wise (Foundations U7 to U9): one 
 | (none) to open, at the desk | The first bar line added at the box office desk on an operating day, by a person with `bar.sale.sell` | The desk outlet's opening for that operating day, with the performance the desk screen is serving if it names one |
 | (none) to open, by self-service | A staff tab holder's first self-served charge at a self-service outlet that has no opening | An opening with the occasion "Self-service" |
 | open to closed | `bar.opening.manage`, or the task after `bar.openings.close-after`; no bar sale of the opening is awaiting payment; no floating tab of the opening is open or settling | Every open or parked sale of the opening is voided with the reason "not completed"; event `bar.opening.closed` |
+| open to closed, by the next show night | The first sale, tab or refusal at the outlet when its open opening is from an earlier operating day, and no floating tab there is open or settling (else refused `bar.opening.stale`, naming the tabs) | The same as a person closing it, in the same batch as the sale, tab or refusal, which then starts tonight's opening |
 
 - Closing is refused while a sale is awaiting payment, because an attempt may still succeed. The screen names the sale and the person who started it.
 - Closing is refused while a floating tab is open or settling, naming the tabs: "2 bar tabs are open: Priya 18.40, Hamlet company 42.00." Each is settled or written off first. A staff tab never blocks closing.
@@ -180,8 +181,9 @@ flowchart LR
   G -->|"failed or cancelled"| O
   G -->|"paid"| S["settled<br/>sales paid, income posted"]
   O -->|"written off"| W["written_off<br/>no income; stock has gone"]
+  O -->|"closed while it owes nothing"| S
   O -->|"its holder's account is merged into another with a tab"| J["joined<br/>paid with the tab it joined"]
-  N1["A staff tab runs across nights. A floating tab is settled or written off before its outlet closes."]
+  N1["A staff tab runs across nights. A floating tab is settled or written off before its outlet closes. A floating tab that owes nothing is closed instead, through settling to settled in one batch with no payment."]
   N2["A settling tab takes no charges. Settled and written_off are final. A joined tab takes no charges either."]
   N3["A tab is written off with a reason, by someone other than its opener and its holder."]
   style S stroke-width: 2px

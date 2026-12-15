@@ -4,10 +4,15 @@
      its name, logos and colours are the brand's (C-35). -->
 <script setup lang="ts">
 const { t } = useT()
-const { data: brand } = await useBrand()
-const { data: navigation } = await useAsyncData('core:navigation', () => queryCollection('navigation').first())
+// Fetched together, not one after another: the page's own data waits for all of them.
+const [{ data: brand }, { data: navigation }, { data: settings }, { data: policies }, { data: setup }] = await Promise.all([
+  useBrand(),
+  useAsyncData('core:navigation', () => queryCollection('navigation').first()),
+  usePublicSettings(),
+  useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) }),
+  useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' }),
+])
 const route = useRoute()
-const { data: settings } = await usePublicSettings()
 
 const name = computed(() => brand.value?.name ?? t('core.public.default-name'))
 // The heading font is the public shell's alone (main.css); the staff shells stay calm.
@@ -44,7 +49,6 @@ const headerItems = computed(() => headerNames.value.flatMap((name) => {
 }))
 // The footer: the theatre's own links, then every policy the site has (a module that is on adds its
 // own), so a new policy is linked without anyone editing the menu.
-const { data: policies } = await useAPI<{ policies: { id: string, title: string }[] }>('/api/core/policies', { key: 'core:policies', default: () => ({ policies: [] }) })
 const footer = computed(() => [
   ...added(shape.value?.footer).map(l => ({ ...l, target: undefined })),
   ...(navigation.value?.footer ?? []).map(l => ({ label: l.label, to: l.to, target: /^https:/.test(l.to) ? '_blank' : undefined })),
@@ -53,7 +57,6 @@ const footer = computed(() => [
 // Until the first Owner is made the site has nothing to show: every page points to setup, and
 // setup itself is drawn without the site's links or a way to sign in.
 const onSetup = computed(() => route.path === '/setup')
-const { data: setup } = await useAPI<{ needed: boolean }>('/api/core/setup', { key: 'core:setup' })
 const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value.signedIn)
 </script>
 

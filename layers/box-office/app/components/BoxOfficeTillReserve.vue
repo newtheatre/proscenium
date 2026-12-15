@@ -48,12 +48,14 @@ async function reserve() {
     <template #body>
       <UForm
         :state="{ buyer }"
+        :validate="() => needs({ buyer: holder ? true : buyer })"
         novalidate
         class="space-y-4"
         @submit="reserve"
       >
         <RefusalNotice :refusal="refusal" />
         <UFormField
+          name="buyer"
           :label="t('box-office.screens.panel.reserve.for')"
           :help="holder ? t('box-office.screens.panel.reserve.for-holder', { name: holder }) : t('box-office.screens.panel.reserve.for-help')"
           :required="!holder"
@@ -75,7 +77,6 @@ async function reserve() {
             type="submit"
             :label="t('box-office.screens.panel.reserve.confirm')"
             :loading="reserving"
-            :disabled="!buyer && !holder"
           />
         </div>
       </UForm>

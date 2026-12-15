@@ -32,7 +32,7 @@ const summary = computed(() => {
   if (!d) return []
   return [
     { label: t('governance.document-form.kind'), value: labels.kindName(d.kind) },
-    { label: t('governance.document-form.owner'), value: data.value!.owner ?? '' },
+    { label: t('governance.document-form.owner'), value: data.value!.owner ?? t('governance.document-record.no-owner') },
     { label: t('governance.document-record.next-review'), value: d.nextReviewOn ? day(d.nextReviewOn) : t('governance.document-record.no-review') },
     { label: t('governance.document-form.visibility'), value: t(`governance.visibilities.${d.visibility}`) },
     { label: t('governance.document-record.in-force'), value: d.current ? t('governance.document-record.version', { number: d.current }) : t('governance.document-record.none-in-force') },

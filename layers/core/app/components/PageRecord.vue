@@ -2,28 +2,31 @@
      always carries a word; one primary action for the likeliest next step and the rest in a menu
      (destructive last); a strip of four to six facts above the tabs that stays put as they change;
      the owner's own tabs first, then tabs other modules add through `core.record-tab` (absent when
-     the viewer may not open them or the module is off); and a history panel from the audit trail. -->
+     the viewer may not open them or the module is off), or sections of an owner's tab they name
+     with `within` (UI-46); and a history panel from the audit trail. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { StatusTone } from '../utils/state-tone'
+import type { Fact } from './FactStrip.vue'
+import type { OwnTab } from '../../shared/record-tabs'
 
-export interface RecordTab { id: string, label: string }
-
-const { $api } = useNuxtApp()
 const props = withDefaults(defineProps<{
   title: string
-  /** Always a word, never colour alone. */
-  status?: { label: string, tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
+  /** Always a word, never colour alone; `state` (the state's key) picks the colour every module uses for it. */
+  status?: { label: string, state?: string, tone?: StatusTone }
+  /** A lesser state beside the status, such as where a proposal is in its form's stages. */
+  secondary?: { label: string, tone: StatusTone }
   /** The most likely next step in this state; `hint` says why it is not ready yet, and it then shows quieter. */
-  primary?: { label: string, to?: string, icon?: string, hint?: string }
+  primary?: { label: string, to?: string, icon?: string, hint?: string, /** The press is being worked on: the button spins and waits. */ loading?: boolean }
   /** Everything else, destructive actions last. */
   actions?: DropdownMenuItem[][]
-  /** Four to six facts. */
-  summary?: { label: string, value: string, to?: string }[]
+  /** Four to six facts; one that needs someone takes a `tone`, as in FactStrip. */
+  summary?: Fact[]
   /** The record's type, such as `core.production`, and its id: what other modules' tabs and the history attach to. */
   recordType: string
   recordId: string
-  /** The owner's own tabs; each one's contents go in the slot `tab-<id>`. With only one tab in all, no tab bar is drawn. */
-  tabs: RecordTab[]
+  /** The owner's own tabs; each one's contents go in the slot `tab-<id>`, above any sections other modules draw in it. With only one tab in all, no tab bar is drawn. */
+  tabs: OwnTab[]
   /** Where this record sits below a navigation entry, nearest parent last. */
   trail?: { label: string, to: string }[]
   /** What the readiness checklist is called, when other modules or the owner contribute checks. */
@@ -32,35 +35,20 @@ const props = withDefaults(defineProps<{
   checklist?: boolean
   /** On a phone, the side panel follows the tabs when it is reference and not the work (a poster). */
   asideBelow?: boolean
-}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, primary: undefined, actions: () => [], summary: () => [] })
+  /** The record is still being read: the frame, title and trail stand, with a skeleton for the rest. */
+  loading?: boolean
+}>(), { trail: undefined, checklistTitle: undefined, checklist: true, asideBelow: false, status: undefined, secondary: undefined, primary: undefined, actions: () => [], summary: () => [] })
 const emit = defineEmits<{ (e: 'primary'): void }>()
 defineSlots<{
   /** A side panel that stays put beside the tabs on a laptop (a poster); above them on a phone. */
   aside?: () => unknown
+  /** Above the tabs, whichever is open: what the whole record must hear, such as a refusal of its primary action. */
+  notice?: () => unknown
   [tab: `tab-${string}`]: () => unknown
 }>()
 
 const { t } = useT()
-const route = useRoute()
-const router = useRouter()
-
-interface Contributed { id: string, labelKey: string, component: string, count?: number }
-const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType, id: props.recordId }, key: `core:record-tabs:${props.recordType}:${props.recordId}`, default: () => ({ tabs: [] }) })
-
-// A component no one answers to is left out rather than breaking the page.
-const others = computed(() => (contributed.value?.tabs ?? []).flatMap((c) => {
-  const component = resolveComponent(c.component)
-  return typeof component === 'string' ? [] : [{ ...c, component }]
-}))
-const items = computed(() => [
-  ...props.tabs.map(tab => ({ label: tab.label, value: tab.id })),
-  ...others.value.map(o => ({ label: t(o.labelKey), value: o.id, badge: o.count })),
-])
-const current = computed({
-  get: () => (items.value.some(i => i.value === route.query.tab) ? String(route.query.tab) : items.value[0]?.value),
-  set: (value) => { void router.replace({ query: { ...route.query, tab: value } }) },
-})
-const contributedNow = computed(() => others.value.find(o => o.id === current.value))
+const { items, current, open } = await useRecordTabs({ recordType: props.recordType, recordId: props.recordId, own: () => props.tabs })
 
 // Facts and checklist lines other modules add (R-35): read-only, gated by ability, absent when their module is off.
 const { data: factList } = await useAPI<{ facts: { id: string, component: string }[] }>('/api/core/record-facts', { query: { record: props.recordType }, key: `core:record-facts:${props.recordType}`, default: () => ({ facts: [] }) })
@@ -75,32 +63,6 @@ const hasAside = computed(() => !!slots.aside || checks.value.length > 0)
 const slots = useSlots()
 
 const historyOpen = ref(false)
-const history = ref<{ at: number, who: string | null, kind: string, action: string, ability: string | null, detail: Record<string, unknown>, changes: { field: string }[] }[] | null>(null)
-const historyFailed = ref(false)
-watch(historyOpen, async (open) => {
-  if (!open || history.value) return
-  historyFailed.value = false
-  try {
-    history.value = (await $api<{ entries: NonNullable<typeof history.value> }>('/api/core/history', { query: { type: props.recordType, id: props.recordId } })).entries
-  }
-  catch {
-    historyFailed.value = true
-  }
-})
-const { dateTime: when } = useDates()
-const { listOf: list } = useModuleWords()
-const actionName = (action: string) => (te(`core.history.action.${action}`) ? t(`core.history.action.${action}`) : action)
-// What happened, who did it and when, newest first as the server gives them. A person's change has
-// a person's icon and the system's own a cog, so the two can be told apart down the line.
-const fieldName = useFieldName(props.recordType)
-const timeline = computed(() => (history.value ?? []).map((entry, i) => ({
-  value: i,
-  title: entry.changes.length ? t('core.history.changed', { action: actionName(entry.action), fields: list(entry.changes.map(c => fieldName(c.field))) }) : actionName(entry.action),
-  description: entry.who ?? t('core.history.system'),
-  date: when(entry.at),
-  icon: entry.who ? 'i-lucide-user' : 'i-lucide-cog',
-})))
-const { te } = useT()
 </script>
 
 <template>
@@ -111,12 +73,21 @@ const { te } = useT()
   >
     <template #status>
       <StatusBadge
-        v-if="status"
+        v-if="status && !loading"
+        :state="status.state"
         :tone="status.tone"
         :label="status.label"
       />
+      <StatusBadge
+        v-if="secondary && !loading"
+        :tone="secondary.tone"
+        :label="secondary.label"
+      />
     </template>
-    <template #primary>
+    <template
+      v-if="!loading"
+      #primary
+    >
       <UTooltip
         v-if="primary"
         :text="primary.hint"
@@ -127,6 +98,7 @@ const { te } = useT()
           :icon="primary.icon"
           :to="primary.to"
           :variant="primary.hint ? 'outline' : 'solid'"
+          :loading="primary.loading"
           :aria-description="primary.hint"
           @click="!primary.to && emit('primary')"
         />
@@ -147,8 +119,27 @@ const { te } = useT()
       />
     </template>
 
+    <div
+      v-if="loading"
+      role="status"
+      class="space-y-6"
+    >
+      <span class="sr-only">{{ t('core.loading') }}</span>
+      <div
+        aria-hidden="true"
+        class="space-y-6"
+      >
+        <USkeleton class="h-16 w-full rounded-lg" />
+        <USkeleton class="h-8 w-2/3" />
+        <USkeleton
+          v-for="n in 4"
+          :key="n"
+          class="h-10 w-full"
+        />
+      </div>
+    </div>
     <FactStrip
-      v-if="summary.length || facts.length"
+      v-else-if="summary.length || facts.length"
       :facts="summary"
       framed
       row
@@ -162,7 +153,19 @@ const { te } = useT()
       />
     </FactStrip>
 
-    <div :class="hasAside ? 'max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8' : ''">
+    <!-- A notice whose content renders nothing (a refusal behind a v-if) is :empty, so it leaves no band. -->
+    <div
+      v-if="slots.notice && !loading"
+      data-slot="record-notice"
+      class="mb-6 space-y-3 empty:hidden"
+    >
+      <slot name="notice" />
+    </div>
+
+    <div
+      v-if="!loading"
+      :class="hasAside ? 'max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8' : ''"
+    >
       <!-- On a phone the side panel folds to one line above the tabs, so the poster does not push the work down. -->
       <aside
         v-if="hasAside"
@@ -219,49 +222,40 @@ const { te } = useT()
                until it is ready, and never unsettles the page around it. Suspensible, so the page
                counts as loaded (and hydrated) only once the first tab is: a press before then is lost. -->
           <Suspense suspensible>
-            <div :key="current">
+            <div
+              :key="current"
+              class="space-y-4"
+            >
               <component
-                :is="contributedNow.component"
-                v-if="contributedNow"
+                :is="open.contributed.component"
+                v-if="open?.contributed"
                 :record-id="recordId"
               />
               <slot
                 v-else
                 :name="`tab-${current}`"
               />
+              <PageSection
+                v-for="section in open?.sections"
+                :key="section.id"
+                :title="section.label"
+                bare
+              >
+                <component
+                  :is="section.component"
+                  :record-id="recordId"
+                />
+              </PageSection>
             </div>
           </Suspense>
         </div>
       </div>
     </div>
 
-    <USlideover
+    <RecordHistory
       v-model:open="historyOpen"
-      :title="t('core.history.title')"
-      :description="t('core.history.description')"
-    >
-      <template #body>
-        <p
-          v-if="historyFailed"
-          role="alert"
-        >
-          {{ t('core.history.unavailable') }}
-        </p>
-        <EmptyState
-          v-else-if="history && !history.length"
-          :title="t('core.history.empty')"
-          icon="i-lucide-history"
-        />
-        <UTimeline
-          v-else-if="history"
-          :items="timeline"
-          color="neutral"
-          size="xs"
-        />
-        <p v-else>
-          {{ t('core.history.loading') }}
-        </p>
-      </template>
-    </USlideover>
+      :record-type="recordType"
+      :record-id="recordId"
+    />
   </PageFrame>
 </template>

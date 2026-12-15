@@ -24,6 +24,14 @@ async function linkFor(unit: UnitView, invoice: Invoice): Promise<string> {
   return token
 }
 
+/** An open invoice's payment link to copy (IE-11a): the one sent while it lasts, otherwise a fresh one. */
+export async function paymentLink(unit: UnitView, invoice: Invoice): Promise<string> {
+  if (invoice.direction !== 'out' || invoice.kind !== 'invoice' || invoice.state !== 'open') refuse('invoicing.invoice.nothing-owed', 'Nothing is owed on this invoice, so it has no payment link.', { status: 409 })
+  const token = await linkFor(unit, invoice)
+  unit.audit({ action: 'read', record: ['invoicing.invoice', invoice.id], detail: { paymentLink: 'copied' } })
+  return siteUrl(`/invoice/${token}`)
+}
+
 /** Emails the invoice, or a reminder of it, to its address, and records the step (I-17, I-35). */
 async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendStep, by: string | null): Promise<void> {
   if (invoice.direction !== 'out' || invoice.state === 'draft' || invoice.state === 'submitted') refuse('invoicing.invoice.not-issued', 'Only an issued invoice can be sent.', { status: 409 })

@@ -1,6 +1,6 @@
 // What the order services share: the order and its live ticket lines as they are read, and the
 // words a message uses for them.
-import { all, first, refuse, theatreTimeZone, useSetting, wordsFrom } from '#kit'
+import { all, refuse, theatreTimeZone, useSetting, wordsFrom } from '#kit'
 import { getPerformance, getProduction, getVenue, latecomersAt, placeOf } from '#modules/core'
 import { lineKey, unnamedLines, withSections } from './line-names'
 import catalogue from '../i18n/en-GB.json'
@@ -29,15 +29,20 @@ export async function assertAgeConfirmed(lines: { performance_id: string }[], co
   }
 }
 
-export function liveLines(orderId: string): Promise<LineRow[]> {
-  return all<LineRow>(
+export async function liveLines(orderId: string): Promise<LineRow[]> {
+  return (await liveLinesOf([orderId])).map(({ order_id: _order, ...line }) => line)
+}
+
+/** liveLines for many orders in one read, each line naming its order, in order of order then line. */
+export function liveLinesOf(orderIds: readonly string[]): Promise<(LineRow & { order_id: string })[]> {
+  return all<LineRow & { order_id: string }>(
     // A pass entry is named by its pass, and a wheelchair space on a pass by both.
-    `SELECT l.id, l.performance_id, l.band_id, l.ticket_type_id, l.amount_minor,
+    `SELECT l.order_id, l.id, l.performance_id, l.band_id, l.ticket_type_id, l.amount_minor,
         CASE WHEN y.name IS NULL THEN t.name WHEN t.managed_by = '${HIDDEN_TYPE}' THEN y.name ELSE y.name || ', ' || t.name END AS type_name, t.kind AS type_kind, (l.pass_redemption_id IS NOT NULL) AS pass_entry,
         CASE WHEN (SELECT count(*) FROM box_office_bands o WHERE o.production_id = b.production_id) > 1 THEN b.name END AS band_name FROM box_office_order_lines l
       JOIN box_office_ticket_types t ON t.id = l.ticket_type_id JOIN box_office_bands b ON b.id = l.band_id
       LEFT JOIN box_office_pass_redemptions d ON d.id = l.pass_redemption_id LEFT JOIN box_office_passes p ON p.id = d.pass_id LEFT JOIN box_office_pass_types y ON y.id = p.pass_type_id
-      WHERE l.order_id = ? AND l.kind = 'ticket' AND l.state = 'live' ORDER BY l.id`, orderId)
+      WHERE l.order_id IN (SELECT value FROM json_each(?)) AND l.kind = 'ticket' AND l.state = 'live' ORDER BY l.order_id, l.id`, JSON.stringify([...new Set(orderIds)]))
 }
 
 /** An amount as the theatre's language writes it, for a refusal that quotes figures (decision 0004). */
@@ -111,10 +116,17 @@ export async function visitFor(lines: LineRow[]): Promise<{ where: string, doors
 export interface OrderPass { name: string, paid: boolean, only: boolean }
 
 export async function passOf(orderId: string): Promise<OrderPass | null> {
-  const row = await first<{ name: string, paid_at: number | null, others: number }>(`SELECT y.name, p.paid_at,
-      (SELECT count(*) FROM box_office_order_lines x WHERE x.order_id = l.order_id AND x.kind = 'ticket' AND x.pass_redemption_id IS NULL) AS others
-    FROM box_office_order_lines l JOIN box_office_pass_redemptions d ON d.id = l.pass_redemption_id
-      JOIN box_office_passes p ON p.id = d.pass_id JOIN box_office_pass_types y ON y.id = p.pass_type_id
-    WHERE l.order_id = ? ORDER BY p.paid_at IS NULL DESC LIMIT 1`, orderId)
-  return row ? { name: row.name, paid: row.paid_at !== null, only: row.others === 0 } : null
+  return (await passesOf([orderId])).get(orderId) ?? null
+}
+
+/** passOf for many orders in one read; an order with no pass entries is left out. */
+export async function passesOf(orderIds: readonly string[]): Promise<Map<string, OrderPass>> {
+  if (!orderIds.length) return new Map()
+  const rows = await all<{ order_id: string, name: string, paid_at: number | null, others: number }>(`SELECT order_id, name, paid_at, others FROM (
+      SELECT l.order_id, y.name, p.paid_at, row_number() OVER (PARTITION BY l.order_id ORDER BY p.paid_at IS NULL DESC, l.id) AS n,
+        (SELECT count(*) FROM box_office_order_lines x WHERE x.order_id = l.order_id AND x.kind = 'ticket' AND x.pass_redemption_id IS NULL) AS others
+      FROM box_office_order_lines l JOIN box_office_pass_redemptions d ON d.id = l.pass_redemption_id
+        JOIN box_office_passes p ON p.id = d.pass_id JOIN box_office_pass_types y ON y.id = p.pass_type_id
+      WHERE l.order_id IN (SELECT value FROM json_each(?))) WHERE n = 1`, JSON.stringify([...new Set(orderIds)]))
+  return new Map(rows.map(r => [r.order_id, { name: r.name, paid: r.paid_at !== null, only: r.others === 0 }]))
 }

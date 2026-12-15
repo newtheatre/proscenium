@@ -13,7 +13,7 @@ import type { CardEntry, Method, ProviderAnswer } from './points/provider'
 import type { PaidWith } from './points/settlement'
 import { rowsOf, splitsForPart } from './splits'
 import { sessionChanged } from './sessions'
-import { ownerEntries } from './owner-entries'
+import { SOLD_VAT, soldEntries, type SoldVat } from './part-vat'
 
 export type AttemptState = 'started' | 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
 export interface AttemptRow { id: string, intent_id: string, provider_account_id: string, method: Method, amount_minor: number, state: AttemptState, idempotency_key: string, provider_ref: string | null, reader_id: string | null, started_at: number, refunded_minor: number, card_entry?: CardEntry | null }
@@ -104,13 +104,12 @@ async function settle(unit: UnitView, intent: IntentRow, parts: PartRow[], attem
   const at = nowMs()
   unit.add({ sql: "UPDATE payments_intents SET state = 'succeeded', settled_at = ?, updated_at = ? WHERE id = ? AND state = 'open'", params: [at, at, intent.id] })
     .expect(1, { code: 'payments.intent.not-open', reason: 'This payment is no longer open.' })
-  unit.add({ sql: 'UPDATE payments_intent_parts SET settled_at = ? WHERE intent_id = ?', params: [at, intent.id] })
-    .expect(parts.length)
   // Test money settles only Payments' own test payment, posts nothing, and never confirms a live sale.
   const test = await isTestMoney(intent.id, attempt)
   if (test && parts.some(p => p.owner_module !== 'payments')) throw new SettlementRefused('payments', new Refusal('payments.attempt.test-mode', 'A test payment cannot pay for a real sale.', { status: 409 }))
   const handlers = await settlements()
   const owned: EntryInput[] = []
+  const sold: Record<string, SoldVat[]> = {}
   const rows = intent.channel === 'desk' ? await rowsOf(intent.id) : []
   const split = rows.filter(r => r.position > 0)
   const paid = await paidWith(intent.id, attempt)
@@ -128,8 +127,12 @@ async function settle(unit: UnitView, intent: IntentRow, parts: PartRow[], attem
     if (test) continue
     const total = entries.reduce((sum, e) => sum + e.amountMinor, 0)
     if (total !== -part.amount_minor) throw new SettlementRefused(part.owner_module, new Refusal('payments.settlement.part-mismatch', `${part.owner_module}'s ledger entries for its part total ${-total}, not the part's ${part.amount_minor}.`, { status: 500 }))
-    owned.push(...await ownerEntries(entries, part.owner_module))
+    const vat = await soldEntries(entries, part.owner_module)
+    owned.push(...vat.entries)
+    sold[part.id] = vat.sold
   }
+  unit.add({ sql: `UPDATE payments_intent_parts SET settled_at = ?, ${SOLD_VAT} WHERE intent_id = ?`, params: [at, JSON.stringify(sold), intent.id] })
+    .expect(parts.length)
   // Each receipt asked for at the till goes now the sale is whole, with any owner's link on it: one
   // person at a time, each in a unit of their own, so a sale shared by any number of people settles
   // in one small unit (an owner may give each person a record of their own as their receipt goes).

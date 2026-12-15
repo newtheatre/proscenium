@@ -17,14 +17,13 @@ watch(data, value => emit('loaded', value?.readers.filter(r => r.active) ?? []),
 const pairing = ref(false)
 const form = reactive({ pairingCode: '', label: '', key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const busy = ref(false)
+const pairForm = useFormRef('pairForm')
 function openPair() {
   Object.assign(form, { pairingCode: '', label: '', key: crypto.randomUUID() })
   refusal.value = null
   pairing.value = true
 }
 async function pair() {
-  busy.value = true
   refusal.value = null
   try {
     await $api(`/api/payments/providers/${props.accountId}/readers` as string, { method: 'POST', body: { pairingCode: form.pairingCode.trim(), label: form.label }, headers: { 'idempotency-key': form.key } })
@@ -34,9 +33,6 @@ async function pair() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 async function retire(r: Reader) {
@@ -54,9 +50,9 @@ async function retire(r: Reader) {
 <template>
   <div class="space-y-2">
     <div class="flex items-center justify-between gap-2">
-      <h4 class="text-sm font-medium">
+      <h3 class="text-sm font-medium">
         {{ t('payments.screens.readers.title') }}
-      </h4>
+      </h3>
       <UButton
         :label="t('payments.screens.readers.pair')"
         icon="i-lucide-plus"
@@ -100,6 +96,7 @@ async function retire(r: Reader) {
       <template #body>
         <UForm
           :id="`pair-${accountId}`"
+          ref="pairForm"
           class="space-y-4"
           :state="form"
           :validate="() => [...needs({ pairingCode: form.pairingCode, label: form.label }), ...(form.pairingCode.trim() && !/^[A-Za-z0-9]{8,9}$/.test(form.pairingCode.trim()) ? [{ name: 'pairingCode', message: translate('core.form.invalid.format') }] : [])]"
@@ -137,7 +134,7 @@ async function retire(r: Reader) {
         <UButton
           type="submit"
           :form="`pair-${accountId}`"
-          :loading="busy"
+          :loading="pairForm?.loading"
           :label="t('payments.screens.readers.pair-button')"
         />
       </template>

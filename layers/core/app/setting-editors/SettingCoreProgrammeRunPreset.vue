@@ -5,8 +5,9 @@
 defineProps<{ disabled?: boolean }>()
 const model = defineModel<string | null>({ default: null })
 const NONE = '__none'
+const { t } = useT()
 const { data } = useAPI<{ rows: { id: string, name: string }[] }>('/api/core/run-presets', { key: 'core:run-presets', lazy: true, server: false })
-const items = computed(() => [{ value: NONE, label: 'None' }, ...(data.value?.rows ?? []).map(p => ({ value: p.id, label: p.name }))])
+const items = computed(() => [{ value: NONE, label: t('core.run-preset-setting.none') }, ...(data.value?.rows ?? []).map(p => ({ value: p.id, label: p.name }))])
 </script>
 
 <template>
@@ -20,7 +21,7 @@ const items = computed(() => [{ value: NONE, label: 'None' }, ...(data.value?.ro
     />
     <UButton
       to="/admin/modules/core/run-presets"
-      label="Manage presets"
+      :label="t('core.run-preset-setting.manage')"
       color="neutral"
       variant="link"
       size="sm"

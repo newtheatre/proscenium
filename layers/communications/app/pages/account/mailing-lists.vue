@@ -35,6 +35,7 @@ const { busy, isOn, describe, toggle, leaveAddress } = useMyLists()
           />
           <RecordList
             v-else
+            flush
             :label="t(`communications.mine.side.${group.side}`)"
           >
             <RecordListItem

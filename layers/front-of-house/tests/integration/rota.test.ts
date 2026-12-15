@@ -107,6 +107,42 @@ describe('FH-02 and FH-03: the facts', () => {
     expect(await inContext(() => factHolders('front-of-house.leading-shift', ['core.performance', p.id]))).toEqual([lead.accountId])
   })
 
+  it('gives a venue shift on-shift for that venue\'s performances inside its window (WSAF finding 16)', async () => {
+    const p = await performance()
+    const made = await req('POST', '/api/front-of-house/shifts', { title: 'Venue steward', venueId: p.venueId, dutyId: await duty('Venue steward', { isLead: true }), places: 2, callAt: p.startsAt - 120 * MINUTE, endsAt: p.endsAt })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const id = made.body.shiftId
+    expect((await req('POST', `/api/front-of-house/shifts/${id}/publish`, {})).status).toBe(200)
+    const dee = volunteer()
+    expect((await req('POST', `/api/front-of-house/shifts/${id}/sign-up`, {}, dee)).body).toMatchObject({ state: 'confirmed' })
+    const row = await shiftRow(id)
+    const perf = ['core.performance', p.id] as const
+    setClock(Number(row.window_opens_at) - 1)
+    expect(await holds('front-of-house.on-shift', dee, perf)).toBe(false)
+    setClock(p.startsAt)
+    expect(await holds('front-of-house.on-shift', dee, perf)).toBe(true)
+    expect(await holds('front-of-house.leading-shift', dee, perf)).toBe(true)
+    expect(await inContext(() => factHolders('front-of-house.on-shift', perf))).toContain(dee.accountId)
+    // Not at another venue's performance.
+    const other = await performance()
+    setClock(p.startsAt)
+    expect(await holds('front-of-house.on-shift', dee, ['core.performance', other.id])).toBe(false)
+    setClock(Number(row.window_closes_at) + 1)
+    expect(await holds('front-of-house.on-shift', dee, perf)).toBe(false)
+  })
+
+  it('gives a shift with no venue rostered only', async () => {
+    const p = await performance()
+    const made = await req('POST', '/api/front-of-house/shifts', { title: 'Get-in', dutyId: await duty('Crew'), places: 2, callAt: p.startsAt - 120 * MINUTE, endsAt: p.endsAt })
+    const id = made.body.shiftId
+    expect((await req('POST', `/api/front-of-house/shifts/${id}/publish`, {})).status).toBe(200)
+    const eve = volunteer()
+    await req('POST', `/api/front-of-house/shifts/${id}/sign-up`, {}, eve)
+    setClock(p.startsAt)
+    expect(await holds('front-of-house.on-shift', eve, ['core.performance', p.id])).toBe(false)
+    expect(await holds('front-of-house.rostered', eve)).toBe(true)
+  })
+
   it('gives a requested assignment rostered but no authority', async () => {
     await setting('front-of-house.shifts.confirmation', 'manager')
     try {

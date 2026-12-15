@@ -30,7 +30,7 @@ The third round's [scope](../training/02-scope.md) lists these; they are repeate
 - **The weekly digest (TR-26, later).** `training.records.digest` is declared, but nothing reads it: there is no task `training.send-digest` and no notice `training.weekly-digest`.
 - **Exports.** The job `training.build-export` was not built; the people and matrix exports are made in the request.
 - **Questions at sign-up (TR-33, later).** The form slot `training.session-signup` is not built.
-- **Course category and step material.** The columns `category_term_id` and `material_file_id` are stored as sent, but no screen offers the vocabulary `training.course-category` or the file slot `training.step-material`.
+- **Step material.** The column `material_file_id` is stored as sent, but no screen offers the file slot `training.step-material`.
 - **Spaces' delete guard.** No `core.delete-guard` stops a space with a published future session being deleted.
 
 ## Review corrections (1 December 2026)

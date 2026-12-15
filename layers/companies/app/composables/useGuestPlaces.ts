@@ -1,4 +1,5 @@
 import type { AllocationRow, GuestPlaces, GuestRow } from '../../shared/views'
+import { guestPhase } from '../utils/guestPhase'
 
 /** An engagement's guest places (CO-27, CO-28): naming opens a dialog, withdrawing asks first. */
 export async function useGuestPlaces(engagementId: () => string) {
@@ -27,5 +28,5 @@ export async function useGuestPlaces(engagementId: () => string) {
     }
   }
 
-  return { ...fetched, refusal, open, withdraw }
+  return { ...fetched, refusal, open, withdraw, phase: (a: AllocationRow) => guestPhase(a, now.value) }
 }

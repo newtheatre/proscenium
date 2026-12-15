@@ -23,7 +23,6 @@ function said(c: PaperContest): string {
   >
     <RecordList
       :label="t('elections.review.title')"
-      flush
     >
       <RecordListItem
         v-for="(c, i) in contests"

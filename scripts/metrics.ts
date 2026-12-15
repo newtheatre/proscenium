@@ -59,14 +59,41 @@ function gzipSize(dir: string): number {
   return total
 }
 
+type ManifestChunk = { file: string, isEntry?: boolean, imports?: string[] }
+const MANIFESTS = ['.nuxt/dist/server/client.manifest.mjs', 'node_modules/.cache/nuxt/.nuxt/dist/server/client.manifest.mjs']
+
+// What the browser loads before a page can run: the entry and everything it imports statically, and
+// the most any one page adds to that. A barrel import that pulls a catalogue into the entry shows here.
+async function firstLoad(): Promise<{ entryKB: number, pageKB: number }> {
+  const found = MANIFESTS.find(existsSync)
+  if (!found) throw new Error('No client manifest; run bun run build first')
+  const manifest = (await import(join(process.cwd(), found))).default as Record<string, ManifestChunk>
+  const closure = (key: string, seen = new Set<string>()): Set<string> => {
+    const chunk = manifest[key]
+    if (!chunk || seen.has(chunk.file)) return seen
+    seen.add(chunk.file)
+    for (const next of chunk.imports ?? []) closure(next, seen)
+    return seen
+  }
+  const kb = (files: Iterable<string>) => Math.round([...files].reduce((sum, file) => sum + gzipSync(readFileSync(join('.output/public/_nuxt', file))).length, 0) / 1024)
+  const entryKey = Object.keys(manifest).find(key => manifest[key]!.isEntry)!
+  const entry = closure(entryKey)
+  const pages = Object.keys(manifest).filter(key => key.includes('/pages/'))
+  const pageKB = Math.max(0, ...pages.map(key => kb([...closure(key)].filter(file => !entry.has(file)))))
+  return { entryKB: kb(entry), pageKB }
+}
+
 async function measure(): Promise<Record<string, Metric>> {
   if (mode === 'worker') {
     if (!existsSync('.output/server')) throw new Error('No .output/server; run bun run build first')
     const nitro = '.output/server/chunks/nitro/nitro.mjs'
+    const { entryKB, pageKB } = await firstLoad()
     return {
       workerGzipKB: { value: Math.round(gzipSize('.output/server') / 1024), better: 'lower', label: 'Worker code, gzipped', unit: 'KB' },
       nitroGzipKB: { value: Math.round(gzipSync(readFileSync(nitro)).length / 1024), better: 'lower', label: 'nitro.mjs, gzipped', unit: 'KB' },
       browserGzipKB: { value: Math.round(gzipSize('.output/public/_nuxt') / 1024), better: 'lower', label: 'Browser JavaScript, gzipped', unit: 'KB' },
+      entryGzipKB: { value: entryKB, better: 'lower', label: 'Browser entry and its imports, gzipped', unit: 'KB' },
+      pageGzipKB: { value: pageKB, better: 'lower', label: 'Most one page adds to the entry, gzipped', unit: 'KB' },
     }
   }
   return {
@@ -76,12 +103,17 @@ async function measure(): Promise<Record<string, Metric>> {
     typeCoverageApp: { value: await typeCoverage('app'), better: 'higher', label: 'Type coverage, app .ts (strict)', unit: '%' },
     ignoreComments: { value: await ignoreComments(), better: 'lower', label: 'ts-ignore and eslint-disable comments' },
     auditGaps: { value: auditGaps(), better: 'lower', label: 'Actions with no audit entry (audit-baseline.json)' },
+    auditUnreached: { value: auditUnreached(), better: 'lower', label: 'Changing sources no test reaches (audit-baseline.json)' },
   }
 }
 
 function auditGaps(): number {
   const baseline = JSON.parse(readFileSync('audit-baseline.json', 'utf8')) as { bare: string[], quiet?: string[] }
   return baseline.bare.length + (baseline.quiet?.length ?? 0)
+}
+
+function auditUnreached(): number {
+  return ((JSON.parse(readFileSync('audit-baseline.json', 'utf8')) as { unreached?: string[] }).unreached ?? []).length
 }
 
 // Size grows with features, so the Worker may grow by this share in one change before it fails.
@@ -101,7 +133,7 @@ for (const [key, m] of Object.entries(now)) {
   const isBetter = was !== undefined && (m.better === 'lower' ? m.value < was : m.value > was)
   improved ||= isBetter
   if (isWorse) worse.push(`${m.label}: ${was}${m.unit ?? ''} -> ${m.value}${m.unit ?? ''}`)
-  rows.push(`| ${m.label} | ${was ?? 'none'}${m.unit ?? ''} | ${m.value}${m.unit ?? ''} | ${isWorse ? 'worse' : isBetter ? 'better' : ''} |`)
+  rows.push(`| ${m.label} | ${was === undefined ? 'none' : `${was}${m.unit ?? ''}`} | ${m.value}${m.unit ?? ''} | ${isWorse ? 'worse' : isBetter ? 'better' : ''} |`)
 }
 console.log(rows.join('\n'))
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Quality metrics (${mode})\n\n${rows.join('\n')}\n\n`)

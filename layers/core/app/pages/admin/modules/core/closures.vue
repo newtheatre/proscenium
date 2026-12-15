@@ -29,6 +29,7 @@ function where(c: Closure): string {
 const WHOLE = 'theatre'
 const DAY = 10 // not-policy: the length of a date, as 2027-09-01
 const adding = ref(false)
+const closureForm = useFormRef('closureForm')
 const form = reactive({ scope: WHOLE, title: '', allDay: true, days: { start: '', end: '' }, from: null as number | null, to: null as number | null, blocksPerformances: true })
 // Performances already scheduled inside the closure are listed once and then saved over, untouched (C-18).
 const covered = ref<Covered | null>(null)
@@ -164,6 +165,7 @@ async function remove(c: Closure) {
       <template #body>
         <UForm
           id="new-closure"
+          ref="closureForm"
           :state="form"
           :validate="() => needs({ title: form.title, ...(form.allDay ? { days: form.days.start } : { from: form.from, to: form.to }) })"
           class="space-y-4"
@@ -258,6 +260,7 @@ async function remove(c: Closure) {
         <UButton
           type="submit"
           form="new-closure"
+          :loading="closureForm?.loading"
           :label="covered?.performances.length ? t('core.closures.covers.add-anyway') : t('core.closures.add-closure')"
         />
       </template>

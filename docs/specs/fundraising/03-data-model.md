@@ -228,6 +228,7 @@ A donation appears on at most one `claim` line across claims that are not cancel
 | `link` | text | nullable; https only | public | keep | The sponsor's website |
 | `looked_after_by` | account, actor | nullable | internal | keep | The person who manages the relationship; gets renewal reminders. On merge: alias |
 | `note` | text | nullable | free text | redact |  |
+| `withdraw_reason` | text | nullable; at most 500 characters (checked on the way in) | free text | redact | Why it was withdrawn (S5); written with the withdrawal, never changed after, never in the audit |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
 
 **`fundraising_sponsorship_benefits`**: id prefix `gsb`; realm operational; subject none; not append-only.

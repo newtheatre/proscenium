@@ -62,7 +62,10 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
         @click="openSet(s)"
       />
     </template>
-    <RecordList :label="t('membership-fees.prices.title')">
+    <RecordList
+      :label="t('membership-fees.prices.title')"
+      flush
+    >
       <RecordListItem
         v-for="l in s.lengths"
         :key="l.id ?? 'all'"
@@ -75,13 +78,17 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
       :label="t('membership-fees.prices.history')"
       :count="s.history.length"
     >
-      <RecordList :label="t('membership-fees.prices.history')">
+      <RecordList
+        :label="t('membership-fees.prices.history')"
+        flush
+      >
         <RecordListItem
           v-for="p in s.history"
           :key="p.id"
-          :name="money(p.amountMinor, p.currency)"
-          :description="t('membership-fees.prices.history-line', { length: lengthName(p.lengthOptionId), applies: t(`membership-fees.prices.applies.${p.appliesTo}`), date: day(p.fromDate) })"
-        />
+          :name="t('membership-fees.prices.history-line', { length: lengthName(p.lengthOptionId), applies: t(`membership-fees.prices.applies.${p.appliesTo}`), date: day(p.fromDate) })"
+        >
+          <span class="text-sm tabular-nums">{{ money(p.amountMinor, p.currency) }}</span>
+        </RecordListItem>
       </RecordList>
     </CollapsibleDivider>
     <UModal
@@ -102,6 +109,7 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
           <RefusalNotice :refusal="refusal" />
           <UFormField
             v-if="lengthItems.length > 1"
+            name="lengthOptionId"
             :label="t('membership-fees.prices.length')"
           >
             <USelectMenu
@@ -110,7 +118,10 @@ const membershipFeesPriceForm = useFormRef('membershipFeesPriceForm')
               :items="lengthItems"
             />
           </UFormField>
-          <UFormField :label="t('membership-fees.prices.applies-to')">
+          <UFormField
+            name="appliesTo"
+            :label="t('membership-fees.prices.applies-to')"
+          >
             <USelect
               v-model="form.appliesTo"
               :items="appliesItems"

@@ -3,7 +3,7 @@
 // closure are predicates on the update, so two people scheduling into the same space at once cannot
 // both succeed. A read beforehand only chooses the words of the refusal.
 import { sql, type SQL } from 'drizzle-orm'
-import { all, first, newId, nowMs, refuse, TIME_ZONE_REMEDY, useSetting } from '#kit'
+import { all, first, newId, nowMs, readOnce, refuse, TIME_ZONE_REMEDY, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import type { SettingKey } from '#kit/registry-types'
 import { assertTerm } from '../vocabularies/service'
@@ -119,11 +119,18 @@ export async function performanceRow(id: string): Promise<PerformanceRow> {
 // Reads (part 4, services)
 
 export async function getPerformance(id: string): Promise<Performance & { access: AccessFeature[], effectsOff: string[], productionTitle: string, creditsPublic: boolean, venueName: string, spaceName: string }> {
-  const row = await first<PerformanceRow & { production_title: string, credits_public: number, venue_name: string, space_name: string }>(`SELECT f.*, p.title AS production_title, p.credits_public, v.name AS venue_name, s.name AS space_name, s.managed AS space_managed
-    FROM core_performances f JOIN core_productions p ON p.id = f.production_id JOIN core_venues v ON v.id = f.venue_id JOIN core_spaces s ON s.id = f.space_id
-    WHERE f.id = ?`, id)
-  if (!row) refuse('core.performance.not-found', 'There is no such performance.', { status: 404 })
-  return { ...toPerformance(row), access: await accessOf(id), effectsOff: await effectsOffOf(id), productionTitle: row.production_title, creditsPublic: !!row.credits_public, venueName: row.venue_name, spaceName: row.space_name }
+  // Read once per request (a checkout asks three times), its three reads together.
+  return readOnce(`core.performance:${id}`, async () => {
+    const [row, access, effectsOff] = await Promise.all([
+      first<PerformanceRow & { production_title: string, credits_public: number, venue_name: string, space_name: string }>(`SELECT f.*, p.title AS production_title, p.credits_public, v.name AS venue_name, s.name AS space_name, s.managed AS space_managed
+        FROM core_performances f JOIN core_productions p ON p.id = f.production_id JOIN core_venues v ON v.id = f.venue_id JOIN core_spaces s ON s.id = f.space_id
+        WHERE f.id = ?`, id),
+      accessOf(id),
+      effectsOffOf(id),
+    ])
+    if (!row) refuse('core.performance.not-found', 'There is no such performance.', { status: 404 })
+    return { ...toPerformance(row), access, effectsOff, productionTitle: row.production_title, creditsPublic: !!row.credits_public, venueName: row.venue_name, spaceName: row.space_name }
+  })
 }
 
 async function accessOf(id: string): Promise<AccessFeature[]> {
@@ -157,6 +164,14 @@ export async function listPerformances(query: PerformanceQuery): Promise<(Perfor
       access.set(a.performance_id, [...(access.get(a.performance_id) ?? []), { termId: a.term_id, detail: a.detail }])
   }
   return rows.map(r => ({ ...toPerformance(r), access: access.get(r.id) ?? [], effectsOff: off.get(r.id) ?? [] }))
+}
+
+/** The production playing now: its next show night's from `today` on, else the last one's; null with none. */
+export async function currentProduction(today: string): Promise<string | null> {
+  const row = await first<{ id: string | null }>(`SELECT coalesce(
+    (SELECT production_id FROM core_performances WHERE operating_day >= ? AND state IN ('scheduled', 'completed') ORDER BY operating_day, starts_at LIMIT 1),
+    (SELECT production_id FROM core_performances WHERE operating_day < ? AND state IN ('scheduled', 'completed') ORDER BY operating_day DESC, starts_at DESC LIMIT 1)) AS id`, today, today)
+  return row?.id ?? null
 }
 
 /** Everything on one operating day: front of house's "tonight". */

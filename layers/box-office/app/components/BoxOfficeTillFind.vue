@@ -17,11 +17,13 @@ function pick(m: TillOrder) {
   <div class="space-y-4">
     <UForm
       :state="{ query }"
+      :validate="() => needs({ query })"
       novalidate
       @submit="find()"
     >
       <!-- The buttons sit on the box's own row, so the help line under it cannot push them out of line. -->
       <UFormField
+        name="query"
         :label="t('box-office.screens.panel.find-label')"
         :help="t('box-office.screens.panel.find-help')"
       >
@@ -37,7 +39,7 @@ function pick(m: TillOrder) {
             :label="t('box-office.screens.panel.find')"
             icon="i-lucide-search"
             :loading="busy"
-            :disabled="locked || !query.trim()"
+            :disabled="locked"
           />
           <CodeScanButton
             icon-only
@@ -67,7 +69,7 @@ function pick(m: TillOrder) {
             <span class="font-medium">{{ t('box-office.screens.panel.order', { reference: m.reference }) }}</span>
             <span class="text-sm text-muted">{{ about(m) }}</span>
           </span>
-          <span class="text-sm">{{ t(`box-office.screens.panel.states.${m.state}`) }}</span>
+          <StatusBadge v-bind="tillStateBadge(m.state, t)" />
         </UButton>
       </li>
     </ul>

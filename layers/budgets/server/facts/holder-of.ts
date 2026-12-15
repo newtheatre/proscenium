@@ -7,5 +7,6 @@ export default defineFact(async (actor, record) => {
   if (!record || record.type !== 'budgets.budget' || !record.id) return false
   return holds(actor.accountId, record.id)
 }, {
-  holders: async record => (record?.type === 'budgets.budget' && record.id ? holderIds(record.id) : []),
+  // With no record, whoever holds any budget: the menu shows them the way to the budgets they hold.
+  holders: async record => (!record ? holderIds() : record.type === 'budgets.budget' && record.id ? holderIds(record.id) : []),
 })

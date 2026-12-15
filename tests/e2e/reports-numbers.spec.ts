@@ -31,7 +31,8 @@ test('a producer sees Numbers on their production and nothing for another', asyn
   const context = await browser.newContext(as(producer))
   const page = await context.newPage()
   await visit(page, `/console/programme/productions/${mine}`)
-  await page.getByRole('tab', { name: 'Numbers' }).click()
+  await page.getByRole('tab', { name: 'Money' }).click()
+  await expect(page.getByRole('region', { name: 'Numbers', exact: true })).toBeVisible()
   await expect(page.getByText('Tickets sold').first()).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open in Reports' })).toHaveAttribute('href', new RegExp(`^/console/reports/box-office\\.sales-and-attendance\\?scope=production(:|%3A)${mine}$`))
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -39,7 +40,8 @@ test('a producer sees Numbers on their production and nothing for another', asyn
 
   await visit(page, `/console/programme/productions/${theirs}`)
   await expect(page.getByRole('tab').first()).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Numbers' })).toHaveCount(0)
+  // Numbers was all of Money this producer may open, so the group goes with it (UI-46).
+  await expect(page.getByRole('tab', { name: 'Money' })).toHaveCount(0)
   await context.close()
 })
 

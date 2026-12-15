@@ -22,6 +22,7 @@ const { t } = useT()
     </p>
     <ul
       v-else-if="problems.length"
+      id="notice-checks"
       class="space-y-1"
     >
       <li
@@ -32,7 +33,7 @@ const { t } = useT()
           variant="link"
           color="error"
           icon="i-lucide-circle-alert"
-          class="p-0 text-left"
+          class="p-0 text-start"
           :label="t(`communications.problems.${p}`)"
           @click="emit('focus', p)"
         />

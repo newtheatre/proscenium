@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { ReportListRow } from '../../shared/show-reports'
 
-const props = defineProps<{ rows: ReportListRow[], to: (row: ReportListRow) => string, showProduction?: boolean }>()
+const props = defineProps<{ rows: ReportListRow[], to: (row: ReportListRow) => string, showProduction?: boolean, flush?: boolean }>()
 const { t } = useT()
 const { dateTime } = useDates()
 const tone = (r: ReportListRow): 'neutral' | 'success' | 'danger' | 'warning' => r.cancelled ? 'neutral' : r.state === 'submitted' ? 'success' : r.late ? 'danger' : 'warning'
@@ -19,6 +19,7 @@ const name = (r: ReportListRow) => props.showProduction ? `${r.productionTitle},
   <RecordList
     v-else
     :label="t('productions.report.list-title')"
+    :flush="flush"
   >
     <RecordListItem
       v-for="r in rows"

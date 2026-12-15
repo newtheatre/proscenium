@@ -105,7 +105,7 @@ export default defineModule({
 
   contributes: {
     'core.navigation': [
-      { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
+      { id: 'festival.festivals', menu: 'console', area: 'core.seasons', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 13 },
       { id: 'festival.plans-mine', menu: 'account', group: 'theatre', to: '/account/plan', icon: 'i-lucide-star', ability: 'signed-in', order: 44, count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', menu: 'account', group: 'theatre', to: '/account/works', icon: 'i-lucide-frame', ability: 'signed-in', order: 38, count: 'festival.works-mine', hideEmpty: true },
       { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },
@@ -128,13 +128,16 @@ export default defineModule({
       { id: 'festival.plans-mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FestivalMyPlans', order: 44, to: '/account/plan', icon: 'i-lucide-star', count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }, { id: 'festival.plans-mine', file: 'plans-mine' }],
+    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }, { id: 'festival.plans-mine', file: 'plans-mine' }, { id: 'festival.running-today', file: 'running-today' }],
+    // While a festival is on, the console's home leads to its control screen and the day's sheets.
+    'core.home-card': [{ id: 'festival.today', home: 'console', ability: 'festival.control.view', component: 'FestivalTodayHomeCard', urgency: 'today', count: 'festival.running-today' }],
     'core.erasure-handler': [{ id: 'festival.works', file: 'works' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
     'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],
     'core.upcoming': [{ id: 'festival.plan', file: 'plan' }],
     'core.browser-storage': [
       { id: 'festival.device-plan', names: ['Events you starred before signing in'], kind: 'storage', purpose: 'So the events you star are kept on this device until you sign in', essential: false, order: 300 },
+      { id: 'festival.timetable-view', names: ['proscenium-timetable-view'], kind: 'cookie', purpose: 'So the timetable stays as a list or a grid, as you last chose', lasts: '1 year', essential: false, order: 301 },
     ],
     'core.privacy-record': [
       { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },

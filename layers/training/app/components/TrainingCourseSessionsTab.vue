@@ -9,7 +9,7 @@ const props = defineProps<{ courseId: string, live: boolean, manage: boolean }>(
 const { t } = useT()
 const { dateTime } = useDates()
 const creating = ref(false)
-const { data, refresh } = useAPI<{ rows: Row[] }>(() => `/api/training/console/sessions?course=${encodeURIComponent(props.courseId)}`, { key: `training:course-sessions:${props.courseId}`, lazy: true, server: false })
+const { data, status, error, refresh } = useAPI<{ rows: Row[] }>(() => `/api/training/console/sessions?course=${encodeURIComponent(props.courseId)}`, { key: `training:course-sessions:${props.courseId}`, lazy: true, server: false })
 const TONE = { unpublished: 'neutral', published: 'success', cancelled: 'neutral', completed: 'neutral' } as const
 const where = (r: Row) => r.spaceName ?? r.placeNote ?? t('training.sessions-list.no-space')
 const facts = (r: Row) => [where(r), t('training.course-sessions.places', { taken: r.placesTaken, capacity: r.capacity }), r.waiting ? t('training.course-sessions.waiting', { count: r.waiting }) : ''].filter(Boolean).join(', ')
@@ -22,32 +22,44 @@ async function made(sessionId: string) {
 
 <template>
   <div class="space-y-4">
-    <RecordList
-      v-if="data?.rows.length"
-      :label="t('training.course-record.tab.sessions')"
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      :skeleton-rows="3"
+      @retry="refresh()"
     >
-      <RecordListItem
-        v-for="r in data.rows"
-        :key="r.id"
-        icon="i-lucide-calendar-days"
-        :to="`/console/training/sessions/${encodeURIComponent(r.id)}`"
-        :name="r.title ? `${dateTime(r.startsAt)}, ${r.title}` : dateTime(r.startsAt)"
-        :description="facts(r)"
-      >
-        <StatusBadge
-          :tone="TONE[r.status]"
-          :label="t(`training.session-states.${r.status}`)"
+      <template #default="{ data: d }">
+        <RecordList
+          v-if="d.rows.length"
+          :label="t('training.course-record.tab.sessions')"
+        >
+          <RecordListItem
+            v-for="r in d.rows"
+            :key="r.id"
+            icon="i-lucide-calendar-days"
+            :to="`/console/training/sessions/${encodeURIComponent(r.id)}`"
+            :name="r.title ? `${dateTime(r.startsAt)}, ${r.title}` : dateTime(r.startsAt)"
+            :description="facts(r)"
+          >
+            <StatusBadge
+              :tone="TONE[r.status]"
+              :label="t(`training.session-states.${r.status}`)"
+            />
+          </RecordListItem>
+        </RecordList>
+        <EmptyState
+          v-else
+          icon="i-lucide-calendar-x"
+          :title="t('training.course-sessions.none')"
         />
-      </RecordListItem>
-    </RecordList>
-    <EmptyState
-      v-else-if="data"
-      icon="i-lucide-calendar-x"
-      :title="t('training.course-sessions.none')"
-    />
+      </template>
+    </DataBoundary>
     <div class="flex flex-wrap items-center gap-2">
       <UButton
         v-if="manage && live"
+        color="neutral"
+        variant="outline"
         icon="i-lucide-plus"
         :label="t('training.sessions-list.new')"
         @click="creating = true"

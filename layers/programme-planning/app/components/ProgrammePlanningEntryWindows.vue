@@ -10,13 +10,18 @@ const { t } = useT()
 const { range } = useDates()
 const draft = ref({ kind: 'can' as WindowKind, startsAt: null as number | null, endsAt: null as number | null })
 const kinds = computed(() => WINDOW_KINDS.map(value => ({ value, label: t(`programme-planning.entry-page.window-kind.${value}`) })))
-const ready = computed(() => draft.value.startsAt !== null && draft.value.endsAt !== null && draft.value.endsAt > draft.value.startsAt)
-
+// Add stays pressable: pressed too soon, it says beside each field what is missing.
+function check() {
+  const { startsAt, endsAt } = draft.value
+  const missing = needs({ startsAt, endsAt })
+  if (missing.length || endsAt! > startsAt!) return missing
+  return [{ name: 'endsAt', message: t('programme-planning.entry-page.window-ends-after') }]
+}
 function add() {
-  if (!ready.value) return
   emit('add', { kind: draft.value.kind, startsAt: draft.value.startsAt!, endsAt: draft.value.endsAt! })
   draft.value = { kind: draft.value.kind, startsAt: null, endsAt: null }
 }
+const describe = (w: EntryDetail['windows'][number]) => range(w.startsAt, w.endsAt, 'dateTime')
 const actions = (id: string) => props.manage ? [{ label: t('programme-planning.entry-page.window-remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => emit('remove', id) }] : []
 </script>
 
@@ -33,17 +38,18 @@ const actions = (id: string) => props.manage ? [{ label: t('programme-planning.e
     <RecordList
       v-else
       :label="t('programme-planning.entry-page.windows')"
+      flush
     >
       <RecordListItem
         v-for="w in windows"
         :key="w.id"
         :name="t(`programme-planning.entry-page.window-kind.${w.kind}`)"
-        :description="range(w.startsAt, w.endsAt, 'dateTime')"
+        :description="describe(w)"
       >
         <RowActions
           v-if="manage"
           :items="actions(w.id)"
-          :label="t('programme-planning.entry-page.window-actions')"
+          :label="t('programme-planning.entry-page.window-actions-for', { kind: t(`programme-planning.entry-page.window-kind.${w.kind}`), when: describe(w) })"
         />
       </RecordListItem>
     </RecordList>
@@ -51,28 +57,43 @@ const actions = (id: string) => props.manage ? [{ label: t('programme-planning.e
       v-if="manage"
       #footer
     >
-      <div class="grid w-full gap-3 sm:grid-cols-[10rem_1fr_1fr_auto] sm:items-end">
-        <UFormField :label="t('programme-planning.entry-page.window-kind.label')">
+      <UForm
+        :state="draft"
+        :validate="check"
+        class="grid w-full gap-3 sm:grid-cols-[10rem_1fr_1fr_auto] sm:items-start"
+        novalidate
+        @submit="add"
+      >
+        <UFormField
+          name="kind"
+          :label="t('programme-planning.entry-page.window-kind.label')"
+        >
           <USelect
             v-model="draft.kind"
             :items="kinds"
           />
         </UFormField>
-        <UFormField :label="t('programme-planning.entry-page.window-from')">
+        <UFormField
+          name="startsAt"
+          :label="t('programme-planning.entry-page.window-from')"
+        >
           <FieldDateTime v-model="draft.startsAt" />
         </UFormField>
-        <UFormField :label="t('programme-planning.entry-page.window-to')">
+        <UFormField
+          name="endsAt"
+          :label="t('programme-planning.entry-page.window-to')"
+        >
           <FieldDateTime v-model="draft.endsAt" />
         </UFormField>
         <UButton
+          type="submit"
           color="neutral"
           variant="outline"
           icon="i-lucide-plus"
           :label="t('programme-planning.entry-page.window-add')"
-          :disabled="!ready"
-          @click="add"
+          class="sm:mt-6"
         />
-      </div>
+      </UForm>
     </template>
   </PageSection>
 </template>

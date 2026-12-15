@@ -13,3 +13,8 @@ export function orderStateBadge(order: { state: OrderState, complimentary?: bool
   const key = order.state === 'confirmed' && order.complimentary ? 'complimentary' : order.state
   return { tone: TONES[order.state], label: t(`box-office.orders.state.${key}`) }
 }
+
+// The same states in the till's words ("Reserved, not paid"), read across a counter.
+export function tillStateBadge(state: OrderState, t: (key: string) => string): { tone: 'neutral' | 'success' | 'warning', label: string } {
+  return { tone: state === 'confirmed' ? 'success' : state === 'cancelled' ? 'neutral' : 'warning', label: t(`box-office.screens.panel.states.${state}`) }
+}

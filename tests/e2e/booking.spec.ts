@@ -208,3 +208,24 @@ test('a buyer types a promo code, sees the saving on one ticket, and holds at th
   await page.getByRole('button', { name: 'Continue with 2 tickets, £18.00' }).click()
   await expect(page.getByRole('button', { name: 'Reserve and pay £18.00 at the box office' })).toBeVisible()
 })
+
+test.describe('My tickets', () => {
+  test.use(as(person('acc_bookbuyer', 'Bea Buyer', [])))
+
+  test('each paid ticket on My tickets opens its code full screen for the door', async ({ page }) => {
+    // A paid booking needs a card provider, which this build has not got: the page is given one, as the server sends it.
+    const startsAt = Date.now() + 86_400_000
+    const ticket = (n: number, admitted: boolean) => ({ lineId: `orl_mine${n}`, label: 'Adult', doorCode: `E2E-DOOR-CODE-${n}`, admitted })
+    const night = { orderId: 'ord_e2emine', reference: 'E2E-MINE', state: 'confirmed', currency: 'GBP', amountDueMinor: 0, performance: { id: 'prf_e2emine', startsAt, endsAt: startsAt + 7_200_000, venue: 'Main house', state: 'scheduled' }, production: { title: `The Code Show ${stamp}`, slug: 'the-code-show' }, tickets: [ticket(1, false), ticket(2, true)] }
+    await page.route('**/api/box-office/orders/mine', route => route.fulfill({ json: { upcoming: [night], past: [] } }))
+    // Opened inside the app, so the browser asks for the bookings and the stand-in answers.
+    await visit(page, '/book/basket')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<void> } } }).useNuxtApp().$router.push('/account/tickets'))
+    const tickets = page.getByRole('list', { name: `Tickets for The Code Show ${stamp}` })
+    await expect(tickets.getByText('Used', { exact: true })).toBeVisible()
+    await expect(tickets.getByRole('button', { name: 'Show full screen' })).toHaveCount(2)
+    await tickets.getByRole('button', { name: 'Show full screen' }).first().click()
+    await expect(page.getByRole('dialog', { name: 'Ticket 1 of 2: Adult' })).toBeVisible()
+    await noViolations(page)
+  })
+})

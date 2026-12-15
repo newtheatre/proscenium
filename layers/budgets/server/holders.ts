@@ -1,22 +1,26 @@
 // A budget's holders (BC-14): people whoever manages budgets names on it. Holding is the fact
 // budgets.holder-of, read from budgets_holders at each request, which the theatre maps to
 // budgets.budget.hold (by default). Removing a holder takes effect on their next request.
-import { all, first, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { instantOfLocal, localDateOf, previousDate } from '#kit/clock'
 import { accountLabel, canonicalAccount } from '#modules/core'
 
 export interface Holder { accountId: string, name: string, addedAt: number }
 
+/** The last committee year end gone by, as a local date (null while the year end is unset). */
+async function lastYearEnd(): Promise<string | null> {
+  const yearEnd = await useSetting('core.organisation.year-end') as string | null
+  if (!yearEnd) return null
+  const today = localDateOf(nowMs(), await theatreTimeZone())
+  const year = Number(today.slice(0, 4)) // not-policy: the year of a YYYY-MM-DD date
+  return `${year}-${yearEnd}` < today ? `${year}-${yearEnd}` : `${year - 1}-${yearEnd}`
+}
+
 /** When the committee year now running began (0 while the year end is unset): holding names before it have ended (0009). */
 export async function holdingSince(): Promise<number> {
-  const yearEnd = await useSetting('core.organisation.year-end') as string | null
-  if (!yearEnd) return 0
-  const timeZone = await theatreTimeZone()
-  const today = localDateOf(nowMs(), timeZone)
-  const year = Number(today.slice(0, 4)) // not-policy: the year of a YYYY-MM-DD date
-  const ended = `${year}-${yearEnd}` < today ? `${year}-${yearEnd}` : `${year - 1}-${yearEnd}`
-  return instantOfLocal(previousDate(ended, -1), '00:00', timeZone)
+  const ended = await lastYearEnd()
+  return ended ? instantOfLocal(previousDate(ended, -1), '00:00', await theatreTimeZone()) : 0
 }
 
 export async function holdersOn(budgetId: string): Promise<Holder[]> {
@@ -26,14 +30,51 @@ export async function holdersOn(budgetId: string): Promise<Holder[]> {
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/**
+ * Holders whose holding ended at a committee year end, each with the last day they held it, so the
+ * budget page can offer to name them again (ruling 13). Someone holding it again now is left out.
+ */
+export async function lapsedHoldersOn(budgetId: string): Promise<(Holder & { heldUntil: string })[]> {
+  const [since, current] = [await holdingSince(), await holdersOn(budgetId)]
+  const rows = await all<{ accountId: string, addedAt: number }>('SELECT account_id AS accountId, added_at AS addedAt FROM budgets_holders WHERE budget_id = ? AND added_at < ? ORDER BY added_at', budgetId, since)
+  const zone = await theatreTimeZone()
+  const out: (Holder & { heldUntil: string })[] = []
+  for (const r of rows) {
+    const accountId = await canonicalAccount(r.accountId)
+    if (current.some(h => h.accountId === accountId)) continue
+    out.push({ accountId, name: await accountLabel(r.accountId), addedAt: r.addedAt, heldUntil: await heldUntil(r.addedAt, zone) })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The committee year end a holding named at `addedAt` ran to. */
+async function heldUntil(addedAt: number, zone: string): Promise<string> {
+  const yearEnd = await useSetting('core.organisation.year-end') as string
+  const added = localDateOf(addedAt, zone)
+  const year = Number(added.slice(0, 4)) // not-policy: the year of a YYYY-MM-DD date
+  return `${year}-${yearEnd}` >= added ? `${year}-${yearEnd}` : `${year + 1}-${yearEnd}`
+}
+
 /** Whether the person behind this account holds the budget, whichever of their merged ids it names. */
 export async function holds(accountId: string, budgetId: string): Promise<boolean> {
   return !!(await first(`SELECT 1 FROM budgets_holders WHERE budget_id = ?1 AND added_at >= ?3 AND account_id IN (${accountScopeSql('?2')})`, budgetId, accountId, await holdingSince()))
 }
 
-/** Every holder of a budget, as surviving account ids, for the fact's holders(). */
-export async function holderIds(budgetId: string): Promise<string[]> {
-  return [...new Set(await Promise.all((await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ? AND added_at >= ?', budgetId, await holdingSince())).map(r => canonicalAccount(r.id))))].sort()
+/** The budgets this person holds and may view, as the theatre maps holding to abilities ("Your budgets"). */
+export async function budgetsHeldBy(actor: Actor): Promise<Set<string>> {
+  if (!actor.accountId) return new Set()
+  const rows = await all<{ id: string }>(`SELECT DISTINCT budget_id AS id FROM budgets_holders WHERE account_id IN (${accountScopeSql('?1')}) AND added_at >= ?2`, actor.accountId, await holdingSince())
+  const out = new Set<string>()
+  for (const { id } of rows) if ((await can(actor, 'budgets.budget.view', ['budgets.budget', id])).allowed) out.add(id)
+  return out
+}
+
+/** Every holder of a budget, or of any budget when none is named, as surviving account ids, for the fact's holders(). */
+export async function holderIds(budgetId?: string): Promise<string[]> {
+  const rows = budgetId
+    ? await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ? AND added_at >= ?', budgetId, await holdingSince())
+    : await all<{ id: string }>('SELECT DISTINCT account_id AS id FROM budgets_holders WHERE added_at >= ?', await holdingSince())
+  return [...new Set(await Promise.all(rows.map(r => canonicalAccount(r.id))))].sort()
 }
 
 /** Names a holder. Not oneself: whoever manages budgets does not hand themselves approval of spending. */

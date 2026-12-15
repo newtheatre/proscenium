@@ -95,3 +95,11 @@ The gate is the proof that money and guest places cannot be counted twice. Nothi
 | CO-46 | an applicant | to pick my company in a call form, and staff to see waiting engagements in the tray | known companies are not retyped | E2 | Forms; Programme planning |
 
 If the first release has to shrink, cut from the end: CO-25 waits for Festival; then CO-11 (private hirers); then CO-21 (paper signatures); then hire engagements CO-14, CO-15 and CO-31 together, leaving visiting companies and acts.
+
+## UI/UX pass 3 (6 December 2026)
+
+| Id | As | I want | so that | Rules | Needs |
+| --- | --- | --- | --- | --- | --- |
+| CO-51 | a festival director | an accepted act's engagement under the company its proposal named | a society is not made a company in a student's name | E2 | Programme planning's PP-42 |
+| CO-52 | a contact | guest names to say the deadline has passed as soon as it has | I am not told a closed list is open | L2 | |
+| CO-53 | a contact | a link from my accepted entry to my engagement | the application and the visit join up | E2 | Programme planning's PP-43 |

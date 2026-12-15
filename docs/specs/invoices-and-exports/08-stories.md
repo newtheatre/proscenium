@@ -38,6 +38,7 @@ The VAT stories are not in the cut order: VAT is in the first release by decisio
 | IE-09 | treasurer | to issue an invoice | it is numbered, frozen and in the ledger once | One batch: number, state, posting (I-12, I-13); the frozen columns cannot change afterwards (I-14); 50 people issuing at once get 50 consecutive numbers | IE-08, F-A1 |
 | IE-10 | customer | a PDF of the invoice | I can file and pay it | Made from the frozen row at issue, stored as a core file, retried by a job if it fails (I-16) | IE-09 |
 | IE-11 | customer | the invoice by email with a link to a page | I can see what I owe and download it | Email with PDF and T1 link; page shows outstanding and the theatre's bank details (I-17, I-18) | IE-10 |
+| IE-11a | treasurer | to copy an open invoice's payment link | I can send it by another way, such as a message to the customer | `POST /api/invoicing/invoices/[id]/link` under `invoicing.invoice.issue` answers the link's address: the current link while it lasts, otherwise a fresh one; refused unless the invoice is open; audited (I-18) | IE-11 |
 | IE-12 | customer | to pay by card from that page | paying takes a minute | Payments' card form, offered only once the treasurer turns `invoicing.pay.online` on, which is off by default even with Stripe set up; a payment that arrives after the invoice closed is refused and returned (I-22) | IE-11, Stripe |
 | IE-13 | treasurer | to record a bank transfer or cheque received | the invoice shows paid | Office channel (P-A2); date and reference; over-payment refused quoting both figures (I-21, I-22) | IE-09, P-A2 |
 | IE-14 | treasurer | part payments, and to undo a payment recorded against the wrong invoice | the outstanding figure is always right | Allocations add up; a reversal row reopens the invoice (I-22, I-25) | IE-13 |
@@ -160,8 +161,13 @@ the build differs from the parts above:
   is checked before it can be attached; the screen waits for the check. Submitting needs the file,
   the supplier's number and date, and a line with an amount. With no due date given, the bill falls
   due after the usual terms.
-- Lines take any active expense account in the ledger, from every module. While VAT-registered each
-  line keeps the VAT typed from the supplier's invoice (I-43); with none typed it takes the rate's.
+- Lines take an active expense account that Invoicing posts to (I-07): its own, and any added on
+  Finance's Accounts screen for Invoicing. Another module's expense account (such as Budgets'
+  `budgets.expenses` or Payments' fees) is not offered, since only an account's own module may post
+  to it; a line coded to one is refused with `invoicing.line.account` (422) when the bill is saved,
+  and a submitted bill that still has one is refused at approval (409) so it can be sent back. While
+  VAT-registered each line keeps the VAT typed from the supplier's invoice (I-43); with none typed it
+  takes the rate's.
 - I-10 is a guard in the service over the logger's merged accounts, so it binds an Owner too. A send
   back needs a reason, which is kept in `returned_note` and shown on the draft until it is submitted
   again.
@@ -224,7 +230,8 @@ tab. Where the build differs from the parts above:
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
 - `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
-  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  give back, and Creditors with open bills, quoting a difference in the theatre's currency through the
+  kit's `moneyFormatter` ("£12.50"); `invoicing.unmapped-accounts` runs each unarchived
   profile's coverage over the whole ledger.
 - `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
   `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
@@ -332,6 +339,13 @@ Where the build differs from the parts above:
   already sent goes out once, in the next week's file, with its true date. A posting stamped in the last
   minute before a run is left to the next one, so one still committing is never missed (the run's
   `created_at` less a minute marks what it took). Checking a scheduled run again rebuilds the same share.
+- A whole-period range always waits for its close (week review ruling 22, 10 December 2026; INV-W3).
+  Sent open, it would be read by the periods filed in at the run, and anything filed into them later
+  would reach no file. So making a schedule with `only_closed` off is refused
+  (`invoicing.schedule.whole-periods`, its words in the module's catalogue) when its first range is whole
+  periods, judged by the periods as they stand or as `finance.year.starts` and the period length will
+  make them (Finance's `isWholePeriods`), and a schedule made earlier with it off waits for the close
+  anyway. A week, or a month on quarterly or mid-month periods, may still be sent open.
 - At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
   without them the schedule pauses, and Resume starts again from the next slot after now.
 - The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
@@ -345,12 +359,33 @@ Where the build differs from the parts above:
 ## As built: settlements from Companies (IE-25; I-19, I-36 to I-39)
 
 - **Raised.** `companies.settlement.approved` drafts a document from Companies' `invoicing.line-owner`: a
-  bill when the company is owed (the balance is positive), an invoice when it owes. A raised bill has no
+  bill when the company is owed (the balance is positive), an invoice when it owes, judged on the gross,
+  VAT included (week review ruling 11, 10 December 2026, INV-W2): when the VAT on the lines turns a
+  balance owed to the company into one it owes, or the other way, the other document is raised with every
+  line turned, so its total is always more than nothing. A company share of 1,000.00 less a hire of 950.00
+  with 190.00 VAT is an invoice for 140.00, its net -50.00. A gross of exactly nothing, net not nothing,
+  is raised as an invoice, the theatre's VAT invoice for its supply, so the company can reclaim the VAT:
+  a person issues it as any other; it totals 0.00, posts its lines and VAT as an issued invoice does with
+  nothing to Debtors, is closed at once with nothing to pay, and `invoicing.invoice.paid` settles the
+  settlement (Week review ruling 23 (Matt, 10 Dec 2026 09:16Z)). A share of 1,200.00 less a hire of 1,000.00 with 200.00 VAT
+  is such an invoice. A raised bill has no
   series and no reminders, is dated the day it is raised, and takes the settlement's reference
   ("Medea, settlement 1") as its supplier's number.
-- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2). A line is never
-  negative, so a settlement with lines both ways (a share less a bar tab) is one line for the net, whose
-  description lists each line; Companies splits its entries back by line, in proportion on a part credit.
+- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2), each with its
+  own tax code (cross-module ruling R6, 5 December 2026). A line that runs against the document's total
+  (a company share on an invoice for a hire fee, a bar tab on a bill for a share) is a deduction: a
+  negative line, which only an owner's line may be (`invoicing_lines_amounts`). The company share and its
+  top-up are coded `none` by default, as the company's own supply outside the theatre's VAT; every other
+  line takes the usual code. So the document's net equals the settlement's figure, VAT is charged only on
+  what the theatre supplies, and a `none` line never counts as a standard sale in the VAT return. A
+  deduction on a bill is the theatre's own supply: its VAT is output VAT, posted to `finance.vat-output`
+  on approval and reported under sales, never as negative input VAT (I-44). A
+  document raised before the ruling keeps its one netted line, which Companies still splits back by line,
+  in proportion on a part credit.
+- **Credited.** A deduction line is credited with the lines it was taken from, and any part of it up to
+  its size may be credited, as with any line: the rule as built is that a credit note that would come to
+  nothing or less is refused (`invoicing.credit.deduction-alone`), so a credit of part of a deduction
+  and part of another line is accepted when it comes to more than nothing.
 - **Locked.** Neither the invoice nor the bill can be edited (`invoicing.invoice.owned`), and a supplier's
   credit note cannot be logged against a raised bill (`invoicing.credit.owned`). A raised bill needs no
   supplier's file or number to submit; whoever submits it stands as its logger, so someone else approves it.
@@ -377,7 +412,7 @@ Where the build differs from the parts above:
   party; a raised invoice out takes the company's reference over the owner's, its reminders and its VAT
   rate; the due date already read the party's days.
 - **Expense account.** The tab also keeps the expense account a new bill line starts on
-  (`default_account_id`), any active expense account bills post to. `GET /api/invoicing/bills/party`
+  (`default_account_id`), any active expense account bills post to (I-07). `GET /api/invoicing/bills/party`
   (`invoicing.bill.log`) answers it with the VAT rate for the bill editor, which fills it in on lines
   with no account when the supplier is chosen.
 - **Parties on documents.** An invoice's customer and a bill's supplier may be a name typed there, a

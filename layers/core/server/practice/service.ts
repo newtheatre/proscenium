@@ -8,6 +8,8 @@ import { useRegistry } from '#kit/registry'
 import { checking, mayPractise, scenario, scenarios, tasksFor, unavailable, type PracticeScenario, type Unavailable } from './scenarios'
 import { lastEnded, readSession, startPractice, type SessionRow, type StartOptions } from './session'
 import type { PracticeOpener } from '../points/practice-opener'
+import { declaredEntries } from '../interface/navigation'
+import { screenFor, type PracticeScreen } from './screens'
 
 export interface ScenarioCard {
   id: string
@@ -20,6 +22,8 @@ export interface ScenarioCard {
   unavailable: Unavailable | null
   /** The course and lesson that open it to this person, or null (an administrator checking it). */
   openedBy: { course: string, lesson: number } | null
+  /** The live screen it opens, which PM-S1 groups the cards under: the live entry covering its first route. */
+  screen: PracticeScreen | null
 }
 
 /** The first course each scenario is opened through, from every core.practice-opener. */
@@ -36,9 +40,10 @@ export async function practiceList(actor: Actor) {
   const admin = await checking(actor)
   const cards: ScenarioCard[] = []
   const opened = await openings(actor)
+  const live = (await declaredEntries()).filter(e => e.menu === 'live')
   for (const s of await scenarios()) {
     if (!admin && !(await mayPractise(actor, s.id))) continue
-    cards.push({ id: s.id, label: s.label, summary: s.summary, minutes: s.minutes, routes: s.routes, unavailable: await unavailable(s), openedBy: opened.get(s.id) ?? null })
+    cards.push({ id: s.id, label: s.label, summary: s.summary, minutes: s.minutes, routes: s.routes, unavailable: await unavailable(s), openedBy: opened.get(s.id) ?? null, screen: screenFor(live, s.routes) })
   }
   const session = actor.accountId ? await readSession(actor.accountId) : null
   return {

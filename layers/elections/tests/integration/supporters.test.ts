@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId } from '#kit'
 import { env, inContext, rows } from '../../../../tests/integration/helpers'
+import answersWaiting from '../../server/contributions/core.count/answers-waiting'
 import { at, cast, DAY, member, NOW, req, run, someone, useStage } from './stage'
 import type { Actor } from './stage'
 
@@ -51,8 +52,10 @@ describe('proposers and seconders (EL-13)', () => {
     expect(JSON.parse(told[0]!.payload)).toMatchObject({ title: 'Committee', contest: 'Chair', nominee: 'Nina', role: 'propose', request: p })
     expect((await req('GET', `/api/elections/supporters/${p}`, undefined, proposer)).body).toMatchObject({ kind: 'proposer', state: 'requested', ballotName: 'Nina', contest: 'Chair', open: true })
     expect((await req('GET', `/api/elections/supporters/${p}`, undefined, seconder)).status).toBe(404)
+    expect(await inContext(() => answersWaiting.value(proposer))).toBe(1)
     expect((await answer(p, { answer: 'accept' }, seconder)).status).toBe(404)
     expect((await answer(p, { answer: 'accept' }, proposer)).body).toEqual({ state: 'confirmed', nomination: 'awaiting-support' })
+    expect(await inContext(() => answersWaiting.value(proposer))).toBe(0)
     expect((await answer(s, { answer: 'accept' }, seconder)).body).toEqual({ state: 'confirmed', nomination: 'submitted' })
     expect(await rows('SELECT state FROM elections_nominations WHERE id = ?', nomination)).toEqual([{ state: 'submitted' }])
     const mine = (await req('GET', '/api/elections/nominations/mine', undefined, nominee)).body.nominations[0]

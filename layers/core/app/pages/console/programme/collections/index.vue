@@ -31,7 +31,7 @@ const adding = ref(false)
 const ANY = 'any' // the season select's value for a collection open to any season
 const form = reactive({ name: '', colour: '#1d4ed8', seasonId: ANY })
 const seasonItems = computed(() => [{ value: ANY, label: t('core.collections.any-season') }, ...(seasons.value?.rows ?? []).filter(s => s.state !== 'archived').map(s => ({ value: s.id, label: s.name }))])
-const addForm = useTemplateRef<{ setErrors: (errors: { name: string, message: string }[]) => void }>('addForm')
+const addForm = useFormRef('addForm')
 function startAdding() {
   Object.assign(form, { name: '', colour: '#1d4ed8', seasonId: ANY })
   refusal.value = null
@@ -180,8 +180,9 @@ async function add() {
             :label="t('core.collections.season')"
             :help="t('core.collections.season-help')"
           >
-            <USelect
+            <USelectMenu
               v-model="form.seasonId"
+              value-key="value"
               :items="seasonItems"
             />
           </UFormField>
@@ -191,6 +192,7 @@ async function add() {
         <UButton
           type="submit"
           form="collection-new"
+          :loading="addForm?.loading"
           :label="t('core.collections.add')"
         />
       </template>

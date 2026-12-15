@@ -5,9 +5,9 @@ import { z } from 'zod'
 const MILLI = 1000 // not-policy: quantities are held in thousandths
 const BASIS = 10_000 // not-policy: rates are held in basis points
 
-/** Half away from zero, for amounts that are never negative here. */
+/** Half away from zero, so an owner's deduction line rounds like its positive twin (ruling R6). */
 function roundHalfUp(numerator: number, denominator: number): number {
-  return Math.floor((numerator + denominator / 2) / denominator) // not-policy: halving for rounding
+  return Math.sign(numerator) * Math.floor((Math.abs(numerator) + denominator / 2) / denominator) // not-policy: halving for rounding, away from zero
 }
 
 /** A line's net: quantity times unit price, to the penny (I-05). */

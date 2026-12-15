@@ -43,6 +43,7 @@ test('a response that meets a system move\'s condition arrives already moved on'
   await stages.getByRole('button', { name: 'Add review stages' }).click()
 
   // Move 1, Received to In review, becomes the system's: it needs a condition first.
+  await stages.getByRole('tab', { name: 'Moves' }).click()
   await stages.getByRole('combobox', { name: 'Who makes move 1' }).click()
   await page.getByRole('option', { name: 'The system', exact: true }).click()
   await expect(stages.getByText('An automatic move needs a condition, so it is made only when that holds.')).toBeVisible()

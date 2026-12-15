@@ -26,6 +26,7 @@ const { t } = useT()
     <SortableList
       v-else
       :label="t('reports.builder.columns')"
+      flush
       @reorder="emit('reorder', $event)"
     >
       <SortableRow

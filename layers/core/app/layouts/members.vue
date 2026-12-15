@@ -8,12 +8,12 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 const { t } = useT()
 const route = useRoute()
 const { viewer } = useViewer()
-const { data: brandData } = await useBrand()
-const { data: navigation } = await useNavigation('members')
+const [{ data: brandData }, { data: navigation }] = await Promise.all([useBrand(), useNavigation('members')])
 const name = computed(() => brandData.value?.name ?? t('core.public.default-name'))
 const area = computed(() => viewer.value.membersName ?? t('core.menu.members'))
 
-const sections = computed(() => (navigation.value?.items ?? []).map(i => ({ ...i, active: isCurrent(i, route.path) })))
+// An unlisted entry guards its page but is not drawn; the listed entry it sits under shows as current.
+const sections = computed(() => (navigation.value?.items ?? []).filter(i => !i.unlisted).map(i => ({ ...i, active: isCurrent(i, route.path) })))
 // The bar along the bottom of a phone is for moving between places: with fewer than two it is left out.
 const tabbed = computed(() => sections.value.length > 1)
 // A count of nought shows no badge (AC-7).

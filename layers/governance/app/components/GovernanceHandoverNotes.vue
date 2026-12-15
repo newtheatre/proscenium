@@ -42,12 +42,12 @@ const items = (note: PackNote) => [
     </template>
     <div
       v-if="notes.length"
-      class="space-y-4"
+      class="divide-y divide-default"
     >
       <article
         v-for="note in notes"
         :key="note.id"
-        class="rounded-md border border-default p-4"
+        class="py-4 first:pt-0 last:pb-0"
       >
         <header class="flex items-start gap-2">
           <div class="min-w-0 flex-1">

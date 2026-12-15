@@ -5,7 +5,7 @@ const { t } = useT()
 </script>
 
 <template>
-  <GovernanceHomeCardBody
+  <HomeCardLink
     :text="t('governance.home-cards.feedback', { count: props.count ?? 0 })"
     to="/console/governance/feedback"
     :action="t('governance.home-cards.feedback-action')"

@@ -74,7 +74,7 @@ describe('a course in the console (K2)', () => {
     expect(later.status).toBe(200)
 
     const seen = await req(manager, 'GET', `/api/training/courses/${courseId}`)
-    expect(seen.body.overview).toEqual({ holders: 1, lapsing: 1, nextSession: { id: sooner.body.sessionId, startsAt: NOV_24 + 2 * DAY } })
+    expect(seen.body.overview).toEqual({ holders: 1, lapsing: 1, nextSession: { id: sooner.body.sessionId, startsAt: NOV_24 + 2 * DAY }, requests: 0 })
 
     const reader = await someone(['training.course.view'])
     expect((await req(reader, 'GET', `/api/training/courses/${courseId}`)).body.overview).toBeNull()

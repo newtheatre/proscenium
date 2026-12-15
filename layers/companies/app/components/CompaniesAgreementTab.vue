@@ -10,10 +10,11 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
+const { confirm } = useConfirm()
 const dates = useDates()
 const { deal, extras, stateBadge } = useAgreementWords()
 interface Answer { versions: AgreementVersion[], canManage: boolean, canRecord: boolean, contacts: { accountId: string, name: string }[] }
-const { data, refresh } = await useAPI<Answer>(() => `/api/companies/engagements/${props.engagementId}/agreements`, { key: `companies:agreements:${props.engagementId}` })
+const { data, status, error, refresh } = await useAPI<Answer>(() => `/api/companies/engagements/${props.engagementId}/agreements`, { key: `companies:agreements:${props.engagementId}` })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const editing = ref(false)
 const recording = ref<AgreementVersion | null>(null)
@@ -46,8 +47,14 @@ const answered = (v: AgreementVersion) => v.answer && v.answeredAt
   ? t(v.onPaper ? 'companies.agreements.answered-paper' : 'companies.agreements.answered', { answer: t(`companies.agreements.states.${v.answer}`), who: v.responder ?? '', when: dates.dateTime(v.answeredAt) })
   : v.sentAt ? t('companies.agreements.sent-at', { when: dates.dateTime(v.sentAt) }) : null
 const send = (v: AgreementVersion) => act(v, 'send', t('companies.agreements.sent', { version: v.version }))
-const discard = (v: AgreementVersion) => act(v, 'withdraw', t('companies.agreements.discarded'))
-const withdraw = (v: AgreementVersion) => act(v, 'withdraw', t('companies.agreements.withdrawn'))
+async function discard(v: AgreementVersion) {
+  const thing = t('companies.agreements.version-short', { version: v.version })
+  if (await confirm({ verb: t('companies.agreements.discard-verb'), thing, consequence: t('companies.agreements.discard-consequence'), button: t('companies.agreements.discard') })) await act(v, 'withdraw', t('companies.agreements.discarded'))
+}
+async function withdraw(v: AgreementVersion) {
+  const thing = t('companies.agreements.version-short', { version: v.version })
+  if (await confirm({ verb: t('companies.agreements.withdraw'), thing, consequence: t('companies.agreements.withdraw-consequence'), button: t('companies.agreements.withdraw') })) await act(v, 'withdraw', t('companies.agreements.withdrawn'))
+}
 function actions(v: AgreementVersion) {
   if (!manage.value) return []
   if (v.state === 'draft') {
@@ -81,41 +88,48 @@ function actions(v: AgreementVersion) {
         @click="editing = true"
       />
     </template>
-    <div class="space-y-4">
-      <RefusalNotice :refusal="refusal" />
-      <EmptyState
-        v-if="!data?.versions.length"
-        :title="t('companies.agreements.empty')"
-        :description="t('companies.agreements.empty-description')"
-        icon="i-lucide-file-text"
-      />
-      <RecordList
-        v-else
-        :label="t('companies.tabs.agreement')"
-      >
-        <RecordListItem
-          v-for="v in data.versions"
-          :key="v.id"
-          :name="t('companies.agreements.version', { version: v.version, deal: t(`companies.agreements.deal.${v.dealType}`) })"
-          :description="describe(v)"
-          :muted="['superseded', 'withdrawn'].includes(v.state)"
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh()"
+    >
+      <div class="space-y-4">
+        <RefusalNotice :refusal="refusal" />
+        <EmptyState
+          v-if="!data?.versions.length"
+          :title="t('companies.agreements.empty')"
+          :description="t('companies.agreements.empty-description')"
+          icon="i-lucide-file-text"
+        />
+        <RecordList
+          v-else
+          :label="t('companies.tabs.agreement')"
         >
-          <template
-            v-if="answered(v)"
-            #below
+          <RecordListItem
+            v-for="v in data.versions"
+            :key="v.id"
+            :name="t('companies.agreements.version', { version: v.version, deal: t(`companies.agreements.deal.${v.dealType}`) })"
+            :description="describe(v)"
+            :muted="['superseded', 'withdrawn'].includes(v.state)"
           >
-            <p class="text-sm text-muted">
-              {{ answered(v) }}
-            </p>
-          </template>
-          <StatusBadge v-bind="stateBadge(v)" />
-          <RowActions
-            :items="actions(v)"
-            :label="t('companies.agreements.actions', { version: v.version })"
-          />
-        </RecordListItem>
-      </RecordList>
-    </div>
+            <template
+              v-if="answered(v)"
+              #below
+            >
+              <p class="text-sm text-muted">
+                {{ answered(v) }}
+              </p>
+            </template>
+            <StatusBadge v-bind="stateBadge(v)" />
+            <RowActions
+              :items="actions(v)"
+              :label="t('companies.agreements.actions', { version: v.version })"
+            />
+          </RecordListItem>
+        </RecordList>
+      </div>
+    </DataBoundary>
     <CompaniesAgreementEditor
       v-model:open="editing"
       :engagement-id="engagementId"

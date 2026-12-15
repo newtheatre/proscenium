@@ -77,9 +77,12 @@ export async function checkOut(unit: UnitView, actor: Actor, loan: Loan, input: 
   return lines.length
 }
 
-/** B4: items a return takes out of use leave other modules' diaries, as a fault or a failed inspection does. */
-function withdraw(unit: UnitView, itemIds: string[], reason: 'out-of-service' | 'missing'): void {
-  for (const itemId of itemIds) unit.announce('inventory.item.withdrawn', { itemId, reason }, { record: ['inventory.item', itemId] })
+/** An item a return takes out of use, announced with the rest of the return's at the end. */
+interface Withdrawn { itemId: string, reason: 'out-of-service' | 'missing' }
+
+/** B4: items a return takes out of use leave other modules' diaries, as a fault or a failed inspection does: one set a return. */
+function withdraw(unit: UnitView, items: readonly Withdrawn[]): void {
+  unit.announce('inventory.item.withdrawn', items.map(({ itemId, reason }) => ({ payload: { itemId, reason }, record: ['inventory.item', itemId] as const })))
 }
 
 /** The items a line's return can take out of use: its item and, for a container, what is in it, while still active. */
@@ -135,14 +138,14 @@ function takeBack(unit: UnitView, line: DeskLine, r: Returned, by: string | null
 }
 
 /** L13: a lost line; an individual item and its contents go missing and leave the diary (B4). */
-async function returnLost(unit: UnitView, line: DeskLine, at: number, actorId: string | null): Promise<LoanEvent[]> {
-  if (line.tracking === 'individual') withdraw(unit, await activeOf(line), 'missing')
+async function returnLost(unit: UnitView, line: DeskLine, { at, actorId, gone }: { at: number, actorId: string | null, gone: Withdrawn[] }): Promise<LoanEvent[]> {
+  if (line.tracking === 'individual') gone.push(...(await activeOf(line)).map(itemId => ({ itemId, reason: 'missing' as const })))
   markLost(unit, line, at, actorId)
   return line.tracking === 'individual' ? [{ itemId: line.itemId, kind: 'marked-missing' }] : []
 }
 
 /** L13, L14: a line back in part or whole; damage opens a fault that takes an item in use out of service. */
-async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLine, r: Returned }, actorId: string | null): Promise<LoanEvent[]> {
+async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLine, r: Returned }, { actorId, gone }: { actorId: string | null, gone: Withdrawn[] }): Promise<LoanEvent[]> {
   takeBack(unit, line, r, actorId)
   if (r.condition !== 'damaged') return [{ itemId: line.itemId, kind: 'returned', condition: r.condition }]
   const active = (await activeOf(line)).includes(line.itemId)
@@ -150,7 +153,7 @@ async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLi
   unit.add(sql`UPDATE inventory_loan_lines SET fault_id = ${faultId} WHERE id = ${line.id}`)
   const events: LoanEvent[] = [{ itemId: line.itemId, kind: 'returned', condition: r.condition, faultId }, { itemId: line.itemId, kind: 'fault-reported', faultId }]
   if (!active) return events
-  withdraw(unit, [line.itemId], 'out-of-service')
+  gone.push({ itemId: line.itemId, reason: 'out-of-service' })
   return [...events, { itemId: line.itemId, kind: 'out-of-service', faultId, reason: 'fault' }]
 }
 
@@ -160,10 +163,12 @@ export async function returnLines(unit: UnitView, actorId: string | null, loan: 
   const lines = chosen(all, input.lines.map(l => l.lineId), ['out'])
   const at = nowMs()
   const events: LoanEvent[] = []
+  const gone: Withdrawn[] = []
   for (const [i, line] of lines.entries()) {
     const r = input.lines[i]!
-    events.push(...(r.lost ? await returnLost(unit, line, at, actorId) : await returnOne(unit, loan, { line, r }, actorId)))
+    events.push(...(r.lost ? await returnLost(unit, line, { at, actorId, gone }) : await returnOne(unit, loan, { line, r }, { actorId, gone })))
   }
+  withdraw(unit, gone)
   loanEvents(unit, events, { loanId: loan.id, actorId })
   // L15: the loan is Returned by the unit that clears its last promised or out line.
   unit.add(sql`UPDATE inventory_loans SET state = 'returned', returned_at = ${at}, updated_at = ${at}

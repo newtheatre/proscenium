@@ -161,4 +161,28 @@ describe('a room still unconfirmed close to the day (I-10; B6)', () => {
     await sweepNow()
     expect(await told()).toEqual([{ account_id: lead }, { account_id: lead }])
   })
+
+  it('warns about thirty calls\' unconfirmed rooms in the one sweep, within the unit\'s statement limit', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const kindId = await kind()
+    const startsAt = at(12, 19)
+    const calls: string[] = []
+    for (let i = 0; i < 30; i++) {
+      const { bookableId } = await room()
+      const callId = ok(await req(manager(), 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, startsAt, startsAt + 3 * HOUR), bookableId, place: null })).callId
+      ok(await req(manager(), 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
+      calls.push(callId)
+    }
+    await rows('UPDATE rehearsals_calls SET room_state = \'requested\' WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(calls))
+    setClock(startsAt - 40 * HOUR)
+    await inContext(async () => {
+      const unit = createUnit()
+      await sweep(unit.view())
+      await unit.commit()
+    })
+    const told = await rows('SELECT DISTINCT subject_id FROM core_notifications WHERE type_key = \'rehearsals.manager.room-unconfirmed\' AND subject_id IN (SELECT value FROM json_each(?))', JSON.stringify(calls))
+    expect(told).toHaveLength(30)
+    setClock(NOV_24)
+  })
 })

@@ -355,6 +355,7 @@ export const sales = defineTable('bar_sales', {
     index('bar_sales_opening').on(t.openingId, t.state),
     index('bar_sales_intent').on(t.intentId),
     index('bar_sales_tab').on(t.tabId),
+    index('bar_sales_created').on(t.createdAt),
     check('bar_sales_state', sql`${t.state} IN (${inList(SALE_STATES)})`),
     check('bar_sales_channel', sql`${t.channel} IN (${inList(CHANNELS)})`),
     check('bar_sales_total', sql`${t.totalMinor} >= 0`),

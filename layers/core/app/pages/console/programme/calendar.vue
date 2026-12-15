@@ -13,7 +13,6 @@ const route = useRoute()
 const router = useRouter()
 const dates = useDates()
 const { t } = useT()
-const { data: settings } = usePublicSettings()
 
 const VIEWS: { value: CalendarView, label: string }[] = (['month', 'week', 'day', 'list'] as const).map(value => ({ value, label: t(`core.calendar.views.${value}`) }))
 const DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
@@ -27,10 +26,8 @@ function go(change: Record<string, string | undefined>) {
 }
 
 // The days drawn. A month shows the six weeks that hold it, from the theatre's first day of the week.
-const FIRST = { sunday: 0, monday: 1, saturday: 6 } as const
-const weekStart = computed(() => FIRST[(settings.value?.['core.organisation.week-start']?.value as keyof typeof FIRST | undefined) ?? 'monday'] ?? 1)
 const shift = (d: string, days: number) => parseDate(d).add({ days }).toString()
-const weekOf = (d: string) => shift(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() - weekStart.value + 7) % 7)) // not-policy: midday, clear of any zone's edge
+const { weekOf } = dates
 const days = computed(() => {
   if (view.value === 'day') return [day.value]
   if (view.value === 'week') return Array.from({ length: 7 }, (_, i) => shift(weekOf(day.value), i))
@@ -82,11 +79,17 @@ function colourOf(id: string): CalendarItem['colour'] {
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) % 7 // not-policy: seven colours for productions
   return (hash + 1) as CalendarItem['colour']
 }
-const STATES = {
-  draft: { label: t('core.states.draft'), edge: 'dashed' as const },
-  scheduled: { label: t('core.states.scheduled'), edge: 'solid' as const, usual: true },
-  cancelled: { label: t('core.states.cancelled'), edge: 'dotted' as const },
-  completed: { label: t('core.states.completed'), edge: 'solid' as const },
+const STATES: Record<Performance['state'], CalendarItem['state']> = {
+  draft: { label: t('core.states.draft'), edge: 'dashed' },
+  scheduled: { label: t('core.states.scheduled'), edge: 'solid', usual: true },
+  cancelled: { label: t('core.states.cancelled'), edge: 'dotted' },
+  completed: { label: t('core.states.completed'), edge: 'solid' },
+}
+// A performance on a day closed to performances says so in its state's word (C-13).
+const stateOf = (p: Performance) => {
+  const state = STATES[p.state]
+  if (!onClosedDay(p, data.value?.closures ?? [])) return state
+  return { label: state.usual ? t('core.calendar.on-closed-day') : t('core.calendar.state-on-closed-day', { state: state.label }), edge: state.edge }
 }
 const items = computed<CalendarItem[]>(() => [
   ...(data.value?.performances ?? []).map(p => ({
@@ -98,7 +101,7 @@ const items = computed<CalendarItem[]>(() => [
     endsAt: p.endsAt,
     column: p.spaceId,
     colour: colourOf(p.productionId),
-    state: STATES[p.state],
+    state: stateOf(p),
     to: `/console/programme/productions/${p.productionId}`,
   })),
   ...(data.value?.closures ?? []).map(c => ({

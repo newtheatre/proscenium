@@ -93,15 +93,19 @@ export default defineModule({
     // CO-44: a production loan's hire fee, charged on its company's settlement.
     'companies.settlement-charge': [{ id: 'inventory.kit-hire', file: 'kit-hire' }],
     // Set-up screens are Admin tabs of the module (S10); tags are its Lists tab.
+    'core.navigation-area': [
+      { id: 'inventory.loans', group: 'inventory', icon: 'i-lucide-hand-helping', order: 20 },
+      { id: 'inventory.upkeep', group: 'inventory', icon: 'i-lucide-wrench', order: 40 },
+    ],
     'core.navigation': [
       { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },
-      { id: 'inventory.loans', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20, count: 'inventory.loans-requested' },
+      { id: 'inventory.loans', menu: 'console', area: 'inventory.loans', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20, count: 'inventory.loans-requested' },
       // One loan's page also opens for whoever edits its production's pull lists (S5, S15).
       { id: 'inventory.loan', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans/', icon: 'i-lucide-hand-helping', ability: ['inventory.loan.view', 'inventory.pull-list.edit'], unlisted: true },
-      { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30, count: 'inventory.loans-overdue' },
-      { id: 'inventory.inspections', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40, count: 'inventory.inspections-overdue' },
-      { id: 'inventory.faults', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/faults', match: '/console/inventory/faults', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.manage', order: 50 },
-      { id: 'inventory.disposals', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/disposals', match: '/console/inventory/disposals', icon: 'i-lucide-archive-x', ability: 'inventory.disposal.approve', order: 60 },
+      { id: 'inventory.desk', menu: 'console', area: 'inventory.loans', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30, count: 'inventory.loans-overdue' },
+      { id: 'inventory.inspections', menu: 'console', area: 'inventory.upkeep', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40, count: 'inventory.inspections-overdue' },
+      { id: 'inventory.faults', menu: 'console', area: 'inventory.upkeep', group: 'inventory', section: 'everyday', to: '/console/inventory/faults', match: '/console/inventory/faults', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.manage', order: 50 },
+      { id: 'inventory.disposals', menu: 'console', area: 'inventory.upkeep', group: 'inventory', section: 'everyday', to: '/console/inventory/disposals', match: '/console/inventory/disposals', icon: 'i-lucide-archive-x', ability: 'inventory.disposal.approve', order: 60 },
       // Anyone who may report reaches the form, from the item page, a show report or the quick action (S8).
       { id: 'inventory.fault-new', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/faults/new', match: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', unlisted: true },
       { id: 'inventory.borrow', menu: 'members', to: '/members/kit', match: '/members/kit', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.request', order: 60 },
@@ -127,15 +131,19 @@ export default defineModule({
       { id: 'inventory.disposal', file: 'disposal' },
     ],
     // Counts beside the console entries and on the home cards (part 5, S16).
-    'core.count': ['loans-requested', 'loans-overdue', 'inspections-overdue', 'inspections-month'].map(file => ({ id: `inventory.${file}`, file })),
+    'core.count': ['loans-requested', 'loans-overdue', 'inspections-overdue', 'inspections-soon'].map(file => ({ id: `inventory.${file}`, file })),
     'core.home-card': [
       { id: 'inventory.overdue-kit', home: 'console', ability: 'inventory.loan.issue', component: 'InventoryOverdueCard', urgency: 'today', count: 'inventory.loans-overdue' },
       { id: 'inventory.loan-requests', home: 'console', ability: 'inventory.loan.approve', component: 'InventoryRequestsCard', urgency: 'today', count: 'inventory.loans-requested' },
-      { id: 'inventory.inspections-due', home: 'console', ability: 'inventory.inspection.record', component: 'InventoryInspectionsCard', urgency: 'info', count: 'inventory.inspections-month' },
+      { id: 'inventory.inspections-due', home: 'console', ability: 'inventory.inspection.record', component: 'InventoryInspectionsCard', urgency: 'info', count: 'inventory.inspections-soon' },
     ],
     // Five figures for Reports (INV-43): aggregates only.
     'core.measure': ['items', 'inspections-due', 'inspections-overdue', 'inspections-done', 'loans-out'].map(file => ({ id: `inventory.${file}`, file })),
-    'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
+    'core.quick-action': [
+      { id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 },
+      // The desk is where kit goes out and comes back, so whoever works it starts there from home (S6).
+      { id: 'inventory.desk', to: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', keywords: 'inventory.quick-actions.desk.keywords', order: 61 },
+    ],
     // Photos of the damage go with the fault's words (R5), seen only by its department.
     // A certificate, where the kind asks for one (N5, INV-33): seen by whoever sees the item's department.
     'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },

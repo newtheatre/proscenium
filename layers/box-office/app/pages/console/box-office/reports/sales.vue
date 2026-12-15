@@ -74,6 +74,7 @@ const csv = computed(() => data.value ? `/api/box-office/reports/sales.csv?produ
   <PageFrame
     :title="t('box-office.navigation.reports.label')"
     :description="t('box-office.reports.description')"
+    :trail="[{ label: t('box-office.navigation.orders.label'), to: '/console/box-office/orders' }]"
   >
     <template
       v-if="data?.canExport"

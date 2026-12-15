@@ -5,7 +5,7 @@
 import { compsInput } from '../../server/input'
 import type { CompOffer } from '../composables/useComps'
 
-const props = defineProps<{ performances: CompOffer[], direct: boolean }>()
+const props = defineProps<{ performances: CompOffer[], direct: boolean, preset?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
@@ -15,7 +15,7 @@ const { toRefusal, fieldErrors } = useRefusal()
 const { dateTime } = useDates()
 const toast = useToast()
 const { offer } = useUndo()
-const askForm = useTemplateRef('askForm')
+const askForm = useFormRef('askForm')
 
 const { data: reasons } = await useAPI<{ terms: { id: string, label: string }[] }>('/api/core/vocabularies/box-office.comp-reason/terms', { key: 'box-office:comp-reasons', default: () => ({ terms: [] }) })
 
@@ -27,7 +27,8 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const words = (key: string) => t(`box-office.comps.ask.${key}${props.direct ? '-direct' : ''}`)
 watch(open, (now) => {
   if (!now) return
-  form.value = blank()
+  // Asked from a performance's own section, that performance is chosen already.
+  form.value = { ...blank(), performanceId: props.preset ?? '' }
   refusal.value = null
 })
 
@@ -155,6 +156,7 @@ async function ask() {
       <UButton
         type="submit"
         form="comps-ask-form"
+        :loading="askForm?.loading"
         :label="words('button')"
       />
     </template>

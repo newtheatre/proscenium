@@ -43,6 +43,8 @@ export default defineRoute({ ability: 'forms.response.read', record: event => ['
     // How the revision shown was marked, question by question (FB-513). The correct answers themselves stay on the server.
     marking: await markingOf(response, definition, revision),
     restricted: answers.some(a => a.restricted),
+    // Whether this person may open the restricted answers, which the panel offers when they are shut.
+    canReadSpecial: (await can(actor, 'forms.response.read-special', ['forms.form', form.id])).allowed,
     // What the calculations came to when it was sent, as the server worked them out. They belong to
     // the latest revision, so an earlier one shows none.
     calculated: revision === response.currentRevision ? storedFigures(definition, response.calculated, open) : null,

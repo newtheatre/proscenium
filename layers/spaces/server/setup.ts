@@ -1,7 +1,7 @@
 // Setting up room bookings (SP-05 to SP-12): which spaces can be booked, resources, opening hours,
 // purposes and their tiers, and which purposes each bookable allows. Every write is one statement
 // whose predicate carries its own condition, so two administrators at once cannot leave it half done.
-import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
+import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { placeOf } from '#modules/core'
 import { clockMinutes, startingPurposes, type StartingList } from '../shared/setup'
 import type { BookableDetails, HoursInput, NewBookable, PurposeInput } from './inputs'
@@ -291,6 +291,26 @@ export async function listPurposes(): Promise<Purpose[]> {
 export async function purposeRow(id: string): Promise<Purpose> {
   const row = await first('SELECT * FROM spaces_purposes WHERE id = ?', id)
   return row ? toPurpose(row) : refuse('spaces.purpose.not-found', 'There is no such purpose.', { status: 404 })
+}
+
+const MINUTE = 60 // not-policy: settings are whole seconds
+const DAY = 86_400 // not-policy: settings are whole seconds
+
+/** The theatre's limits a purpose falls back to, as its form shows them. */
+export async function purposeFallbacks(): Promise<{ maxLengthMinutes: number, maxAheadDays: number, minNoticeMinutes: number }> {
+  return {
+    maxLengthMinutes: Math.round(await useSetting('spaces.bookings.max-length') as number / MINUTE),
+    maxAheadDays: Math.round(await useSetting('spaces.bookings.max-ahead') as number / DAY),
+    minNoticeMinutes: Math.round(await useSetting('spaces.bookings.min-notice') as number / MINUTE),
+  }
+}
+
+/** The rooms and resources not archived that take a purpose, with any approval of their own there (SP-09). */
+export async function roomsTaking(purposeId: string): Promise<{ bookableId: string, name: string, kind: 'space' | 'resource', state: 'active' | 'paused', here: 'automatic' | 'approval' | null }[]> {
+  const taking = await all<{ bookable_id: string, approval: 'automatic' | 'approval' | null, allowed: number }>('SELECT bookable_id, approval, allowed FROM spaces_bookable_purposes WHERE purpose_id = ?', purposeId)
+  const said = new Map(taking.map(r => [r.bookable_id, r]))
+  return (await listBookables()).filter(b => b.state !== 'archived' && said.get(b.id)?.allowed !== 0)
+    .map(b => ({ bookableId: b.id, name: b.name, kind: b.kind, state: b.state as 'active' | 'paused', here: said.get(b.id)?.approval ?? null }))
 }
 
 const NAME_TAKEN = { code: 'spaces.purpose.name-taken', reason: 'There is already a purpose with that name.', remedy: 'Choose another name, or edit the one that exists.' }

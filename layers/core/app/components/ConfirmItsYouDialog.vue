@@ -99,6 +99,7 @@ onMounted(async () => {
         <RefusalNotice :refusal="refusal" />
         <USkeleton
           v-if="ways === null"
+          aria-hidden="true"
           class="h-10 w-full"
         />
         <template v-else-if="ways.includes('passkey') || useApp">

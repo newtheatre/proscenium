@@ -162,6 +162,20 @@ describe('a notice to a production\'s team (COM-20, COM-15)', () => {
     await runJobs()
     expect(mails.filter(m => m.subject.startsWith('Test:'))).toHaveLength(0)
   })
+  it('asks the source\'s own ability of whoever unschedules or deletes someone else\'s notice (ruling 14, COM-W1)', async () => {
+    const production = await team(await account('Hal', `hal${AT}@example.org`))
+    const outsider = owner(['communications.notice.send'], { accountId: sender })
+    const fresh = await draft(production)
+    expect((await req('DELETE', `/api/communications/campaigns/${fresh}`, {}, outsider)).status).toBe(403)
+    expect(await rows('SELECT id FROM communications_campaigns WHERE id = ?', fresh)).toHaveLength(1)
+
+    const campaign = await draft(production)
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { at: Date.now() + 3_600_000, confirmed: true })).status).toBe(200)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/unschedule`, {}, outsider)).status).toBe(403)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'scheduled' })
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/unschedule`, {})).status).toBe(200)
+  })
 })
 
 describe('the moves a person makes (part 3)', () => {

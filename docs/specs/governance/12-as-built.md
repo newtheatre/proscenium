@@ -52,7 +52,7 @@ The module `governance` is switchable. It has five tables, all from part 2: `gov
 The Committee screen (`/console/governance`, menu Governance > Committee, ability
 `governance.term.view`) lists every live body the reader may see, in order, each with its posts in
 constitution order. A post's row says who holds it and until when, and shows **Vacant** or how many
-seats are free; **Name hidden** marks a holder who has not agreed to be named publicly. Whoever
+seats are free; **Name hidden** marks a holder who chose not to be named publicly. Whoever
 records terms sees **Record a term** on a row with a free seat; right-clicking a row, or its menu,
 offers recording, ending each holder's term and editing the post.
 
@@ -60,9 +60,8 @@ offers recording, ending each holder's term and editing the post.
   shows on the public page. **New post** opens a side panel: name, key (filled from the name until
   edited), what the post does, the post's own address, seats, how long a term lasts (number of days
   only when the rule asks for it), whether it is filled by election, and whether it is listed.
-- The Body screen (`/console/governance/bodies/:id`) shows one body, archived or not, with its
-  posts, posts count, free seats and whether it is public. Edit body and Archive or Restore are in
-  its menu; archiving offers Undo.
+- A body's settings (posts count, free seats, whether it is public, Edit body, Archive or Restore)
+  are a side panel on Committee; the Body screen was removed on 6 December 2026 (below).
 - The Post screen (`/console/governance/posts/:id`) shows every term of the post, newest first,
   with its state (Starts later, In office, Ended), capacity, dates and end reason. **Record a term**
   is the main action; a term not yet ended can be ended from its row.
@@ -72,10 +71,10 @@ offers recording, ending each holder's term and editing the post.
 - End a term asks why and the last day in office. **Recorded in error** asks no date: the term is
   removed from history (its last day becomes the day before it started).
 
-Routes added: `GET /api/governance/committee` (`{ bodies, mayManageBodies }`), `GET
+Routes added: `GET /api/governance/committee` (`{ bodies, archived, mayManageBodies }`), `GET
 /api/governance/bodies/:id` (one body's view and `mayManageBody`) and the people picker above. A
 member of one body, holding `governance.term.view` through **Member of a body**, sees only that body
-on the Committee screen and is refused another's Body screen.
+on the Committee screen and is refused another body's view.
 
 ## The public committee page, listing consent and Your posts (GV-05, GV-06, GV-22)
 
@@ -236,7 +235,8 @@ the moves its state allows; Forward asks for a link.
 `tests/e2e/governance-feedback.spec.ts` sends a report from the console's bar (refused empty first)
 and acknowledges it then marks it done in the queue, with axe on each screen.
 
-A console home card, "Feedback waiting", counts new reports for whoever may triage them.
+A console home card, "Feedback waiting", counts new reports for whoever may triage them. In the queue,
+done and dismissed reports sit below a divider, and a report's triage note shows under it.
 
 **Not yet:** the members' area is off until a theatre adds it.
 
@@ -416,8 +416,9 @@ an account home card.
 ## Meeting screens (screens, "Meeting"; GV-23, GV-29)
 
 **Meetings** in the console (`/console/governance/meetings`, under Governance for whoever holds
-`governance.meeting.view`) lists the coming meetings, soonest first, with the past and cancelled ones
-below a divider, latest first. Each row gives the title, when, the body, the kind when it is not an
+`governance.meeting.view`) lists the coming meetings, soonest first. A past meeting stays up there until
+its minutes are approved, so one still to be marked held or minuted is not hidden; minuted and cancelled
+meetings sit below a divider, latest first. Each row gives the title, when, the body, the kind when it is not an
 ordinary meeting, and the state ("Minutes to write" for a held meeting). **New meeting** shows to
 whoever manages a body's meetings: body, kind, title, start and end in the theatre's time, one of the
 theatre's spaces or a place in words, and an online link.
@@ -426,11 +427,13 @@ theatre's spaces or a place in words, and an online link.
 the kind. Its main action follows the state for a manager: **Send agenda** (confirmed first; inside the
 notice period it asks why it is late, and the reason heads the email), **Mark as held** from the start
 (confirmed, then it goes to the minutes), then **Write minutes**. For a holder sent the agenda it is
-**Send apologies** or **Withdraw apologies** until the start. The menu has Edit details and Cancel
-meeting (with a reason) until it is held. Tabs:
+**Send apologies** or **Withdraw apologies** until the start. When nothing else is asked of the reader
+and the meeting has an online link, the main action is **Join online** (in the menu otherwise) until the
+meeting is over or cancelled. The menu has Edit details and Cancel meeting (with a reason) until it is held. Tabs:
 
 - **Agenda:** the items in order with their presenters, "Members only" on a reserved item, and the
-  body's open actions under "Matters arising". A manager adds and changes items in a side sheet, removes
+  body's open actions from other meetings under "Matters arising", each overdue one saying so (an action
+  raised at this meeting is under Actions, not arising from it). A manager adds and changes items in a side sheet, removes
   them (confirmed), and reorders them by dragging the handle, its arrow keys, or Move up and Move down
   in the row's menu.
 - **Attendance** (managers): everyone sent the agenda and anyone added since. From the start each person
@@ -460,8 +463,8 @@ the start).
 **Your meetings** (`/account/meetings`, on My account once a coming meeting's agenda has reached the
 person) lists every meeting they were sent the agenda of or were added to, through any account merged
 with theirs: coming ones first with their own attendance, past and cancelled ones below a divider.
-Until a meeting starts each row offers Send apologies or Withdraw apologies, and every coming row a
-link to add it to a calendar (the same signed `.ics` link the agenda email carries).
+Until a meeting starts each row offers Send apologies or Withdraw apologies; every coming row opens the
+meeting's page (its agenda), offers its online link when it has one, and a link to add it to a calendar (the same signed `.ics` link the agenda email carries).
 `GET /api/governance/meetings/mine` answers it.
 
 **Your actions** (`/account/actions`, on My account while the person has an open action) lists the open
@@ -470,8 +473,9 @@ actions that are theirs or a post's they hold today, overdue first, each marked 
 
 **Actions** in the console (`/console/governance/actions`, for whoever runs a body's meetings) lists
 every action of those bodies, narrowed by body, open ones first and done and dropped ones below a
-divider. An open action is edited or closed from its menu; **New action** adds one for the chosen body
-(or the only one), not tied to a meeting.
+divider. An open action is edited or closed from its menu; **New action** adds one, not tied to a meeting,
+for the body the list is narrowed to (or the only one). Narrowed to "All bodies" with more than one, the
+window asks for the body first; changing it clears the post chosen as owner.
 
 The counts `governance.my-meetings` (coming meetings whose agenda is out), `governance.my-actions` (open
 actions) and `governance.committee-home` (both) decide whether My account shows the two entries and
@@ -520,6 +524,7 @@ longer offered".
 - "Your handover" (`governance.handover`, for `governance.handover.write`): packs still open for their outgoing holder, and packs marked ready for someone holding a term of the post from the pack's year.
 - "Documents due" (`governance.documents-due`, for `governance.document.view`): the person's documents, named or owned by a post they hold today, that are lapsed or within `governance.documents.due-warning`.
 - "Feedback waiting" (`governance.feedback`, for `governance.feedback.triage`): new reports.
+- "Overdue actions" (`governance.actions-overdue`, for `governance.meeting.manage`): open actions past their due date in the bodies whose meetings the person runs.
 
 **Figures** on `core.measure`, all `level`:
 
@@ -612,3 +617,35 @@ From the documentation correctness pass; parts 5 and 6 were corrected to match.
 - **No `governance.check-holders` task and no `governance.terms.check-requirements` setting.** Holders who no longer meet a post's requirements are found when the health check `governance.holders-unmet` runs (above), which cannot be switched off.
 - **GV-30, reporting bugs upstream, is not built.** The setting `governance.feedback.upstream`, the queue consumer and the reporter's tick box wait for Matt's decision on how reports should reach the project (1 December 2026); until then nothing leaves the theatre's own feedback queue.
 
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Committee names who takes over next.** Each post row in `GET /api/governance/committee` carries
+  `incoming`: terms of the post starting after today and not ended before they begin, soonest first,
+  each `{ termId, name, startsOn }`. Committee shows them under the holders: "Then: Ellie Marsh from
+  1 Jan 2027".
+- **"Name hidden" only by choice.** A holder carries `hidden`, true only where the holder answered
+  and chose not to be named. Under the default listing choice ("ask"), a holder who has not answered
+  is no longer marked. `currentTerms` (services) gains `answered`.
+- **"Not listed" under the "hidden" default (ruling 16, 10 December 2026).** A holder also carries
+  `notListed`, true where they have not answered and `governance.committee.listing-default` is
+  "hidden", so they are never asked and the public page names nobody. Committee marks such a post
+  "Not listed" (after Vacant and Name hidden), so the badge still tells staff what the public sees.
+- **A body's settings are a side panel on Committee.** "Settings" on a body's section opens it (for
+  `governance.body.manage`): posts, free seats, whether the public page shows it, Edit body, and
+  Archive or Restore (archiving offers Undo). The committee route answers `archived` (archived
+  bodies, for whoever manages bodies, else empty); they fold below an "Archived bodies" divider and
+  open the same panel. The Body page is removed: `/console/governance/bodies/**` redirects to
+  Committee, the body's record link and the Post page's trail open `/console/governance?body=<id>`.
+  `GET /api/governance/bodies/:id` is unchanged.
+- **Minutes waiting for approval.** `GET /api/governance/meetings/:id` answers `minutes` for members
+  and managers once minutes are opened: `{ latest, waiting, maySignOff }`. The Minutes tab says
+  "Waiting for approval" with the version once one is uploaded and not yet signed off, and offers
+  "Sign off the minutes" (confirmed) to whoever may sign them off.
+- **Your posts lists a pack from the moment it opens.** `GET /api/governance/mine` answers
+  `handovers` in every state, so the incoming holder sees a pack "Being written" and can start
+  reading. The members' home card still counts ready packs only.
+- **One documents list in a handover pack.** While a pack is open it shows the post's documents
+  live and leaves out the frozen "Documents this post owns" section; once ready, `documents` is
+  empty and only the frozen section shows.
+- **A note when closing a feedback report.** Mark done and Dismiss now confirm in a dialog with an
+  optional note, sent as the triage route's existing `note`.

@@ -40,7 +40,9 @@ const { data, status, error, refresh } = await useAPI<{
           <FundraisingCampaignCards :campaigns="data.campaigns" />
         </PageSection>
         <PageSection :title="t('fundraising.support.funds')">
-          <RecordList :label="t('fundraising.support.funds')">
+          <RecordList
+            :label="t('fundraising.support.funds')"
+          >
             <RecordListItem
               v-for="f in data?.funds ?? []"
               :key="f.id"

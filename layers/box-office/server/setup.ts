@@ -57,6 +57,12 @@ export async function salesOf(performanceId: string): Promise<SalesRecord | null
   return row ? toSales(row) : null
 }
 
+/** The sales records of many performances in one read; one not sold here is left out. */
+export async function salesOfMany(performanceIds: readonly string[]): Promise<Map<string, SalesRecord>> {
+  const rows = await all<SalesRow>('SELECT * FROM box_office_performance_sales WHERE performance_id IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(performanceIds)]))
+  return new Map(rows.map(r => [r.performance_id, toSales(r)]))
+}
+
 export async function poolsOf(performanceId: string): Promise<Pool[]> {
   const rows = await all<{ id: string, band_id: string, name: string, kind: string, capacity: number, claimed: number }>(
     `SELECT o.id, o.band_id, b.name, b.kind, o.capacity, o.claimed FROM box_office_pools o JOIN box_office_bands b ON b.id = o.band_id

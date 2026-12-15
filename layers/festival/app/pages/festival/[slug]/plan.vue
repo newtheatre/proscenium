@@ -33,7 +33,7 @@ useSeoMeta({ title: () => `${t('festival.plan.title')} · ${home.value.name}` })
   >
     <template
       v-if="plan.signedIn.value && hasFeed"
-      #actions
+      #primary
     >
       <UButton
         to="/account/calendar"
@@ -72,6 +72,7 @@ useSeoMeta({ title: () => `${t('festival.plan.title')} · ${home.value.name}` })
       icon="i-lucide-star"
       :title="t('festival.plan.empty.title')"
       :description="t('festival.plan.empty.description')"
+      :action="home.opensOn ? { label: t('festival.public.see-timetable'), to: `/festival/${home.slug}/${home.opensOn}` } : undefined"
     />
     <div
       v-else

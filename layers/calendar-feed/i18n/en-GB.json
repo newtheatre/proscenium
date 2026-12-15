@@ -7,14 +7,14 @@
   "calendar-feed.panel.description": "Subscribe in your calendar app and everything you are on appears there and stays up to date. Anyone with this address can see what you are on, so keep it to yourself.",
   "calendar-feed.panel.show": "Get my calendar address",
   "calendar-feed.panel.address": "Your calendar address",
-  "calendar-feed.panel.copy": "Copy",
-  "calendar-feed.panel.copied": "Address copied",
+  "calendar-feed.panel.subscribe": "Subscribe in my calendar",
+  "calendar-feed.panel.google": "Add to Google Calendar",
+  "calendar-feed.panel.copy-help": "For Outlook or another calendar, copy this address and add it as a calendar from the internet.",
   "calendar-feed.panel.reset": "Make a new address and stop the old one",
   "calendar-feed.panel.reset-done": "You have a new address",
   "calendar-feed.panel.reset-verb": "Replace",
   "calendar-feed.panel.reset-thing": "your calendar address",
   "calendar-feed.panel.reset-consequence": "The address you have now stops working at once, so any calendar app subscribed to it stops updating. Subscribe again with the new one.",
   "calendar-feed.panel.reset-button": "Make a new address",
-  "calendar-feed.panel.copy-failed": "Your browser would not copy it. Select the address in the box and copy it from there.",
   "calendar-feed.navigation.mine.label": "Your calendar"
 }

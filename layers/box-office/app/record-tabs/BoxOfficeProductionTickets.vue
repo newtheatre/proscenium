@@ -7,8 +7,11 @@
      which is not named: its seats are one number and its prices one per ticket type, until the
      house is split into sections here (show walkthrough, decision 4). -->
 <script setup lang="ts">
+import type { ComingPrice } from '../components/BoxOfficeComingPrices.vue'
+
 // The Wheelchair space and the Access ticket take the lowest price the buyer can have, so neither is priced here.
 const ACCESS_TYPES = ['box-office.wheelchair', 'box-office.access']
+
 const props = defineProps<{ recordId: string }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -17,7 +20,6 @@ const { confirm } = useConfirm()
 const { offer } = useUndo()
 const toast = useToast()
 const { dateTime } = useDates()
-const { money } = await useMoney()
 const { data, status, error, refresh } = await useProductionTickets(() => props.recordId)
 const base = computed(() => `/api/box-office/productions/${encodeURIComponent(props.recordId)}/sales`)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -119,9 +121,7 @@ watch([data, priced], () => {
 }, { immediate: true })
 // When a change takes effect: now, or from a moment set ahead, such as the end of an early-bird offer.
 const takes = ref<'now' | 'later'>('now')
-const whens = computed(() => (['now', 'later'] as const).map(value => ({ value, label: t(`box-office.setup.prices.when.${value}`) })))
 const from = ref<number | null>(null)
-const soon = Date.now()
 const pricesUrl = computed(() => `/api/box-office/productions/${encodeURIComponent(props.recordId)}/prices`)
 async function savePrices() {
   const d = data.value!
@@ -153,18 +153,8 @@ async function savePrices() {
   }
 }
 
-// The run's changes set for later, in words, naming the section only where there is more than one.
-type Coming = NonNullable<ProductionTickets['scheduledPrices']>[number]
-const typeName = (typeId: string) => types.value?.ticketTypes.find(type => type.id === typeId)?.name ?? ''
-const sectionName = (bandId: string) => data.value?.sections.find(s => s.id === bandId)?.name ?? ''
-const becomes = (s: Coming) => s.amountMinor === null ? t('box-office.setup.prices.coming.unsold') : money(s.amountMinor)
-const comingLine = (s: Coming) => sectioned.value
-  ? t('box-office.setup.prices.coming.line', { band: sectionName(s.bandId), type: typeName(s.ticketTypeId), becomes: becomes(s), when: dateTime(s.from) })
-  : t('box-office.setup.prices.coming.line-whole', { type: typeName(s.ticketTypeId), becomes: becomes(s), when: dateTime(s.from) })
-const comingCancel = (s: Coming) => sectioned.value
-  ? t('box-office.setup.prices.coming.cancel-label', { type: typeName(s.ticketTypeId), band: sectionName(s.bandId), when: dateTime(s.from) })
-  : t('box-office.setup.prices.coming.cancel-label-whole', { type: typeName(s.ticketTypeId), when: dateTime(s.from) })
-async function cancelScheduled(s: Coming) {
+// The run's changes set for later (BoxOfficeComingPrices), each with Cancel.
+async function cancelScheduled(s: ComingPrice) {
   refusal.value = null
   try {
     await $api(`${pricesUrl.value}/cancel-scheduled`, { method: 'POST', body: { bandId: s.bandId, ticketTypeId: s.ticketTypeId, performanceId: null, from: s.from } })
@@ -265,6 +255,8 @@ async function openRun() {
             <div class="flex flex-wrap items-center gap-2">
               <UButton
                 type="submit"
+                color="neutral"
+                variant="outline"
                 loading-auto
                 :label="t('box-office.production-tickets.run-seats.save')"
               />
@@ -322,78 +314,32 @@ async function openRun() {
             >
               {{ t('box-office.setup.prices.wheelchair') }}
             </p>
-            <fieldset
-              v-for="s in data.sections"
-              :key="s.id"
-              class="grid grid-cols-2 items-start gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-            >
-              <legend
-                v-if="sectioned"
-                class="mb-3 font-medium"
-              >
-                {{ s.name }}
-              </legend>
-              <UFormField
-                v-for="type in priced"
-                :key="type.id"
-              >
-                <template #label>
-                  <span
-                    v-if="sectioned"
-                    class="sr-only"
-                  >{{ s.name }}, </span>{{ type.name }}<span class="sr-only"> {{ t('box-office.production-tickets.price') }}</span>
-                </template>
-                <FieldMoney v-model="prices[cell(s.id, type.id)]" />
-              </UFormField>
-            </fieldset>
-            <UFormField :label="t('box-office.setup.prices.when.label')">
-              <URadioGroup
-                v-model="takes"
-                orientation="horizontal"
-                variant="table"
-                :items="whens"
-              />
-            </UFormField>
-            <UFormField
-              v-if="takes === 'later'"
-              name="from"
-              :label="t('box-office.setup.prices.when.from')"
-              :help="t('box-office.setup.prices.when.from-help')"
-              required
-            >
-              <FieldDateTime
-                v-model="from"
-                :min="soon"
-              />
-            </UFormField>
+            <BoxOfficePriceGrid
+              v-model="prices"
+              :sections="data.sections"
+              :types="priced"
+              :sectioned="sectioned"
+            />
+            <BoxOfficePriceWhen
+              v-model:takes="takes"
+              v-model:from="from"
+            />
             <UButton
               type="submit"
+              color="neutral"
+              variant="outline"
               loading-auto
               :label="t(takes === 'later' ? 'box-office.setup.prices.save-later' : 'box-office.setup.prices.save')"
             />
           </UForm>
-          <FieldGroup
+          <BoxOfficeComingPrices
             v-if="data.scheduledPrices?.length"
-            :title="t('box-office.setup.prices.coming.title')"
-          >
-            <RecordList :label="t('box-office.setup.prices.coming.title')">
-              <RecordListItem
-                v-for="s in data.scheduledPrices"
-                :key="`${s.bandId} ${s.ticketTypeId} ${s.from}`"
-                :name="comingLine(s)"
-              >
-                <UButton
-                  color="neutral"
-                  variant="link"
-                  icon="i-lucide-x"
-                  loading-auto
-                  :label="t('box-office.setup.prices.coming.cancel')"
-                  :aria-label="comingCancel(s)"
-                  @click="cancelScheduled(s)"
-                />
-              </RecordListItem>
-            </RecordList>
-          </FieldGroup>
+            :coming="data.scheduledPrices"
+            :sectioned="sectioned"
+            :sections="data.sections"
+            :types="types?.ticketTypes ?? []"
+            :cancel="cancelScheduled"
+          />
         </PageSection>
 
         <PageSection
@@ -417,7 +363,6 @@ async function openRun() {
         <PageSection :title="t('box-office.production-tickets.nights')">
           <RecordList
             :label="t('box-office.production-tickets.nights')"
-            flush
           >
             <RecordListItem
               v-for="row in data.performances"

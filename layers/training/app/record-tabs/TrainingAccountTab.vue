@@ -23,6 +23,7 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
           <RecordList
             v-if="p.competencies.length"
             :label="t('training.person.competencies')"
+            flush
           >
             <RecordListItem
               v-for="c in p.competencies"
@@ -46,6 +47,8 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
             #actions
           >
             <UButton
+              color="neutral"
+              variant="outline"
               icon="i-lucide-award"
               :label="t('training.person.award')"
               @click="awarding = true"
@@ -54,6 +57,7 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
           <RecordList
             v-if="p.records.length"
             :label="t('training.person.records')"
+            flush
           >
             <RecordListItem
               v-for="r in p.records"
@@ -84,7 +88,9 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
           v-if="p.inProgress.length"
           :title="t('training.person.in-progress')"
         >
-          <RecordList :label="t('training.person.in-progress')">
+          <RecordList
+            :label="t('training.person.in-progress')"
+          >
             <RecordListItem
               v-for="c in p.inProgress"
               :key="c.courseId"
@@ -104,7 +110,9 @@ const EVIDENCE_TONE = { submitted: 'info', verified: 'success', rejected: 'dange
           v-if="p.evidence.length"
           :title="t('training.person.evidence')"
         >
-          <RecordList :label="t('training.person.evidence')">
+          <RecordList
+            :label="t('training.person.evidence')"
+          >
             <RecordListItem
               v-for="e in p.evidence"
               :key="e.id"

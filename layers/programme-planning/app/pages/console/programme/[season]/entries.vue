@@ -3,11 +3,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { entriesList } from '../../../../../shared/lists'
-import type { EntryKind, EntryState } from '../../../../../shared/plans'
+import { stageTone, type EntryKind, type EntryState } from '../../../../../shared/plans'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, title: string, state: EntryState, kind: EntryKind, source: string, wanted: number, placed: number, added: number }
+interface Row { id: string, title: string, state: EntryState, stage: string | null, stageKind: string | null, kind: EntryKind, source: string, wanted: number, placed: number, added: number }
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string, version: number, state: string } | null, may: { viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
@@ -34,6 +34,7 @@ const list = computed(() => ({
     kind: { ...f.kind, label: t('programme-planning.entries.column.kind'), options: words('entry.kind', f.kind.options) },
     placed: { ...f.placed, label: t('programme-planning.entries.column.placed'), options: words('entries.placed', f.placed.options) },
     warnings: { ...f.warnings, label: t('programme-planning.entries.filter.warnings') },
+    waiting: { ...f.waiting, label: t('programme-planning.entries.filter.waiting') },
     collection: { ...f.collection, label: t('programme-planning.entries.filter.collection'), options: collections.value?.collections ?? [] },
   },
   sorts: Object.fromEntries(Object.entries(entriesList.sorts).map(([k, s]) => [k, { ...s, label: t(`programme-planning.entries.column.${k}`) }])),
@@ -81,6 +82,13 @@ useSeoMeta({ title: () => t('programme-planning.entries.title') })
         <StatusBadge
           :tone="TONES[row.state as EntryState]"
           :label="t(`programme-planning.entry.state.${row.state}`)"
+        />
+      </template>
+      <template #cell-stage="{ row }">
+        <StatusBadge
+          v-if="row.state === 'candidate' && row.stage"
+          :tone="stageTone(row.stageKind)"
+          :label="row.stage"
         />
       </template>
       <template #cell-kind="{ row }">

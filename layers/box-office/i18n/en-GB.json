@@ -131,6 +131,7 @@
   "box-office.email.what.cancelled": "has been cancelled",
   "box-office.email.what.moved": "has moved to a new place",
   "box-office.email.what.rescheduled": "has moved to a new time",
+  "box-office.email.what.rescheduled-and-moved": "has moved to a new time and place",
   "box-office.email.refund": "A refund of {amount} will go back the way you paid.",
   "box-office.email.cancelled.paid": "Your tickets have been cancelled.",
   "box-office.email.cancelled.reserved": "Your reservation has been cancelled, and there is nothing to pay.",
@@ -197,6 +198,10 @@
   "box-office.practice.member-price": "Member",
   "box-office.measures.tickets-sold": "Tickets sold",
   "box-office.measures.tickets-sold.help": "Valid tickets that are not complimentary, whatever they cost. A pass's entries are counted in Pass entries instead.",
+  "box-office.measures.tickets-reserved": "Tickets reserved",
+  "box-office.measures.tickets-reserved.help": "Tickets on orders held but not yet confirmed. They are not counted in Tickets sold.",
+  "box-office.measures.face-value": "Face value",
+  "box-office.measures.face-value.help": "The prices of the tickets on confirmed orders. Complimentary tickets add nothing.",
   "box-office.measures.tickets-comp": "Complimentary tickets",
   "box-office.measures.tickets-comp.help": "Valid tickets on a complimentary ticket type, other than a pass's entries.",
   "box-office.measures.tickets-issued": "Tickets issued",
@@ -259,5 +264,11 @@
   "box-office.report-keys.pass-type": "Pass",
   "box-office.report-keys.pass-entry": "{pass} (pass entry)",
   "box-office.setup-steps.ticket-types": "Check the ticket types you sell",
-  "box-office.setup-steps.prices": "Price your usual tickets"
+  "box-office.setup-steps.prices": "Price your usual tickets",
+  "box-office.records.ticket-type": "Ticket type",
+  "box-office.records.ticket-preset": "Ticket preset",
+  "box-office.records.seating-layout": "Seating layout",
+  "box-office.records.pass-type": "Pass type",
+  "box-office.records.pass": "Pass",
+  "box-office.records.comp-request": "Comp request"
 }

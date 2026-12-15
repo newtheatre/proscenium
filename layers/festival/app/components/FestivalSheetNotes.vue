@@ -58,7 +58,6 @@ async function add() {
         type="submit"
         :label="t('festival.sheet.notes.save')"
         :loading="saving"
-        :disabled="!state.body.trim()"
       />
     </UForm>
     <p

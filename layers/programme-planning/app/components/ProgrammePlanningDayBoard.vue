@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import { asksAttention } from '../../shared/warnings'
 import type { BoardDay, BoardItem, BoardSpace } from '../../shared/board'
-import { HOUR_PX } from '../utils/boardDrop'
+import { HOUR_PX, openingScroll } from '../utils/boardDrop'
 
 const props = defineProps<{
   day: BoardDay
@@ -16,7 +16,7 @@ const props = defineProps<{
 }>()
 
 const { t, te } = useT()
-const { time } = useDates()
+const { time, toLocal } = useDates()
 const HOUR = 3_600_000 // not-policy: an hour in milliseconds
 const EDGE = { solid: 'border-solid', dashed: 'border-dashed', dotted: 'border-dotted', double: 'border-double border-4' } as const
 const OTHER_EDGE: Record<string, keyof typeof EDGE> = { 'performance-scheduled': 'solid', 'performance-draft': 'dashed', 'closure': 'double', 'public-holiday': 'dotted' }
@@ -76,6 +76,15 @@ const columns = computed(() => props.spaces.map((space) => {
   return { space, blocks: items.filter(i => i.to > props.day.start && i.from < props.day.end).map(drawn) }
 }))
 const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter(b => b.mine).length, 0))
+// PP-39: the grid scrolls inside itself, so the spaces stay in view, and opens where the day's shows are.
+const grid = useTemplateRef<HTMLElement>('grid')
+function openAtShows() {
+  if (!grid.value) return
+  const tops = columns.value.flatMap(c => c.blocks.filter(b => b.mine).map(b => b.top))
+  grid.value.scrollTop = openingScroll(tops, hours.value.map(toLocal))
+}
+onMounted(openAtShows)
+watch(() => props.day.day, () => nextTick(openAtShows))
 </script>
 
 <template>
@@ -126,7 +135,8 @@ const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter
 
     <!-- Wider: spaces across, time down. -->
     <div
-      class="hidden overflow-x-auto rounded-md border border-default sm:block"
+      ref="grid"
+      class="hidden max-h-[75vh] overflow-auto rounded-md border border-default sm:block"
       role="region"
       tabindex="0"
       :aria-label="t('programme-planning.board.grid-label')"

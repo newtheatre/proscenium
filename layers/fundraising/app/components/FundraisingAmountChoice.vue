@@ -18,12 +18,13 @@ const limits = computed(() => t('fundraising.give.limits', { min: money(props.op
     :label="t('fundraising.give.amount')"
     required
   >
-    <div class="flex flex-wrap gap-2">
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
       <UButton
         v-for="p in options.presets"
         :key="p"
         :label="money(p, options.currency)"
         size="lg"
+        block
         :variant="!other && model === p ? 'solid' : 'outline'"
         :color="!other && model === p ? 'primary' : 'neutral'"
         :aria-pressed="!other && model === p"
@@ -32,6 +33,7 @@ const limits = computed(() => t('fundraising.give.limits', { min: money(props.op
       <UButton
         :label="t('fundraising.give.other')"
         size="lg"
+        block
         :variant="other ? 'solid' : 'outline'"
         :color="other ? 'primary' : 'neutral'"
         :aria-pressed="other"

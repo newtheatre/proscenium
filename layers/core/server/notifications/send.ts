@@ -92,6 +92,8 @@ export interface AddressRecipient {
   variables?: Record<string, string>
   dedupeKey?: string
   locale?: string
+  /** What this one is about, over the shared record: a reminder about each borrower's own loan. */
+  record?: RecordRef
 }
 
 export interface NotifyAddressesOptions {
@@ -112,6 +114,10 @@ export async function notifyAddress(unit: UnitView, typeKey: string, options: No
   return (await notifyAddresses(unit, typeKey, { to: [{ ...one, variables }], record }))[0]!
 }
 
+function recordOf(ref: RecordRef | undefined): { type: string | null, id: string | null } {
+  return !ref ? { type: null, id: null } : 'type' in ref ? { type: ref.type, id: ref.id ?? null } : { type: ref[0], id: ref[1] ?? null }
+}
+
 /**
  * The set form: one notification and one email delivery for each address, written set-wise in the
  * caller's unit. An address whose dedupe key was used before gets its earlier notification back.
@@ -125,23 +131,25 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
   const given = options.to.map((r) => {
     const address = r.address.trim()
     if (!z.email().safeParse(address).success) refuse('core.notifications.bad-address', 'This is not an email address.', { status: 422, fields: { address: 'invalid' } })
-    return { address, values: checkVariables(type.variables, { ...options.variables, ...r.variables }), dedupeKey: r.dedupeKey, locale: r.locale }
+    return { address, values: checkVariables(type.variables, { ...options.variables, ...r.variables }), dedupeKey: r.dedupeKey, locale: r.locale, record: recordOf(r.record ?? options.record) }
   })
   if (!given.length) return []
 
   const hashes = await Promise.all(given.map(r => (r.dedupeKey ? dedupeKeyFor(typeKey, r.dedupeKey) : Promise.resolve(null))))
   const keyed = hashes.filter((h): h is string => !!h)
-  const earlier = new Map<string, string>()
-  if (keyed.length) {
-    for (const row of await all<{ id: string, dedupe_key: string }>('SELECT id, dedupe_key FROM core_notifications WHERE dedupe_key IN (SELECT value FROM json_each(?))', JSON.stringify(keyed)))
-      earlier.set(row.dedupe_key, row.id)
-  }
+  // The reads below do not depend on each other, so they go together: each is a trip to D1, and a
+  // sign-in email waits on them (WSAF finding 4).
+  const [earlierRows, language, moduleOn, suppressed] = await Promise.all([
+    keyed.length ? all<{ id: string, dedupe_key: string }>('SELECT id, dedupe_key FROM core_notifications WHERE dedupe_key IN (SELECT value FROM json_each(?))', JSON.stringify(keyed)) : Promise.resolve([]),
+    useSetting('core.locale.language') as Promise<string | null>,
+    isEnabled(declared.module),
+    suppressedAddresses(given.map(r => r.address)),
+  ])
+  const earlier = new Map<string, string>(earlierRows.map(row => [row.dedupe_key, row.id]))
   const fresh = given.map((r, i) => ({ ...r, hash: hashes[i] ?? null, index: i })).filter((r, i, set) => !r.hash || (!earlier.has(r.hash) && set.findIndex(o => o.hash === r.hash) === i))
 
-  const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
+  const fallbackLocale = language ?? 'en-GB'
   const sealedNames = Object.keys(type.variables).filter(name => type.variables[name] === 'sealed')
-  const ref = options.record
-  const record = !ref ? { type: null, id: null } : 'type' in ref ? { type: ref.type, id: ref.id ?? null } : { type: ref[0], id: ref[1] ?? null }
   const sealed = await Promise.all(fresh.map(r => (sealedNames.length ? sealSpecial(JSON.stringify(Object.fromEntries(Object.entries(r.values).filter(([k]) => sealedNames.includes(k))))) : Promise.resolve(null))))
   const actorId = useContext().actor.accountId ?? null
   const ids = unit.insertSet(notifications, fresh.map((r, i) => ({
@@ -150,16 +158,14 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
     accountId: null,
     address: r.address,
     locale: wordingLocale(type, [r.locale, fallbackLocale]),
-    subjectType: record.type,
-    subjectId: record.id,
+    subjectType: r.record.type,
+    subjectId: r.record.id,
     dedupeKey: r.hash,
     payload: Object.fromEntries(Object.entries(r.values).filter(([k]) => !sealedNames.includes(k))),
     sealedVariables: sealed[i],
     actorId,
   })))
 
-  const moduleOn = await isEnabled(declared.module)
-  const suppressed = await suppressedAddresses(fresh.map(r => r.address))
   const states = fresh.map(r => (!moduleOn
     ? { state: 'skipped' as const, reason: 'module_off' }
     : suppressed.has(r.address.toLowerCase())

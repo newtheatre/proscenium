@@ -86,6 +86,7 @@ async function issue() {
       <UButton
         type="submit"
         form="invoicing-issue"
+        :loading="formEl?.loading"
         :label="t('invoicing.screens.issue.button', { amount: text.money(totalMinor, currency) })"
       />
     </template>

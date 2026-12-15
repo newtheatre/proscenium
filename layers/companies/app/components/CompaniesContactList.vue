@@ -65,6 +65,7 @@ const actions = (c: ContactRow) => manage.value
     <RecordList
       v-else
       :label="t('companies.tabs.contacts')"
+      flush
     >
       <RecordListItem
         v-for="c in company.contacts"

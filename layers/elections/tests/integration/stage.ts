@@ -23,6 +23,7 @@ import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
 import answerPost from '../../server/api/elections/nominations/[id]/answer.post'
 import withdrawPost from '../../server/api/elections/nominations/[id]/withdraw.post'
 import nominatePost from '../../server/api/elections/contests/[id]/nominate.post'
+import nomineesGet from '../../server/api/elections/[id]/nominees.get'
 import supportersPost from '../../server/api/elections/nominations/[id]/supporters.post'
 import mineGet from '../../server/api/elections/nominations/mine.get'
 import requestGet from '../../server/api/elections/supporters/[id].get'
@@ -58,6 +59,7 @@ const handle = server({
   'POST /api/elections/nominations/:id/answer': answerPost,
   'POST /api/elections/nominations/:id/withdraw': withdrawPost,
   'POST /api/elections/contests/:id/nominate': nominatePost,
+  'GET /api/elections/:id/nominees': nomineesGet,
   'POST /api/elections/nominations/:id/supporters': supportersPost,
   'GET /api/elections/nominations/mine': mineGet,
   'GET /api/elections/supporters/:id': requestGet,

@@ -1,16 +1,20 @@
 <!-- Start a new form, or a new set of custom fields, for a slot (FB-510): a name and what to start
      from. The templates that suit the slot come first and the first of them is chosen; then a blank
-     form and the other templates of the same kind. The form opens in the builder. -->
+     form and the other templates of the same kind. Once it is made the host opens it in the
+     builder's layer, over the same page (`created`). -->
 <script setup lang="ts">
 interface Template { key: string, name: string, description: string | null, own: boolean, anonymous: boolean, questions: number, mode: 'submission' | 'record' | null, slots: string[] }
 
 const props = defineProps<{
   slotId: string
+  /** The record the form is for: it holds its place there from the start. For custom fields, `*`. */
+  subject: string
   /** The slot's label (a translation key): the new form's name to begin with. */
   slotLabel: string
   mode: 'submission' | 'record'
 }>()
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ created: [formId: string, title: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
@@ -53,9 +57,9 @@ watch(open, async (now) => {
 async function create() {
   refusal.value = null
   try {
-    const made = await $api<{ formId: string }>('/api/forms/forms', { method: 'POST', body: { title: state.title, mode: props.mode, ...(state.template !== BLANK ? { template: state.template } : {}) } })
+    const made = await $api<{ formId: string }>('/api/forms/forms', { method: 'POST', body: { title: state.title, mode: props.mode, place: { slot: props.slotId, subject: props.subject }, ...(state.template !== BLANK ? { template: state.template } : {}) } })
     open.value = false
-    await navigateTo(`/console/forms/${made.formId}`)
+    emit('created', made.formId, state.title)
   }
   catch (e) {
     refusal.value = toRefusal(e)

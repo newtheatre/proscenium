@@ -7,7 +7,12 @@ const props = defineProps<{ lines: { id: string, name: string }[], history: Revi
 const { t } = useT()
 const { dateTime } = useDates()
 const text = useBudgetText()
-const revised = computed(() => props.lines.flatMap(l => props.history.filter(h => h.lineId === l.id && h.reason).map((h, n) => ({ key: `${l.id}-${n}`, name: l.name, ...h }))))
+const revised = computed(() => props.lines.flatMap(l => props.history.filter(h => h.lineId === l.id && h.reason).map(h => ({
+  date: dateTime(h.setAt),
+  title: t('budgets.screens.budget.revision', { line: l.name, amount: text.money(h.amountMinor, props.currency) }),
+  description: h.reason ?? '',
+  icon: 'i-lucide-dot',
+}))))
 </script>
 
 <template>
@@ -15,14 +20,10 @@ const revised = computed(() => props.lines.flatMap(l => props.history.filter(h =
     v-if="revised.length"
     :title="t('budgets.screens.budget.revisions')"
   >
-    <ul class="space-y-2">
-      <li
-        v-for="r in revised"
-        :key="r.key"
-        class="text-sm"
-      >
-        <span class="font-medium">{{ r.name }}</span>: {{ text.money(r.amountMinor, currency) }} · {{ r.reason }} · <span class="text-muted">{{ dateTime(r.setAt) }}</span>
-      </li>
-    </ul>
+    <UTimeline
+      :items="revised"
+      size="xs"
+      :ui="{ date: 'text-muted' }"
+    />
   </PageSection>
 </template>

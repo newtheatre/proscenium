@@ -57,6 +57,11 @@ export interface RouteDeclaration<I extends z.ZodType | undefined = undefined> {
    * store the checks run after it as they do after a change (T1).
    */
   practice?: 'refuse' | 'outside' | 'ticks'
+  /**
+   * A download that takes data off the site asks for a fresh sign-in although it only reads (Matt,
+   * 10 December 2026); every other read asks for none. Needs an ability.
+   */
+  fresh?: true
 }
 
 export interface RouteContext<I> {
@@ -82,6 +87,7 @@ export function checkRouteDeclaration(decl: RouteDeclaration<any>): void {
 }
 
 function checkRouteExtras(decl: RouteDeclaration<any>): void {
+  if (decl.fresh !== undefined && (decl.fresh !== true || !decl.ability || decl.ability === 'signed-in')) throw new DeclarationError('fresh', 'is true, on a route that requires an ability')
   if (decl.practice !== undefined && !['refuse', 'outside', 'ticks'].includes(decl.practice)) throw new DeclarationError('practice', "is 'refuse', 'outside' or 'ticks'")
   if (decl.tokens !== undefined && (!Array.isArray(decl.tokens) || !decl.tokens.every(t => typeof t === 'string' && /^[a-z][a-zA-Z0-9]*$/.test(t)))) throw new DeclarationError('tokens', 'names the path parameters that carry a link token')
 }
@@ -224,7 +230,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     if (record && !record.id) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
 
     if (decl.ability) {
-      const decision = await can(actor, decl.ability, record as { type: string, id: string } | undefined)
+      const decision = await can(actor, decl.ability, record as { type: string, id: string } | undefined, decl.fresh ? { fresh: true } : {})
       if (!decision.allowed) {
         await recordRefusal(context, actor, { ability: decl.ability, record: record as { type: string, id: string } | undefined, code: decision.code })
         throw new Refusal(decision.code, decision.reason, { status: decision.status, remedy: decision.remedy })

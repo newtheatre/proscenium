@@ -14,15 +14,18 @@ import { prices } from './db/schema'
 const NEWEST = (x: string) => `NOT EXISTS (SELECT 1 FROM box_office_prices n WHERE n.band_id = ${x}.band_id AND n.ticket_type_id = ${x}.ticket_type_id
       AND n.performance_id IS ${x}.performance_id AND n.effective_from <= ?2 AND (n.effective_from > ${x}.effective_from OR (n.effective_from = ${x}.effective_from AND n.id > ${x}.id)))`
 
+/** Whether price row `p` is in force at the performance `f` names (SQL) by the moment `?2`, given its band is pooled there. */
+const inForceAt = (f: string) => `(p.performance_id IS NULL OR p.performance_id = ${f}) AND p.effective_from <= ?2
+    AND p.inherits = 0 AND ${NEWEST('p')}
+    AND (p.performance_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM box_office_prices s WHERE s.band_id = p.band_id
+      AND s.ticket_type_id = p.ticket_type_id AND s.performance_id = ${f} AND s.effective_from <= ?2 AND s.inherits = 0 AND ${NEWEST('s')}))`
+
 /**
  * The rows in force for the bands pooled at a performance: `?1` the performance, `?2` the moment.
  * A withdrawn price is a row here with no amount, so a caller filters on the amount.
  */
 export const PRICES_IN_FORCE = `SELECT p.id, p.band_id, p.ticket_type_id, p.amount_minor, p.currency FROM box_office_prices p
-  WHERE p.band_id IN (SELECT o.band_id FROM box_office_pools o WHERE o.performance_id = ?1) AND (p.performance_id IS NULL OR p.performance_id = ?1) AND p.effective_from <= ?2
-    AND p.inherits = 0 AND ${NEWEST('p')}
-    AND (p.performance_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM box_office_prices s WHERE s.band_id = p.band_id
-      AND s.ticket_type_id = p.ticket_type_id AND s.performance_id = ?1 AND s.effective_from <= ?2 AND s.inherits = 0 AND ${NEWEST('s')}))`
+  WHERE p.band_id IN (SELECT o.band_id FROM box_office_pools o WHERE o.performance_id = ?1) AND ${inForceAt('?1')}`
 
 /**
  * `derived` marks a price no one set: the Wheelchair space's or the Access ticket's, taken from
@@ -37,14 +40,38 @@ export const ACCESS_TYPE = 'box-office.access'
 
 /** What each ticket type costs in each pooled band at this performance, now. Withdrawn prices are left out. */
 export async function pricesFor(performanceId: string, at = nowMs()): Promise<Price[]> {
-  const [rows, wheelchairBands] = await Promise.all([
-    all<{ id: string, band_id: string, ticket_type_id: string, amount_minor: number | null, currency: string }>(PRICES_IN_FORCE, performanceId, at),
+  return (await pricesForMany([performanceId], at)).get(performanceId) ?? []
+}
+
+/** pricesFor for many performances in three reads, whatever their number. */
+export async function pricesForMany(performanceIds: readonly string[], at = nowMs()): Promise<Map<string, Price[]>> {
+  const ids = JSON.stringify([...new Set(performanceIds)])
+  const [rows, wheelchairBands, types] = await Promise.all([
+    all<{ performance_id: string, id: string, band_id: string, ticket_type_id: string, amount_minor: number | null, currency: string }>(
+      `SELECT o.performance_id, p.id, p.band_id, p.ticket_type_id, p.amount_minor, p.currency FROM box_office_pools o JOIN box_office_prices p ON p.band_id = o.band_id
+        WHERE o.performance_id IN (SELECT value FROM json_each(?1)) AND ${inForceAt('o.performance_id')} ORDER BY p.rowid`, ids, at),
     // With a seating layout or typed numbers, the production's wheelchair band holds the performance's wheelchair spaces (layouts.ts).
-    all<{ band_id: string }>(`SELECT o.band_id FROM box_office_pools o JOIN box_office_bands b ON b.id = o.band_id JOIN box_office_performance_sales s ON s.performance_id = o.performance_id
-      WHERE o.performance_id = ? AND b.kind = 'wheelchair' AND (s.layout_id IS NOT NULL OR s.wheelchair_spaces IS NOT NULL)`, performanceId),
+    all<{ performance_id: string, band_id: string }>(`SELECT o.performance_id, o.band_id FROM box_office_pools o JOIN box_office_bands b ON b.id = o.band_id
+      JOIN box_office_performance_sales s ON s.performance_id = o.performance_id
+      WHERE o.performance_id IN (SELECT value FROM json_each(?)) AND b.kind = 'wheelchair' AND (s.layout_id IS NOT NULL OR s.wheelchair_spaces IS NOT NULL)`, ids),
+    accessTypes(),
   ])
-  const set = rows.filter(r => r.amount_minor !== null).map(r => ({ id: r.id, bandId: r.band_id, ticketTypeId: r.ticket_type_id, amountMinor: r.amount_minor!, currency: r.currency }))
-  return accessPrices(set, new Set(wheelchairBands.map(b => b.band_id)))
+  const out = new Map<string, Price[]>()
+  for (const id of new Set(performanceIds)) {
+    const set = rows.filter(r => r.performance_id === id && r.amount_minor !== null)
+      .map(r => ({ id: r.id, bandId: r.band_id, ticketTypeId: r.ticket_type_id, amountMinor: r.amount_minor!, currency: r.currency }))
+    out.set(id, accessPrices(set, new Set(wheelchairBands.filter(b => b.performance_id === id).map(b => b.band_id)), types))
+  }
+  return out
+}
+
+type AccessType = { id: string, managed_by: string | null, requirement_refs: string | null, kind: string, channel: string, active: number }
+
+/** The ticket types accessPrices weighs, while the access scheme runs; none when it does not. */
+async function accessTypes(): Promise<AccessType[]> {
+  return await useSetting('core.access-scheme.enabled')
+    ? all<AccessType>('SELECT id, managed_by, requirement_refs, kind, channel, active FROM box_office_ticket_types')
+    : []
 }
 
 /**
@@ -58,12 +85,8 @@ export async function pricesFor(performanceId: string, at = nowMs()): Promise<Pr
  * With a seating layout the spaces are counted in the wheelchair band: there, and only there, a
  * Wheelchair space is sold, at the lowest such price anywhere in the house, and nothing else is.
  */
-async function accessPrices(set: Price[], wheelchairBands: Set<string>): Promise<Price[]> {
-  const enabled = set.length > 0 && await useSetting('core.access-scheme.enabled')
-  const types = enabled
-    ? await all<{ id: string, managed_by: string | null, requirement_refs: string | null, kind: string, channel: string, active: number }>(
-        'SELECT id, managed_by, requirement_refs, kind, channel, active FROM box_office_ticket_types')
-    : []
+function accessPrices(set: Price[], wheelchairBands: Set<string>, known: AccessType[]): Price[] {
+  const types = set.length ? known : []
   const wheelchair = types.find(t => t.managed_by === WHEELCHAIR_TYPE && t.active)
   const access = types.find(t => t.managed_by === ACCESS_TYPE && t.active)
   const kept = new Set([wheelchair?.id, access?.id].filter((id): id is string => !!id))

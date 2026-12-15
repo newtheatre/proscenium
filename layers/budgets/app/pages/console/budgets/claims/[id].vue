@@ -2,18 +2,22 @@
      category confirmed and the amount approved, less with a reason. Over budget the button says by how
      much and only the treasurer has it; a holder sees who it needs. Above the second-approval amount
      the treasurer, someone else, approves again. Sending back and declining ask for a note the
-     claimant reads; the treasurer voids an approved, unpaid claim with one. -->
+     claimant reads; the treasurer voids an approved, unpaid claim with one. A payer records an approved
+     claim paid from here, as from Payments to make. -->
 <script setup lang="ts">
 import type { ClaimItem } from '../../../../composables/useClaim'
 
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
 interface Category { id: string, name: string, description: string }
 type NoteKind = 'return' | 'decline' | 'void'
+type RefusalShown = ReturnType<typeof toRefusal>
 
 const { t } = useT()
+const budgetsCrumb = useBudgetsCrumb()
 const { day } = useDates()
 const text = useBudgetText()
 const { data, status, error, refresh, act, title } = await useClaim()
+const { group: payGroup, outside: payOutside, paying, action: payAction, recorded: paymentRecorded } = useClaimPayment(data, refresh)
 const { data: choices } = await useAPI<{ lines: OfferedLine[], categories: Category[] }>('/api/budgets/claims/choices', { key: 'budgets:claim-choices' })
 
 const yours = computed(() => new Set(data.value?.review?.yours ?? []))
@@ -29,32 +33,54 @@ watch(data, (now) => {
 const late = computed(() => new Set(data.value?.review?.marks.lateItems ?? []))
 const over = computed(() => data.value?.review?.overMinor ?? 0)
 const mayApprove = computed(() => !over.value || !!data.value?.review?.any)
-const lineItems = computed(() => (choices.value?.lines ?? []).map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
+// An award's claim stays on the award's line; a holder moves an item only within the budgets they decide.
+const offered = computed(() => {
+  const claim = data.value
+  const all = choices.value?.lines ?? []
+  if (claim?.award) return all.filter(l => l.id === claim.award!.lineId)
+  if (claim?.review?.any) return all
+  const budgets = new Set((claim?.items ?? []).filter(i => yours.value.has(i.id)).map(i => i.budgetId))
+  return all.filter(l => budgets.has(l.budgetId))
+})
+const lineItems = computed(() => offered.value.map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
 const categoryItems = computed(() => (choices.value?.categories ?? []).map(c => ({ value: c.id, label: c.name })))
 const money = (minor: number) => text.money(minor, data.value?.claim.currency ?? 'GBP')
 
 function describe(i: ClaimItem) {
   return [i.description, i.supplier, day(i.spentOn), i.lineName ? `${i.budgetName}: ${i.lineName}` : null, i.noReceiptReason ? t('budgets.screens.claims.no-receipt-because', { reason: i.noReceiptReason }) : null].filter(Boolean).join(' · ')
 }
+// A decided claim leaves the queue, so the approver goes back to what is still waiting.
+const backToQueue = () => navigateTo('/console/budgets/approvals')
 async function approve() {
-  if (second.value) return act('/approve', { version: data.value!.claim.version, items: [] }, 'budgets.screens.claims.approved')
-  const items = Object.entries(decisions).map(([itemId, d]) => ({ id: itemId, lineId: d.lineId, categoryId: d.categoryId ?? null, approvedMinor: d.approvedMinor ?? 0, partReason: d.partReason.trim() || null }))
-  await act('/approve', { version: data.value!.claim.version, items }, 'budgets.screens.claims.approved')
+  const items = second.value ? [] : Object.entries(decisions).map(([itemId, d]) => ({ id: itemId, lineId: d.lineId, categoryId: d.categoryId ?? null, approvedMinor: d.approvedMinor ?? 0, partReason: d.partReason.trim() || null }))
+  if (await act('/approve', { version: data.value!.claim.version, items }, 'budgets.screens.claims.approved')) await backToQueue()
 }
 const approveLabel = computed(() => second.value ? t('budgets.screens.claims.approve-second') : over.value ? t('budgets.screens.approvals.approve-over', { amount: money(over.value) }) : t('budgets.screens.approvals.approve'))
 
 // Sending back, declining and voiding, each with a note.
 const noting = ref<NoteKind | null>(null)
 const note = ref('')
+const noteEl = useFormRef('noteEl')
+const { fieldErrors } = useRefusal()
+const noteRefusal = ref<RefusalShown | null>(null)
 function openNote(kind: NoteKind) {
   note.value = ''
+  noteRefusal.value = null
   noting.value = kind
 }
 async function sendNote() {
   const kind = noting.value!
-  if (await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`)) noting.value = null
+  noteRefusal.value = null
+  const refused = (r: RefusalShown) => {
+    noteRefusal.value = r
+    noteEl.value?.setErrors(fieldErrors(r))
+  }
+  if (!await act(`/${kind}`, { version: data.value!.claim.version, note: note.value.trim() }, `budgets.screens.claims.done-${kind}`, refused)) return
+  noting.value = null
+  if (kind !== 'void') await backToQueue()
 }
 const actions = computed(() => [
+  ...payAction.value,
   ...((deciding.value && mayApprove.value) || second.value ? [{ label: approveLabel.value, icon: 'i-lucide-check', onSelect: approve }] : []),
   ...(mayDecide.value ? [{ label: t('budgets.screens.claims.return'), icon: 'i-lucide-undo-2', onSelect: () => openNote('return') }] : []),
 ])
@@ -67,7 +93,7 @@ const menu = computed(() => [
 <template>
   <PageFrame
     :title="title"
-    :trail="[{ label: t('budgets.navigation.budgets.label'), to: '/console/budgets' }, { label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
+    :trail="[...budgetsCrumb, { label: t('budgets.navigation.approvals.label'), to: '/console/budgets/approvals' }]"
   >
     <template #primary>
       <PageActions
@@ -115,7 +141,9 @@ const menu = computed(() => [
           :title="t('budgets.screens.claims.not-asked-first')"
         />
         <PageSection :title="t('budgets.screens.claims.items')">
-          <RecordList :label="t('budgets.screens.claims.items')">
+          <RecordList
+            :label="t('budgets.screens.claims.items')"
+          >
             <RecordListItem
               v-for="i in data.items"
               :key="i.id"
@@ -166,6 +194,13 @@ const menu = computed(() => [
       </div>
     </DataBoundary>
 
+    <BudgetsRecordPaymentDialog
+      v-model:open="paying"
+      :group="payGroup"
+      :claims="payGroup?.claims ?? []"
+      :outside="payOutside"
+      @recorded="paymentRecorded"
+    />
     <UModal
       :open="!!noting"
       :title="noting ? t(`budgets.screens.claims.${noting}`) : ''"
@@ -174,12 +209,14 @@ const menu = computed(() => [
       <template #body>
         <UForm
           id="budgets-claim-note"
+          ref="noteEl"
           :state="{ note }"
           :validate="() => needs({ note })"
           class="space-y-4"
           novalidate
           @submit="sendNote"
         >
+          <RefusalNotice :refusal="noteRefusal" />
           <UFormField
             name="note"
             :label="t('budgets.screens.approvals.note')"
@@ -198,6 +235,7 @@ const menu = computed(() => [
         <UButton
           type="submit"
           form="budgets-claim-note"
+          :loading="noteEl?.loading"
           :label="noting ? t(`budgets.screens.claims.${noting}`) : ''"
         />
       </template>

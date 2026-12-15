@@ -8,6 +8,7 @@ import { courseOrRefuse, listCourses, stepsOf, type Course, type Step } from './
 import { theatreDay } from './days'
 import { progressOn } from './progress'
 import { quizState } from './quizzes'
+import { requestCounts, type CourseRequests } from './requests'
 import { listSessions, type Session } from './sessions'
 import type { Actor } from '#kit'
 
@@ -94,13 +95,13 @@ export async function practicalProgress(courseId: string, accountId: string) {
   }
 }
 
-export interface Teaching { today: string, courses: TeachingCourse[], toMark: SessionToMark[], upcoming: Session[], partWay: PartWay[], triesUsed: TriesUsed[], shadowed: Shadowed[] }
+export interface Teaching { today: string, courses: TeachingCourse[], toMark: SessionToMark[], upcoming: Session[], partWay: PartWay[], triesUsed: TriesUsed[], shadowed: Shadowed[], requests: CourseRequests[] }
 
-/** M7: the trainer's courses with their practical steps (for M9), sessions to mark and to come, people part-way, tries used up and this week's shadowed shifts. */
+/** M7: the trainer's courses with their practical steps (for M9), sessions to mark and to come, people part-way, tries used up, this week's shadowed shifts and open requests. */
 export async function myTeaching(actor: Actor): Promise<Teaching> {
   const at = nowMs()
   const courses = await coursesITeach(actor)
-  const out: Teaching = { today: await theatreDay(at), courses: [], toMark: [], upcoming: [], partWay: [], triesUsed: [], shadowed: [] }
+  const out: Teaching = { today: await theatreDay(at), courses: [], toMark: [], upcoming: [], partWay: [], triesUsed: [], shadowed: [], requests: [] }
   const from = await weekFrom(out.today)
   for (const course of courses) {
     const steps = await stepsOf(course.liveVersionId!)
@@ -115,6 +116,8 @@ export async function myTeaching(actor: Actor): Promise<Teaching> {
     out.partWay.push(...await partWayOn(course))
     out.shadowed.push(...await shadowedOn(course, from))
   }
+  const asked = await requestCounts(courses.map(c => c.id))
+  out.requests = courses.filter(c => asked.has(c.id)).map(c => ({ courseId: c.id, title: c.title, slug: c.slug, count: asked.get(c.id)! }))
   out.shadowed.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn))
   out.toMark.sort((a, b) => a.startsAt - b.startsAt)
   out.upcoming.sort((a, b) => a.startsAt - b.startsAt)

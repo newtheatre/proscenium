@@ -107,9 +107,11 @@ export default defineModule({
       { id: 'spaces.bookables', menu: 'admin', group: 'modules', to: '/admin/modules/spaces/bookables', icon: 'i-lucide-door-open', ability: 'spaces.bookable.manage', order: 60 },
       { id: 'spaces.calendar', menu: 'members', to: '/members/spaces', icon: 'i-lucide-calendar-range', ability: 'spaces.calendar.view', order: 40 },
       { id: 'spaces.requests', menu: 'console', group: 'spaces', section: 'everyday', to: '/console/spaces/requests', icon: 'i-lucide-inbox', ability: 'spaces.booking.decide', order: 10, count: 'spaces.requests-waiting' },
+      // A booking's console page, for approvers and staff who are not members; the API checks the booking itself.
+      { id: 'spaces.booking-page', menu: 'console', group: 'spaces', section: 'everyday', to: '/console/spaces/requests', match: '/console/spaces/bookings', icon: 'i-lucide-calendar-check', ability: ['spaces.booking.view', 'spaces.booking.decide'], unlisted: true },
       { id: 'spaces.purposes', menu: 'admin', group: 'modules', to: '/admin/modules/spaces/purposes', icon: 'i-lucide-list-ordered', ability: 'spaces.purpose.manage', order: 70 },
     ],
-    // Nothing can be booked until a room is bookable and there is something to book it for.
+    // Optional (05-interface, ruling 17): a theatre may switch Spaces on and book nothing yet.
     'core.setup-step': [{ id: 'spaces.bookables', file: 'bookables' }, { id: 'spaces.purposes', file: 'purposes' }],
     'core.notification-topic': [{ id: 'spaces.reminders', side: 'members' as const, order: 70 }],
     'core.notification-type': [{
@@ -161,13 +163,13 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/members/spaces/bookings',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const },
+      link: '/members/spaces/bookings/{{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'Your room request is confirmed: {{ room }}, {{ date }}',
           body: 'Your request for **{{ room }}** on {{ date }}, {{ when }}, for {{ title }}, has been confirmed.\n\n{{ note }}',
-          action: 'See my bookings',
+          action: 'See the booking',
         },
       },
     }, {
@@ -217,8 +219,9 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/console/spaces/requests',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const },
+      // The booking's own page in the console, where it can be decided by an approver who is not a member.
+      link: '/console/spaces/bookings/{{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'A room request to decide: {{ room }}, {{ date }}',
@@ -242,6 +245,7 @@ export default defineModule({
       },
     }],
     'core.count': [{ id: 'spaces.requests-waiting', file: 'requests-waiting' }],
+    'core.home-card': [{ id: 'spaces.requests', home: 'console', ability: 'spaces.booking.decide', component: 'SpacesRequestsCard', urgency: 'today', count: 'spaces.requests-waiting' }],
     'core.health-check': [{ id: 'spaces.no-approver', file: 'no-approver' }],
     'core.space-busy': [{ id: 'spaces.room-bookings', file: 'room-bookings' }],
     'core.erasure-handler': [{ id: 'spaces.bookings', file: 'bookings' }],
@@ -304,6 +308,8 @@ export default defineModule({
       ]),
       lane: 'bulk',
     }),
+    // A4: the booker is told of a confirm that could be undone once the Undo has passed.
+    'spaces.tell-confirmed': job({ payload: z.object({ bookingId: z.string(), decidedAt: z.number().int() }) }),
   },
 
   presets: {

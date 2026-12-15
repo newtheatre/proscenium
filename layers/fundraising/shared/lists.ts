@@ -22,10 +22,10 @@ export const donationsList = defineList('fundraising.donations', {
     gift: { label: 'Gift', always: true },
     fund: { label: 'Fund' },
     channel: { label: 'How given' },
-    received: { label: 'Received', sort: 'received', card: true },
-    amount: { label: 'Amount', sort: 'amount', card: true },
+    received: { label: 'Received', sort: 'received' },
+    amount: { label: 'Amount', sort: 'amount', figure: true },
     giftAid: { label: 'Gift Aid' },
-    state: { label: 'State', card: true },
+    state: { label: 'State' },
   },
   views: {
     received: { label: 'Received', filters: { state: 'received,refunded' } },

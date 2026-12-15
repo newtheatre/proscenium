@@ -92,17 +92,6 @@ const check = () => needs({
 
 // The invitation's link, when it could not be emailed: shown once, to copy.
 const link = ref<{ link: string, expiresAt: number, name: string } | null>(null)
-const copied = ref(false)
-async function copy() {
-  if (!link.value) return
-  try {
-    await navigator.clipboard.writeText(link.value.link)
-    copied.value = true
-  }
-  catch {
-    copied.value = false
-  }
-}
 
 async function give() {
   const r = role.value!
@@ -123,7 +112,6 @@ async function give() {
     if (made.invited) {
       emit('changed')
       if (made.link) {
-        copied.value = false
         link.value = { link: made.link, expiresAt: made.expiresAt!, name: personName }
       }
       else toast.add({ title: t('core.grants.invite.sent', { person: personName }), description: t('core.grants.invite.sent-help', { address: form.address.trim() }), color: 'success' })
@@ -268,21 +256,11 @@ async function give() {
     @update:open="(now: boolean) => { if (!now) link = null }"
   >
     <template #body>
-      <div class="flex gap-2">
-        <UInput
-          :model-value="link?.link"
-          readonly
-          class="flex-1"
-          :aria-label="t('core.grants.invite.link')"
-        />
-        <UButton
-          color="neutral"
-          variant="outline"
-          :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
-          :label="copied ? t('core.grants.invite.copied') : t('core.grants.invite.copy')"
-          @click="copy"
-        />
-      </div>
+      <CopyField
+        :value="link?.link ?? ''"
+        :label="t('core.grants.invite.link')"
+        :copy-label="t('core.grants.invite.copy')"
+      />
     </template>
   </UModal>
 </template>

@@ -10,6 +10,7 @@ const act = useTrainingAct()
 const toast = useToast()
 const { toRefusal } = useRefusal()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
+const walkInForm = useFormRef('walkInForm')
 
 const blank = () => ({ how: 'find' as 'find' | 'new', accountId: undefined as string | undefined, name: '', address: '' })
 const form = reactive(blank())
@@ -50,6 +51,7 @@ async function add() {
     <template #body>
       <UForm
         id="training-walk-in"
+        ref="walkInForm"
         :state="form"
         :validate="validate"
         class="space-y-4"
@@ -97,21 +99,24 @@ async function add() {
             />
           </UFormField>
         </template>
-        <div class="flex justify-end gap-3">
-          <UButton
-            color="neutral"
-            variant="outline"
-            :label="t('training.walk-in.cancel')"
-            @click="open = false"
-          />
-          <UButton
-            type="submit"
-            icon="i-lucide-user-plus"
-            :label="t('training.walk-in.add')"
-            loading-auto
-          />
-        </div>
       </UForm>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :label="t('training.walk-in.cancel')"
+          @click="open = false"
+        />
+        <UButton
+          type="submit"
+          form="training-walk-in"
+          icon="i-lucide-user-plus"
+          :label="t('training.walk-in.add')"
+          :loading="walkInForm?.loading"
+        />
+      </div>
     </template>
   </UModal>
 </template>

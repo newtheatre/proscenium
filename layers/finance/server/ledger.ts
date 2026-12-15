@@ -238,6 +238,14 @@ export async function postEntries(unit: UnitView, posting: PostingInput): Promis
   return postingId
 }
 
+/** Of these posting keys, the ones nothing has been posted under yet: what a module still owes the ledger. Reads only. */
+export async function unpostedKeys(keys: readonly string[]): Promise<string[]> {
+  if (!keys.length) return []
+  const rows = await all<{ key: string }>(`SELECT k.value AS key FROM json_each(?1) k
+    WHERE NOT EXISTS (SELECT 1 FROM finance_postings p WHERE p.idempotency_key = k.value)`, JSON.stringify(keys))
+  return rows.map(r => r.key)
+}
+
 /**
  * Adds the mirror image of a sealed posting, linked to it by `reverses_id`. A posting is reversed
  * once, and a reversal never (FIN-03): the owning module posts the right figures again.

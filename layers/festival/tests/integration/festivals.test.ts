@@ -7,6 +7,7 @@ import { publicWordingFor } from '../../../core/server/programme/wording'
 import openTimetables from '../../server/tasks/open-timetables'
 import daysOutside from '../../server/contributions/core.health-check/days-outside-season'
 import noColumns from '../../server/contributions/core.health-check/no-columns'
+import runningToday from '../../server/contributions/core.count/running-today'
 import { day, director, made, NOV_29, previewer, production, req, season, seasons, setting, showing, space, state, stranger, withDays, runTask } from './stage'
 
 const events = async (id: string, name: string) => (await rows('SELECT id FROM core_events WHERE record_id = ? AND name = ?', id, name)).length
@@ -38,6 +39,22 @@ describe('making a season a festival (FE-01, FS-1)', () => {
     expect(find(seasonId)).toMatchObject({ festival: { id, state: 'draft', days: 1, firstDay: '2027-06-12', lastDay: '2027-06-12' }, mayCreate: false })
     const looking = await req(previewer, 'GET', '/api/festival/festivals')
     expect(looking.body.items.every((i: { festival: unknown, mayCreate: boolean }) => i.festival && !i.mayCreate)).toBe(true)
+  })
+
+  it('puts a festival on today first, badged running, and one whose days have gone as over; the home card counts it once announced', async () => {
+    const on = await withDays(['2027-06-13', '2027-06-14'])
+    const gone = await withDays(['2027-06-11'])
+    setClock(Date.UTC(2027, 5, 14, 10))
+    const before = await inContext(() => runningToday.value())
+    const list = (await req(director, 'GET', '/api/festival/festivals')).body.items as { season: { id: string }, festival: { running: boolean, over: boolean } | null }[]
+    const find = (sid: string) => list.find(i => i.season.id === sid)?.festival
+    expect(find(on.seasonId)).toMatchObject({ running: true, over: false })
+    expect(find(gone.seasonId)).toMatchObject({ running: false, over: true })
+    expect(list[0]!.festival?.running).toBe(true)
+    expect(await inContext(() => runningToday.value())).toBe(before)
+    await rows('UPDATE festival_festivals SET state = \'announced\' WHERE id = ?', on.id)
+    expect(await inContext(() => runningToday.value())).toBe(before + 1)
+    setClock(NOV_29)
   })
 
   it('switches off a festival never announced, and keeps one that was', async () => {

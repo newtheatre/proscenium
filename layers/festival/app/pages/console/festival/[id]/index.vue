@@ -1,5 +1,6 @@
 <!-- A festival (C2): its life cycle as the primary action, then its days, timetable columns, opening,
-     words, visitor information and map, each section saved on its own. A previewer reads it unchanged. -->
+     words, visitor information and map, each section saved on its own with a quiet Save, so the life
+     cycle stays the one primary. A previewer reads it unchanged. -->
 <script setup lang="ts">
 import type { FestivalView } from '../../../../../shared/festival'
 
@@ -37,6 +38,8 @@ const summary = computed(() => {
 const actions = computed(() => {
   if (!data.value) return []
   const links = [
+    { label: t(data.value.state === 'announced' ? 'festival.links.public' : 'festival.links.preview'), icon: 'i-lucide-external-link', to: `/festival/${data.value.season.slug}`, target: '_blank' },
+    ...data.value.running && data.value.may.control ? [{ label: t('festival.links.control'), icon: 'i-lucide-monitor', to: '/live/festival' }] : [],
     { label: t('festival.links.board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value.season.slug}` },
     ...data.value.may.sheets ? [{ label: t('festival.links.sheets'), icon: 'i-lucide-clipboard-list', to: `/console/festival/${data.value.id}/sheets` }] : [],
     ...data.value.may.attendance ? [{ label: t('festival.links.attendance'), icon: 'i-lucide-users', to: `/console/festival/${data.value.id}/attendance` }] : [],

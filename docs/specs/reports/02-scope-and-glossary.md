@@ -42,7 +42,7 @@ Reports puts figures from several modules side by side, keeps copies, sends them
 
 | Report | Scope | Rows | Figures | Contributed by |
 | --- | --- | --- | --- | --- |
-| Sales and attendance | Production, season or period | Performance | Tickets sold, comps, admitted, capacity, capacity filled, gross, net | Box office |
+| Sales and attendance | Production, season or period | Performance | Tickets sold, reserved, comps, admitted, capacity, capacity filled, face value, gross, net | Box office |
 | Season at a glance | Season | Production | As above, plus bar takings and room use | Reports, from Box office, Bar and core |
 | Volunteers | Season or period | Month or duty | Shifts filled, unfilled, hours worked, no-shows | Front of house |
 | Incidents | Season or period | Month or kind | Incidents by kind and severity | Front of house (absorbs FH-45, incident trends) |

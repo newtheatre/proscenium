@@ -35,6 +35,7 @@ watch(() => props.id, async (id) => {
         <USkeleton
           v-if="!email"
           class="h-64 w-full"
+          aria-hidden="true"
         />
         <iframe
           v-else-if="email.html"

@@ -1,6 +1,6 @@
 // A scheme's page in Admin: lengths start from an empty state with Add length beside the heading,
 // each length's Withdraw sits behind its row's menu, folds it under a divider and can be undone, and the renewal and grace
-// fields sit as an even pair under the length rule.
+// fields sit as an even pair under the length rule. A draft's Details come first, an open scheme's last.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -103,4 +103,26 @@ test('archived schemes fold below a divider on the schemes list', async ({ page,
   await divider.click()
   await expect(page.getByText(`Old scheme ${stamp}`)).toBeVisible()
   await noViolations(page)
+})
+
+test('a draft scheme puts Details first, and an open one puts them last', async ({ page, playwright }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const stamp = Date.now()
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: { 'x-test-actor': JSON.stringify(admin) } })
+  expect((await api.put('/api/core/modules/membership', { data: { on: true } })).ok()).toBe(true)
+  const made = await api.post('/api/membership/schemes', { data: { name: `Order ${stamp}`, key: `order-${stamp}`, side: 'audience', lengthRule: 'indefinite' }, headers: { 'idempotency-key': crypto.randomUUID() } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { schemeId: id } = await made.json()
+
+  const order = async () => (await page.getByRole('heading', { level: 2 }).allTextContents()).map(h => h.trim())
+  await visit(page, `/admin/modules/membership/schemes/${id}`)
+  let headings = await order()
+  expect(headings.indexOf('Details')).toBeLessThan(headings.indexOf('Lengths'))
+
+  const opened = await api.post(`/api/membership/schemes/${id}/state`, { data: { to: 'open' }, headers: { 'idempotency-key': crypto.randomUUID() } })
+  expect(opened.ok(), await opened.text()).toBe(true)
+  await api.dispose()
+  await visit(page, `/admin/modules/membership/schemes/${id}`)
+  headings = await order()
+  expect(headings.indexOf('Details')).toBeGreaterThan(headings.indexOf('Lengths'))
 })

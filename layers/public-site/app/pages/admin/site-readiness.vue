@@ -131,7 +131,6 @@ const finished = computed(() => sections.value.filter(s => !s.lines.length))
             />
           </template>
           <RecordList
-            flush
             :label="t(`public-site.readiness.${section.id}.title`)"
           >
             <RecordListItem
@@ -148,7 +147,6 @@ const finished = computed(() => sections.value.filter(s => !s.lines.length))
           :title="t('public-site.readiness.finished')"
         >
           <RecordList
-            flush
             :label="t('public-site.readiness.finished')"
           >
             <RecordListItem

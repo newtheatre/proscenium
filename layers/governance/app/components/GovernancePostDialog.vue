@@ -164,11 +164,10 @@ async function save() {
       </UForm>
     </template>
     <template #footer>
-      <UButton
-        type="submit"
+      <GovernanceDialogFooter
         form="governance-post-form"
-        :loading="busy"
-        :label="t('governance.form.save')"
+        :busy="busy"
+        @cancel="open = false"
       />
     </template>
   </USlideover>

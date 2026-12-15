@@ -117,10 +117,24 @@ describe('navigation and the viewer', () => {
     expect(ids).toContain('gallery')
     expect(ids).not.toContain('system') // nothing of core's is theirs to open
     const gallery = body.groups.find(g => g.id === 'gallery')!
-    expect(gallery.everyday.map(e => e.id)).toEqual(['gallery.list', 'gallery.shows', 'gallery.form', 'gallery.choices', 'gallery.record', 'gallery.feedback', 'gallery.drafts', 'gallery.forms-cases'])
+    expect(gallery.everyday.map(e => e.id)).toEqual(['gallery.list', 'gallery.shows', 'gallery.form', 'gallery.hand-form', 'gallery.choices', 'gallery.record', 'gallery.feedback', 'gallery.drafts', 'gallery.forms-cases'])
     // Its settings are a tab of its page in Admin, opened from the console by the cog, not a console screen.
     expect(gallery.setup.map(e => e.id)).toEqual(['gallery.steps'])
     expect(gallery.setup.map(e => e.id)).not.toContain('gallery.denied')
+  })
+
+  it('names each console group\'s section, a theatre\'s own group taking the section of the group it is placed after (UI-50)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: person(['gallery.sample.view', 'core.account.read']) })).json() as { groups: { id: string, section?: string }[] }
+    expect(Object.fromEntries(body.groups.map(g => [g.id, g.section]))).toEqual({ gallery: 'shows', people: 'people' })
+  })
+
+  it('carries an area with its group, and each of its tabs names it (UI-42)', async () => {
+    const body = await (await call(handle, 'GET', '/api/core/navigation?shell=console', { actor: staff() })).json() as { groups: { id: string, areas?: { id: string, label: string, order: number }[], everyday: { id: string, area?: string }[] }[] }
+    const gallery = body.groups.find(g => g.id === 'gallery')!
+    // The area has no order of its own, so it sits where its first tab would.
+    expect(gallery.areas).toEqual([{ id: 'gallery.forms', label: 'gallery.navigation.areas.forms.label', icon: 'i-lucide-square-pen', order: 20 }])
+    expect(gallery.everyday.filter(e => e.area).map(e => [e.id, e.area])).toEqual([['gallery.form', 'gallery.forms'], ['gallery.hand-form', 'gallery.forms']])
+    expect(body.groups.filter(g => g.id !== 'gallery').flatMap(g => g.areas ?? [])).toEqual([])
   })
 
   it('answers a shell the viewer has no business in exactly as a missing page', async () => {

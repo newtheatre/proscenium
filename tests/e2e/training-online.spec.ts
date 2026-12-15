@@ -84,8 +84,10 @@ test.describe('as a learner', () => {
     await expect(page.getByRole('heading', { name: 'Try the evacuation screen' })).toBeVisible()
     await page.getByRole('button', { name: 'I\'ve tried it' }).click()
     await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page).toHaveURL(new RegExp(`/members/training/courses/${slug}$`))
     await expect(page.getByText('Lesson done').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fire quiz', level: 1 })).toBeVisible()
+    await visit(page, `/members/training/courses/${slug}`)
+    await expect(page.getByText('Done', { exact: true }).first()).toBeVisible()
   })
 
   test('fails a quiz, tries again and passes', async ({ page }) => {
@@ -104,6 +106,7 @@ test.describe('as a learner', () => {
     await page.getByRole('radio', { name: 'Stage left' }).check()
     await page.getByRole('button', { name: 'Send answers' }).click()
     await expect(page.getByText('Passed', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(`You now hold ${title}`)).toBeVisible()
     await page.getByRole('link', { name: 'Back to the course' }).click()
     await expect(page).toHaveURL(new RegExp(`/members/training/courses/${slug}$`))
   })

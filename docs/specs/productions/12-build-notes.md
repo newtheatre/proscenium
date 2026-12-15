@@ -8,7 +8,7 @@ with the code; a story listed here as not built is not built.
 Built: positions (`productions_positions`, seeded with part 2's fifteen when the module is switched
 on, keyed by `seed_key` so switching it on again adds nothing), the team (`productions_team_members`),
 the three facts, `listTeam` and `teamPositionsOf`, the Team tab on the production record and the
-Positions page at `/console/programme/positions`.
+Positions page at `/admin/modules/productions/positions`.
 
 - **The credit is written first, in the same unit.** `addMember` calls core's `addCredit` and then
   inserts the team row; core's guarded insert refusing (a retired credit section) refuses the whole
@@ -45,8 +45,15 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **A source's `label` is a translation key**, shown when that source fails; the screen names it
   above the schedule instead of drawing its entries as empty.
 - **Workspace tabs' labels** are `<module>.workspace-tabs.<name>.label`, as record tabs' are.
-- The Overview shows the leads as "who to ask" and the next three schedule entries; tasks and the
-  latest show report join with their stories. The Team tab has no contact sheet until PD-08.
+- The Overview shows my open tasks on the production (the first five, soonest first, ticked in
+  place with Undo, and "All tasks" to the Tasks tab), the next three schedule entries with "Whole
+  schedule", the show reports that want attention (late, then drafts) and the last one submitted, each
+  opening on the Show reports tab, and the leads as "who to ask". The Team tab has no contact sheet
+  until PD-08. A lead (`productions.team.manage`, `Workspace.canManage`) gets S1 itself on the
+  workspace's Team tab, above the contact sheet, so a producer runs the team without the console.
+- **My productions (S13)** lists my open tasks across every production I am on above the productions
+  themselves, each with its production, overdue ones flagged, ticked in place with Undo
+  (`useMyTasks`, reading each production's tasks page).
 
 ## Templates and tasks (PD-11 to PD-17)
 
@@ -69,15 +76,21 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Closes when.** A reference names something a module knows (part 3). Productions and core close
   `team:<position>`, `core:published`, `core:poster` (on `core.production.updated`) and
   `box-office:on-sale` (on `box-office.performance.opened`). A reference is refused if it matches no
-  pattern; one whose module is off is kept and shown as not available, and closes nothing.
+  pattern; one whose module is off is kept and shown as not available on the template, and closes
+  nothing; a production's Tasks tab shows no rule chip for it, since the task is ticked by hand.
   `licence:*`, `reports:*`, `document:*` and `call:*` are accepted and wait for their stories or
   modules. A task closed by a reference reopens if it stops holding (the last holder leaves, the
   production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
   given a new reference, whose reference already holds closes at once, as a template's does.
-- **Screens.** Production templates are under Programme (`/console/programme/templates`); a
-  template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
+- **Screens.** Production templates are under Programme (`/admin/modules/productions/templates`, behind the cog on Productions); a
+  template's items reorder by drag or with the handle and the arrow keys, and Rename on its page
+  changes its name (`PATCH /api/productions/templates/<id>` with `name`). A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
-  tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
+  tick with Undo, and a menu (also on right click) for not needed (with Undo), reopen and edit. Somebody who
+  works tasks but does not run the production, and has an open one of their own, starts on Mine.
+  The view, the search and the filters are kept in the address (`?view=`, `?q=`, `?department=`,
+  `?owner=`, `?due=`), so Back, a reload and a shared link keep them; with no `view` named, the tab
+  opens on that person's own default (Mine or Open), and choosing the default leaves `view` out.
 - **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
   departments), owner (each position or person owning a task) and due: overdue, in the next seven
   days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
@@ -101,7 +114,7 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## Rights holders and licences (PD-20 to PD-22)
 
-- **Rights holders** (`/console/programme/rights-holders`) take `productions.licence.manage` held
+- **Rights holders** (`/admin/modules/productions/rights-holders`) take `productions.licence.manage` held
   across the site or the module: the kit answers an ability on `core.production` with no record only
   from such a grant, so a lead whose licence.manage comes from one production does not see the list.
   The table's subject is its licensing address (`{ email: 'licensing_email' }`), so staff find it
@@ -123,10 +136,12 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   not needed or held by the company; **licence:return-sent** also needs every granted royalty licence's
   return sent. Productions announces `productions.licence.state-changed` and hears it itself, so
   the tasks settle from the committed state.
-- **Screens.** The Rights tab (record tab and workspace) has one card per licence with its state,
-  next step, terms, warnings and the billing line as the public will see it. Licences
-  (`/console/programme/licences`) lists every licence, needing action first, by state or with a
-  return outstanding.
+- **Screens.** The Rights tab (record tab and workspace) opens with whether the rights are secured
+  and Add licence, then gives each licence a section of its own with its state, next step, terms,
+  warnings and the billing line as the public will see it; its fees, materials and return are titled
+  groups within it. Licences (`/console/programme/licences`) lists every licence, needing action
+  first, with its state as a badge, filtered by state or with a return outstanding; both filters
+  are in the address.
 
 ## Licence money: fees, materials, the return and billing (PD-24 to PD-27)
 
@@ -173,12 +188,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   stacked migration is regenerated. Notes are append-only by trigger, as part 2 says.
 - **Timings.** The report screens record act up and down, holds and a show stop; the first five kinds
   wait for the show call. Each moment is once per act (holds repeat). The next expected one is a tap
-  away. Changing a time makes it typed.
+  away: an outline button on the console's report, where Submit is the one primary, and a large
+  solid one in Live, where the tap is the job. Changing a time makes it typed.
 - **Front of house's timings (PD-29, with FH-53).** Front of house now announces
   `front-of-house.timing.recorded` { performanceId, timingId, kind, at } on record and correction.
   Curtain up fills act 1 up, the interval act 1 down and act 2 up, curtain down the last act up's down;
   a correction moves a prefill only while it is still Front of house's.
-- **Submit** needs act 1 up and the last act down, or a show stop, and says what is missing. It fixes
+- **Submit** needs act 1 up and the last act down, or a show stop, and says what is missing. The
+  button is never disabled for that: pressing it early names what is still to record, beside it. It fixes
   the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
   holds, and each interval. Each action note becomes a task for its department with no owner, due on
   the next performance's show day or the day after the last, pointing back at its note.
@@ -191,8 +208,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **The chase** (daily 10:00) tells a report's writer, or the production's stage management when no one
   has started it, once, on the day it falls due after `productions.reports.due-after`. The console list
   keeps showing it as late.
-- **Screens.** S6 is the Show report tab on core's performance page
-  (`/console/programme/performances/<performance>`), and also its own page,
+- **Screens.** S6 is the show report in the Reports tab of core's performance page
+  (`/console/programme/performances/<performance>`), drawn above Front of house's night report (UI-48;
+  an old `?tab=productions.show-report` link opens Reports), and also its own page,
   `/console/programme/show-reports/<performance>`, reached from the production's Show reports tab
   (S5) and from Show reports (S8, outstanding and late). The workspace has a Show reports tab (S18)
   that opens a report in place. The facts reach a production's performances, so stage management
@@ -203,7 +221,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `/live/show-report` lists tonight's performances whose report the person writes;
   `/live/show-report/<performance>` is S20. Taps and notes go through live mode's queue, each with its
   own id as the idempotency key, so a batch sent twice writes once; a write the server refuses is
-  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued.
+  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued,
+  and says so under the button. The note's department and words are labelled fields; Add a note pressed
+  with nothing written says the note is needed rather than staying greyed out.
 - Practice: scenario `productions.show-report` with sample set `productions.show-report` (curtain up
   from front of house and two notes, one an action) and checks for the act times and the submit.
 - The offline replay test of part 8 is `tests/e2e/productions-show-report-offline.spec.ts`: three
@@ -212,7 +232,7 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## The team's extras (PD-07 to PD-10)
 
-- **Credited people (PD-07).** The Team tab lists accounts with a core credit on the production and no
+- **Credited people (PD-07).** The People tab (UI-47) and the workspace's team offer accounts with a core credit on the production and no
   current team row, matching a position whose credit words or name equal the credit's role (never a
   per-character one). Add opens the team dialog with that position; the add sends `creditId`, and the
   team row adopts that credit rather than writing a second. A credit another current row holds, or one
@@ -233,7 +253,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   `core.requirement` options; with Training off the field is hidden and stored refs read "Not checked".
 - The check runs as it is drawn, not stored: the team read asks `requirements.check` for every current
   member of a position with refs, at the later of now and the production's first performance, with
-  `whenUnavailable: 'met'`, and leads see "Training needed" with the source's reasons. Because nothing
+  `whenUnavailable: 'met'`, and leads see "Training needed" with the source's reasons under the row
+  (written out, not a tooltip, so a phone and a keyboard read them too). Because nothing
   is stored, Training's record events need no listener: the next read is the re-check. The first
   rehearsal call joins the "later of" once Rehearsals exists.
 - The add and change forms ask `GET /api/productions/<id>/team/training` when the person or position
@@ -320,6 +341,16 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Who sees it.** Only someone with `productions.team.manage` on the production, the same narrowing Rehearsals (W6) and Availability (A9) use. The team (`GET /api/productions/<id>/team`), the workspace and the contact sheet answer `underEighteen`, the account ids, and it is empty for anyone else. The screens show an "Under 18" chip beside those people; the contact sheet only beside people who share. It never reaches a credit, the public site or an export.
 - **Late finishes.** Once core's `core.under-18.latest-finish` is set (it ships unset), the schedule gives leads `underEighteen` on each of the production's performances that ends after that time on its day, naming the team members under 18 that day, and S3 and S17 show "Late finish for under 18s". Calls and meetings on the schedule are left to Rehearsals (W7) and Availability (A9), which already warn for the people involved. A milestone carries a date and no time, so there is no finish to compare. Nothing is ever refused.
 - **Tests.** `layers/productions/tests/integration/under-18.test.ts`.
+
+## UI/UX pass 3 (PD-47 to PD-51, 6 December 2026)
+
+- **Duplicate titles (PD-47).** `GET /api/productions/<id>/tasks` gives each template `duplicates`: its items' titles that the production already has as tasks made from another template, matched without regard to case. `POST .../tasks/apply` takes `skipDuplicates`; left out, every item not yet made from the template is made, as before.
+- **Overdue card (PD-48).** `GET /api/productions/overdue` answers the three productions with the most overdue tasks that the reader may see the tasks of; the card's count is unchanged. The Tasks tab (console and workspace) starts on the due filter that `?due=overdue|week|undated` names, among all open tasks.
+- **Act count (PD-49).** No new column: the show report view gives `acts`, the act count of the production's earliest submitted report that was not stopped, other than this performance's own; `next` carries `curtain: true` on the last act's down. Live mode and the console's report tab label it "Curtain down"; after it, a ghost button still offers another act, in case the show has changed.
+- **Rights from the proposal (PD-50).** Productions now `uses` Programme planning and listens to `programme-planning.entry.accepted`. With `rightsStatus: 'none-needed'`, it makes the default template's `licence:secured` items (in the seeded template, "Apply for the rights" and the "Rights secured" milestone) on the new production as `not-needed`, reason "new writing, per the proposal", with the entry's id in `rule_source_id`. The default template's first-performance apply ignores tasks so marked, and any task made from one of the default template's rights items, when it asks whether the production has tasks yet, and skips those items as already made. The task does not exist before then, which is why it is made at acceptance rather than ticked. Reopening one clears the marker like any reopening, and the template still applies on the first performance (9 December 2026). The rights tasks are written as one guarded statement, so acceptance heard twice adds nothing more.
+- **A licence from the proposal (rule 87, PD-21).** The same listener now makes one licence on the new production, titled after it, kind performance: `needed` makes it to-apply, `none-needed` makes it not-needed with the reason "An original work" (so `licence:secured` holds too, beside PD-50's tasks), and `held-by-company` makes it held-by-company on a visiting or hire production. Held-by-company on an own production or an event makes nothing, as Add would refuse it, and `unknown` makes nothing; an own production then shows the needed readiness line "Rights not secured". A production that already has a licence gets none, and the insert is guarded on its statement, so acceptance heard twice in one batch makes one (week review ruling 8 on PROD-W1, Matt, 10 December 2026).
+- **Finished runs (PD-51).** `GET /api/productions/mine` reads each production's first start and last end from its scheduled and completed performances (core's stored dates can be empty for a run recorded after the fact) and adds `over` once the last performance has ended. Productions still current for the team (core's standing window) are listed; the over ones sort latest first.
+- **Tests.** `tasks.test.ts` ("UI/UX pass 3"), `show-reports.test.ts` (acts), `workspace.test.ts` (finished runs); unit `show-report-acts.test.ts` and `app-composables.test.ts` (the due filter from the address).
 
 ## Not built yet
 

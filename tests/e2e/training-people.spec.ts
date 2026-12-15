@@ -78,6 +78,8 @@ test.describe('as a training manager', () => {
     await expect(page.getByText('No training records yet.')).toBeVisible()
     await noViolations(page)
 
+    // The account page has its own primary, so the tab's action is an outline button.
+    await expect(page.getByRole('button', { name: 'Award directly' })).not.toHaveClass(/(^|\s)bg-primary(\s|$)/)
     await page.getByRole('button', { name: 'Award directly' }).click()
     const award = page.getByRole('dialog', { name: `Award training to ${newcomer}` })
     await award.getByRole('button', { name: /^Course/ }).click()

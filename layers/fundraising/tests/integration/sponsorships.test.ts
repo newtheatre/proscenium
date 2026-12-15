@@ -100,9 +100,33 @@ describe('FR-30: recording a sponsorship', () => {
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields({ amountMinor: 100000 }))).body.code).toBe('fundraising.sponsorship.terms-fixed')
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields({ contactName: 'Jo Acme' }))).status).toBe(200)
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })).body.code).toBe('fundraising.sponsorship.wrong-state')
-    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw' })).status).toBe(200)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: 'The sponsor\'s budget was cut.' })).status).toBe(200)
     expect(await stateOf(id)).toBe('withdrawn')
     expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, fields())).body.code).toBe('fundraising.sponsorship.closed')
+  })
+
+  it('withdraws only with a reason, keeps it on the record and leaves it out of the audit', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields())).body.sponsorshipId
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw' })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: '   ' })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: 'x'.repeat(501) })).status).toBe(422)
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree', reason: 'Not asked for' })).status).toBe(422)
+    expect(await stateOf(id)).toBe('proposed')
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'withdraw', reason: '  They chose another venue.  ' })).status).toBe(200)
+    const read = await req('GET', `/api/fundraising/sponsorships/${id}`, undefined, committee)
+    expect(read.body.sponsorship).toMatchObject({ state: 'withdrawn', withdrawReason: 'They chose another venue.' })
+    const audit = await rows<{ detail: string }>("SELECT detail FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)
+    expect(audit).toHaveLength(1)
+    expect(JSON.parse(audit[0]!.detail)).toEqual({ from: 'proposed', to: 'withdrawn' })
+  })
+
+  it('has no withdrawal reason until it is withdrawn, and none on its renewal', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields())).body.sponsorshipId
+    expect((await req('GET', `/api/fundraising/sponsorships/${id}`)).body.sponsorship.withdrawReason).toBeNull()
+    await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+    const renewal = (await req('POST', `/api/fundraising/sponsorships/${id}/renew`, {})).body.sponsorshipId
+    expect((await req('PATCH', `/api/fundraising/sponsorships/${renewal}`, { step: 'withdraw', reason: 'Renewed too early.' })).status).toBe(200)
+    expect((await req('GET', `/api/fundraising/sponsorships/${id}`)).body.sponsorship.withdrawReason).toBeNull()
   })
 })
 
@@ -137,6 +161,43 @@ describe('Part 3 by task, and S2', () => {
     expect(await stateOf(id)).toBe('lapsed')
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)).toHaveLength(4)
     setClock(NOV_29)
+  })
+
+  it('starts a whole season of sponsorships in one run, and reminds them all in the next', async () => {
+    const ids: string[] = []
+    for (let i = 0; i < 30; i++) {
+      const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2027-06-01', endsOn: '2027-07-31' }))).body.sponsorshipId
+      await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+      ids.push(id)
+    }
+    setClock(Date.UTC(2027, 5, 1, 12))
+    await runTerms()
+    expect((await Promise.all(ids.map(stateOf))).every(s => s === 'active')).toBe(true)
+    setClock(Date.UTC(2027, 5, 2, 12))
+    await runTerms()
+    setClock(NOV_29)
+    expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.sponsorship-renewal-due' AND subject_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids))).toHaveLength(30)
+  })
+
+  it('moves, audits and announces nothing when a term changed after the run read it', async () => {
+    const id = (await req('POST', '/api/fundraising/sponsorships', fields({ startsOn: '2028-01-01', endsOn: '2028-01-31' }))).body.sponsorshipId
+    await req('PATCH', `/api/fundraising/sponsorships/${id}`, { step: 'agree' })
+    const audited = () => rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'state'", id)
+    // Agreeing it is audited; the run must add nothing.
+    const before = (await audited()).length
+    setClock(Date.UTC(2028, 1, 5, 12))
+    const run = inContext(async () => {
+      const unit = createUnit()
+      await terms(unit.view())
+      // Withdrawn by a manager between the run's read and its batch.
+      await env.DB.prepare("UPDATE fundraising_sponsorships SET state = 'withdrawn' WHERE id = ?").bind(id).run()
+      await unit.commit()
+    })
+    await expect(run).rejects.toMatchObject({ code: 'fundraising.sponsorship.moved' })
+    setClock(NOV_29)
+    expect(await stateOf(id)).toBe('withdrawn')
+    expect((await audited()).length).toBe(before)
+    expect(await rows("SELECT 1 FROM core_events WHERE name = 'fundraising.sponsorship.ended' AND payload LIKE ?", `%${id}%`)).toEqual([])
   })
 
   it('renews as a new linked row with the same length and benefits, once', async () => {

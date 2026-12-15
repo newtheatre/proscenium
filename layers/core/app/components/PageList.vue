@@ -7,7 +7,7 @@ import type { DropdownMenuItem, TableColumn, TableRow } from '@nuxt/ui'
 import { activeFilterCount, filterChipText, listDefaults, type ColumnDef, type FilterDef, type ListDeclaration, type ListOption, type ListResult, type SortDef } from '../../shared/list'
 
 /** The older, flatter way a page names its columns and filters; it is read as a declaration. */
-export interface ListColumn { key: string, label: string, sortable?: boolean, /** What it sorts, which words its directions ("Lowest first"). Text by default. */ sortType?: SortDef['type'], /** Survives on a phone's card. */ card?: boolean }
+export interface ListColumn { key: string, label: string, sortable?: boolean, /** What it sorts, which words its directions ("Lowest first"). Text by default. */ sortType?: SortDef['type'], /** Survives on a phone's card. */ card?: boolean, /** Amounts, counts or levels, on the right edge. */ figure?: boolean }
 export interface ListFilter { name: string, label: string, options: { value: string, label: string }[], primary?: boolean }
 export interface BulkAction { label: string, icon?: string, run: (rows: any[]) => void | Promise<void> }
 
@@ -86,7 +86,7 @@ const decl = computed<ListDeclaration>(() => {
   const columns: Record<string, ColumnDef> = {}
   for (const c of props.columns) {
     if (c.sortable) sorts[c.key] = { label: c.label, type: c.sortType ?? 'text' }
-    columns[c.key] = { label: c.label, sort: c.sortable ? c.key : undefined, card: c.card, always: c === props.columns[0] }
+    columns[c.key] = { label: c.label, sort: c.sortable ? c.key : undefined, card: c.card, figure: c.figure, always: c === props.columns[0] }
   }
   const filters: Record<string, FilterDef> = {}
   for (const f of props.filters) filters[f.name] = { kind: 'choice', label: f.label, options: f.options }
@@ -196,7 +196,7 @@ const rowId = (row: Row) => String(row[props.rowKey])
 const tableColumns = computed<TableColumn<Row>[]>(() => [
   ...(expandable.value ? [{ id: 'expand', enableSorting: false }] : []),
   ...(props.bulkActions ? [{ id: 'select', enableSorting: false }] : []),
-  ...shown.value.map(c => ({ id: c.key, accessorFn: (row: Row) => row[c.key], header: c.label, enableSorting: !!c.sort })),
+  ...shown.value.map(c => ({ id: c.key, accessorFn: (row: Row) => row[c.key], header: c.label, enableSorting: !!c.sort, meta: c.figure ? figureColumn : undefined })),
   ...extra.value.map(c => ({ id: c.key, header: c.label, enableSorting: false })),
   ...(props.rowActions ? [{ id: 'actions', enableSorting: false }] : []),
 ])
@@ -261,6 +261,16 @@ const exportHref = computed(() => {
 const exportBlocked = computed(() => total.value > props.exportCeiling)
 const toast = useToast()
 const { toRefusal } = useRefusal()
+const { download } = useDownload()
+/** A direct export: fetched through $api, so one that asks for a fresh sign-in can confirm first. */
+async function downloadExport() {
+  try {
+    await download(exportHref.value!, `${props.exportRoute!.split('/').filter(Boolean).slice(1, -1).join('-') || 'export'}.csv`)
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, description: toRefusal(e).remedy, color: 'error' })
+  }
+}
 /** A background export: the same query, sent to be made, and the person told what follows. */
 async function queueExport() {
   try {
@@ -805,13 +815,12 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
             />
             <UButton
               v-else
-              :href="exportHref"
-              external
-              download
               color="neutral"
               variant="outline"
               icon="i-lucide-download"
+              loading-auto
               :label="t('core.list.export', { total, count: total })"
+              @click="downloadExport"
             />
             <p
               v-if="!exportBlocked"

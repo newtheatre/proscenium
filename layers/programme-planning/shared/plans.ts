@@ -26,3 +26,14 @@ export type EntryState = typeof ENTRY_STATES[number]
 
 // The entry columns' bounds (part 2), checked by the routes before the table's own checks.
 export const ENTRY_LIMITS = { title: 200, minutes: 1440, getInOut: 720, wanted: 60, note: 2000 } // not-policy: the columns' bounds
+
+/** Where a season's call is (screen 2): its phase for everyone, and when it opens and closes. */
+export interface CallStatus { phase: 'open' | 'not-yet' | 'paused' | 'closed', opensAt: number | null, closesAt: number | null }
+
+type Tone = 'neutral' | 'info' | 'warning' | 'success'
+const STAGE_TONES: Record<string, Tone> = { in_review: 'info', returned: 'warning', approved: 'success' }
+/** A call stage's badge tone by its kind: amber while the proposal is back with its proposer (PP-36). */
+export const stageTone = (kind: string | null | undefined): Tone => STAGE_TONES[kind ?? ''] ?? 'neutral'
+
+/** PP-38: a season's proposals to decide, and when its call closes while it is open. */
+export interface ToDecide { seasonSlug: string, seasonName: string, count: number, closesAt: number | null }

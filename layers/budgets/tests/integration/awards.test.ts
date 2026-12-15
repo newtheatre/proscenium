@@ -1,9 +1,10 @@
 // Funding awards (BC-38, part 3, "The award"): drafted from an expense line of an approved budget for a
 // company's production, offered with a day to answer by, the company's answer recorded; accepted, it
 // counts as committed on its line, keeps the budget open, and closes once its last day to claim passes.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { setAccessProvider } from '#kit/access'
+import { resetRateLimits } from '#kit/ratelimit'
 import { call, env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
@@ -112,6 +113,7 @@ const committed = async (budgetId: string, lineId: string) => (await figures(bud
 const step = (id: string, to: string, note: string | null = null) => req('POST', `/api/budgets/awards/${id}/step`, { step: to, note }, manager)
 
 afterAll(() => setAccessProvider(testAccess))
+beforeEach(() => resetRateLimits())
 beforeAll(async () => {
   setAccessProvider({ ...identityAccess, actor: testAccess.actor })
   setClock(NOV_29)
@@ -402,6 +404,23 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       expect((await approve(claimId, itemId, lineId, 12_000)).status).toBe(200)
       await sweptOn(Date.UTC(2027, 3, 2, 12))
       expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.state).toBe('closed')
+    })
+
+    it.skipIf(keptOff('companies'))('never marks a claim against an award "not asked first": the award is its permission (BC-28)', async () => {
+      await inContext(async () => {
+        const unit = createUnit()
+        await changeSetting(unit.view(), 'budgets.requests.expected-above', 500, { reason: 'test', confirm: true })
+        await unit.commit()
+      })
+      const { awardId } = await acceptedAward()
+      const { claimId } = await submitted(awardId, 12_000)
+      const { review } = await ok('GET', `/api/budgets/claims/${claimId}`, undefined, manager)
+      expect(review.marks.notAskedFirst).toBe(false)
+      await inContext(async () => {
+        const unit = createUnit()
+        await changeSetting(unit.view(), 'budgets.requests.expected-above', null, { reason: 'test', reset: true, confirm: true })
+        await unit.commit()
+      })
     })
 
     it.skipIf(keptOff('companies'))('takes claims only against an accepted award paid against receipts', async () => {

@@ -97,8 +97,8 @@ Agreed with spec 12 against its draft contract. Every count is in the account sc
 | `core.export-contributor` | Adds lesson progress, attempts and declarations |
 | `core.erasure-handler` | Deletes lesson progress and declaration files |
 | `core.measure` | The seven figures above |
-| `core.setup-step` | "Add your first course" offers an online induction (a lesson and a quiz) as one of the examples to copy |
-| `forms.slot` | `training.quiz`, `training.declaration`; `training.knowledge-check` withdrawn |
+| `core.setup-step` | "Add your first course" offers an online induction (a lesson and a quiz) as one of the examples to copy. Deferred (ruling 15, 10 December 2026): the step links to the course list for now; see 12-as-built, "Not built" |
+| `forms.slot` | `training.quiz`, `training.declaration`, each named by the course's title (`named`, form builder part 17); `training.knowledge-check` withdrawn |
 | `forms.outcome-action` | `training.sign-off-step` withdrawn |
 | `forms.template` | Optional: a "Training quiz" template in the `training.quiz` slot, built on FB-515 |
 | core.person-busy | New, per Integration ruling R3-04: a booked or attended place on a published session makes its person busy from start to end, and a session's trainers are busy for it too, so rotas and rehearsal calls can see the clash. Ids and times only |
@@ -117,6 +117,7 @@ Agreed with spec 12 against its draft contract. Every count is in the account sc
 | `training.quiz-locked` | The person, when their attempts are used up, saying when they can try again | Yes |
 | `training.quiz-allowance` | The person, when a trainer allows another try | No |
 | `training.evidence-decided` | Unchanged, now covering declarations | No |
+| `training.course-session-published` | Each person who asked for the course (M3), when its next session is published; links to the session (added 6 December 2026) | No: it answers their own request |
 
 ## Jobs and tasks, changed
 

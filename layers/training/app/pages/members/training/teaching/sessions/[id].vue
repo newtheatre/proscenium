@@ -56,6 +56,11 @@ const trail = computed(() => [
           v-else
           class="space-y-6"
         >
+          <TrainingCourseNotes
+            :course-id="d.session.courseId"
+            folded
+          />
+          <TrainingFirstCoursesRegister :session-id="d.session.id" />
           <UAlert
             v-if="!started"
             color="neutral"

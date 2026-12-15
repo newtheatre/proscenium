@@ -61,6 +61,10 @@ describe('the entry page (screen 6)', () => {
     expect(read.body.windows.map((w: { kind: string, startsAt: number }) => [w.kind, w.startsAt])).toEqual([['can', JAN_19 + 18 * HOUR], ['cannot', JAN_19 + 48 * HOUR]])
     expect(read.body.needs).toEqual([{ termId: piano, label: 'Piano', level: 'required' }, { termId: haze, label: 'Haze allowed', level: 'preferred' }])
     expect(read.body.may.manage).toBe(true)
+    // A candidate is decided from its own page by whoever may decide it (screen 6).
+    expect(read.body.may.decide).toBe(true)
+    expect(read.body.plan).toEqual({ version: expect.any(Number), state: 'planning' })
+    expect(read.body.entry.applicantName).toBeNull()
     expect((await ask(looker, 'GET', path)).status).toBe(403)
     expect((await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version).toBe(before + 3)
 

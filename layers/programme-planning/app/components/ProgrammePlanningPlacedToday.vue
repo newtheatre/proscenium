@@ -10,7 +10,9 @@ const { t } = useT()
 
 <template>
   <PageSection :title="t('programme-planning.placement.today')">
-    <RecordList flush>
+    <RecordList
+      :label="t('programme-planning.placement.today')"
+    >
       <RecordListItem
         v-for="p in placed"
         :key="p.item.record.id"

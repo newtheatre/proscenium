@@ -9,7 +9,7 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
-const dates = useDates()
+const { day, language } = useDates()
 
 // Newest first within each language, as the server sends them.
 const byLocale = computed(() => {
@@ -18,7 +18,6 @@ const byLocale = computed(() => {
   return [...out.entries()].map(([locale, versions]) => ({ locale, current: versions[0]!, earlier: versions.slice(1) }))
 })
 // The language is asked for only where a wording may be in more than one; each is named in the site's language.
-const { language } = useDates()
 const languageName = (code: string) => new Intl.DisplayNames([language.value], { type: 'language', fallback: 'code' }).of(code) ?? code
 const languages = computed(() => props.page.languages.map(code => ({ value: code, label: languageName(code) })))
 const form = ref({ locale: props.page.languages[0] ?? language.value, text: '' })
@@ -55,11 +54,11 @@ async function publish() {
       :key="w.locale"
       :title="t('communications.wordings.locale', { locale: languageName(w.locale) })"
     >
-      <blockquote class="border-l-2 border-default pl-3">
+      <blockquote class="border-s-2 border-default ps-3">
         {{ w.current.text }}
       </blockquote>
       <p class="mt-1 text-sm text-muted">
-        {{ t('communications.wordings.version', { version: w.current.version, date: dates.day(w.current.createdAt) }) }}
+        {{ t('communications.wordings.version', { version: w.current.version, date: day(w.current.createdAt) }) }}
       </p>
       <CollapsibleDivider
         v-if="w.earlier.length"
@@ -75,7 +74,7 @@ async function publish() {
               {{ e.text }}
             </p>
             <p class="text-sm text-dimmed">
-              {{ t('communications.wordings.version', { version: e.version, date: dates.day(e.createdAt) }) }}
+              {{ t('communications.wordings.version', { version: e.version, date: day(e.createdAt) }) }}
             </p>
           </li>
         </ul>

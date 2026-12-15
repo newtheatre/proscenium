@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { all, inAccountScope, nowMs, refuse, useDb, useSetting, type UnitView } from '#kit'
 import { dayBounds, fileUrl } from '#modules/core'
-import type { CatalogueItem, RequestKitInput } from '../shared/borrowing'
+import type { CatalogueDepartment, CatalogueItem, RequestKitInput } from '../shared/borrowing'
 import type { LoanRow } from '../shared/loans'
 import { checkLength } from './lending'
 import { LOAN_SELECT, toRow, type Row } from './loan-reading'
@@ -29,6 +29,11 @@ export async function catalogue(dates: { startsOn?: string, dueBackOn?: string }
     FROM inventory_items it JOIN inventory_categories ct ON ct.id = it.category_id JOIN inventory_departments d ON d.id = ct.department_id
     WHERE it.state = 'active' AND it.lendable = 1 AND ${LENDS_TO_MEMBERS} ORDER BY d.sort, lower(d.name), lower(it.name), it.tag`)
   return rows.map(r => ({ id: r.id, tag: r.tag, name: r.name, category: r.category, departmentId: r.department_id, department: r.department, tracking: r.tracking, available: r.available, photo: r.photo_id ? fileUrl(r.photo_id) : null }))
+}
+
+// What each department lending to members says to borrowers, shown above its kit.
+export async function catalogueDepartments(): Promise<CatalogueDepartment[]> {
+  return all<CatalogueDepartment>('SELECT id, guidance, contact FROM inventory_departments WHERE state = \'active\' AND lends_to IN (\'members\', \'anyone\')')
 }
 
 /** L2, L4: one requested loan per department, the member responsible; the department decides. */

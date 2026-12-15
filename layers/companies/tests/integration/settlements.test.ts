@@ -116,6 +116,17 @@ describe('deal types (CO-30, S2 to S4)', () => {
     expect(await linesOf(settlementId)).toEqual([{ kind: 'company-share', amount_minor: 15_000 }, { kind: 'guarantee-top-up', amount_minor: 5000 }])
   })
 
+  it('prepares an interim settlement before anything is taken: a split owes nothing, a guarantee is all top-up', async () => {
+    const split = await stage({ dealType: 'split', companyShareBp: 5000, shareBasis: 'gross' })
+    const none = await prepared(split)
+    expect(none.balanceMinor).toBe(0)
+    expect(await linesOf(none.settlementId)).toEqual([])
+    const both = await stage({ dealType: 'guarantee-or-split', companyShareBp: 7000, shareBasis: 'net-of-fees', guaranteeMinor: 60_000 })
+    const { settlementId, balanceMinor } = await prepared(both)
+    expect(balanceMinor).toBe(60_000)
+    expect(await linesOf(settlementId)).toEqual([{ kind: 'guarantee-top-up', amount_minor: 60_000 }])
+  })
+
   it('refuses before the first performance, and with no accepted terms', async () => {
     const s = await stage({ dealType: 'split', companyShareBp: 5000, shareBasis: 'gross' })
     expect((await req(preparer, 'POST', s.base, {})).body.code).toBe('companies.settlement.too-early')

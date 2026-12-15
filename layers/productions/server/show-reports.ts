@@ -4,7 +4,7 @@ import { all, can, first, nowMs, refuse, today, useSetting } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel, listTerms, readMeasure } from '#modules/core'
 import { DEPARTMENT_VOCABULARY } from '../shared/productions'
-import { missingToSubmit, nextTiming } from '../shared/show-reports'
+import { actsOf, missingToSubmit, nextTiming } from '../shared/show-reports'
 import type { NoteRow, ReportListRow, ReportPerformance, ReportSnapshot, ReportState, ShowReportView, TimingRow } from '../shared/show-reports'
 import { holdsTeamFact } from './team-facts'
 
@@ -67,16 +67,24 @@ export async function houseCountOf(performance: ReportPerformance): Promise<numb
   }
 }
 
+/** PD-49: the production's first report submitted after a whole show, other than this performance's. */
+async function actsOfProduction(productionId: string, performanceId: string): Promise<number | null> {
+  const row = await first<{ snapshot: string }>(`SELECT snapshot FROM productions_show_reports WHERE production_id = ? AND performance_id <> ? AND state = 'submitted'
+    AND show_stopped = 0 AND snapshot IS NOT NULL ORDER BY submitted_at LIMIT 1`, productionId, performanceId)
+  return row ? actsOf(JSON.parse(row.snapshot) as ReportSnapshot) : null
+}
+
 export async function showReportView(actor: Actor, performanceId: string): Promise<ShowReportView> {
   const performance = await requirePerformance(performanceId)
   await assertMayRead(actor, performance)
   const report = await reportOf(performanceId)
-  const [timings, stored, departments, write, submit] = await Promise.all([
+  const [timings, stored, departments, write, submit, acts] = await Promise.all([
     report ? timingsOf(report.id) : [],
     report ? currentNotes(report.id) : [],
     listTerms(DEPARTMENT_VOCABULARY, { group: 'production' }),
     can(actor, 'productions.report.write', ['core.performance', performanceId]),
     can(actor, 'productions.report.submit', ['core.performance', performanceId]),
+    actsOfProduction(performance.productionId, performanceId),
   ])
   const names = new Map(departments.map(d => [d.id, d.label]))
   const notes: NoteRow[] = await Promise.all(stored.map(async n => ({
@@ -90,7 +98,8 @@ export async function showReportView(actor: Actor, performanceId: string): Promi
     timings,
     notes,
     missing: missingToSubmit(timings),
-    next: report?.state === 'submitted' ? null : nextTiming(timings),
+    next: report?.state === 'submitted' ? null : nextTiming(timings, acts),
+    acts,
     houseCount: report?.snapshot?.houseCount ?? await houseCountOf(performance),
     departments: departments.map(d => ({ id: d.id, name: d.label })),
     can: { write: open && write.allowed, submit: open && submit.allowed && report?.state !== 'submitted' },

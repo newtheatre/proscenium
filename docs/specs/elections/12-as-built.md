@@ -86,11 +86,11 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 | Route | Who | Story |
 | --- | --- | --- |
-| `POST /api/elections/contests/:id/nominate` | Signed in, entitled to vote in the election | EL-12 (screen 4): nominate someone else by their address, with the name for the ballot paper |
+| `POST /api/elections/contests/:id/nominate` | Signed in, entitled to vote in the election | EL-12 (screen 4): nominate someone else, chosen by name from the electorate, with the name for the ballot paper |
 | `POST /api/elections/nominations/:id/answer` | The nominee | EL-12: `answer: 'accept'` or `'decline'` |
 | `POST /api/elections/nominations/:id/withdraw` | The nominee | EL-14: withdraw a live nomination |
 
-**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is found by a verified email address, never by a search, so nominating does not turn members into a directory of each other; an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
+**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is chosen by name from those the electorate includes now (amended 6 December 2026, below), never by address; anyone else is refused `elections.nomination.not-in-electorate` on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
 
 **Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections.
 
@@ -307,23 +307,23 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 | # | Screen | Page | As built |
 | --- | --- | --- | --- |
-| 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
+| 12 | Elections | `/console/elections` | Title, state, voting window and, for whoever may see a count, turnout (the column is left out when nothing in it could be shown); final and cancelled elections below a divider; New election for managers. In the console's Governance group, beside Committee and Meetings |
 | 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, who may vote (EL-19, below), the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
-| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs (below them on a phone, so the work comes first) with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
 | 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
 | 14e | Results tab | as 14 | What was declared, as screen 9 shows it |
 | 14f | Log tab | as 14 | The log as a timeline, newest first, numbers and roles only |
 | 14 | Officials tab | as 14 | Appoint by account search with a role; stand down |
-| 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
+| 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows. While nominations are open each seat contest has Stand and Nominate someone, which open screens 3 and 4 with that contest chosen (`?contest=`). Someone signed out who may not read it is asked to sign in and comes back, rather than told there is no such election |
 | 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
-| 4 | Nominate someone | `/elections/[id]/nominate` | Contest, the nominee's email address and the name for the ballot paper; linked from the election page beside Stand for election |
+| 4 | Nominate someone | `/elections/[id]/nominate` | Contest, the nominee chosen by name from the electorate, and the name for the ballot paper (starting as the chosen person's name); linked from the election page beside Stand for election |
 | 5 | Answer a request | `/elections/requests/[id]` | Who stands, for which contest, the manifesto, and Propose them (or Second them) or Decline while it can be answered |
-| 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
+| 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels (each step starting at the top of the screen) and all on one page above, with a side panel; each seat contest has Read the manifestos folded above its choices; the way back names the election; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
 | 7 | Voted | as 6 | The receipt code, once, with Copy |
 | 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
-| 9 | Results | `/elections/[id]/results` | Per contest: elected, unfilled seats, carried or not, quorate; turnout and those entitled at close |
+| 9 | Results | `/elections/[id]/results` | Per contest: elected, unfilled seats, carried or not, quorate; turnout and those entitled at close. The way back names the election; someone signed out who may not read them is asked to sign in |
 | 15 | Meeting desk | `/live/elections/[id]`, and `/live/elections` | As the section on the general meeting says |
 | 11 | Your elections | `/account/elections` | The person's nominations and their states, with any reason for a rejection. The account entry shows only to someone with a nomination (`core.count` `elections.mine`) |
 
@@ -373,13 +373,15 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
   - `open` holds the elections taking nominations or votes that the person is entitled to vote in, each with its next close and whether they have voted.
   - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
   - Neither ever says how they voted. Every read goes through the account's scope.
-- **Screen 11** (`/account/elections`) now shows three lists:
+- **Screen 11** (`/account/elections`) shows its lists under headings, what waits on the person first:
+  - "Asked to support", each request a row that opens it (screen 5) to be answered, with no button of its own beside it (Matt, 6 December 2026);
+  - "Your nominations", each named by its contest, with Accept and Decline while it awaits acceptance;
   - "Open to you", with Vote or Stand;
-  - "Where you have voted";
-  - "Your nominations", as before.
+  - "Where you have voted".
 - **The account entry** shows while the person has stood, voted, or has an election open to them. The count `elections.mine` adds the three.
 - **Home cards.** Each card is absent while its count is nought:
   - Members' home: `elections.vote` ("You can vote in …", with Vote), on the count `elections.open-for-me` (elections in voting that the person may vote in and has not).
+  - Members' home: `elections.answers` ("A nomination waits for your answer", with Answer to screen 11), on `elections.answers-waiting`. It counts the person's nominations awaiting acceptance and their requests to propose or second, while the election takes nominations.
   - Console: `elections.nominations` ("Nominations to decide"), on `elections.nominations-waiting`. It counts submitted nominations in elections where the person is the returning officer or deputy.
   - Console: `elections.ties` ("waits for a lot to break a tie"), on `elections.ties-waiting`. It counts contests whose count stopped at a tie, in closed or declared elections the person runs. A count that stops at a tie sets the contest's `tie_waiting_at` (migration `elections-tie-waiting`), audited on the contest; the next count stored clears it, so the card stays until the lot is drawn and the contest counted again.
   - Console: `elections.declare` ("waiting for their results"), on `elections.ready-to-declare`. It counts closed elections where the person is the returning officer or deputy.
@@ -447,3 +449,24 @@ From the documentation correctness pass; parts 3, 5 and 6 were corrected to matc
 - **Tasks.** Pruning is `elections.prune-elections`, one election per unit (no `elections.prune-ballots`).
 - **Realtime.** No `core.realtime` channel for turnout; see "No push for turnout yet" above.
 - **EL-24 (quorum)** is built: `quorate` in `server/results.ts` checks turnout against a count or a share of `eligible_at_close`, and an inquorate election leaves seats unfilled and motions not carried (part 4, C6; "Declaring and final results" above), and a quorum is set on the election form.
+
+## UI/UX pass 3 proposals, 6 December 2026
+
+- **Nominating by name (N3 amended).** Nominate someone chooses the nominee with a person picker
+  rather than their email address. `GET /api/elections/:id/nominees?q=` (signed in, at least three
+  letters) answers `{ people: [{ id, label, name }] }`: people found by name whom the election's
+  electorate includes now (facts and register, as turnout counts them), never the asker or a disabled
+  account, and never an address or how long they have been a member. The search keeps to the
+  electorate before its twenty are taken (`electorateNow`, `searchAccounts` with `among`), and it
+  searches names only (`byAddress: false`): an address typed in full finds nobody, so the picker
+  cannot turn an address into a name. Only a member of the electorate
+  may search, while nominations are open (`elections.not-entitled`, `elections.nomination.closed`).
+  This shows a member who else may vote, which Matt accepted for the electorate only.
+  `POST /api/elections/contests/:id/nominate` takes `{ accountId, ballotName }`; someone the
+  electorate does not include is refused `elections.nomination.not-in-electorate` on the field. The
+  older `{ email, ballotName }` was removed on 9 December 2026, since no caller sent it and it
+  skipped the electorate test, so nominating has one rule and no address lookup. The ballot name
+  starts as the chosen person's name.
+- **Motion results with figures.** Each declared result carries `figures`: for a motion, its votes
+  for, against and abstaining, from the first stage of its count or, for a show of hands, the latest
+  tally; null for a seat contest. The results show them with the turnout under the motion's outcome.

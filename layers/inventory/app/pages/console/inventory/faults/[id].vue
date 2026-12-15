@@ -53,7 +53,10 @@ async function save(c: Closing) {
       >
         <template #tab-details>
           <div class="max-w-2xl space-y-6">
-            <RefusalNotice :refusal="refusal" />
+            <RefusalNotice
+              v-if="!closing"
+              :refusal="refusal"
+            />
             <PageSection :title="t('inventory.fault.description')">
               <p class="whitespace-pre-line text-sm">
                 {{ d.fault.description }}
@@ -77,6 +80,7 @@ async function save(c: Closing) {
                   :key="p.id"
                   :href="p.url"
                   target="_blank"
+                  rel="noopener"
                 >
                   <img
                     :src="p.url"
@@ -92,6 +96,7 @@ async function save(c: Closing) {
       <InventoryFaultCloseDialog
         v-model:outcome="closing"
         :busy="busy"
+        :refusal="refusal"
         @save="save"
       />
     </template>

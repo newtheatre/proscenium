@@ -26,7 +26,7 @@ onMounted(async () => {
 })
 
 const open = ref(false)
-const busy = ref(false)
+const payoutForm = useFormRef('payoutForm')
 const payout = reactive({ providerAccountId: '', paidMinor: null as number | null, feesMinor: 0 as number | null, paidOn: '', reference: '', key: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 function start() {
@@ -35,7 +35,6 @@ function start() {
   open.value = true
 }
 async function record() {
-  busy.value = true
   refusal.value = null
   try {
     await $api('/api/payments/payouts', { method: 'POST', body: { providerAccountId: payout.providerAccountId, paidMinor: payout.paidMinor ?? 0, feesMinor: payout.feesMinor ?? 0, paidOn: payout.paidOn, reference: payout.reference }, headers: { 'idempotency-key': payout.key } })
@@ -45,9 +44,6 @@ async function record() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -67,6 +63,7 @@ async function record() {
     <template #body>
       <UForm
         id="record-payout"
+        ref="payoutForm"
         class="space-y-4"
         :state="payout"
         :validate="() => needs({ providerAccountId: payout.providerAccountId, paidMinor: payout.paidMinor, paidOn: payout.paidOn, reference: payout.reference })"
@@ -96,6 +93,7 @@ async function record() {
             <FieldMoney v-model="payout.paidMinor" />
           </UFormField>
           <UFormField
+            name="feesMinor"
             :label="t('payments.screens.payouts.fees')"
             :help="t('payments.screens.payouts.fees-help')"
           >
@@ -128,7 +126,7 @@ async function record() {
       <UButton
         type="submit"
         form="record-payout"
-        :loading="busy"
+        :loading="payoutForm?.loading"
         :label="t('payments.screens.payouts.record-button')"
       />
     </template>

@@ -54,7 +54,7 @@ async function saved() {
           v-if="d.entries.length"
           :title="t('availability.behalf.added')"
         >
-          <RecordList flush>
+          <RecordList>
             <RecordListItem
               v-for="e in d.entries"
               :key="e.id"
