@@ -137,14 +137,18 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
 
   const hashes = await Promise.all(given.map(r => (r.dedupeKey ? dedupeKeyFor(typeKey, r.dedupeKey) : Promise.resolve(null))))
   const keyed = hashes.filter((h): h is string => !!h)
-  const earlier = new Map<string, string>()
-  if (keyed.length) {
-    for (const row of await all<{ id: string, dedupe_key: string }>('SELECT id, dedupe_key FROM core_notifications WHERE dedupe_key IN (SELECT value FROM json_each(?))', JSON.stringify(keyed)))
-      earlier.set(row.dedupe_key, row.id)
-  }
+  // The reads below do not depend on each other, so they go together: each is a trip to D1, and a
+  // sign-in email waits on them (WSAF finding 4).
+  const [earlierRows, language, moduleOn, suppressed] = await Promise.all([
+    keyed.length ? all<{ id: string, dedupe_key: string }>('SELECT id, dedupe_key FROM core_notifications WHERE dedupe_key IN (SELECT value FROM json_each(?))', JSON.stringify(keyed)) : Promise.resolve([]),
+    useSetting('core.locale.language') as Promise<string | null>,
+    isEnabled(declared.module),
+    suppressedAddresses(given.map(r => r.address)),
+  ])
+  const earlier = new Map<string, string>(earlierRows.map(row => [row.dedupe_key, row.id]))
   const fresh = given.map((r, i) => ({ ...r, hash: hashes[i] ?? null, index: i })).filter((r, i, set) => !r.hash || (!earlier.has(r.hash) && set.findIndex(o => o.hash === r.hash) === i))
 
-  const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
+  const fallbackLocale = language ?? 'en-GB'
   const sealedNames = Object.keys(type.variables).filter(name => type.variables[name] === 'sealed')
   const sealed = await Promise.all(fresh.map(r => (sealedNames.length ? sealSpecial(JSON.stringify(Object.fromEntries(Object.entries(r.values).filter(([k]) => sealedNames.includes(k))))) : Promise.resolve(null))))
   const actorId = useContext().actor.accountId ?? null
@@ -162,8 +166,6 @@ export async function notifyAddresses(unit: UnitView, typeKey: string, options: 
     actorId,
   })))
 
-  const moduleOn = await isEnabled(declared.module)
-  const suppressed = await suppressedAddresses(fresh.map(r => r.address))
   const states = fresh.map(r => (!moduleOn
     ? { state: 'skipped' as const, reason: 'module_off' }
     : suppressed.has(r.address.toLowerCase())
