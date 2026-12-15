@@ -60,7 +60,7 @@ async function holder(ability: string): Promise<string> {
   await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Kit Keeper\', \'self\', ?, ?)').bind(accountId, now, now).run()
   await env.DB.prepare('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'Kit\', 0, 1, 0, \'none\', ?)').bind(roleId, `kit-${roleId.slice(-8)}`, now).run()
   await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, ?)').bind(roleId, ability).run()
-  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)').bind(newId('gra'), accountId, roleId, now - 1000, now - 1000).run()
+  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', 0, \'acc_testgranter\', 0)').bind(newId('gra'), accountId, roleId).run()
   holding.set(accountId, ability)
   return accountId
 }
