@@ -471,7 +471,7 @@ export const contributes = {
   'core.operating-day': [{ id: 'core.performances', table: 'core_performances', key: 'id', instant: 'starts_at', day: 'operating_day', done: 'completed_at' }],
   // The vocabularies core ships (part 2, group 3). Labels are the theatre's to change afterwards.
   'core.vocabulary': [
-    { id: 'core.production-category', label: 'Production categories', terms: terms(['play', 'Play'], ['musical', 'Musical'], ['comedy', 'Comedy'], ['dance', 'Dance'], ['music', 'Music'], ['workshop', 'Workshop'], ['social', 'Social'], ['other', 'Other']) },
+    { id: 'core.production-category', label: 'Production categories', terms: terms(['play', 'Play'], ['musical', 'Musical'], ['theatre', 'Theatre'], ['comedy', 'Comedy'], ['dance', 'Dance'], ['music', 'Music'], ['film', 'Film'], ['visual-art', 'Visual art'], ['workshop', 'Workshop'], ['social', 'Social'], ['mixed', 'Mixed'], ['other', 'Other']) },
     // One list of departments for every module (R3-07): a term's kind is its heading, production or
     // organisation, so Productions' and Budgets' pickers narrow with listTerms(..., { group }).
     { id: 'core.department', label: 'Departments', description: 'The parts of a production team and of the organisation, used by budgets, production teams and kit.', groups: ['Production', 'Organisation'], terms: [

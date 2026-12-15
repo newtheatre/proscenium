@@ -181,9 +181,16 @@ async function checkPlace(seasonId: string, collectionId: string | null): Promis
     refuse('core.import.collection-unknown', 'Choose a collection of this season, or none.', { status: 422, fields: { collectionId: 'Choose a collection of this season.' } })
 }
 
+/** No import starts while another is applying or undoing: each would act on the other's half-done rows. */
+export async function refuseWhileBusy(except: string | null = null): Promise<void> {
+  const busy = await first<{ state: string }>('SELECT state FROM core_imports WHERE state IN (\'applying\', \'undoing\') AND id IS NOT ? LIMIT 1', except)
+  if (busy) refuse('core.import.busy', `Another programme import is still being ${busy.state === 'undoing' ? 'undone' : 'applied'}.`, { status: 409, remedy: 'Wait for it to finish, then try again.' })
+}
+
 /** A new import, previewed: the source read and kept as a file, a first mapping guessed, nothing made yet. */
 export async function createImport(unit: UnitView, input: NewImport, actorId: string | null): Promise<string> {
   await checkPlace(input.seasonId, input.collectionId)
+  await refuseWhileBusy()
   const zone = await theatreTimeZone()
   const id = newId('imp')
   const { bytes, media, url } = await sourceBytes(input)

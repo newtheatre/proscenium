@@ -9,7 +9,7 @@ import { createPerformance, deletePerformance } from '../performances'
 import { updatePerformance } from '../performances-update'
 import { joinCollections } from '../collections'
 import { insertCredit } from '../credits'
-import { CHANGED, importRow, previewOf, sourceOf, spacesOpen, SKIP, type ImportRow } from './service'
+import { CHANGED, importRow, previewOf, refuseWhileBusy, sourceOf, spacesOpen, SKIP, type ImportRow } from './service'
 import type { ImportItem } from './sources'
 import type { ImportMapping, UndoBlocker } from '../../../shared/programme-import'
 
@@ -24,6 +24,7 @@ const UNDO_CHUNK = 10 // not-policy: productions removed in one unit, three stat
 export async function applyImport(unit: UnitView, id: string, expected: { new: number, updated: number, confirmNone?: boolean }): Promise<void> {
   const row = await importRow(id)
   if (row.state !== 'previewed') refuse('core.import.not-previewed', 'This import has already been applied.', { status: 409 })
+  await refuseWhileBusy(id)
   const summary = await previewOf(await sourceOf(row), JSON.parse(row.mapping) as ImportMapping)
   if (summary.refused.length)
     refuse('core.import.rows-refused', `${summary.refused.length === 1 ? 'One row' : `${summary.refused.length} rows`} cannot be imported.`, { status: 422, remedy: 'Fix them in the file and import it again, or map their room to Skip.' })
@@ -156,6 +157,7 @@ export async function undoBlockers(importId: string): Promise<UndoBlocker[]> {
 export async function undoImport(unit: UnitView, id: string): Promise<void> {
   const row = await importRow(id)
   if (row.state !== 'applied' && row.state !== 'failed') refuse('core.import.not-undoable', 'Only an applied or stopped import can be undone.', { status: 409 })
+  await refuseWhileBusy(id)
   const blockers = await undoBlockers(id)
   if (blockers.length) {
     const named = blockers.slice(0, 10).map(b => b.title).join(', ') // not-policy: ten named in the refusal

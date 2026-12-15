@@ -75,7 +75,7 @@ describe('vocabularies core ships', () => {
     const keys = body.rows.map((v: { key: string }) => v.key)
     expect(keys).toEqual(expect.arrayContaining(['core.production-category', 'core.credit-section', 'core.advisory', 'core.access-feature', 'core.space-kind', 'core.place-access', 'core.cancel-reason']))
     const list = await terms()
-    expect(list.slice(0, 3).map(t => t.label)).toEqual(['Play', 'Musical', 'Comedy'])
+    expect(list.slice(0, 3).map(t => t.label)).toEqual(['Play', 'Musical', 'Theatre'])
     expect(list.every(t => t.seeded)).toBe(true)
     const placeAccess = await terms('core.place-access')
     expect(placeAccess.find(t => t.slug === 'step-free')).toMatchObject({ label: 'Step-free access' })
